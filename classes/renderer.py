@@ -4,6 +4,7 @@ import curses
 from typing import TYPE_CHECKING
 
 from classes.item import Equipment, Item
+from classes.item_loader import is_artifact
 from classes.save_manager import SaveInfo
 
 if TYPE_CHECKING:
@@ -26,11 +27,15 @@ ITEM_ICONS = {
     'ring (left)': '=',
 }
 
+ARTIFACT_ICON = '&'
+
 class Renderer:
     def __init__(self, game: Game) -> None:
         self.game = game
 
     def _icon_for(self, item: Item) -> str:
+        if is_artifact(item):
+            return ARTIFACT_ICON
         if isinstance(item, Equipment):
             return ITEM_ICONS.get(item.slot, '?')
         return '!'
@@ -424,6 +429,7 @@ class Renderer:
             "n) Map current level",
             "o) Level up player",
             "s) Spawn random item",
+            "x) Descend to final depth",
             "",
             "Debug Functions:",
             "t) Add 1000 time units",

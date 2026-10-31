@@ -21,6 +21,11 @@ class MonsterTemplate:
         items: list[str],
         challenge_rating: float,
         archetype: str,
+        unique: bool = False,
+        final_boss: bool = False,
+        char: str = 'E',
+        stat_overrides: dict[str, int] | None = None,
+        guaranteed_loot: list[str] | None = None,
     ) -> None:
         self.name = name
         self.xp = xp
@@ -28,6 +33,14 @@ class MonsterTemplate:
         self.item_names = items
         self.challenge_rating = challenge_rating
         self.archetype = archetype
+        # Uniques never enter the random spawn pool; they are placed deliberately.
+        self.unique = unique
+        self.final_boss = final_boss
+        self.char = char
+        # Fixed stats (health, strength, dexterity, constitution, level) replacing the CR formula
+        self.stat_overrides: dict[str, int] = stat_overrides if stat_overrides is not None else {}
+        # Item names (artifacts) always dropped on death
+        self.guaranteed_loot: list[str] = guaranteed_loot if guaranteed_loot is not None else []
 
     def create_loot(self) -> list[Item]:
         loot: list[Item] = []
@@ -66,9 +79,11 @@ class MonsterTemplate:
         return loot
 
 
-def load_monsters() -> list[MonsterTemplate]:
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    monsters_dir = os.path.join(script_dir, '..', 'data', 'monsters')
+_STAT_OVERRIDE_KEYS = ('health', 'strength', 'dexterity', 'constitution', 'level')
+_MONSTERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'monsters')
+
+
+def load_monsters(monsters_dir: str = _MONSTERS_DIR) -> list[MonsterTemplate]:
     templates: list[MonsterTemplate] = []
     for fname in os.listdir(monsters_dir):
         if not fname.endswith('.json'):
@@ -84,8 +99,22 @@ def load_monsters() -> list[MonsterTemplate]:
                     m.get('items', []),
                     m.get('challenge_rating', 1),
                     m.get('archetype', 'unknown'),
+                    unique=bool(m.get('unique', False)),
+                    final_boss=bool(m.get('final_boss', False)),
+                    char=m.get('char', 'E'),
+                    stat_overrides={k: int(m[k]) for k in _STAT_OVERRIDE_KEYS if k in m},
+                    guaranteed_loot=list(m.get('guaranteed_loot', [])),
                 )
             )
     return templates
+
+def spawnable_monsters(monsters: list[MonsterTemplate]) -> list[MonsterTemplate]:
+    """Templates eligible for random spawning (uniques excluded)."""
+    return [m for m in monsters if not m.unique]
+
+
+def find_final_boss(monsters: list[MonsterTemplate]) -> MonsterTemplate | None:
+    return next((m for m in monsters if m.final_boss), None)
+
 
 all_monsters = load_monsters()

@@ -8,6 +8,12 @@ if TYPE_CHECKING:
     from classes.entity import Entity
 
 
+ARTIFACTS_FILENAME = 'artifacts.json'
+_ARTIFACTS_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'items', ARTIFACTS_FILENAME
+)
+
+
 class Material:
     def __init__(self, name: str, power: float) -> None:
         self.name = name
@@ -58,7 +64,7 @@ def load_items() -> tuple[
     equipment: list[Equipment] = []
     misc_items: list[Item] = []
     for fname in os.listdir(items_dir):
-        if not fname.endswith('.json') or fname == 'consumables.json':
+        if not fname.endswith('.json') or fname in ('consumables.json', ARTIFACTS_FILENAME):
             continue
         path = os.path.join(items_dir, fname)
         with open(path, 'r') as file:
@@ -95,6 +101,45 @@ def load_items() -> tuple[
 
     all_items: list[Item | Equipment] = consumables + equipment + misc_items  # type: ignore[assignment]
     return consumables, equipment, misc_items, all_mats, all_items
+
+
+def load_artifacts(path: str = _ARTIFACTS_PATH) -> tuple[list[Item], set[str]]:
+    """Load unique artifacts (never part of random loot) and the names of quest artifacts."""
+    if not os.path.exists(path):
+        return [], set()
+    with open(path, 'r') as file:
+        artifact_data: list[dict[str, Any]] = json.load(file)
+    artifacts: list[Item] = []
+    quest_names: set[str] = set()
+    for item_data in artifact_data:
+        artifacts.append(Item(
+            item_data['name'],
+            None,
+            weight=item_data.get('weight', 1),
+            gold_value=item_data.get('gold', 0),
+            material_type=item_data.get('material_type'),
+        ))
+        if item_data.get('quest', False):
+            quest_names.add(item_data['name'])
+    return artifacts, quest_names
+
+
+def is_artifact(item: Item) -> bool:
+    return any(a.name == item.name for a in all_artifacts)
+
+
+def create_artifact(name: str) -> Item | None:
+    """Return a fresh copy of the named artifact, or ``None`` if it is not defined."""
+    template = next((a for a in all_artifacts if a.name == name), None)
+    if template is None:
+        return None
+    return Item(
+        template.name,
+        None,
+        weight=template.weight,
+        gold_value=template.gold_value,
+        material_type=template.material_type,
+    )
 
 
 def create_effect(
@@ -143,3 +188,5 @@ def create_effect(
     all_materials,
     all_items,
 ) = load_items()
+
+all_artifacts, quest_artifact_names = load_artifacts()

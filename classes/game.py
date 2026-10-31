@@ -18,13 +18,21 @@ from classes.item_loader import (
     all_consumables,
     all_equipment,
     all_materials,
+    is_artifact,
+    quest_artifact_names,
 )
+from classes.game_config import load_game_config
 from curses import KEY_NPAGE, KEY_PPAGE
 from classes.input_handler import InputHandler
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes import morgue
-from classes.monster_loader import MonsterTemplate, all_monsters
+from classes.monster_loader import (
+    MonsterTemplate,
+    all_monsters,
+    find_final_boss,
+    spawnable_monsters,
+)
 from classes.save_manager import SaveManager, SaveInfo
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import StatusSystem
@@ -74,6 +82,7 @@ class Game:
         self._town_explored: list[list[bool]] | None = None
         self._town_items: list[Item] = []
         self.allow_enemy_spawning: bool = True
+        self.final_depth: int = load_game_config().final_depth
         self.generate_level()
         self.inventory_page = 0
         self.inventory_mode: bool = False
@@ -152,6 +161,7 @@ class Game:
         game._town_explored = None
         game._town_items = []
         game.allow_enemy_spawning = True
+        game.final_depth = load_game_config().final_depth
         game.stairs_x = None
         game.stairs_y = None
         game.stairs_up_x = None
@@ -448,10 +458,20 @@ class Game:
         if self.allow_enemy_spawning:
             self.spawn_enemies(len(self.rooms))
 
+    def is_final_depth(self) -> bool:
+        return not self.in_town and self.dungeon_level >= self.final_depth
+
+    def player_has_quest_artifact(self) -> bool:
+        return any(item.name in quest_artifact_names for item in self.player.inventory)
+
     def _generate_random_level(self) -> None:
         self.allow_enemy_spawning = True
+        final_level = self.is_final_depth()
         self.map, self.rooms, self.stairs_up_x, self.stairs_up_y, self.stairs_x, self.stairs_y = \
-            self.map_generator.generate_level(self.player, self.dungeon_level)
+            self.map_generator.generate_level(self.player, self.dungeon_level, final_level=final_level)
+        if final_level:
+            # No way further down: the down-stair room is the boss arena
+            self.stairs_x = self.stairs_y = None
         self.height = len(self.map)
         self.width = len(self.map[0]) if self.map else 0
         self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
@@ -487,18 +507,61 @@ class Game:
         self._town_items = []
         if self.stairs_x is not None:
             self.player.x, self.player.y = self.stairs_x, self.stairs_y  # type: ignore[assignment]
+        if self.player_has_quest_artifact():
+            self.messages.append("You return the artifact to Millhaven. You are victorious!")
+            self.end_run(victory=True)
 
     def get_monster_template(self) -> MonsterTemplate:
+        pool = spawnable_monsters(all_monsters)
         min_cr = max(0.1, (self.dungeon_level - 1) * 0.5)
         max_cr = self.dungeon_level * 0.5 + 0.5
-        candidates = [m for m in all_monsters if min_cr <= m.challenge_rating <= max_cr]
+        candidates = [m for m in pool if min_cr <= m.challenge_rating <= max_cr]
         if not candidates:
-            candidates = list(all_monsters)
+            candidates = pool
         return random.choice(candidates)
+
+    def _make_unique(self, template: MonsterTemplate, x: int, y: int) -> Entity:
+        """Create a unique monster; JSON stat overrides replace the CR formula."""
+        enemy = self._make_enemy_from_template(template, x, y)
+        overrides = template.stat_overrides
+        if 'health' in overrides:
+            enemy.max_health = overrides['health']
+            enemy.health = overrides['health']
+        if 'strength' in overrides:
+            enemy.strength = overrides['strength']
+        if 'dexterity' in overrides:
+            enemy.dexterity = overrides['dexterity']
+        if 'constitution' in overrides:
+            enemy.constitution = overrides['constitution']
+        if 'level' in overrides:
+            enemy.level = overrides['level']
+        enemy.char = template.char
+        enemy.guaranteed_loot = list(template.guaranteed_loot)
+        enemy.ai_state.state = "idle"
+        return enemy
+
+    def _spawn_boss(self, room: tuple[int, int, int, int]) -> None:
+        """Place the final boss in its arena unless the player already carries the artifact."""
+        template = find_final_boss(all_monsters)
+        if template is None or self.player_has_quest_artifact():
+            return
+        rx, ry, rw, rh = room
+        tiles = self._get_room_floor(room)
+        if not tiles:
+            fallback = self.get_random_floor()
+            if fallback is None:
+                return
+            tiles = [fallback]
+        cx, cy = rx + rw // 2, ry + rh // 2
+        x, y = min(tiles, key=lambda t: abs(t[0] - cx) + abs(t[1] - cy))
+        self.enemies.append(self._make_unique(template, x, y))
+        self.messages.append("An oppressive presence fills the air. Something terrible waits here.")
 
     def _make_enemy(self, x: int, y: int) -> Entity:
         """Create a level-appropriate enemy at (x, y)."""
-        template = self.get_monster_template()
+        return self._make_enemy_from_template(self.get_monster_template(), x, y)
+
+    def _make_enemy_from_template(self, template: MonsterTemplate, x: int, y: int) -> Entity:
         df = template.challenge_rating
         health = max(3, int((random.randint(20, 40) + self.dungeon_level * 5) * df))
         enemy = Entity(x, y, 'E', template.name, health, 0, 0)
@@ -536,6 +599,8 @@ class Game:
                 self._spawn_den(room)
             elif rtype == RoomType.TREASURE:
                 self._spawn_treasure(room)
+            elif rtype == RoomType.BOSS_ARENA:
+                self._spawn_boss(room)
             elif rtype == RoomType.TENSION:
                 self._spawn_tension(room)
                 if not tension_warned:
@@ -583,7 +648,10 @@ class Game:
         mg = self.map_generator
         content_room_indices = {
             idx for idx, t in mg.room_types.items()
-            if t in (RoomType.MONSTER_DEN, RoomType.TENSION, RoomType.TREASURE, RoomType.SHOP)
+            if t in (
+                RoomType.MONSTER_DEN, RoomType.TENSION, RoomType.TREASURE,
+                RoomType.SHOP, RoomType.BOSS_ARENA,
+            )
         }
         content_room_tiles = {
             (rx + dx, ry + dy)
@@ -738,6 +806,9 @@ class Game:
                 self.messages.append(f"You picked up {item.name}.")
 
     def next_level(self) -> None:
+        if self.is_final_depth():
+            self.messages.append("The dungeon goes no deeper.")
+            return
         self.dungeon_level += 1
         self.messages.append(f"You descend to dungeon level {self.dungeon_level}.")
         self.enemies.clear()
@@ -818,7 +889,9 @@ class Game:
             elif direction == 'up':
                 self.messages.append("There are no stairs leading up here.")
         else:
-            if direction == 'down' and self.player.x == self.stairs_x and self.player.y == self.stairs_y:
+            if direction == 'down' and self.is_final_depth():
+                self.messages.append("This is the deepest level. There are no stairs leading down.")
+            elif direction == 'down' and self.player.x == self.stairs_x and self.player.y == self.stairs_y:
                 self.next_level()
             elif direction == 'up' and self.player.x == self.stairs_up_x and self.player.y == self.stairs_up_y:
                 if self.dungeon_level > 1:
@@ -919,6 +992,8 @@ class Game:
         elif direction == 'down':
             if self.stairs_x is not None:
                 self.walk_to(self.stairs_x, self.stairs_y, animate=True)  # type: ignore[arg-type]
+            else:
+                self.messages.append("There are no stairs leading down here.")
 
     def find_nearest_unexplored(self) -> tuple[int, int] | None:
         """Return coordinates of the nearest tile that will reveal unexplored areas."""
@@ -1173,6 +1248,13 @@ class Game:
         self._generate_random_level()
         self.player.x, self.player.y = self.stairs_x, self.stairs_y  # type: ignore[assignment]
 
+    def debug_descend_to_final_depth(self) -> None:
+        """Debug helper: jump straight to the final dungeon level."""
+        if self.in_town:
+            self.enter_dungeon()
+        self.dungeon_level = self.final_depth - 1
+        self.next_level()
+
     def heuristic(self, a: tuple[int, int], b: Any) -> int:
         bx: int
         by: int
@@ -1380,7 +1462,9 @@ class Game:
         self.messages.append(message)
 
     def use_item(self, item: Item) -> None:
-        if item in self.player.inventory:
+        if item in self.player.inventory and is_artifact(item):
+            self.messages.append(f"You hold the {item.name} aloft. It must be returned to Millhaven.")
+        elif item in self.player.inventory:
             effect_result = item.effect(self.player) if item.effect is not None else None
             self.player.remove_item(item)
             self.messages.append(f"You used {item.name}. {effect_result}")

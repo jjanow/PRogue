@@ -274,6 +274,11 @@ class Entity:
     def loot(self, v: list[Any]) -> None: self.loot_comp.loot = v
 
     @property
+    def guaranteed_loot(self) -> list[str]: return self.loot_comp.guaranteed_loot
+    @guaranteed_loot.setter
+    def guaranteed_loot(self, v: list[str]) -> None: self.loot_comp.guaranteed_loot = v
+
+    @property
     def temporary_boosts(self) -> dict[str, BoostEffect]: return self.status_comp.boosts
     @temporary_boosts.setter
     def temporary_boosts(self, v: dict[str, BoostEffect]) -> None: self.status_comp.boosts = v

@@ -398,6 +398,8 @@ class InputHandler:
             self.game.map_current_level()
         elif key == ord('o'):  # Level up
             self.game.level_up_player()
+        elif key == ord('x'):  # Descend to final depth
+            self.game.debug_descend_to_final_depth()
         elif key == ord('s'):  # Spawn random item (legacy)
             self.game.spawn_item_in_inventory()
         elif key == ord('t'):  # Add time

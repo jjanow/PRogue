@@ -32,6 +32,10 @@ def _empty_loot() -> list[Item]:
     return []
 
 
+def _empty_names() -> list[str]:
+    return []
+
+
 def _empty_boosts() -> dict[str, BoostEffect]:
     return {}
 
@@ -131,6 +135,8 @@ class LootComponent:
     xp_reward: int = 0
     gold_reward: int = 0
     loot: list[Item] = field(default_factory=_empty_loot)
+    # Names of items always dropped on death (e.g. a unique's quest artifact)
+    guaranteed_loot: list[str] = field(default_factory=_empty_names)
 
 
 @dataclass

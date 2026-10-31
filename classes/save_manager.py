@@ -379,6 +379,7 @@ class SaveManager:
                 'race': enemy.race,
                 'xp_reward': enemy.xp_reward,
                 'gold_reward': enemy.gold_reward,
+                'guaranteed_loot': list(enemy.guaranteed_loot),
                 'inventory': self._serialize_inventory(enemy.inventory),
                 'equipment': self._serialize_equipment(enemy.equipment),
                 'ai_state': {

@@ -1,0 +1,19 @@
+[
+  {
+    "name": "Malgareth the Hollow King",
+    "xp": 5000,
+    "gold": 1000,
+    "items": [],
+    "challenge_rating": 12.0,
+    "archetype": "undead",
+    "unique": true,
+    "final_boss": true,
+    "char": "K",
+    "health": 600,
+    "strength": 80,
+    "dexterity": 45,
+    "constitution": 40,
+    "level": 30,
+    "guaranteed_loot": ["Crown of Millhaven"]
+  }
+]

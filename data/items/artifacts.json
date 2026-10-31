@@ -1,0 +1,9 @@
+[
+  {
+    "name": "Crown of Millhaven",
+    "weight": 2,
+    "gold": 10000,
+    "material_type": "gold",
+    "quest": true
+  }
+]

@@ -36,6 +36,7 @@ class RoomType(str, Enum):
     SPECIAL = "special"
     TENSION = "tension"
     SHOP = "shop"
+    BOSS_ARENA = "boss_arena"
 
 
 class SpecialFeature(str, Enum):
@@ -81,6 +82,8 @@ class MapGenerator:
         self.room_types: dict[int, RoomType] = {}
         self.special_features: dict[int, SpecialFeature] = {}
         self.has_tension_room: bool = False
+        # Index of the boss arena room on the final level, else None
+        self.boss_room_idx: int | None = None
 
     # ------------------------------------------------------------------
     # Public API
@@ -100,13 +103,20 @@ class MapGenerator:
         self,
         player: Entity,
         dungeon_level: int = 1,
+        final_level: bool = False,
     ) -> tuple[list[list[str]], list[tuple[int, int, int, int]], int, int, int, int]:
-        """Full level: map + stairs + content types + features. Sets player start."""
+        """Full level: map + stairs + content types + features. Sets player start.
+
+        On the final level no ``>`` tile is placed; the room that would have held
+        the down stairs becomes the boss arena and the returned down-stair
+        coordinates are its centre (the boss spawn point).
+        """
+        self.boss_room_idx = None
         for _ in range(_MAX_ATTEMPTS):
-            result = self._attempt_level(player, dungeon_level)
+            result = self._attempt_level(player, dungeon_level, final_level)
             if result is not None:
                 return result
-        return self._fallback_level(player)
+        return self._fallback_level(player, final_level)
 
     # ------------------------------------------------------------------
     # Core generation attempt
@@ -151,6 +161,7 @@ class MapGenerator:
         self,
         player: Entity,
         dungeon_level: int,
+        final_level: bool = False,
     ) -> tuple[list[list[str]], list[tuple[int, int, int, int]], int, int, int, int] | None:
         pair = self._attempt_map()
         if pair is None:
@@ -199,7 +210,10 @@ class MapGenerator:
         dn_x = rooms[down_idx][0] + rooms[down_idx][2] // 2
         dn_y = rooms[down_idx][1] + rooms[down_idx][3] // 2
         grid[up_y][up_x] = '<'
-        grid[dn_y][dn_x] = '>'
+        if final_level:
+            self._make_boss_arena(down_idx)
+        else:
+            grid[dn_y][dn_x] = '>'
 
         # Flood-fill connectivity check from up-stairs
         reachable = self._flood_fill(grid, up_x, up_y)
@@ -664,8 +678,15 @@ class MapGenerator:
 
         return grid, rooms
 
+    def _make_boss_arena(self, idx: int) -> None:
+        """Retag room ``idx`` as the boss arena (no special feature, no stairs)."""
+        self.room_types[idx] = RoomType.BOSS_ARENA
+        self.special_features.pop(idx, None)
+        self.has_tension_room = RoomType.TENSION in self.room_types.values()
+        self.boss_room_idx = idx
+
     def _fallback_level(
-        self, player: Entity
+        self, player: Entity, final_level: bool = False
     ) -> tuple[list[list[str]], list[tuple[int, int, int, int]], int, int, int, int]:
         grid, rooms = self._minimal_fallback()
         self.room_types = {i: RoomType.EMPTY for i in range(len(rooms))}
@@ -678,7 +699,10 @@ class MapGenerator:
         dn_x = dn_room[0] + dn_room[2] // 2
         dn_y = dn_room[1] + dn_room[3] // 2
         grid[up_y][up_x] = '<'
-        grid[dn_y][dn_x] = '>'
+        if final_level:
+            self._make_boss_arena(len(rooms) - 1)
+        else:
+            grid[dn_y][dn_x] = '>'
 
         player.x, player.y = up_x, up_y
         self.map = grid

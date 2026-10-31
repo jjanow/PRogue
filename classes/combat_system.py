@@ -97,6 +97,14 @@ class CombatSystem:
                 item.x, item.y = enemy.x, enemy.y
                 drops.append(item)
 
+        # Guaranteed drops (e.g. a unique boss's artifact) always fall
+        from classes.item_loader import create_artifact
+        for name in enemy.guaranteed_loot:
+            artifact = create_artifact(name)
+            if artifact is not None:
+                artifact.x, artifact.y = enemy.x, enemy.y
+                drops.append(artifact)
+
         # Fallback random drop if no predefined loot
         if not drops and random.random() < 0.05:
             loot_item = self.create_random_item()
