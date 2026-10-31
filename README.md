@@ -76,7 +76,7 @@ Before entering the dungeon, you create a character through a series of pre-game
    - **Random roll** — each of the eight stats is rolled 1–20, then racial bonuses are applied. You can reroll as many times as you want.
    - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Racial bonuses are applied after you accept.
 
-Your character starts with a Bronze Dagger equipped in the weapon slot, a Cloth Robe in the armor slot, and two Health Potions in their inventory.
+Your character starts with a Bronze Dagger equipped in the weapon slot, a Cloth Robe in the armor slot, and two Health Potions and two Food Rations in their inventory.
 
 ### Character Stats
 
@@ -93,7 +93,7 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Appearance** | Currently tracked; reserved for future systems |
 | **Perception** | Currently tracked; reserved for future systems |
 
-The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, and dungeon level.
+The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, and dungeon level, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and "Poisoned" when poisoned.
 
 ### Combat
 
@@ -116,6 +116,18 @@ Defeating enemies awards XP equal to the monster's XP value. When accumulated XP
 - Speed increases by 1 or 2 (random).
 
 Every 10 turns the player passively regenerates 1 HP.
+
+### Hunger and Poison
+
+- **Hunger** rises over time and food lowers it. Weak and Fainting lower Strength and Dexterity, Fainting can make you lose a turn, and Starving deals 1 damage per turn until you eat. Food sometimes appears in the dungeon. Rates and thresholds live in `data/status.json`.
+- **Poison** deals damage each turn until it wears off or an Antidote cures it.
+- **Resting** stops when you take poison or starvation damage, or when hunger worsens to Weak or beyond.
+
+### Winning and Death
+
+- **Winning** — the dungeon is 20 levels deep (`final_depth` in `data/game.json`). The deepest level has no down stairs and a boss arena guarded by Malgareth the Hollow King (`K`), who always drops the Crown of Millhaven (`&`). Carry the Crown back up to Millhaven to win.
+- **Permadeath** — when you die, the save slot you last saved to or loaded from is deleted. An end-of-run screen shows cause of death, depth, level, turns, gold and score; Enter or Esc returns to the main menu.
+- **Records** — every run (won or lost) writes a morgue file to `morgues/` and a row to the high-score table `scores.json`. Score counts deepest level, character level, gold and XP, with a large bonus for a win.
 
 ### Field of View
 
@@ -173,6 +185,7 @@ Items on the ground are displayed with ASCII icons:
 | `"` | Amulet |
 | `=` | Ring |
 | `!` | Consumable (potions, scrolls, food) |
+| `&` | Artifact |
 
 **Equipment slots** — the player has 13 slots labeled `a`–`m`:
 
@@ -240,7 +253,7 @@ PRogue/
 ├── README.md
 ├── pytest.ini             # Test runner configuration
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
-├── tests/                 # Unit tests (291 tests across 10 files)
+├── tests/                 # Unit tests (569 tests)
 │   ├── conftest.py
 │   ├── test_combat_system.py
 │   ├── test_ecs.py
@@ -265,6 +278,8 @@ PRogue/
 │   ├── monster_loader.py  # Loads monster templates from data/monsters/; creates loot lists
 │   ├── race_loader.py     # Loads race definitions and stat bonuses from data/races.json
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
+│   ├── morgue.py          # End-of-run score, morgue files and high-score table
+│   ├── game_config.py     # Loads run settings (final depth) from data/game.json
 │   ├── systems/           # ECS systems operating on entities each turn
 │   │   ├── turn_system.py    # Energy-based turn loop; passive regen; enemy spawning
 │   │   ├── ai_system.py      # Enemy AI: A* pathfinding and melee attack logic
@@ -273,6 +288,8 @@ PRogue/
 └── data/                  # Game data (JSON); edit these to add content without touching code
     ├── races.json          # Playable races and their stat bonuses
     ├── skills.json         # Skill definitions (stealth, magic schools, weapon types, etc.)
+    ├── game.json           # Run settings (final_depth)
+    ├── status.json         # Hunger states and rates, poison defaults
     ├── items/              # Equipment and consumable templates
     │   ├── consumables.json     # Potions, scrolls, food, drinks and their effects/values
     │   ├── weapons.json         # Melee weapon templates (damage ranges, accuracy)
@@ -287,7 +304,8 @@ PRogue/
     │   ├── cloaks.json          # Cloak templates
     │   ├── rings.json           # Ring templates
     │   ├── amulets.json         # Amulet templates
-    │   └── misc.json            # Miscellaneous items (monster drops only, not ground loot)
+    │   ├── misc.json            # Miscellaneous items (monster drops only, not ground loot)
+    │   └── artifacts.json       # Unique artifacts, including the quest item (never random loot)
     ├── materials/          # Material tiers that are combined with item templates
     │   ├── weapons.json         # Bronze → Legendary weapon materials
     │   ├── armor.json           # Armor material tiers
@@ -298,7 +316,8 @@ PRogue/
         ├── animals.json         # Beasts and wildlife
         ├── undead.json          # Skeletons, zombies, liches, etc.
         ├── constructs.json      # Golems and magical constructs
-        └── abominations.json    # High-CR aberrations and boss creatures
+        ├── abominations.json    # High-CR aberrations and boss creatures
+        └── uniques.json         # Unique monsters, including the final boss (never random spawns)
 ```
 
 ### Adding Content
