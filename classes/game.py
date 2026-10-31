@@ -35,7 +35,7 @@ from classes.monster_loader import (
 )
 from classes.save_manager import SaveManager, SaveInfo
 from classes.systems.ai_system import AISystem
-from classes.systems.status_system import StatusSystem
+from classes.systems.status_system import STATUS_CONFIG, StatusSystem, StatusTickResult
 from classes.systems.turn_system import TurnSystem
 
 _TOWN_MAP_PATH = Path(__file__).parent.parent / "data" / "maps" / "town.json"
@@ -702,6 +702,29 @@ class Game:
             item.x, item.y = x, y
             self.items.append(item)
 
+        food_tiles = room_tiles[item_budget:]
+        if food_tiles and random.random() < STATUS_CONFIG.food_spawn_chance:
+            food = self.create_food_item()
+            if food is not None:
+                food.x, food.y = food_tiles[0]
+                self.items.append(food)
+
+    def create_food_item(self) -> Item | None:
+        """Return a copy of a random food consumable, or None if no food is defined."""
+        foods = [c for c in all_consumables if c.material_type == 'food']
+        if not foods:
+            return None
+        template = random.choice(foods)
+        return Item(
+            template.name,
+            template.effect,
+            value=getattr(template, "value", None),
+            weight=template.weight,
+            effect_type=getattr(template, "effect_type", None),
+            gold_value=template.gold_value,
+            material_type=template.material_type,
+        )
+
     def spawn_enemies(self, num_enemies: int) -> None:
         for _ in range(num_enemies):
             pos = self.get_random_floor()
@@ -798,8 +821,8 @@ class Game:
                 best = (nx, ny)
         return best
 
-    def process_turn(self) -> None:
-        self.turn_system.process(self)  # type: ignore[arg-type]
+    def process_turn(self) -> StatusTickResult:
+        return self.turn_system.process(self)  # type: ignore[arg-type]
 
     def check_collisions(self) -> None:
         for item in self.items[:]:
@@ -1113,14 +1136,14 @@ class Game:
 
                 health_before = p.health
 
-                self.process_turn()
-
-                if p.health < health_before:
-                    self.messages.append("Your rest is interrupted!")
-                    need_draw = True
-                    break
+                status = self.process_turn()
 
                 if self.quit:
+                    break
+
+                if p.health < health_before or status.interrupts_rest:
+                    self.messages.append("Your rest is interrupted!")
+                    need_draw = True
                     break
 
                 if self.turn_count % 10 == 0:

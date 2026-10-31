@@ -143,7 +143,10 @@ class LootComponent:
 class StatusEffectsComponent:
     boosts: dict[str, BoostEffect] = field(default_factory=_empty_boosts)
     poisoned: bool = False
+    poison_turns: int = 0
+    poison_damage: float = 0.0
     hunger: int = 0
+    hunger_ticks: int = 0
 
 
 @dataclass

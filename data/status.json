@@ -1,0 +1,20 @@
+{
+  "hunger": {
+    "turns_per_point": 10,
+    "penalized_stats": ["strength", "dexterity"],
+    "food_spawn_chance": 0.6,
+    "starting_food": {"Food Ration": 2},
+    "states": [
+      {"name": "Satiated", "min": 0},
+      {"name": "Normal", "min": 50},
+      {"name": "Hungry", "min": 200, "message": "You are getting hungry."},
+      {"name": "Weak", "min": 300, "stat_penalty": 2, "message": "You feel weak from hunger."},
+      {"name": "Fainting", "min": 350, "stat_penalty": 4, "faint_chance": 0.1, "message": "You are fainting from hunger!"},
+      {"name": "Starving", "min": 400, "stat_penalty": 4, "faint_chance": 0.1, "damage": 1, "message": "You are starving to death!"}
+    ]
+  },
+  "poison": {
+    "default_damage": 1,
+    "default_duration": 10
+  }
+}

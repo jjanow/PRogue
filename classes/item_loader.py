@@ -166,6 +166,8 @@ def create_effect(
         fn = lambda e: e.apply_temporary_boost('charisma', value, duration)
     elif effect_type == 'cure_poison':
         fn = lambda e: e.cure_poison()
+    elif effect_type == 'inflict_poison':
+        fn = lambda e: e.apply_poison(value, duration)
     elif effect_type == 'satiate':
         fn = lambda e: e.satiate(value)
     elif effect_type == 'identify':

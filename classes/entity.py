@@ -26,6 +26,7 @@ from classes.ecs import (
     LootComponent,
     StatusEffectsComponent,
 )
+from classes.systems.status_system import STATUS_CONFIG, hunger_stat_penalty, hunger_state
 
 
 def _make_equipment_slots() -> dict[str, EquipmentSlot]:
@@ -286,12 +287,20 @@ class Entity:
     @property
     def poisoned(self) -> bool: return self.status_comp.poisoned
     @poisoned.setter
-    def poisoned(self, v: bool) -> None: self.status_comp.poisoned = v
+    def poisoned(self, v: bool) -> None:
+        if v:
+            if not self.status_comp.poisoned:
+                self.apply_poison(STATUS_CONFIG.poison_default_damage, STATUS_CONFIG.poison_default_duration)
+        else:
+            self.cure_poison()
 
     @property
     def hunger(self) -> int: return self.status_comp.hunger
     @hunger.setter
     def hunger(self, v: int) -> None: self.status_comp.hunger = v
+
+    @property
+    def hunger_state_name(self) -> str: return hunger_state(self.status_comp.hunger).name
 
     # ------------------------------------------------------------------
     # Computed combat properties
@@ -527,15 +536,26 @@ class Entity:
         return messages
 
     def get_stat(self, stat: str) -> float:
-        base_value: int = getattr(self, stat)
+        base_value: float = getattr(self, stat)
         boosts = self.status_comp.boosts
         if stat in boosts:
-            return base_value + boosts[stat]['value']
-        return base_value
+            base_value += boosts[stat]['value']
+        return base_value - hunger_stat_penalty(self.status_comp.hunger, stat)
+
+    def apply_poison(self, damage: float, duration: int) -> str:
+        """Poison for ``duration`` turns at ``damage`` HP per turn; stronger/longer values win when stacking."""
+        status = self.status_comp
+        status.poisoned = True
+        status.poison_damage = max(status.poison_damage, float(damage))
+        status.poison_turns = max(status.poison_turns, int(duration))
+        return "You have been poisoned!"
 
     def cure_poison(self) -> str:
-        if self.status_comp.poisoned:
-            self.status_comp.poisoned = False
+        status = self.status_comp
+        if status.poisoned:
+            status.poisoned = False
+            status.poison_turns = 0
+            status.poison_damage = 0.0
             return "You feel the poison leave your body."
         return "You are not poisoned."
 
@@ -561,6 +581,12 @@ class Entity:
         if health_potion:
             self.add_item(health_potion)
             self.add_item(health_potion)
+
+        for food_name, count in STATUS_CONFIG.starting_food.items():
+            food = next((item for item in all_consumables if item.name == food_name), None)
+            if food:
+                for _ in range(count):
+                    self.add_item(food)
 
         dagger_base: Optional[Equipment] = next((item for item in all_equipment if item.name == "Dagger"), None)
         robe_base: Optional[Equipment] = next((item for item in all_equipment if item.name == "Robe"), None)

@@ -147,6 +147,13 @@ class SaveManager:
                 'race': game.player.race,
                 'inventory': self._serialize_inventory(game.player.inventory),
                 'equipment': self._serialize_equipment(game.player.equipment),
+                'status': {
+                    'hunger': game.player.status_comp.hunger,
+                    'hunger_ticks': game.player.status_comp.hunger_ticks,
+                    'poisoned': game.player.status_comp.poisoned,
+                    'poison_turns': game.player.status_comp.poison_turns,
+                    'poison_damage': game.player.status_comp.poison_damage,
+                },
             },
             'game_state': {
                 'map': self._serialize_map(game.map),
@@ -224,6 +231,14 @@ class SaveManager:
 
         game.player.inventory = self._deserialize_inventory(player_data['inventory'])
         game.player.equipment = self._deserialize_equipment(player_data['equipment'])
+
+        status_data: dict[str, Any] = player_data.get('status', {})
+        status = game.player.status_comp
+        status.hunger = int(status_data.get('hunger', 0))
+        status.hunger_ticks = int(status_data.get('hunger_ticks', 0))
+        status.poisoned = bool(status_data.get('poisoned', False))
+        status.poison_turns = int(status_data.get('poison_turns', 0))
+        status.poison_damage = float(status_data.get('poison_damage', 0.0))
 
         game_state: dict[str, Any] = save_data['game_state']
 

@@ -170,11 +170,15 @@ class Renderer:
             stdscr.addch(py_s + off_y, px_s + off_x, self.game.player.char, curses.color_pair(2))
 
         # Status bar
-        stdscr.addstr(
-            height - 6,
-            0,
-            f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {self.game.player.damage:.1f} | Defense: {self.game.player.defense:.1f}",
-        )
+        health_line = f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {self.game.player.damage:.1f} | Defense: {self.game.player.defense:.1f}"
+        stdscr.addstr(height - 6, 0, health_line[:width - 1])
+        col = len(health_line)
+        for label in self.status_labels():
+            text = f" | {label}"
+            if col + len(text) >= width:
+                break
+            stdscr.addstr(height - 6, col, text, curses.color_pair(4))
+            col += len(text)
         location = "Millhaven (Town)" if self.game.in_town else f"Dungeon Level {self.game.dungeon_level}"
         stdscr.addstr(height - 5, 0, f"Level: {self.game.player.level} | XP: {self.game.player.xp}/{self.game.player.xp_to_next_level} | Location: {location}")
 
@@ -186,6 +190,16 @@ class Renderer:
                 stdscr.addstr(height - 3 + i, 0, str(message)[:width])
 
         stdscr.refresh()
+
+    def status_labels(self) -> list[str]:
+        """HUD labels for the player's hunger state (unless Normal) and poison."""
+        labels: list[str] = []
+        state = self.game.player.hunger_state_name
+        if state != "Normal":
+            labels.append(state)
+        if self.game.player.poisoned:
+            labels.append("Poisoned")
+        return labels
 
     def draw_inventory(self, stdscr: curses.window) -> None:
         stdscr.clear()

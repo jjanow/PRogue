@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from classes.ecs import ACTION_COST
 from classes.systems.ai_system import AISystem
-from classes.systems.status_system import StatusSystem
+from classes.systems.status_system import StatusSystem, StatusTickResult
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -21,7 +21,9 @@ class _GameLike(Protocol):
     last_spawn_turn: int
     allow_enemy_spawning: bool
     noise_events: list[tuple[int, int, float]]
+    killed_by: str
 
+    def handle_player_death(self) -> None: ...
     def spawn_enemies(self, num_enemies: int) -> None: ...
     def update_fov(self, radius: int | None = None) -> None: ...
 
@@ -35,7 +37,8 @@ class TurnSystem:
         self.ai_system = ai_system
         self.status_system = status_system
 
-    def process(self, game: _GameLike) -> None:
+    def _run_enemies(self, game: _GameLike) -> bool:
+        """Give every enemy one tick of energy and let them act. Returns False if the player died."""
         game.enemies = [e for e in game.enemies if e.health > 0]
 
         # Give every enemy their speed-based energy for this tick.
@@ -48,7 +51,12 @@ class TurnSystem:
                 self.ai_system.run_action(enemy, game)  # type: ignore[arg-type]
                 enemy.energy_comp.energy -= ACTION_COST
                 if game.player.health <= 0:
-                    return
+                    return False
+        return True
+
+    def process(self, game: _GameLike) -> StatusTickResult:
+        if not self._run_enemies(game):
+            return StatusTickResult()
 
         game.turn_count += 1
 
@@ -68,5 +76,17 @@ class TurnSystem:
                 game.messages.append(f"Floor: {item.name}")
 
         game.noise_events.clear()
-        self.status_system.update(game.player, game.messages)
+        health_before = game.player.health
+        result = self.status_system.update(game.player, game.messages)
+        if result.damage > 0 and health_before > 0 and game.player.health <= 0:
+            game.killed_by = result.cause
+            game.handle_player_death()
+            return result
+
+        if result.fainted:
+            # The player loses their next action: enemies get one extra tick.
+            self._run_enemies(game)
+            game.noise_events.clear()
+
         game.update_fov()
+        return result
