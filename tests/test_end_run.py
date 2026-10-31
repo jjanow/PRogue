@@ -97,6 +97,44 @@ class TestEndRunRecords:
         assert len(list(Path(morgue.MORGUE_DIR).iterdir())) == 1
 
 
+class TestMaxDepth:
+    def test_victory_in_town_records_deepest_level(self, minimal_game: Game) -> None:
+        minimal_game.max_depth = 20
+        minimal_game.dungeon_level = 0
+        minimal_game.in_town = True
+        minimal_game.end_run(victory=True)
+        rows = json.loads(Path(morgue.SCORES_PATH).read_text(encoding="utf-8"))
+        assert rows[0]["depth"] == 20
+
+    def test_score_uses_deepest_level(self, minimal_game: Game) -> None:
+        minimal_game.max_depth = 7
+        minimal_game.dungeon_level = 2
+        minimal_game.end_run(victory=False)
+        expected = morgue.compute_score(
+            depth=7,
+            character_level=minimal_game.player.level,
+            gold=minimal_game.player.money,
+            xp=minimal_game.player.xp,
+            victory=False,
+        )
+        assert minimal_game.final_score == expected
+
+    def test_next_level_raises_max_depth(self, minimal_game: Game) -> None:
+        minimal_game.in_town = False
+        minimal_game.dungeon_level = 3
+        minimal_game.max_depth = 3
+        minimal_game.next_level()
+        assert minimal_game.max_depth == 4
+
+    def test_max_depth_round_trips_through_save(self, minimal_game: Game, tmp_path: Path) -> None:
+        manager = _use_temp_saves(minimal_game, tmp_path)
+        minimal_game.max_depth = 9
+        manager.save_game(minimal_game, 2)
+        minimal_game.max_depth = 0
+        manager.load_game(minimal_game, 2)
+        assert minimal_game.max_depth == 9
+
+
 class TestPermadeath:
     def test_deletes_active_save_slot(self, minimal_game: Game, tmp_path: Path) -> None:
         manager = _use_temp_saves(minimal_game, tmp_path)

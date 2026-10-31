@@ -106,6 +106,7 @@ class Game:
         self.game_over: bool = False
         self.killed_by: str = ""
         self.victory: bool = False
+        self.max_depth: int = 0
         self.walk_mode: bool = False
         self.auto_explore_mode: bool = False
         self.options_mode: bool = False
@@ -183,6 +184,7 @@ class Game:
         game.game_over = False
         game.killed_by = ""
         game.victory = False
+        game.max_depth = 0
         game.walk_mode = False
         game.auto_explore_mode = False
         game.options_mode = False
@@ -487,6 +489,7 @@ class Game:
         self._town_items = list(self.items)
         self.in_town = False
         self.dungeon_level = 1
+        self.max_depth = max(self.max_depth, 1)
         self.messages.append("You descend into the depths of the dungeon...")
         self.enemies.clear()
         self.items.clear()
@@ -810,6 +813,7 @@ class Game:
             self.messages.append("The dungeon goes no deeper.")
             return
         self.dungeon_level += 1
+        self.max_depth = max(self.max_depth, self.dungeon_level)
         self.messages.append(f"You descend to dungeon level {self.dungeon_level}.")
         self.enemies.clear()
         self.items.clear()
@@ -1192,7 +1196,7 @@ class Game:
 
         player = self.player
         self.final_score = morgue.compute_score(
-            depth=self.dungeon_level,
+            depth=max(self.dungeon_level, self.max_depth),
             character_level=player.level,
             gold=player.money,
             xp=player.xp,
@@ -1202,7 +1206,7 @@ class Game:
             name=player.name,
             race=player.race,
             character_level=player.level,
-            depth=self.dungeon_level,
+            depth=max(self.dungeon_level, self.max_depth),
             turns=self.turn_count,
             gold=player.money,
             xp=player.xp,
