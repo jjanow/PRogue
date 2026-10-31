@@ -1,5 +1,7 @@
 # Save files
 saves/
+morgues/
+scores.json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

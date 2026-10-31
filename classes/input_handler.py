@@ -430,6 +430,7 @@ class InputHandler:
             if key in (ord('y'), ord('Y')):
                 try:
                     self.game.save_manager.save_game(self.game, self.game.save_slot)
+                    self.game.active_save_slot = self.game.save_slot
                     self.game.messages.append(f"Game saved to slot {self.game.save_slot}.")
                 except Exception as e:
                     self.game.messages.append(f"Failed to save game: {e}")
@@ -452,6 +453,7 @@ class InputHandler:
             if key in (ord('y'), ord('Y')):
                 try:
                     self.game.save_manager.load_game(self.game, self.game.save_slot)
+                    self.game.active_save_slot = self.game.save_slot
                     self.game.messages.append(f"Game loaded from slot {self.game.save_slot}.")
                 except Exception as e:
                     self.game.messages.append(f"Failed to load game: {e}")
@@ -473,6 +475,8 @@ class InputHandler:
         else:
             if key in (ord('y'), ord('Y')):
                 try:
+                    if self.game.active_save_slot == self.game.save_slot:
+                        self.game.active_save_slot = None
                     if self.game.save_manager.delete_save(self.game.save_slot):
                         self.game.messages.append(f"Save slot {self.game.save_slot} deleted.")
                     else:

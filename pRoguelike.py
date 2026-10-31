@@ -234,8 +234,12 @@ def draw(stdscr: curses.window, game: Game) -> None:
     stdscr.refresh()
 
 
-def _run_main_loop(stdscr: curses.window, game: Game) -> None:
-    """Run the main game loop."""
+def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
+    """Run the main game loop.
+
+    Returns ``True`` when the run ended (death or victory) so the caller can
+    return to the main menu, ``False`` when the player quit.
+    """
     while True:
         if game.character_stats_mode:
             game.renderer.draw_character_stats_screen(stdscr)
@@ -287,15 +291,16 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> None:
             break
 
     if game.game_over:
-        game.renderer.draw(stdscr)
         stdscr.nodelay(False)
+        game.renderer.draw_end_screen(stdscr)
         while True:
             key = stdscr.getch()
-            if key in (10, 13):
+            if key in (10, 13, curses.KEY_ENTER, 27):
                 break
+    return game.game_over
 
 
-def main(stdscr: curses.window, char_data: dict[str, Any]) -> None:
+def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     curses.start_color()
     if hasattr(curses, "set_escdelay"):
         curses.set_escdelay(25)
@@ -322,7 +327,7 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> None:
     game.player.max_health = 50 + game.player.constitution * 5
     game.player.health = game.player.max_health
 
-    _run_main_loop(stdscr, game)
+    return _run_main_loop(stdscr, game)
 
 
 if __name__ == "__main__":
@@ -538,6 +543,7 @@ if __name__ == "__main__":
             try:
                 save_manager.load_game(game, slot)
                 game.save_slot = slot
+                game.active_save_slot = slot
                 _run_main_loop(stdscr, game)
             except Exception as e:
                 stdscr.clear()
@@ -556,20 +562,22 @@ if __name__ == "__main__":
             char_data = generate_random_character()
             print(f"Starting as {char_data['name']} the {char_data['race']}...")
 
-            def run(stdscr: curses.window) -> None:
-                main(stdscr, char_data)
+            def run(stdscr: curses.window) -> bool:
+                return main(stdscr, char_data)
 
-            wrapper(run)
+            if wrapper(run):
+                continue
             print("Thanks for playing!")
             break
 
         elif choice == "create":
             char_data = character_creation_cli()
 
-            def run(stdscr: curses.window) -> None:
-                main(stdscr, char_data)
+            def run(stdscr: curses.window) -> bool:
+                return main(stdscr, char_data)
 
-            wrapper(run)
+            if wrapper(run):
+                continue
             print("Thanks for playing!")
             break
 

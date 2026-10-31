@@ -4,6 +4,7 @@ import heapq
 import random
 import sys
 import time
+from datetime import datetime
 from collections import deque
 from collections.abc import Iterator
 from pathlib import Path
@@ -22,6 +23,7 @@ from curses import KEY_NPAGE, KEY_PPAGE
 from classes.input_handler import InputHandler
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
+from classes import morgue
 from classes.monster_loader import MonsterTemplate, all_monsters
 from classes.save_manager import SaveManager, SaveInfo
 from classes.systems.ai_system import AISystem
@@ -93,6 +95,8 @@ class Game:
         self.debug_mode: bool = False
         self.quit: bool = False
         self.game_over: bool = False
+        self.killed_by: str = ""
+        self.victory: bool = False
         self.walk_mode: bool = False
         self.auto_explore_mode: bool = False
         self.options_mode: bool = False
@@ -106,6 +110,9 @@ class Game:
         self.delete_mode: bool = False
         self.save_load_menu_mode: bool = False
         self.save_slot: int | None = None
+        self.active_save_slot: int | None = None
+        self.final_score: int = 0
+        self.morgue_path: str = ""
         self.save_info_cache: list[SaveInfo] | None = None
         self.open_mode: bool = False
         self.close_mode: bool = False
@@ -164,6 +171,8 @@ class Game:
         game.debug_mode = False
         game.quit = False
         game.game_over = False
+        game.killed_by = ""
+        game.victory = False
         game.walk_mode = False
         game.auto_explore_mode = False
         game.options_mode = False
@@ -177,6 +186,9 @@ class Game:
         game.delete_mode = False
         game.save_load_menu_mode = False
         game.save_slot = None
+        game.active_save_slot = None
+        game.final_score = 0
+        game.morgue_path = ""
         game.save_info_cache = None
         game.open_mode = False
         game.close_mode = False
@@ -330,6 +342,7 @@ class Game:
                     self.items.append(item)
                     self.messages.append(f"{defender.name} dropped a {item.name}!")
             elif defender == self.player:
+                self.killed_by = attacker.name
                 self.handle_player_death()
 
         if attacker == self.player:
@@ -1085,11 +1098,72 @@ class Game:
                 pass
 
     def handle_player_death(self) -> None:
-        """Handle player death by setting the quit flag and truncating health."""
+        """Handle player death: clamp health and end the run as a loss."""
         self.player.health = max(0, self.player.health)
-        self.messages.append("Game Over! Press Enter to exit.")
-        self.quit = True
+        self.messages.append("You die... Press Enter to continue.")
+        self.end_run(victory=False)
+
+    def end_run(self, victory: bool = False) -> None:
+        """Finish the run: score it, write the morgue and score row, delete the active save.
+
+        Sets ``quit`` so the main loop exits and shows the end screen, after which
+        control returns to the main menu.  Calling it again is a no-op.
+        """
+        if self.game_over:
+            return
+        self.victory = victory
         self.game_over = True
+        self.quit = True
+
+        player = self.player
+        self.final_score = morgue.compute_score(
+            depth=self.dungeon_level,
+            character_level=player.level,
+            gold=player.money,
+            xp=player.xp,
+            victory=victory,
+        )
+        record = morgue.RunRecord(
+            name=player.name,
+            race=player.race,
+            character_level=player.level,
+            depth=self.dungeon_level,
+            turns=self.turn_count,
+            gold=player.money,
+            xp=player.xp,
+            victory=victory,
+            killed_by="" if victory else (self.killed_by or "something unknown"),
+            score=self.final_score,
+            timestamp=datetime.now().isoformat(timespec="microseconds"),
+            equipment=[
+                f"{slot['name']}: {slot['item'].name}"
+                for slot in player.equipment.values() if slot['item'] is not None
+            ],
+            inventory=[
+                f"{item.name} x{count}" if count > 1 else item.name
+                for item, count in player.get_inventory_items()
+            ],
+            messages=[str(m) for m in self.messages[-10:]],
+        )
+        if not victory:
+            self.killed_by = record.killed_by
+
+        try:
+            self.morgue_path = str(morgue.write_morgue(record, directory=morgue.MORGUE_DIR))
+        except OSError as e:
+            self.morgue_path = ""
+            self.messages.append(f"Could not write morgue file: {e}")
+        try:
+            morgue.record_score(record, path=morgue.SCORES_PATH)
+        except OSError as e:
+            self.messages.append(f"Could not record score: {e}")
+
+        if self.active_save_slot is not None:
+            try:
+                self.save_manager.delete_save(self.active_save_slot)
+            except (OSError, ValueError) as e:
+                self.messages.append(f"Could not delete save: {e}")
+            self.active_save_slot = None
 
     def previous_level(self) -> None:
         self.dungeon_level -= 1
@@ -1341,6 +1415,10 @@ class Game:
                 self.player.health -= dmg
                 self.messages.append(f"You triggered a trap! -{dmg} HP")
                 self.map[new_y][new_x] = '.'
+                if self.player.health <= 0:
+                    self.killed_by = "a trap"
+                    self.handle_player_death()
+                    return
             self.process_turn()
 
     def open_door(self, dx: int, dy: int) -> None:

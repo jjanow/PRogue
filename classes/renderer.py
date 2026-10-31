@@ -629,6 +629,45 @@ class Renderer:
 
         stdscr.refresh()
 
+    def end_screen_lines(self) -> list[str]:
+        """Return the text lines of the end-of-run screen."""
+        game = self.game
+        player = game.player
+        if game.victory:
+            title = "Victory!"
+            fate = "You escaped the dungeon alive."
+        else:
+            title = "You have died"
+            fate = f"Killed by {game.killed_by or 'something unknown'} on dungeon level {game.dungeon_level}."
+        lines: list[str] = [
+            title,
+            "",
+            f"{player.name} the {player.race}".strip(),
+            fate,
+            "",
+            f"Depth:  {game.dungeon_level}",
+            f"Level:  {player.level}",
+            f"Turns:  {game.turn_count}",
+            f"Gold:   {player.money}",
+            f"Score:  {game.final_score}",
+        ]
+        if game.morgue_path:
+            lines.extend(["", f"Morgue file: {game.morgue_path}"])
+        lines.extend(["", "Press Enter to return to the main menu."])
+        return lines
+
+    def draw_end_screen(self, stdscr: curses.window) -> None:
+        """Draw the end-of-run (death or victory) summary screen."""
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        title_color = curses.color_pair(3) if self.game.victory else curses.color_pair(2)
+        for i, line in enumerate(self.end_screen_lines()):
+            if i >= height:
+                break
+            color = title_color | curses.A_BOLD if i == 0 else curses.color_pair(4)
+            stdscr.addstr(i, 0, line[:width - 1], color)
+        stdscr.refresh()
+
     def draw_help_menu(self, stdscr: curses.window) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()

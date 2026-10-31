@@ -24,6 +24,7 @@ class _GameLike(Protocol):
     combat_system: CombatSystem
     enemies: list[Entity]
     noise_events: list[tuple[int, int, float]]
+    killed_by: str
     width: int
     height: int
 
@@ -59,6 +60,7 @@ class AISystem:
                 defeated = game.combat_system.combat(enemy, game.player, game.messages)
                 game.emit_noise(enemy.x, enemy.y, COMBAT_NOISE)
                 if defeated:
+                    game.killed_by = enemy.name
                     game.handle_player_death()
             else:
                 next_pos = game.get_flow_next_step(enemy)
