@@ -6,7 +6,7 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 
 - `python -m pytest tests/` is green, and new functions and methods have tests in `tests/` that mirror `classes/`.
 - Code passes pyright strict, like the rest of the codebase.
-- `CLAUDE.md` is updated as its maintenance rules require (new files go in "Other Key Classes", new data goes in "Data Files", new fields go in "Adding Content", architecture changes go in "ECS Architecture" or "Game Object").
+- `AGENTS.md` is updated as its maintenance rules require (new files go in "Other Key Classes", new data goes in "Data Files", new fields go in "Adding Content", architecture changes go in "ECS Architecture" or "Game Object").
 - `README.md` controls and mechanics reflect any player-visible change.
 - Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
 - New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
@@ -169,7 +169,7 @@ These are the building blocks that several later systems depend on. Build them o
 
   The AI uses these: ranged monsters keep their distance, cowards flee, packs move together. Missing fields fall back to today's defaults, so existing JSON keeps working.
 - **Tests:** Loader defaults, flee transitions, ranged AI picking a shot over moving in, `on_hit` poison applying.
-- **Docs:** Update the "Monster" bullet under "Adding Content" in CLAUDE.md.
+- **Docs:** Update the "Monster" bullet under "Adding Content" in AGENTS.md.
 
 ### Chunk 9 — Monster content pass
 - **Goal:** Use the Chunk 8 schema to fill out the roster.
