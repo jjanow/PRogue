@@ -1,0 +1,40 @@
+# Session history
+
+Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
+
+## Current State (as of commit 253daa7)
+
+**Working:**
+- Character creation: races, random roll or point buy.
+- 13-slot equipment, with template + material item generation.
+- Consumables with effect lambdas.
+- Logistic hit chance and damage/AC combat.
+- XP and level-ups.
+- BSP dungeon generator that tags room types (den, treasure, tension, special, shop).
+- Static town map (Millhaven) with transitions to and from the dungeon.
+- Doors: open, close and bump-to-open.
+- Energy-based turn system.
+- Flow-field pursuit, plus sleep/idle/alert AI driven by noise.
+- FOV with explored memory and viewport scrolling.
+- Auto-explore, walk-to-stairs and rest.
+- Rebindable keys (`data/keybindings.json`).
+- 10-slot JSON saves with a version field.
+- 428 passing tests.
+
+**Stubbed or missing, which is the backbone of this plan:**
+
+| Gap | Evidence |
+|-----|----------|
+| No end-of-game loop | `handle_player_death` just sets `quit`, the save survives, and there's no win condition or score screen |
+| Hunger never advances | `hunger` exists on `StatusComponent`, but `StatusSystem` only ticks attribute boosts |
+| Poison never ticks | Same as hunger: antidotes cure a status that never does damage |
+| Missile weapons can't fire | The slot and templates exist, but there's no fire, throw or targeting command |
+| Identification is a stub | `Entity.identify_item` returns a string and does nothing else |
+| No magic | Mana exists, but there are no spells; the magic schools in `skills.json` are unused |
+| Skills are unwired | `data/skills.json` is unused by gameplay |
+| Room features are inert | Altar `A`, fountain `~`, forge `f` and herb bush `b` are placeholder tiles; `RoomType.SHOP` has no logic |
+| Traps are flat | The only trap effect is 1–6 damage, with no detection or disarming |
+| Monsters are thin | Monster JSON has only `name, xp, gold, challenge_rating, items, archetype`: no abilities, ranged attacks, speed or resistances |
+| Half the stats do nothing | Int, Wil, Cha, App and Per are tracked but have no effect |
+| Levels aren't persistent | `previous_level` regenerates the level instead of restoring it |
+| README is stale | It describes room+corridor generation, `0` for auto-explore, 291 tests and four materials files; it omits town, doors, rest and keybindings |
