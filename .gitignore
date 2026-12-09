@@ -166,3 +166,9 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 .aider*
+
+# AI assistant config and memory stays local, never committed.
+.claude/
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
