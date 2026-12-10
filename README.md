@@ -95,12 +95,25 @@ Before entering the dungeon, you create a character through a series of pre-game
 
 1. **Name and gender** — free-text input.
 2. **Race** — choose from six races, each with unique stat bonuses and penalties (see Races section).
-3. **Stat generation** — choose between:
-   - **Random roll** — each of the eight stats is rolled 1–20, then racial bonuses are applied. You can reroll as many times as you want.
-   - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Racial bonuses are applied after you accept.
-4. **Starting skills** — pick three skills (a letter toggles one, Enter accepts); each starts at rank 1. The quick-start character gets three at random.
+3. **Class** — choose from five classes (see Classes below); a class sets your starting kit, skills, skill aptitudes, spells, a small stat bonus and some gold.
+4. **Stat generation** — choose between:
+   - **Random roll** — each of the eight stats is rolled 1–20, then race and class bonuses are applied. You can reroll as many times as you want.
+   - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Race and class bonuses are applied after you accept.
+5. **Free skill pick** — besides the class skills, pick one more skill (a letter toggles one, Enter accepts) at rank 1, from the skills your class does not start with. The quick-start character gets a random race, class and free pick.
 
-Your character starts with a Crude Dagger equipped in the weapon slot, a Crude Robe in the armor slot, and two Health Potions and two Food Rations in their inventory.
+Every character also starts with two Food Rations. The potions and scrolls in your class kit are identified, and the kit's equipment is plain +0 and not cursed.
+
+### Classes
+
+Classes live in `data/classes.json`. An aptitude is that skill's cost multiplier for the class (lower learns faster, see Skills); class spells are added to any your race knows.
+
+| Class | Kit | Skills | Aptitudes | Spells | Bonus, gold |
+|-------|-----|--------|-----------|--------|-------------|
+| Warrior | Crude Arming Sword, Ring Mail, Buckler and Helm; 2 Health Potions | Swords 2, Shields 1, Axes 1 | Swords, Axes, Shields 0.7; Blunt Weapons, Polearms 0.8; magic schools 1.6 | — | +1 Str, +1 Con; 20 gold |
+| Ranger | Crude Hunting Bow and 40 Arrows, Short Sword, Padded Armor, Hooded Cloak; 2 Health Potions | Archery 2, Thrown Weapons 1, Stealth 1 | Archery 0.6, Thrown Weapons 0.7, First Aid 0.7, Stealth 0.8; magic schools 1.4 | — | +1 Dex, +1 Per; 15 gold |
+| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 2, Conjuration 1 | magic schools 0.6; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding 1.5 | Magic Missile, Blink | +2 Int, +1 Wil; 10 gold |
+| Rogue | Two Crude Daggers (one in the off hand), Quilted Chestpiece, Hooded Cloak; Antidote, Health Potion | Stealth 2, Backstab 2, Lockpicking 2, Daggers 1, Dual Wielding 1 | Stealth, Backstab, Lockpicking, Daggers 0.6; Dual Wielding, Thrown Weapons 0.8; magic schools 1.3, Shields 1.4 | — | +2 Dex; 40 gold |
+| Cleric | Crude Holy Mace, Ring Mail, Round Shield; 2 Cure Light Wounds scrolls, 1 Minor Mana Potion | Restoration 2, Blunt Weapons 1, Shields 1 | Restoration 0.6, First Aid 0.6, Blunt Weapons 0.7, Shields 0.8; Swords, Axes, Daggers 1.3, Evocation 1.4 | Minor Healing | +2 Wil; 25 gold |
 
 ### Character Stats
 
@@ -144,7 +157,7 @@ Every 10 turns the player passively regenerates 1 HP (faster with First Aid). Re
 
 ### Skills
 
-Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every use adds progress, and going from rank r to r + 1 takes 12 × (r + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2). Each level gained also gives 2 skill points; buying the next rank costs ⌈(r + 1) × cost multiplier ÷ 2⌉ points. The skill screen (`S`) shows each skill's rank, practice toward the next rank (as a percentage) and point cost.
+Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every use adds progress, and going from rank r to r + 1 takes 12 × (r + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2; your class's aptitudes replace these). Each level gained also gives 2 skill points; buying the next rank costs ⌈(r + 1) × cost multiplier ÷ 2⌉ points. The skill screen (`S`) shows each skill's rank, practice toward the next rank (as a percentage) and point cost.
 
 | Skill | Effect per rank | Practised by |
 |-------|-----------------|--------------|
@@ -344,7 +357,7 @@ Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a
 
 ### Magic
 
-Spells cost mana, which refills a little every turn (faster with higher Willpower). Learn spells by reading spellbooks (shown as `?` on the floor, found like other loot): the chance to fail rises with the spell's level and falls with Intelligence and your rank in the spell's school (Conjuration, Evocation, Restoration), and a failed study destroys the book. A book for a spell you already know is kept. Elves start knowing Magic Missile and Gnomes Minor Healing.
+Spells cost mana, which refills a little every turn (faster with higher Willpower). Learn spells by reading spellbooks (shown as `?` on the floor, found like other loot): the chance to fail rises with the spell's level and falls with Intelligence and your rank in the spell's school (Conjuration, Evocation, Restoration), and a failed study destroys the book. A book for a spell you already know is kept. Elves start knowing Magic Missile and Gnomes Minor Healing; Mages start with Magic Missile and Blink, Clerics with Minor Healing.
 
 Press `Z` to see your spells and pick one by letter. Self spells (healing, Blink) take effect at once; the others open the targeting cursor like firing. A **bolt** hits the first creature on its line, a **beam** hits every creature along the line up to a wall, and a **ball** flies to the aimed tile (or the first creature in the way) and bursts there, hitting everything within its radius that it can reach, you included. Spell damage counts against monster resistances (fire, cold, poison, magic). Casting takes a turn and makes noise. Spells: Magic Missile, Minor Healing, Blink, Fire Bolt, Poison Cloud, Frost Ray, Healing and Fireball (`data/spells.json`).
 
@@ -365,7 +378,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class.
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -394,7 +407,7 @@ PRogue/
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
-│       test_stat_effects.py  test_skill_system.py  test_locks.py
+│       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
@@ -416,6 +429,7 @@ PRogue/
 │   ├── identification.py  # Unidentified appearances, known item kinds, enchantment and curse rolls
 │   ├── monster_loader.py  # Loads monster templates from data/monsters/; creates loot lists
 │   ├── race_loader.py     # Loads race definitions and stat bonuses from data/races.json
+│   ├── class_loader.py    # Character classes from data/classes.json: kit, skills, aptitudes, spells; applied at creation
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
 │   ├── shop.py            # Shops: data/shops.json, prices (Charisma, Appearance), stock by depth, buying, selling, temple
 │   ├── stat_effects.py    # Perception, Intelligence and Willpower rules: corridor sight, telling sleepers, item hints, drain resistance
@@ -431,6 +445,7 @@ PRogue/
 └── data/                  # Game data (JSON); edit these to add content without touching code
     ├── keybindings.json    # Key for every action
     ├── races.json          # Playable races, their stat bonuses and starting spells
+    ├── classes.json        # Character classes: kit, skills, aptitudes, spells, bonuses, gold; free skill picks
     ├── spells.json         # Spells: school, mana cost, range, targeting, effect, power
     ├── shops.json          # Shop kinds, keepers, stock rules, pricing, temple services, dungeon shops
     ├── features.json       # Room features: altar, fountain, forge and herb bush tables, uses and costs
@@ -486,6 +501,7 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New skill**: add an entry to `skills` in `data/skills.json` with `name`, `cost_multiplier` and `description` (a magic skill also names its spell `school`). A skill does something only once code reads its rank; weapon skills need nothing more than weapons naming them.
 - **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
+- **New class**: add an entry to `classes` in `data/classes.json` with `name`, `description`, `kit` (item names, or `{"name", "count"}`; equipment as `"<Material> <Template>"` such as `"Crude Arming Sword"`, or a bare template name in Crude), `skills` (skill → starting rank), `aptitudes` (skill → cost multiplier), `spells` (spell ids), `bonuses` (stat → offset) and `gold`. An unknown skill, spell, item or stat stops the game at load. `free_skill_picks` at the top sets how many extra skills a new character picks.
 - **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
 - **New trap**: add an entry to `traps` in `data/traps.json` with `id`, `name`, `effect` (`dart`, `pit`, `teleport`, `alarm` or `summon`), `min_depth`, `weight` and `difficulty`, plus what its effect uses: `damage` (`{"min", "max"}`), `poison_damage` and `poison_turns` (dart), `noise` (alarm), `summon` (`{"min", "max"}`).
 - **Rebinding a key**: change the action's list in `data/keybindings.json`.

@@ -94,6 +94,11 @@ Chunks 10, 12, 13 and 14 are done (done.md).
   - Pick a class during character creation (e.g. Warrior, Ranger, Mage, Rogue).
   - Each class sets starting kit, skill aptitudes (`cost_multiplier`) and starting spells.
 - **Tests:** Loader and starting kit application.
+- **Decisions (2026-12-10):**
+  - Five classes in `data/classes.json`: Warrior (Crude Arming Sword, Ring Mail, Buckler, Helm; Swords 2, Shields 1, Axes 1; weapon and shield aptitudes 0.7-0.8, magic 1.6; +1 Str/Con, 20 gold), Ranger (Crude Hunting Bow, 40 arrows, Short Sword, Padded Armor, Hooded Cloak; Archery 2, Thrown 1, Stealth 1; Archery 0.6; +1 Dex/Per, 15 gold), Mage (Crude Dagger, Robe, Hood, 3 Minor Mana Potions; Evocation 2, Conjuration 1; schools 0.6, weapons and Shields 1.5; Magic Missile and Blink; +2 Int, +1 Wil, 10 gold), Rogue (two Crude Daggers, the second in the off hand; Quilted Chestpiece, Hooded Cloak, Antidote; Stealth/Backstab/Lockpicking 2, Daggers 1, Dual Wielding 1; those at 0.6-0.8; +2 Dex, 40 gold), Cleric (Crude Holy Mace, Ring Mail, Round Shield, 2 Cure Light Wounds, Minor Mana Potion; Restoration 2, Blunt 1, Shields 1; Restoration and First Aid 0.6; Minor Healing; +2 Wil, 25 gold).
+  - Kit gear stays Crude (power 1) like the old default kit, so classes differ in kind, not power. Kit names are `"<Material> <Template>"` or a bare template (starter material); equipment is plain +0, uncursed, known; the kit's potion and scroll kinds are the only known kinds. The class kit replaces the default one (`initialize_player` is unchanged; `give_class_kit` clears it and re-adds the starting food).
+  - The class's skills replace chunk 16's three starting picks; `free_skill_picks` (1, top of classes.json) more at rank 1 from skills the class lacks (random in quick start). `starting_picks` and `random_starting_skills` were removed.
+  - Class stat bonuses are added with race bonuses at creation, so the roll and point-buy screens show final stats. Spells: race then class, no duplicates. `Entity.player_class` on the HUD, character screens, morgue and score rows; save 2.9 (`migrate_class`: empty class, skills kept).
 
 ---
 
