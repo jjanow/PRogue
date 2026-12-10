@@ -107,10 +107,15 @@ class CombatSystem:
         return True, False
 
     def create_random_item(self) -> Item | Equipment:
-        from classes.item_loader import all_consumables, all_equipment
+        """A fresh random consumable or piece of equipment (never the shared template itself)."""
+        import copy
+        from classes.item_loader import all_consumables, all_equipment, forge_equipment
         # Exclude misc items from random drops - they should only drop from monsters
         ground_loot_pool: list[Item | Equipment] = all_consumables + all_equipment
-        return random.choice(ground_loot_pool)
+        template = random.choice(ground_loot_pool)
+        if isinstance(template, Equipment):
+            return forge_equipment(template)
+        return copy.copy(template)
 
     def player_attack_enemy(self, player: Entity, enemy: Entity, messages: list[str]) -> list[Item | Equipment]:
         """Handle rewards when the player defeats an enemy."""

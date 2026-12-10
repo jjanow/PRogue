@@ -1,11 +1,27 @@
 [
   {
+    "name": "Will-o'-Wisp",
+    "xp": 40,
+    "gold": 13,
+    "items": ["Dark Essence"],
+    "challenge_rating": 0.75,
+    "archetype": "abomination",
+    "char": "i",
+    "speed": 150,
+    "flee_below_hp": 0.5,
+    "resistances": {"physical": 0.3, "poison": 1.0}
+  },
+  {
     "name": "Chaos Spawn",
     "xp": 60,
     "gold": 20,
     "items": ["Warped Claw"],
     "challenge_rating": 1.0,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "x",
+    "speed": 120,
+    "resistances": {"physical": -0.25},
+    "flags": ["regenerates"]
   },
   {
     "name": "Shambling Mass",
@@ -13,7 +29,11 @@
     "gold": 25,
     "items": ["Oozing Core"],
     "challenge_rating": 1.5,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "m",
+    "speed": 60,
+    "resistances": {"physical": 0.4, "poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Corrupted Treant",
@@ -21,7 +41,11 @@
     "gold": 30,
     "items": ["Twisted Bark"],
     "challenge_rating": 2.0,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "T",
+    "speed": 50,
+    "resistances": {"physical": 0.3, "fire": -0.5},
+    "flags": ["regenerates"]
   },
   {
     "name": "Blighted Troll",
@@ -29,7 +53,10 @@
     "gold": 40,
     "items": ["Toxic Blood"],
     "challenge_rating": 2.5,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "O",
+    "on_hit": [{"effect": "poison", "amount": 3, "duration": 4, "chance": 0.3}],
+    "flags": ["regenerates"]
   },
   {
     "name": "Tentacled Abomination",
@@ -37,7 +64,10 @@
     "gold": 50,
     "items": ["Slime Tendril"],
     "challenge_rating": 3.0,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "X",
+    "on_hit": [{"effect": "drain", "stat": "dexterity", "amount": 1, "chance": 0.3}],
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Cursed Chimera",
@@ -45,7 +75,10 @@
     "gold": 60,
     "items": ["Chimera Scale"],
     "challenge_rating": 3.5,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "H",
+    "ranged": {"damage": {"min": 4, "max": 10}, "range": 5, "ammo_name": "gout of flame"},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Nightmare Beast",
@@ -53,7 +86,10 @@
     "gold": 70,
     "items": ["Nightmare Horn"],
     "challenge_rating": 4.0,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "N",
+    "speed": 130,
+    "on_hit": [{"effect": "drain", "stat": "willpower", "amount": 1, "chance": 0.3}]
   },
   {
     "name": "Eye of the Abyss",
@@ -61,7 +97,11 @@
     "gold": 80,
     "items": ["Abyssal Eye"],
     "challenge_rating": 4.5,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "y",
+    "speed": 80,
+    "ranged": {"damage": {"min": 6, "max": 12}, "range": 8, "ammo_name": "eye beam"},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Shadow Fiend",
@@ -69,7 +109,11 @@
     "gold": 90,
     "items": ["Dark Essence"],
     "challenge_rating": 5.0,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "&",
+    "speed": 120,
+    "on_hit": [{"effect": "drain", "stat": "strength", "amount": 1, "chance": 0.25}],
+    "flags": ["invisible"]
   },
   {
     "name": "Eldritch Horror",
@@ -77,6 +121,57 @@
     "gold": 100,
     "items": ["Eldritch Ichor"],
     "challenge_rating": 6.0,
-    "archetype": "abomination"
+    "archetype": "abomination",
+    "char": "X",
+    "on_hit": [{"effect": "drain", "stat": "intelligence", "amount": 1, "chance": 0.3}],
+    "resistances": {"physical": 0.3, "poison": 1.0},
+    "flags": ["regenerates"]
+  },
+  {
+    "name": "Mind Flayer",
+    "xp": 420,
+    "gold": 119,
+    "items": ["Enchanted Lens"],
+    "challenge_rating": 7.0,
+    "archetype": "abomination",
+    "char": "U",
+    "on_hit": [{"effect": "drain", "stat": "intelligence", "amount": 1, "chance": 0.5}],
+    "flee_below_hp": 0.3,
+    "flags": ["never_sleeps"]
+  },
+  {
+    "name": "Drider",
+    "xp": 510,
+    "gold": 144,
+    "items": ["Greatbow"],
+    "challenge_rating": 8.5,
+    "archetype": "abomination",
+    "char": "A",
+    "ranged": {"damage": {"min": 6, "max": 12}, "range": 9, "ammo_name": "poisoned arrow"},
+    "on_hit": [{"effect": "poison", "amount": 5, "duration": 6, "chance": 0.5}]
+  },
+  {
+    "name": "Abyssal Hound",
+    "xp": 570,
+    "gold": 162,
+    "items": ["Nightmare Horn"],
+    "challenge_rating": 9.5,
+    "archetype": "abomination",
+    "char": "C",
+    "speed": 140,
+    "resistances": {"fire": 1.0},
+    "flags": ["pack", "never_sleeps"]
+  },
+  {
+    "name": "Pit Lord",
+    "xp": 630,
+    "gold": 178,
+    "items": ["Dark Essence"],
+    "challenge_rating": 10.5,
+    "archetype": "abomination",
+    "char": "&",
+    "on_hit": [{"effect": "poison", "amount": 6, "duration": 6, "chance": 0.4}],
+    "resistances": {"physical": 0.3, "fire": 1.0},
+    "flags": ["regenerates", "never_sleeps"]
   }
 ]

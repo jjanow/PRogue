@@ -46,6 +46,10 @@ from classes.systems.turn_system import TurnSystem
 _TOWN_MAP_PATH = Path(__file__).parent.parent / "data" / "maps" / "town.json"
 # Monsters never spawn this close (Chebyshev tiles) to where the player arrives on a level.
 ARRIVAL_SAFE_RADIUS = 5
+# Chance per new dungeon level that an out-of-depth unique is placed on it,
+# and how far (in challenge rating) above the level's normal pool it may be.
+UNIQUE_SPAWN_CHANCE = 0.15
+UNIQUE_MAX_OUT_OF_DEPTH = 2.5
 
 # Type alias for the flow field: (distance_map, predecessor_map)
 _FlowField = tuple[
@@ -115,6 +119,8 @@ class Game:
         self.killed_by: str = ""
         self.victory: bool = False
         self.max_depth: int = 0
+        # Names of uniques the player has killed this run; they never appear again.
+        self.slain_uniques: set[str] = set()
         self.walk_mode: bool = False
         self.auto_explore_mode: bool = False
         self.options_mode: bool = False
@@ -207,6 +213,7 @@ class Game:
         game.killed_by = ""
         game.victory = False
         game.max_depth = 0
+        game.slain_uniques = set()
         game.walk_mode = False
         game.auto_explore_mode = False
         game.options_mode = False
@@ -375,12 +382,14 @@ class Game:
 
     def _enemy_defeated(self, attacker: Entity, defender: Entity) -> None:
         self.enemies.remove(defender)
+        if any(m.unique and m.name == defender.name for m in all_monsters):
+            self.slain_uniques.add(defender.name)
         dropped_items: list[Item] = []
         if attacker == self.player:
             dropped_items = self.combat_system.player_attack_enemy(attacker, defender, self.messages)
         for item in dropped_items:
             self.items.append(item)
-            self.messages.append(f"{defender.name} dropped a {item.name}!")
+            self.messages.append(f"{defender.name} dropped {with_article(item.name)}!")
 
     # ------------------------------------------------------------------
     # Ranged combat and throwing
@@ -706,6 +715,7 @@ class Game:
         self.update_fov()
         self._spawn_by_content_types()
         self._spawn_ambient()
+        self._maybe_spawn_unique()
 
     def enter_dungeon(self) -> None:
         self._town_explored = copy.deepcopy(self.explored)
@@ -766,6 +776,34 @@ class Game:
         enemy.ai_state.state = "idle"
         return enemy
 
+    def _maybe_spawn_unique(self) -> None:
+        """Sometimes place one out-of-depth unique: alive, not the final boss, and a little
+        tougher than the level's normal pool (CR above it by at most UNIQUE_MAX_OUT_OF_DEPTH)."""
+        if random.random() >= UNIQUE_SPAWN_CHANCE:
+            return
+        max_cr = self.dungeon_level * 0.5 + 0.5
+        on_level = {e.name for e in self.enemies}
+        candidates = [
+            m for m in all_monsters
+            if m.unique and not m.final_boss
+            and m.name not in self.slain_uniques and m.name not in on_level
+            and max_cr < m.challenge_rating <= max_cr + UNIQUE_MAX_OUT_OF_DEPTH
+        ]
+        if not candidates:
+            return
+        template = random.choice(candidates)
+        tiles = [
+            (x, y)
+            for room in self.rooms
+            for x, y in self._get_room_floor(room)
+            if not self._in_arrival_zone(x, y)
+        ]
+        if not tiles:
+            return
+        x, y = random.choice(tiles)
+        self.enemies.append(self._make_unique(template, x, y))
+        self.messages.append("You feel a dreadful presence on this level.")
+
     def _spawn_boss(self, room: tuple[int, int, int, int]) -> None:
         """Place the final boss in its arena unless the player already carries the artifact."""
         template = find_final_boss(all_monsters)
@@ -790,7 +828,7 @@ class Game:
     def _make_enemy_from_template(self, template: MonsterTemplate, x: int, y: int) -> Entity:
         df = template.challenge_rating
         health = max(3, int((random.randint(20, 40) + self.dungeon_level * 5) * df))
-        enemy = Entity(x, y, 'E', template.name, health, 0, 0)
+        enemy = Entity(x, y, template.char, template.name, health, 0, 0)
         raw_dmg = max(1, int((random.randint(5, 10) + self.dungeon_level) * df))
         raw_def = int((random.randint(0, 3) + self.dungeon_level // 2) * df)
         enemy.strength = raw_dmg * 2

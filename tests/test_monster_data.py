@@ -1,0 +1,107 @@
+"""Validation of the monster roster in data/monsters/ (chunk 9)."""
+from __future__ import annotations
+
+import random
+from unittest.mock import patch
+
+import pytest
+
+from classes.ecs import AbilitiesComponent
+from classes.game import UNIQUE_MAX_OUT_OF_DEPTH, Game
+from classes.game_config import load_game_config
+from classes.item_loader import all_artifacts, all_items
+from classes.monster_loader import MonsterTemplate, find_final_boss, load_monsters, spawnable_monsters
+
+MONSTERS = load_monsters()
+SPAWNABLE = spawnable_monsters(MONSTERS)
+UNIQUES = [m for m in MONSTERS if m.unique and not m.final_boss]
+FINAL_DEPTH = load_game_config().final_depth
+ITEM_NAMES = {i.name for i in all_items}
+ARTIFACT_NAMES = {a.name for a in all_artifacts}
+
+
+def _level_window(level: int) -> tuple[float, float]:
+    """The CR range Game.get_monster_template draws from on ``level``."""
+    return max(0.1, (level - 1) * 0.5), level * 0.5 + 0.5
+
+
+def test_every_monster_loads_with_a_unique_name() -> None:
+    names = [m.name for m in MONSTERS]
+    assert len(names) == len(set(names))
+    assert len(SPAWNABLE) >= 70
+
+
+def test_challenge_ratings_are_in_range() -> None:
+    boss = find_final_boss(MONSTERS)
+    assert boss is not None
+    deepest = _level_window(FINAL_DEPTH)[1]
+    for m in MONSTERS:
+        assert 0 < m.challenge_rating <= boss.challenge_rating, m.name
+        if not m.unique:
+            assert m.challenge_rating <= deepest, m.name
+
+
+def test_loot_item_names_resolve() -> None:
+    for m in MONSTERS:
+        for name in m.item_names:
+            assert name in ITEM_NAMES, f"{m.name}: unknown loot item {name!r}"
+        for name in m.guaranteed_loot:
+            assert name in ARTIFACT_NAMES, f"{m.name}: unknown guaranteed artifact {name!r}"
+
+
+@pytest.mark.parametrize("level", range(1, FINAL_DEPTH + 1))
+def test_every_depth_has_at_least_four_monsters(level: int) -> None:
+    lo, hi = _level_window(level)
+    pool = [m.name for m in SPAWNABLE if lo <= m.challenge_rating <= hi]
+    assert len(pool) >= 4, f"level {level} (CR {lo}-{hi}): {pool}"
+
+
+def test_every_regular_monster_has_a_distinguishing_trait() -> None:
+    for m in SPAWNABLE:
+        assert m.speed != 100 or m.abilities != AbilitiesComponent(), m.name
+        assert m.char != 'E', f"{m.name} has no map letter of its own"
+
+
+def test_out_of_depth_uniques() -> None:
+    assert 3 <= len(UNIQUES) <= 5
+    for u in UNIQUES:
+        assert u.guaranteed_loot, u.name
+        assert u.char != 'E', u.name
+        # Some level shows each one as out of depth (above its normal pool, within reach).
+        assert any(
+            _level_window(level)[1] < u.challenge_rating <= _level_window(level)[1] + UNIQUE_MAX_OUT_OF_DEPTH
+            for level in range(1, FINAL_DEPTH)
+        ), u.name
+
+
+def test_unique_spawns_once_and_never_after_it_dies(minimal_game: Game) -> None:
+    game = minimal_game
+    game.dungeon_level = 1
+    game.enemies = []
+    game.player.x, game.player.y = 19, 9  # keep the arrival zone out of the room
+    grishnak = next(u for u in UNIQUES if u.name.startswith("Grishnak"))
+    with patch('classes.game.UNIQUE_SPAWN_CHANCE', 1.0), patch('random.choice', side_effect=lambda seq: seq[0]):  # pyright: ignore[reportUnknownLambdaType]
+        game._maybe_spawn_unique()  # pyright: ignore[reportPrivateUsage]
+    [placed] = game.enemies
+    assert placed.name == grishnak.name and placed.char == grishnak.char
+    assert placed.guaranteed_loot == grishnak.guaranteed_loot
+    game._enemy_defeated(game.player, placed)  # pyright: ignore[reportPrivateUsage]
+    assert grishnak.name in game.slain_uniques
+    assert any(i.name == "Grishnak's Gilded Purse" for i in game.items)
+    with patch('classes.game.UNIQUE_SPAWN_CHANCE', 1.0):
+        game._maybe_spawn_unique()  # pyright: ignore[reportPrivateUsage]
+    assert all(e.name != grishnak.name for e in game.enemies)
+
+
+def test_regular_monsters_use_their_own_letter(minimal_game: Game) -> None:
+    template = MonsterTemplate("Wolf", 20, 5, [], 0.25, "animal", char='w')
+    enemy = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
+    assert enemy.char == 'w'
+
+
+def test_generated_levels_spawn_from_the_roster() -> None:
+    random.seed(7)
+    game = Game(30, 100, None)
+    game.enter_dungeon()
+    names = {m.name for m in MONSTERS}
+    assert game.enemies and all(e.name in names for e in game.enemies)

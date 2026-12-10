@@ -5,7 +5,21 @@
     "gold": 2,
     "items": ["Rat Tail"],
     "challenge_rating": 0.1,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "r",
+    "speed": 110,
+    "flags": ["pack"]
+  },
+  {
+    "name": "Cave Snake",
+    "xp": 20,
+    "gold": 4,
+    "items": ["Spider Silk"],
+    "challenge_rating": 0.25,
+    "archetype": "animal",
+    "char": "S",
+    "speed": 110,
+    "on_hit": [{"effect": "poison", "amount": 1, "duration": 3, "chance": 0.5}]
   },
   {
     "name": "Wolf",
@@ -13,7 +27,10 @@
     "gold": 5,
     "items": ["Wolf Pelt"],
     "challenge_rating": 0.25,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "w",
+    "speed": 120,
+    "flags": ["pack"]
   },
   {
     "name": "Giant Spider",
@@ -21,7 +38,10 @@
     "gold": 8,
     "items": ["Spider Silk"],
     "challenge_rating": 0.5,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "s",
+    "on_hit": [{"effect": "poison", "amount": 2, "duration": 4, "chance": 0.5}],
+    "resistances": {"poison": 1.0}
   },
   {
     "name": "Giant Bat",
@@ -29,7 +49,10 @@
     "gold": 10,
     "items": ["Bat Wing"],
     "challenge_rating": 0.75,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "b",
+    "speed": 160,
+    "flee_below_hp": 0.3
   },
   {
     "name": "Bear",
@@ -37,7 +60,10 @@
     "gold": 15,
     "items": ["Bear Claw"],
     "challenge_rating": 1.0,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "B",
+    "speed": 90,
+    "resistances": {"physical": 0.2}
   },
   {
     "name": "Panther",
@@ -45,7 +71,10 @@
     "gold": 20,
     "items": ["Panther Fang"],
     "challenge_rating": 1.5,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "f",
+    "speed": 140,
+    "flee_below_hp": 0.25
   },
   {
     "name": "Dire Boar",
@@ -53,7 +82,11 @@
     "gold": 25,
     "items": ["Boar Tusk"],
     "challenge_rating": 2.0,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "q",
+    "speed": 110,
+    "resistances": {"physical": 0.25},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Sabertooth Tiger",
@@ -61,7 +94,10 @@
     "gold": 35,
     "items": ["Sabertooth"],
     "challenge_rating": 2.5,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "F",
+    "speed": 130,
+    "flee_below_hp": 0.15
   },
   {
     "name": "Giant Toad",
@@ -69,7 +105,11 @@
     "gold": 40,
     "items": ["Toad Tongue"],
     "challenge_rating": 3.0,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "t",
+    "speed": 80,
+    "on_hit": [{"effect": "poison", "amount": 4, "duration": 5, "chance": 0.4}],
+    "resistances": {"poison": 1.0}
   },
   {
     "name": "Giant Eagle",
@@ -77,6 +117,58 @@
     "gold": 50,
     "items": ["Eagle Feather"],
     "challenge_rating": 3.5,
-    "archetype": "animal"
+    "archetype": "animal",
+    "char": "e",
+    "speed": 170,
+    "flee_below_hp": 0.3
+  },
+  {
+    "name": "Wyvern",
+    "xp": 390,
+    "gold": 110,
+    "items": ["Chimera Scale"],
+    "challenge_rating": 6.5,
+    "archetype": "animal",
+    "char": "D",
+    "speed": 140,
+    "on_hit": [{"effect": "poison", "amount": 5, "duration": 5, "chance": 0.5}],
+    "flee_below_hp": 0.2
+  },
+  {
+    "name": "Basilisk",
+    "xp": 420,
+    "gold": 119,
+    "items": ["Abyssal Eye"],
+    "challenge_rating": 7.0,
+    "archetype": "animal",
+    "char": "R",
+    "speed": 70,
+    "on_hit": [{"effect": "drain", "stat": "dexterity", "amount": 1, "chance": 0.4}],
+    "resistances": {"poison": 1.0}
+  },
+  {
+    "name": "Behemoth",
+    "xp": 480,
+    "gold": 136,
+    "items": ["Bear Claw"],
+    "challenge_rating": 8.0,
+    "archetype": "animal",
+    "char": "Q",
+    "speed": 90,
+    "resistances": {"physical": 0.3},
+    "flags": ["regenerates"]
+  },
+  {
+    "name": "Dragon Turtle",
+    "xp": 570,
+    "gold": 162,
+    "items": ["Chimera Scale"],
+    "challenge_rating": 9.5,
+    "archetype": "animal",
+    "char": "D",
+    "speed": 70,
+    "ranged": {"damage": {"min": 10, "max": 18}, "range": 5, "ammo_name": "blast of scalding steam"},
+    "resistances": {"physical": 0.4},
+    "flags": ["regenerates"]
   }
 ]

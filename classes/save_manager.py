@@ -104,6 +104,7 @@ class SaveManager:
             'player_level': game.player.level,
             'dungeon_level': game.dungeon_level,
             'max_depth': game.max_depth,
+            'slain_uniques': sorted(game.slain_uniques),
             'in_town': game.in_town,
             'allow_enemy_spawning': game.allow_enemy_spawning,
             'timestamp': datetime.now().isoformat(),
@@ -272,6 +273,7 @@ class SaveManager:
         game.messages = game_state['messages']
         game.dungeon_level = save_data['dungeon_level']
         game.max_depth = save_data.get('max_depth', game.dungeon_level)
+        game.slain_uniques = set(save_data.get('slain_uniques', []))
         game.in_town = save_data.get('in_town', False)
         game.allow_enemy_spawning = save_data.get('allow_enemy_spawning', True)
         game.time = game_state.get('time', 0)

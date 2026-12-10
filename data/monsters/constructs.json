@@ -5,7 +5,11 @@
     "gold": 10,
     "items": ["Scrap Metal"],
     "challenge_rating": 0.5,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "[",
+    "speed": 80,
+    "resistances": {"physical": 0.3, "poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Clockwork Soldier",
@@ -13,7 +17,10 @@
     "gold": 15,
     "items": ["Copper Cog"],
     "challenge_rating": 1.0,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "c",
+    "resistances": {"poison": 1.0},
+    "flags": ["pack", "never_sleeps"]
   },
   {
     "name": "Stone Golem",
@@ -21,7 +28,10 @@
     "gold": 20,
     "items": ["Stone Fragment"],
     "challenge_rating": 1.5,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "g",
+    "speed": 70,
+    "resistances": {"physical": 0.4, "poison": 1.0}
   },
   {
     "name": "Clay Golem",
@@ -29,7 +39,11 @@
     "gold": 25,
     "items": ["Clay Shard"],
     "challenge_rating": 2.0,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "g",
+    "speed": 80,
+    "resistances": {"physical": 0.25, "poison": 1.0},
+    "flags": ["regenerates"]
   },
   {
     "name": "Iron Golem",
@@ -37,7 +51,10 @@
     "gold": 45,
     "items": ["Iron Core"],
     "challenge_rating": 3.0,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "G",
+    "speed": 70,
+    "resistances": {"physical": 0.5, "poison": 1.0}
   },
   {
     "name": "Arcane Sentinel",
@@ -45,7 +62,11 @@
     "gold": 55,
     "items": ["Enchanted Lens"],
     "challenge_rating": 3.5,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "S",
+    "ranged": {"damage": {"min": 4, "max": 9}, "range": 8, "ammo_name": "arcane bolt"},
+    "resistances": {"poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Brass Guardian",
@@ -53,7 +74,10 @@
     "gold": 65,
     "items": ["Brass Gear"],
     "challenge_rating": 4.0,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "G",
+    "resistances": {"physical": 0.35, "poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Automaton",
@@ -61,7 +85,12 @@
     "gold": 70,
     "items": ["Power Crystal"],
     "challenge_rating": 4.5,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "a",
+    "speed": 120,
+    "ranged": {"damage": {"min": 3, "max": 8}, "range": 6, "ammo_name": "steel dart"},
+    "resistances": {"poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Warforged Scout",
@@ -69,7 +98,12 @@
     "gold": 80,
     "items": ["Sensor Core"],
     "challenge_rating": 5.0,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "W",
+    "speed": 130,
+    "ranged": {"damage": {"min": 5, "max": 10}, "range": 10, "ammo_name": "crossbow bolt"},
+    "flee_below_hp": 0.25,
+    "resistances": {"poison": 1.0}
   },
   {
     "name": "Obsidian Colossus",
@@ -77,6 +111,46 @@
     "gold": 100,
     "items": ["Obsidian Shard"],
     "challenge_rating": 6.0,
-    "archetype": "construct"
+    "archetype": "construct",
+    "char": "C",
+    "speed": 60,
+    "resistances": {"physical": 0.5, "poison": 1.0},
+    "flags": ["never_sleeps"]
+  },
+  {
+    "name": "Adamantine Golem",
+    "xp": 450,
+    "gold": 128,
+    "items": ["Iron Core"],
+    "challenge_rating": 7.5,
+    "archetype": "construct",
+    "char": "G",
+    "speed": 70,
+    "resistances": {"physical": 0.6, "poison": 1.0},
+    "flags": ["never_sleeps"]
+  },
+  {
+    "name": "Rune Colossus",
+    "xp": 510,
+    "gold": 144,
+    "items": ["Power Crystal"],
+    "challenge_rating": 8.5,
+    "archetype": "construct",
+    "char": "C",
+    "ranged": {"damage": {"min": 8, "max": 14}, "range": 8, "ammo_name": "rune blast"},
+    "resistances": {"physical": 0.4, "poison": 1.0},
+    "flags": ["never_sleeps"]
+  },
+  {
+    "name": "Juggernaut",
+    "xp": 600,
+    "gold": 170,
+    "items": ["Obsidian Shard"],
+    "challenge_rating": 10.0,
+    "archetype": "construct",
+    "char": "J",
+    "speed": 80,
+    "resistances": {"physical": 0.6, "poison": 1.0},
+    "flags": ["never_sleeps"]
   }
 ]

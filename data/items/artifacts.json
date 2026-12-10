@@ -5,5 +5,29 @@
     "gold": 10000,
     "material_type": "gold",
     "quest": true
+  },
+  {
+    "name": "Grishnak's Gilded Purse",
+    "weight": 1,
+    "gold": 600,
+    "material_type": "gold"
+  },
+  {
+    "name": "Silkweave Shroud",
+    "weight": 1,
+    "gold": 1200,
+    "material_type": "silk"
+  },
+  {
+    "name": "Corvin's Black Signet",
+    "weight": 0,
+    "gold": 2500,
+    "material_type": "obsidian"
+  },
+  {
+    "name": "Marksman's Brass Eye",
+    "weight": 1,
+    "gold": 4000,
+    "material_type": "brass"
   }
 ]

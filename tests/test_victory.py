@@ -98,7 +98,6 @@ class TestUniqueMonsters:
         assert regular
         for m in regular:
             assert not m.final_boss
-            assert m.char == 'E'
             assert m.stat_overrides == {}
             assert m.guaranteed_loot == []
 

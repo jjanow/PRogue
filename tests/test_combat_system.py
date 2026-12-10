@@ -248,3 +248,11 @@ class TestPlayerAttackEnemy:
         if drops:
             assert drops[0].x == 5
             assert drops[0].y == 3
+
+
+def test_random_drop_is_a_fresh_item_not_the_template() -> None:
+    from classes.combat_system import CombatSystem
+    from classes.item_loader import all_consumables, all_equipment
+    templates = {id(t) for t in [*all_consumables, *all_equipment]}
+    for _ in range(30):
+        assert id(CombatSystem().create_random_item()) not in templates

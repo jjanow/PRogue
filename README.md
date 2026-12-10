@@ -202,7 +202,9 @@ Some monsters have abilities on top of that (see "Adding Content"):
 - **Resistances** reduce (or, with immunity, cancel) physical or poison damage; a weakness increases it.
 - **Regenerating** monsters heal every turn, **invisible** ones only show when right next to you, and some **never sleep**.
 
-There are no monsters in the room you arrive in on a new level.
+There are no monsters in the room you arrive in on a new level. Each monster has its own letter on the map (`w` wolf, `o` goblin or orc, `z` skeleton, ...); use look (`x`) to name it.
+
+**Uniques.** Four named monsters (Grishnak the Cutpurse King, Old Mother Silkweave, Sir Corvin the Unburied and The Clockwork Marksman) can turn up on a level shallower than their strength suggests ("You feel a dreadful presence on this level."). Each carries a valuable artifact and stays dead once killed.
 
 Monster categories found in `data/monsters/`:
 
@@ -301,14 +303,14 @@ PRogue/
 ├── pytest.ini             # Test runner configuration
 ├── pyrightconfig.json     # Pyright strict type checking
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
-├── tests/                 # Unit tests (624 tests), one file per module, e.g.
+├── tests/                 # Unit tests (714 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_item.py  test_item_loader.py
 │   ├── test_keybindings_loader.py  test_map_generator.py  test_message_log.py
 │   ├── test_monster_loader.py  test_morgue.py  test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
-│   └── test_abilities.py  test_ranged.py
+│   └── test_abilities.py  test_monster_data.py  test_ranged.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic

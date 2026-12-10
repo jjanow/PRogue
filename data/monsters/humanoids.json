@@ -5,7 +5,10 @@
     "gold": 10,
     "items": ["Dagger"],
     "challenge_rating": 0.25,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "p",
+    "on_hit": [{"effect": "steal_gold", "amount": 25, "chance": 0.5}],
+    "flee_below_hp": 0.3
   },
   {
     "name": "Goblin",
@@ -13,7 +16,22 @@
     "gold": 12,
     "items": ["Short Sword"],
     "challenge_rating": 0.5,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "o",
+    "flee_below_hp": 0.25,
+    "flags": ["pack"]
+  },
+  {
+    "name": "Goblin Archer",
+    "xp": 30,
+    "gold": 8,
+    "items": ["Simple Shortbow"],
+    "challenge_rating": 0.5,
+    "archetype": "humanoid",
+    "char": "o",
+    "ranged": {"damage": {"min": 1, "max": 4}, "range": 7, "ammo_name": "arrow"},
+    "flee_below_hp": 0.35,
+    "flags": ["pack"]
   },
   {
     "name": "Kobold",
@@ -21,7 +39,11 @@
     "gold": 15,
     "items": ["Sling"],
     "challenge_rating": 0.75,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "k",
+    "ranged": {"damage": {"min": 1, "max": 4}, "range": 6, "ammo_name": "sling stone"},
+    "flee_below_hp": 0.4,
+    "flags": ["pack"]
   },
   {
     "name": "Hobgoblin",
@@ -29,7 +51,9 @@
     "gold": 20,
     "items": ["Spear"],
     "challenge_rating": 1.0,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "h",
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Orc Warrior",
@@ -37,7 +61,9 @@
     "gold": 30,
     "items": ["Battle Axe"],
     "challenge_rating": 1.5,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "o",
+    "flags": ["pack"]
   },
   {
     "name": "Barbarian Raider",
@@ -45,7 +71,9 @@
     "gold": 40,
     "items": ["Great Axe"],
     "challenge_rating": 2.0,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "p",
+    "speed": 110
   },
   {
     "name": "Gnoll",
@@ -53,7 +81,10 @@
     "gold": 50,
     "items": ["Flail"],
     "challenge_rating": 2.5,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "n",
+    "speed": 110,
+    "flags": ["pack"]
   },
   {
     "name": "Dark Elf",
@@ -61,7 +92,11 @@
     "gold": 60,
     "items": ["Poison Dagger"],
     "challenge_rating": 3.0,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "d",
+    "ranged": {"damage": {"min": 3, "max": 8}, "range": 8, "ammo_name": "poisoned bolt"},
+    "on_hit": [{"effect": "poison", "amount": 3, "duration": 5, "chance": 0.5}],
+    "flee_below_hp": 0.3
   },
   {
     "name": "Troll",
@@ -69,7 +104,10 @@
     "gold": 70,
     "items": ["Club"],
     "challenge_rating": 3.5,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "O",
+    "resistances": {"fire": -0.5},
+    "flags": ["regenerates"]
   },
   {
     "name": "Ogre",
@@ -77,6 +115,56 @@
     "gold": 80,
     "items": ["Ogre Maul"],
     "challenge_rating": 4.0,
-    "archetype": "humanoid"
+    "archetype": "humanoid",
+    "char": "O",
+    "speed": 80,
+    "resistances": {"physical": 0.15}
+  },
+  {
+    "name": "Stone Giant",
+    "xp": 330,
+    "gold": 94,
+    "items": ["Maul"],
+    "challenge_rating": 5.5,
+    "archetype": "humanoid",
+    "char": "P",
+    "speed": 90,
+    "ranged": {"damage": {"min": 8, "max": 16}, "range": 7, "ammo_name": "hurled boulder"},
+    "resistances": {"physical": 0.2}
+  },
+  {
+    "name": "Fire Giant",
+    "xp": 450,
+    "gold": 128,
+    "items": ["Sledge Hammer"],
+    "challenge_rating": 7.5,
+    "archetype": "humanoid",
+    "char": "P",
+    "ranged": {"damage": {"min": 10, "max": 18}, "range": 7, "ammo_name": "hurled boulder"},
+    "resistances": {"physical": 0.2, "fire": 1.0}
+  },
+  {
+    "name": "Storm Giant",
+    "xp": 540,
+    "gold": 153,
+    "items": ["Trident"],
+    "challenge_rating": 9.0,
+    "archetype": "humanoid",
+    "char": "P",
+    "speed": 110,
+    "ranged": {"damage": {"min": 10, "max": 20}, "range": 9, "ammo_name": "lightning bolt"},
+    "resistances": {"physical": 0.2}
+  },
+  {
+    "name": "Titan Warlord",
+    "xp": 630,
+    "gold": 178,
+    "items": ["Halberd"],
+    "challenge_rating": 10.5,
+    "archetype": "humanoid",
+    "char": "P",
+    "speed": 110,
+    "resistances": {"physical": 0.2},
+    "flags": ["never_sleeps"]
   }
 ]

@@ -19,6 +19,7 @@
   {"name": "Obsidian Shard", "type": "misc", "body_part": "inventory", "ac": 0, "weight": 1, "value": 12, "material_type": "stone"},
   {"name": "Oozing Core", "type": "misc", "body_part": "inventory", "ac": 0, "weight": 1, "value": 8, "material_type": "organic"},
   {"name": "Panther Fang", "type": "misc", "body_part": "inventory", "ac": 0, "weight": 1, "value": 4, "material_type": "organic"},
+  {"name": "Phylactery", "type": "misc", "body_part": "inventory", "ac": 0, "weight": 1, "value": 150, "material_type": "arcane"},
   {"name": "Power Crystal", "type": "misc", "body_part": "inventory", "ac": 0, "weight": 1, "value": 20, "material_type": "crystal"},
   {"name": "Rat Tail", "type": "misc", "body_part": "inventory", "ac": 0, "weight": 1, "value": 1, "material_type": "organic"},
   {"name": "Rotten Flesh", "type": "misc", "body_part": "inventory", "ac": 0, "weight": 1, "value": 1, "material_type": "organic"},

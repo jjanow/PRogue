@@ -5,7 +5,10 @@
     "gold": 5,
     "items": ["Rusty Sword"],
     "challenge_rating": 0.25,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "z",
+    "resistances": {"poison": 1.0, "physical": 0.2},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Zombie",
@@ -13,7 +16,11 @@
     "gold": 8,
     "items": ["Rotten Flesh"],
     "challenge_rating": 0.5,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "Z",
+    "speed": 60,
+    "resistances": {"poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Ghoul",
@@ -21,7 +28,12 @@
     "gold": 12,
     "items": ["Cracked Claws"],
     "challenge_rating": 1.0,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "u",
+    "speed": 110,
+    "on_hit": [{"effect": "poison", "amount": 2, "duration": 6, "chance": 0.4}],
+    "resistances": {"poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Ghost",
@@ -29,7 +41,10 @@
     "gold": 25,
     "items": ["Ectoplasm"],
     "challenge_rating": 1.5,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "G",
+    "resistances": {"physical": 0.5, "poison": 1.0},
+    "flags": ["invisible", "never_sleeps"]
   },
   {
     "name": "Mummy",
@@ -37,7 +52,12 @@
     "gold": 30,
     "items": ["Ancient Wrappings"],
     "challenge_rating": 2.0,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "M",
+    "speed": 70,
+    "on_hit": [{"effect": "poison", "amount": 3, "duration": 8, "chance": 0.4}],
+    "resistances": {"poison": 1.0, "fire": -0.5},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Banshee",
@@ -45,7 +65,12 @@
     "gold": 40,
     "items": ["Wailing Essence"],
     "challenge_rating": 2.5,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "V",
+    "speed": 120,
+    "on_hit": [{"effect": "drain", "stat": "willpower", "amount": 1, "chance": 0.3}],
+    "resistances": {"physical": 0.3, "poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Wraith",
@@ -53,15 +78,22 @@
     "gold": 45,
     "items": ["Shadow Blade"],
     "challenge_rating": 3.0,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "W",
+    "on_hit": [{"effect": "drain", "stat": "constitution", "amount": 1, "chance": 0.3}],
+    "resistances": {"physical": 0.4, "poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Bone Knight",
     "xp": 175,
     "gold": 55,
-    "items": ["Bone Armor"],
+    "items": ["Plate Mail"],
     "challenge_rating": 3.5,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "K",
+    "resistances": {"physical": 0.3, "poison": 1.0},
+    "flags": ["never_sleeps"]
   },
   {
     "name": "Vampire",
@@ -69,7 +101,13 @@
     "gold": 65,
     "items": ["Vampire Fang"],
     "challenge_rating": 4.0,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "V",
+    "speed": 120,
+    "on_hit": [{"effect": "drain", "stat": "strength", "amount": 1, "chance": 0.3}],
+    "flee_below_hp": 0.2,
+    "resistances": {"poison": 1.0},
+    "flags": ["regenerates", "never_sleeps"]
   },
   {
     "name": "Lich",
@@ -77,6 +115,60 @@
     "gold": 100,
     "items": ["Phylactery"],
     "challenge_rating": 5.0,
-    "archetype": "undead"
+    "archetype": "undead",
+    "char": "L",
+    "ranged": {"damage": {"min": 8, "max": 14}, "range": 8, "ammo_name": "bolt of necrotic energy"},
+    "resistances": {"physical": 0.25, "poison": 1.0},
+    "flags": ["never_sleeps"]
+  },
+  {
+    "name": "Death Knight",
+    "xp": 390,
+    "gold": 110,
+    "items": ["Bastard Sword"],
+    "challenge_rating": 6.5,
+    "archetype": "undead",
+    "char": "K",
+    "on_hit": [{"effect": "drain", "stat": "strength", "amount": 1, "chance": 0.25}],
+    "resistances": {"physical": 0.35, "poison": 1.0},
+    "flags": ["never_sleeps"]
+  },
+  {
+    "name": "Dread Wraith",
+    "xp": 480,
+    "gold": 136,
+    "items": ["Shadow Blade"],
+    "challenge_rating": 8.0,
+    "archetype": "undead",
+    "char": "W",
+    "on_hit": [{"effect": "drain", "stat": "constitution", "amount": 1, "chance": 0.4}],
+    "resistances": {"physical": 0.5, "poison": 1.0},
+    "flags": ["invisible", "never_sleeps"]
+  },
+  {
+    "name": "Elder Vampire",
+    "xp": 540,
+    "gold": 153,
+    "items": ["Vampire Fang"],
+    "challenge_rating": 9.0,
+    "archetype": "undead",
+    "char": "V",
+    "speed": 120,
+    "on_hit": [{"effect": "drain", "stat": "strength", "amount": 1, "chance": 0.4}],
+    "flee_below_hp": 0.25,
+    "resistances": {"physical": 0.25, "poison": 1.0},
+    "flags": ["regenerates", "never_sleeps"]
+  },
+  {
+    "name": "Dracolich",
+    "xp": 600,
+    "gold": 170,
+    "items": ["Phylactery"],
+    "challenge_rating": 10.0,
+    "archetype": "undead",
+    "char": "D",
+    "ranged": {"damage": {"min": 12, "max": 22}, "range": 7, "ammo_name": "gout of necrotic breath"},
+    "resistances": {"physical": 0.3, "poison": 1.0},
+    "flags": ["never_sleeps"]
   }
 ]
