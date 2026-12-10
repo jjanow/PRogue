@@ -56,11 +56,14 @@ def shows_asleep(enemy: Entity, viewer: Entity) -> bool:
 
 
 def enemy_state_text(enemy: Entity, viewer: Entity) -> str:
-    """How a seen monster looks to ``viewer``: a sleeper too far off for its Perception is
-    described as ``SLEEP_UNKNOWN_TEXT``."""
+    """How a seen monster looks to ``viewer``. Beyond the viewer's Perception-based
+    ``sleep_notice_range`` a sleeping and a wandering monster look the same
+    (``SLEEP_UNKNOWN_TEXT``); a hunting or fleeing one shows its state at any range."""
     state = enemy.ai_state.state
-    if state == "asleep" and not shows_asleep(enemy, viewer):
-        return SLEEP_UNKNOWN_TEXT
+    if state in ("asleep", "idle"):
+        distance = max(abs(enemy.x - viewer.x), abs(enemy.y - viewer.y))
+        if not notices_sleep(viewer.get_stat('perception'), distance):
+            return SLEEP_UNKNOWN_TEXT
     return _AI_STATE_TEXT.get(state, state)
 
 

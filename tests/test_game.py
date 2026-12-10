@@ -1,6 +1,7 @@
 """Tests for Game utility methods — geometry, pathfinding, item management."""
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from typing import Any
 from unittest.mock import patch
@@ -308,7 +309,7 @@ class TestPickupItem:
 
 
     def _unknown_potion(self, game: Game) -> Item:
-        potion = next(c for c in all_consumables if c.material_type == 'potion' and c.effect_type == 'heal')
+        potion = copy.copy(next(c for c in all_consumables if c.material_type == 'potion' and c.effect_type == 'heal'))
         assert not game.identification.is_kind_known(potion)
         potion.x, potion.y = game.player.x, game.player.y
         game.items.append(potion)
@@ -360,6 +361,18 @@ class TestCorridorSight:
         minimal_game.update_fov()
         assert minimal_game.visible[8][6]
         assert not minimal_game.visible[8][7]
+
+    def test_doorway_sight_from_a_room_scales_with_perception(self, minimal_game: Game) -> None:
+        for x in range(12, minimal_game.width):
+            minimal_game.map[4][x] = '.'
+        minimal_game.player.x, minimal_game.player.y = 11, 4
+        minimal_game.player.perception = 10
+        minimal_game.update_fov()
+        seen_avg = [x for x in range(12, minimal_game.width) if minimal_game.visible[4][x]]
+        minimal_game.player.perception = 18
+        minimal_game.update_fov()
+        seen_keen = [x for x in range(12, minimal_game.width) if minimal_game.visible[4][x]]
+        assert len(seen_keen) == len(seen_avg) + 2
 
     def test_poor_perception_sees_less(self, minimal_game: Game) -> None:
         self._corridor(minimal_game)

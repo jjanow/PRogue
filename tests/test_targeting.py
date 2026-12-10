@@ -168,12 +168,23 @@ class TestDescriptions:
         assert describe_tile(minimal_game, 9, 4)[0] == "You see Goblin (asleep, unhurt)."
         assert shows_asleep(goblin, minimal_game.player)
 
-    def test_awake_monsters_show_their_state_at_any_range(self, minimal_game: Game) -> None:
+    def test_far_wanderer_looks_like_a_far_sleeper(self, minimal_game: Game) -> None:
+        minimal_game.player.x, minimal_game.player.y = 2, 2
+        minimal_game.player.perception = 10
+        goblin = _enemy(11, 6)  # idle, 9 tiles away
+        assert enemy_state_text(goblin, minimal_game.player) == SLEEP_UNKNOWN_TEXT
+        goblin.x = 5
+        assert enemy_state_text(goblin, minimal_game.player) == "awake, wandering"
+        assert not shows_asleep(goblin, minimal_game.player)
+
+    def test_hunters_and_fleers_show_their_state_at_any_range(self, minimal_game: Game) -> None:
         minimal_game.player.x, minimal_game.player.y = 2, 2
         minimal_game.player.perception = 3
         goblin = _enemy(11, 6)
-        assert enemy_state_text(goblin, minimal_game.player) == "awake, wandering"
-        assert not shows_asleep(goblin, minimal_game.player)
+        goblin.ai_state.state = "alert"
+        assert enemy_state_text(goblin, minimal_game.player) == "awake, hunting you"
+        goblin.ai_state.state = "fleeing"
+        assert enemy_state_text(goblin, minimal_game.player) == "fleeing from you"
 
     def test_items_on_tile(self, minimal_game: Game) -> None:
         _see_all(minimal_game)
