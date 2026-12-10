@@ -1,4 +1,5 @@
 from __future__ import annotations
+import copy
 import curses
 import heapq
 import random
@@ -18,15 +19,15 @@ from classes.item_loader import (
     all_ammo,
     all_consumables,
     all_equipment,
-    all_materials,
     create_ammo,
+    forge_equipment,
     is_artifact,
     quest_artifact_names,
 )
 from classes.game_config import load_game_config
 from curses import KEY_NPAGE, KEY_PPAGE
 from classes.input_handler import InputHandler
-from classes.message_log import MessageLog
+from classes.message_log import MessageLog, plural, with_article
 from classes.targeting import TargetingState, describe_tile, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
@@ -43,6 +44,8 @@ from classes.systems.status_system import STATUS_CONFIG, StatusSystem, StatusTic
 from classes.systems.turn_system import TurnSystem
 
 _TOWN_MAP_PATH = Path(__file__).parent.parent / "data" / "maps" / "town.json"
+# Monsters never spawn this close (Chebyshev tiles) to where the player arrives on a level.
+ARRIVAL_SAFE_RADIUS = 5
 
 # Type alias for the flow field: (distance_map, predecessor_map)
 _FlowField = tuple[
@@ -280,24 +283,7 @@ class Game:
         if item_template.is_ammo:
             return create_ammo(item_template, random.randint(*item_template.stack_range))
         if isinstance(item_template, Equipment):
-            material = random.choice(all_materials)
-            name = f"{material.name} {item_template.name}"
-            stat = material.power
-            equipment = Equipment(
-                name,
-                item_template.slot,
-                item_template.body_part,
-                stat,
-                damage=item_template.damage,
-                ac=item_template.ac,
-                accuracy_bonus=item_template.accuracy_bonus,
-                weight=item_template.weight,
-                material_type=material.name,
-                gold_value=item_template.gold_value * material.value_multiplier,
-            )
-            equipment.launches = item_template.launches
-            equipment.range = item_template.range
-            return equipment
+            return forge_equipment(item_template)
         else:
             return Item(
                 item_template.name,
@@ -308,6 +294,14 @@ class Game:
                 gold_value=item_template.gold_value,
                 material_type=item_template.material_type,
             )
+
+    def create_ammo_for(self, launcher: Item) -> Item | None:
+        """A full stack of the ammo ``launcher`` shoots, or None if it shoots nothing known."""
+        launches = launcher.launches if isinstance(launcher, Equipment) else None
+        template = next((a for a in all_ammo if a.ammo_type == launches), None)
+        if template is None:
+            return None
+        return create_ammo(template, template.stack_range[1])
 
     def create_specific_item(self, category: str) -> Item | None:
         if category == 'potion':
@@ -329,21 +323,7 @@ class Game:
             template = random.choice(pool)
 
         if isinstance(template, Equipment):
-            material = random.choice(all_materials)
-            name = f"{material.name} {template.name}"
-            stat = material.power
-            return Equipment(
-                name,
-                template.slot,
-                template.body_part,
-                stat,
-                damage=template.damage,
-                ac=template.ac,
-                accuracy_bonus=template.accuracy_bonus,
-                weight=template.weight,
-                material_type=material.name,
-                gold_value=template.gold_value * material.value_multiplier,
-            )
+            return forge_equipment(template)
         else:
             return Item(
                 template.name,
@@ -450,12 +430,18 @@ class Game:
         self.backpack_page = 0
 
     def handle_throw_input(self, key: int) -> None:
+        items = self.player.get_inventory_items()
         if key == 27:
             self.throw_mode = False
             return
+        if key in (ord('+'), ord('='), KEY_NPAGE):
+            self.backpack_page = min(self.backpack_page + 1, max(0, (len(items) - 1) // self.items_per_page))
+            return
+        if key in (ord('-'), KEY_PPAGE):
+            self.backpack_page = max(0, self.backpack_page - 1)
+            return
         if not 97 <= key <= 122:
             return
-        items = self.player.get_inventory_items()
         index = key - 97 + self.backpack_page * self.items_per_page
         self.throw_mode = False
         if not 0 <= index < len(items):
@@ -514,9 +500,16 @@ class Game:
                 hit = True
                 self.messages.append(f"The {name} shatters on {target.name}!")
                 if item.effect is not None:
-                    result = item.effect(target)
-                    if isinstance(result, str) and result:
-                        self.messages.append(result)
+                    # The effect's own message speaks to the player ("You feel..."), so
+                    # describe what visibly happened to the monster instead.
+                    health_before, poisoned_before = target.health, target.status_comp.poisoned
+                    item.effect(target)
+                    if target.health > health_before:
+                        self.messages.append(f"{target.name} looks healthier.")
+                    elif target.health < health_before:
+                        self.messages.append(f"{target.name} is hurt.")
+                    if target.status_comp.poisoned and not poisoned_before:
+                        self.messages.append(f"{target.name} is poisoned!")
                 defeated = target.health <= 0
                 if defeated:
                     self.messages.append(f"{target.name} is defeated!")
@@ -535,10 +528,8 @@ class Game:
         elif item.is_ammo and random.random() < (BREAK_CHANCE_HIT if hit else BREAK_CHANCE_MISS):
             self.messages.append(f"The {name} breaks.")
         else:
-            landed = create_ammo(item) if item.is_ammo else item
-            landed.x, landed.y = flight.landing
-            landed.seen = True
-            self.items.append(landed)
+            landed = create_ammo(item) if item.is_ammo else copy.copy(item)
+            self.place_on_floor(landed, *flight.landing)
         self.process_turn()
 
     def handle_input(self, key: int) -> bool:
@@ -815,11 +806,23 @@ class Game:
             and (rx + dx, ry + dy) != (self.player.x, self.player.y)
         ]
 
+    def _in_arrival_zone(self, x: int, y: int) -> bool:
+        """True inside the room the player arrived in, or within ARRIVAL_SAFE_RADIUS of the player."""
+        px, py = self.player.x, self.player.y
+        if max(abs(x - px), abs(y - py)) <= ARRIVAL_SAFE_RADIUS:
+            return True
+        room = self.get_room(px, py)
+        return room is not None and self.get_room(x, y) == room
+
     def _spawn_by_content_types(self) -> None:
         mg = self.map_generator
         tension_warned = False
+        arrival_room = self.get_room(self.player.x, self.player.y)
         for idx, rtype in mg.room_types.items():
             room = self.rooms[idx]
+            if room == arrival_room and rtype in (RoomType.MONSTER_DEN, RoomType.TENSION):
+                # Never start a level in a monster den: the arrival room stays empty.
+                continue
             if rtype == RoomType.MONSTER_DEN:
                 self._spawn_den(room)
             elif rtype == RoomType.TREASURE:
@@ -902,7 +905,7 @@ class Game:
             if self.map[y][x] == '.'
             and (x, y) not in content_room_tiles
             and not any(e.x == x and e.y == y for e in self.enemies)
-            and (x, y) != (self.player.x, self.player.y)
+            and not self._in_arrival_zone(x, y)
         ]
         random.shuffle(monster_tiles)
         for x, y in monster_tiles[:monster_budget]:
@@ -1068,6 +1071,20 @@ class Game:
         self.inventory_mode = True
         self.inventory_page = 0
 
+    def place_on_floor(self, item: Item, x: int, y: int) -> None:
+        """Put ``item`` on the floor at (x, y); ammo joins a stack of the same ammo already there."""
+        if item.is_ammo:
+            pile = next(
+                (i for i in self.items if (i.x, i.y) == (x, y) and i.is_ammo and i.name == item.name),
+                None,
+            )
+            if pile is not None:
+                pile.quantity += item.quantity
+                return
+        item.x, item.y = x, y
+        item.seen = True
+        self.items.append(item)
+
     def pickup_item(self) -> None:
         for item in self.items:
             if item.x == self.player.x and item.y == self.player.y:
@@ -1075,9 +1092,9 @@ class Game:
                 self.player.add_item(item, count)
                 self.items.remove(item)
                 if count > 1:
-                    self.messages.append(f"You picked up {count} {item.name}s.")
+                    self.messages.append(f"You picked up {count} {plural(item.name, count)}.")
                 else:
-                    self.messages.append(f"You picked up a {item.name}.")
+                    self.messages.append(f"You picked up {with_article(item.name)}.")
                 return
         self.messages.append("There's nothing here to pick up.")
 
@@ -1097,12 +1114,16 @@ class Game:
         inventory_items = self.player.get_inventory_items()
         index = ord(item_key) - ord('a') + self.backpack_page * self.items_per_page
         if 0 <= index < len(inventory_items):
-            item, _ = inventory_items[index]
-            self.player.remove_item(item)
-            item.x, item.y = self.player.x, self.player.y
-            item.seen = True
-            self.items.append(item)
-            self.messages.append(f"You dropped {item.name}.")
+            item, count = inventory_items[index]
+            if item.is_ammo:
+                # A stack of ammo drops whole, as a fresh floor item holding the full count.
+                del self.player.inventory[item]
+                self.place_on_floor(create_ammo(item, count), self.player.x, self.player.y)
+                self.messages.append(f"You dropped {count} {plural(item.name, count)}.")
+            else:
+                self.player.remove_item(item)
+                self.place_on_floor(copy.copy(item), self.player.x, self.player.y)
+                self.messages.append(f"You dropped {item.name}.")
             self.drop_mode = False
         else:
             self.messages.append("Invalid item.")

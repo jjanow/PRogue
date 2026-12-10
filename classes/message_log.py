@@ -71,3 +71,17 @@ def log_window(total: int, page: int, offset: int) -> tuple[int, int]:
     offset = clamp_offset(offset, total, page)
     end = total - offset
     return max(0, end - page), end
+
+
+def with_article(name: str) -> str:
+    """``name`` with "a" or "an" in front ("an Arrow", "a Health Potion")."""
+    return f"{'an' if name[:1].lower() in 'aeiou' else 'a'} {name}"
+
+
+def plural(name: str, count: int) -> str:
+    """``name`` in the plural when ``count`` is not 1 ("Arrows", "Crossbow Bolts")."""
+    if count == 1:
+        return name
+    if name.endswith(('s', 'x', 'ch', 'sh')):
+        return f"{name}es"
+    return f"{name}s"

@@ -148,3 +148,12 @@ class TestLogScreen:
         assert "m39" in texts
         assert texts[-1] == "Lines 31-40 of 40"
         assert all(len(t) <= 39 for t in texts)
+
+
+def test_with_article_and_plural() -> None:
+    from classes.message_log import plural, with_article
+    assert with_article("Arrow") == "an Arrow"
+    assert with_article("Health Potion") == "a Health Potion"
+    assert plural("Arrow", 1) == "Arrow"
+    assert plural("Arrow", 3) == "Arrows"
+    assert plural("Torch", 2) == "Torches"

@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import os
 import json
-import random
 from typing import TYPE_CHECKING
 
 from classes.item import Item, Equipment
-from classes.item_loader import all_items, all_materials
+from classes.item_loader import all_items, forge_equipment
 
 if TYPE_CHECKING:
     pass
@@ -48,19 +47,7 @@ class MonsterTemplate:
             template = next((i for i in all_items if i.name == item_name), None)
             if template:
                 if isinstance(template, Equipment):
-                    mat = random.choice(all_materials)
-                    loot_item: Item = Equipment(
-                        f"{mat.name} {template.name}",
-                        template.slot,
-                        template.body_part,
-                        mat.power,
-                        damage=template.damage,
-                        ac=template.ac,
-                        accuracy_bonus=template.accuracy_bonus,
-                        weight=template.weight,
-                        material_type=mat.name,
-                        gold_value=template.gold_value * mat.value_multiplier,
-                    )
+                    loot_item: Item = forge_equipment(template)
                 else:
                     loot_item = Item(
                         template.name,

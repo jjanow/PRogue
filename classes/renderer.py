@@ -30,6 +30,7 @@ ITEM_ICONS = {
 }
 
 ARTIFACT_ICON = '&'
+AMMO_ICON = '{'
 
 class Renderer:
     def __init__(self, game: Game) -> None:
@@ -40,6 +41,8 @@ class Renderer:
             return ARTIFACT_ICON
         if isinstance(item, Equipment):
             return ITEM_ICONS.get(item.slot, '?')
+        if item.is_ammo:
+            return AMMO_ICON
         return '!'
 
     def _format_item_stats(self, item: Item) -> str:

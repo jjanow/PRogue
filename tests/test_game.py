@@ -622,3 +622,17 @@ class TestRestUntilHealed:
         minimal_game.stdscr = None
         minimal_game.rest_until_healed()
         assert minimal_game.rest_mode is False
+
+
+def test_no_monster_spawns_in_the_arrival_zone() -> None:
+    import random
+    from classes.game import ARRIVAL_SAFE_RADIUS
+    for seed in range(25):
+        random.seed(seed)
+        game = Game(30, 100, None)
+        game.enter_dungeon()
+        px, py = game.player.x, game.player.y
+        arrival = game.get_room(px, py)
+        for enemy in game.enemies:
+            assert max(abs(enemy.x - px), abs(enemy.y - py)) > ARRIVAL_SAFE_RADIUS
+            assert arrival is None or game.get_room(enemy.x, enemy.y) != arrival

@@ -146,3 +146,81 @@ def test_ranged_fields_survive_save_round_trip() -> None:
     assert (bow.launches, bow.range) == ('arrow', 8)
     arrow = Item.from_dict(create_ammo(_arrow()).to_dict())
     assert arrow.ammo_type == 'arrow' and arrow.ammo_damage
+
+
+# --- play-test fixes ----------------------------------------------------
+
+def test_forged_missile_weapon_keeps_ammo_type_and_range() -> None:
+    from classes.item_loader import all_equipment, forge_equipment
+    template = next(e for e in all_equipment if e.slot == 'missile weapon')
+    bow = forge_equipment(template)
+    assert bow.launches == template.launches and bow.range == template.range > 0
+    assert bow.name.endswith(template.name)
+
+
+def test_debug_missile_weapon_comes_with_its_ammo(minimal_game: Game) -> None:
+    minimal_game.player.inventory.clear()
+    minimal_game.input_handler.handle_debug_input(ord('b'))
+    items = minimal_game.player.get_inventory_items()
+    launcher = next(i for i, _ in items if isinstance(i, Equipment))
+    assert launcher.slot == 'missile weapon' and launcher.launches
+    ammo, count = next((i, c) for i, c in items if i.is_ammo)
+    assert ammo.ammo_type == launcher.launches and count == ammo.stack_range[1]
+
+
+def test_landing_ammo_joins_a_pile_on_the_same_tile(archer: Game) -> None:
+    archer.place_on_floor(create_ammo(_arrow(), 2), 5, 5)
+    archer.place_on_floor(create_ammo(_arrow(), 3), 5, 5)
+    archer.place_on_floor(create_ammo(_arrow(), 1), 6, 5)
+    assert sorted((i.x, i.quantity) for i in archer.items) == [(5, 5), (6, 1)]
+
+
+def test_dropping_ammo_drops_the_whole_stack_without_duplicating(archer: Game) -> None:
+    archer.player.inventory.clear()
+    archer.place_on_floor(create_ammo(_arrow(), 10), archer.player.x, archer.player.y)
+    archer.pickup_item()
+    assert archer.messages[-1] == "You picked up 10 Arrows."
+    archer.drop_backpack_item('a')
+    assert not archer.player.inventory
+    assert [i.quantity for i in archer.items] == [10]
+    archer.pickup_item()
+    assert archer.player.get_inventory_items()[0][1] == 10
+
+
+def test_thrown_weapon_on_floor_is_not_the_pack_entry(archer: Game) -> None:
+    dagger = Equipment("Dagger", "weapon", "hands", 0, damage={'min': 1, 'max': 4})
+    archer.player.add_item(dagger, 2)
+    with patch('random.random', return_value=0.99):
+        archer._throw_at(dagger, archer.player.x + 2, archer.player.y)  # pyright: ignore[reportPrivateUsage]
+    landed = next(i for i in archer.items if i.name == "Dagger")
+    assert landed is not dagger
+    assert archer.player.inventory[dagger] == 1
+
+
+def test_thrown_potion_describes_the_monster_not_you(archer: Game) -> None:
+    potion = next(c for c in all_consumables if c.effect_type == 'heal')
+    archer.player.add_item(potion)
+    goblin = _monster(8, 4, health=10)
+    goblin.max_health = 100
+    archer.enemies.append(goblin)
+    archer._throw_at(potion, 8, 4)  # pyright: ignore[reportPrivateUsage]
+    assert "goblin looks healthier." in archer.messages
+    assert not any(m.startswith("You ") and "throw" not in m for m in archer.messages[-3:])
+
+
+def test_throw_menu_pages(archer: Game) -> None:
+    archer.player.inventory.clear()
+    for n in range(archer.items_per_page + 2):
+        archer.player.add_item(Item(f"Rock {n}", None))
+    archer.start_throw()
+    archer.handle_input(ord('+'))
+    assert archer.backpack_page == 1 and archer.throw_mode
+    archer.handle_input(ord('+'))
+    assert archer.backpack_page == 1
+    archer.handle_input(ord('-'))
+    assert archer.backpack_page == 0
+
+
+def test_ammo_has_its_own_map_icon(archer: Game) -> None:
+    from classes.renderer import AMMO_ICON
+    assert archer.renderer._icon_for(create_ammo(_arrow())) == AMMO_ICON  # pyright: ignore[reportPrivateUsage]

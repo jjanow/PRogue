@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import random
 import os
 from typing import Any, Callable, Optional, TYPE_CHECKING
 from classes.item import Item, Equipment
@@ -211,3 +212,24 @@ def create_ammo(template: Item, quantity: int = 1) -> Item:
     ammo.stack_range = template.stack_range
     ammo.quantity = quantity
     return ammo
+
+
+def forge_equipment(template: Equipment, material: Optional[Material] = None) -> Equipment:
+    """A new piece of equipment from ``template`` in ``material`` (random when omitted)."""
+    if material is None:
+        material = random.choice(all_materials)
+    equipment = Equipment(
+        f"{material.name} {template.name}",
+        template.slot,
+        template.body_part,
+        material.power,
+        damage=template.damage,
+        ac=template.ac,
+        accuracy_bonus=template.accuracy_bonus,
+        weight=template.weight,
+        material_type=material.name,
+        gold_value=template.gold_value * material.value_multiplier,
+    )
+    equipment.launches = template.launches
+    equipment.range = template.range
+    return equipment

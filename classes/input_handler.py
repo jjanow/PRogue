@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from classes.item import Equipment
 from classes.keybindings_loader import Keybindings, load_keybindings
-from classes.message_log import clamp_offset
+from classes.message_log import clamp_offset, plural
 from classes.targeting import cycle_target, move_cursor
 
 _ENTER_KEYS = (10, 13, curses.KEY_ENTER)
@@ -387,11 +387,15 @@ class InputHandler:
             if item:
                 self.game.player.add_item(item)
                 self.game.messages.append(f"Created {item.name} in your inventory.")
-        elif key == ord('b'):  # Create missile weapon
-            item = self.game.create_specific_item('missile_weapon')
+        elif key == ord('b'):  # Create missile weapon and a stack of its ammo
+            item = self.game.create_specific_item('missile weapon')
             if item:
                 self.game.player.add_item(item)
                 self.game.messages.append(f"Created {item.name} in your inventory.")
+                ammo = self.game.create_ammo_for(item)
+                if ammo is not None:
+                    self.game.player.add_item(ammo, ammo.quantity)
+                    self.game.messages.append(f"Created {ammo.quantity} {plural(ammo.name, ammo.quantity)} in your inventory.")
         elif key == ord('c'):  # Create helmet
             item = self.game.create_specific_item('helmet')
             if item:

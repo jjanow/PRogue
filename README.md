@@ -74,7 +74,7 @@ In the inventory and drop screens, press the letter shown next to an item. Use `
 
 **Look (`x`).** A highlighted cursor appears on your own tile. Move it with the movement keys; `Tab` (and `Shift+Tab`) jumps between the monsters you can see, nearest first. The three message lines describe what is under the cursor: the terrain, items you have seen there and, on a visible tile, the monster with whether it is asleep, wandering or hunting you and a rough health description (unhurt, lightly wounded, wounded, badly wounded, almost dead). A line of `*` shows the straight path from you to the cursor, stopping before the first wall, closed door or tree. `Enter` (or `x` again) copies the description into the message log; `Esc` closes the cursor. Looking takes no game time.
 
-**Fire (`f`) and throw (`t`).** Both open the look cursor on the nearest visible monster; `Tab` picks another, `Enter` shoots. Bows shoot arrows, crossbows bolts and slings stones (found in stacks on the floor); the ammo in your pack that fits your equipped missile weapon is your quiver. Each weapon has a range (slings 6, short bows 9, crossbows 10, long bows 12) and the hit chance drops the farther the target is. The missile stops at the first monster or wall on its line, or flies on past the aimed tile to its full range. Ammo that hits breaks 35% of the time (10% on a miss); otherwise it lands where it stopped and can be picked up again with `,`. `t` lets you pick any pack item to throw (range 7, less for heavy things): weapons hit for their own damage, and potions shatter and work on the monster they hit (a healing potion heals it). Shooting and throwing make noise and take a turn.
+**Fire (`f`) and throw (`t`).** Both open the look cursor on the nearest visible monster; `Tab` picks another, `Enter` shoots. Bows shoot arrows, crossbows bolts and slings stones (found in stacks on the floor); the ammo in your pack that fits your equipped missile weapon is your quiver. Each weapon has a range (slings 6, short bows 9, crossbows 10, long bows 12) and the hit chance drops the farther the target is. The missile stops at the first monster or wall on its line, or flies on past the aimed tile to its full range. Ammo that hits breaks 35% of the time (10% on a miss); otherwise it lands where it stopped (joining any pile of the same ammo there) and can be picked up again with `,`. Dropping ammo drops the whole stack. `t` lets you pick any pack item to throw (range 7, less for heavy things): weapons hit for their own damage, and potions shatter and work on the monster they hit (a healing potion heals it). Shooting and throwing make noise and take a turn.
 
 **Message log (`Ctrl+P` or `M`).** Shows up to the last 500 messages, newest at the bottom. Up/Down (or `k`/`j`) scroll a line, PgUp/PgDn (or `-`/`+`/Space) a page, Home/End (or `g`/`G`) jump to the oldest or newest; `Esc`, `q` or `Enter` close it. The same message repeated in a row is shown once with a count, for example `You feel a bit better. (+1 HP) (x3)`. The log is saved with the game.
 
@@ -210,6 +210,7 @@ Items on the ground are displayed with ASCII icons:
 |------|------|
 | `/` | Weapon |
 | `}` | Missile weapon |
+| `{` | Ammunition (arrows, bolts, sling stones) |
 | `^` | Helmet |
 | `[` | Armor |
 | `B` | Cloak |
