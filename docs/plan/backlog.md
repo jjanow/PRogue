@@ -90,6 +90,26 @@ Chunks 15, 16 and 17 are done (done.md).
   - Tune XP curve, monster scaling (`_make_enemy`), item drop rates, hunger rate and shop prices until a median bot reaches mid-depth and dies there.
 - **Tests:** The simulator runs a short seeded game to completion without exceptions.
 - **Found (2026-12-10):** the CR formula in `_make_enemy_from_template` explodes deep down: a CR 10 monster on level 20 has about 1300 HP and strength about 540 (hits for ~270), against a final boss with fixed 600 HP and strength 80. Levels 12-20 only spawn such monsters since chunk 9.
+- **Part 1 done (2026-12-10, 31ad0ca, 07f9310):** `tools/simulate.py` (probes `runs`, `duel`, `levels`, `shops`,
+  `altar`, `skills`, `spells`; `python tools/simulate.py all`); 08ed01a made `update_fov` scan only the player's room
+  and doorway reach (85% of bot time; same result, tested). Bot: explores, fights, rests, eats, quaffs, casts, shoots,
+  picks up and equips by a simple score, spends skill points; never shops, prays or forges; knows true item names.
+- **Findings (30 bot runs, 6 per class, 20k-turn cap, seeds 1-6):**
+  - **Food is the top killer:** starvation 16 of 30 deaths, every run ends with no food. A Food Ration is 500
+    turns, a level gives about 0.6 food items, bots spend 330 turns per level early and 700-1400 from depth 8.
+  - **Wall at depths 7-12:** median depth 7 (Mage) to 11 (Ranger); none past 12. Character level stalls at 12-13
+    (XP needed x1.5 per level). Duels with the starting kit at level depth+3: about 50% won at depth 5, 0% from 8.
+    Monster median HP 260 at depth 8, 550 at 12, 1290 at 20. Monster deaths: Lich, Arcane Sentinel.
+  - **Shields reach rank 10 for every class, the Mage included** (practice on every attack against a shield
+    bearer); weapon skills 6-10, Evocation/Restoration 10 by depth 10. Skill gain is too fast.
+  - **Starting gold (10-40) buys almost nothing:** cheapest at depth 1: Armorer 50, Magic Shop 30-50, Alchemist
+    25-40, Temple services 30-150; only General Store and Weaponsmith items fit.
+  - Altar: 50% blessing at piety 0, 86% at max 10; a prayer costs 3, a sacrifice gives 1 per 50 gold (max 4).
+    Forge: 3 uses, +0 to +3 for a median 300 gold, may end at -1.
+  - Levels: 22-26 monsters per level at every depth, traps 3.5 (depth 1) to 11 (depth 20), locked vaults 0-0.7
+    per level, a dungeon shop on about 1 level in 10.
+  - Cleric: all 6 runs hit the 20k-turn cap at depth 10-12 (not looked into; self-heal stalemates?). Bots leave
+    1.5-3 levels per run without finding the stair within 2500 turns (not looked into).
 
 ### Chunk 22 — Seeds and reproducibility
 - **Goal:** Runs can be shared and bugs reproduced.
@@ -112,6 +132,9 @@ Chunks 15, 16 and 17 are done (done.md).
   - Optional tutorial hints on the first run.
 - **Tests:** The help text is generated from keybindings, and the auto-pickup filter works.
 - **Found in play-test (2026-12-10):** `f` with no monster in sight opens the cursor on yourself and Enter says "You can't shoot yourself"; say "No target in sight" up front instead. All consumables (food included) share the `!` glyph.
+- **Found by the harness (2026-12-10):** Fireball (radius 2) cast at a monster in the same room burns the caster in
+  69% of random placements (no errors in 300 area casts; a ball also goes off at the first creature on the line). Warn
+  or confirm when the caster is inside the blast.
 
 ### Chunk 24 — Release hardening
 - **Goal:** It runs everywhere and doesn't lose saves.

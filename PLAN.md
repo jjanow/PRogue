@@ -20,16 +20,17 @@ are recorded in their chunk (chunk 6's town and final-level choices are in done.
 
 Phases 1-5 done; the "fully playable" milestone is reached. Chunk 15 wired every stat (`classes/stat_effects.py`),
 16 added skills (16 kept, ranks 0-10, `S` screen, locked vault doors), 17 added classes (Warrior, Ranger, Mage,
-Rogue, Cleric in `data/classes.json`); `SAVE_VERSION` 2.9. 1149 tests pass; pyright
+Rogue, Cleric in `data/classes.json`); `SAVE_VERSION` 2.9. Chunk 21 part 1 done: `tools/simulate.py` (bot runs
+and probes; findings in backlog.md under chunk 21). 1160 tests pass; pyright
 (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on 911506d.
 
 ## Next, in order
 
-1. Play-test the whole game as each class: shops with class gold, altar and forge odds, trap density and locked
-   vaults by depth, skill gain pace, spell casters (ball/beam spells still unit-tested only). Deep levels are
-   brutal (CR formula, chunk 21). Known quirks of 12-16 are listed in done.md.
-2. **Phase 6:** chunk 18 dungeon variety by depth, then 19 monster ecology, 20 town life; 21 balance pass and
-   simulation harness fits well right after the play-test.
+1. **Chunk 21 part 2, balance from the harness findings:** food supply (starvation kills over half the bots),
+   the monster CR formula (wall at depths 7-12), skill gain (Shields 10 for everyone), starting gold vs shop
+   prices; check the Cleric turn-cap runs and levels left without a stair. Rerun `python tools/simulate.py runs`
+   after each change (30 runs, ~10 min). A short hands-on play of depths 1-5 per class for feel is the user's call.
+2. **Phase 6:** chunk 18 dungeon variety by depth, then 19 monster ecology, 20 town life.
 
 ## Parked
 
@@ -42,6 +43,6 @@ Nothing.
 
 ## Last session
 
-2026-12-10 (seventh session): chunks 15, 16 and 17 built one after another by three agents on branches in the
-main checkout, each reviewed (suite, pyright, diff) and fast-forwarded into main; 16 and 17 smoke-tested in a pty
-through character creation, save and load (every class created, Mage cast Blink).
+2026-12-10 (eighth session): replaced the hand play-test with a simulation harness (chunk 21 part 1):
+`tools/simulate.py`, a bot and six probes; two 30-run sweeps (the second after fixing the bot's eating); FOV
+bounded to the player's room (bot 5x faster, same result). Commits 08ed01a, 31ad0ca, 07f9310.

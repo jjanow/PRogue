@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, seventh (from PLAN.md "Last session")
+
+2026-12-10 (seventh session): chunks 15, 16 and 17 built one after another by three agents on branches in the
+main checkout, each reviewed (suite, pyright, diff) and fast-forwarded into main; 16 and 17 smoke-tested in a pty
+through character creation, save and load (every class created, Mage cast Blink).
+
 ## Session 2026-12-10, sixth (from PLAN.md "Last session")
 
 2026-12-10 (sixth session): chunks 12, 13 and 14 built by three agents in parallel worktrees, merged in order
