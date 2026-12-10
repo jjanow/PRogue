@@ -57,6 +57,7 @@ POINT_BUY: dict[str, dict[str, int]] = {
     'Cleric': {'willpower': 6, 'strength': 6, 'constitution': 8},
 }
 HUNGRY_STATES = frozenset({'Hungry', 'Weak', 'Fainting', 'Starving'})
+FAMISHED_STATES = frozenset({'Weak', 'Fainting', 'Starving'})  # eat even with monsters in view
 NEIGHBOURS = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
 
 
@@ -202,8 +203,8 @@ class Bot:
             return True
         return False
 
-    def eat_if_hungry(self) -> bool:
-        if self.player.hunger_state_name not in HUNGRY_STATES:
+    def eat_if_hungry(self, states: frozenset[str] = HUNGRY_STATES) -> bool:
+        if self.player.hunger_state_name not in states:
             return False
         food = self._find(lambda i: i.effect_type == 'satiate')
         if food is None:
@@ -290,7 +291,11 @@ class Bot:
         return min(near, key=lambda t: _cheb(p.x, p.y, t[1], t[2])) if near else None
 
     def needs_rest(self) -> bool:
+        """Rest below 70% health or half mana; when hungry with no food, only below 40% health
+        (resting burns food the bot does not have, so it goes looking instead)."""
         p = self.player
+        if p.hunger_state_name in HUNGRY_STATES:
+            return p.health < p.max_health * 0.4
         low_mana = p.max_mana > 0 and p.mana < p.max_mana * 0.5
         return p.health < p.max_health * 0.7 or low_mana
 
@@ -329,7 +334,7 @@ class Bot:
         g = self.game
         enemies = self.seen_enemies()
         if enemies:
-            if self.heal_if_low(0.35) or self.cure_if_poisoned():
+            if self.heal_if_low(0.35) or self.cure_if_poisoned() or self.eat_if_hungry(FAMISHED_STATES):
                 return
             self.fight(enemies)
             return
