@@ -109,11 +109,11 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Strength** | Each point adds 0.5 to damage output |
 | **Dexterity** | Each point adds 0.3 to defense |
 | **Constitution** | Each point adds 0.2 to defense; starting max HP = 50 + constitution × 5 |
-| **Intelligence** | Max mana (5 + Int + 2 per level past the first), spell power, and the chance to learn a spell from a book |
-| **Willpower** | Mana regeneration (0.02 + 0.005 × Wil per turn) |
+| **Intelligence** | Max mana (5 + Int + 2 per level past the first), spell power, and the chance to learn a spell from a book. Picking up a potion or scroll you have not identified, you may sense what kind of magic it holds ("You sense that the murky potion holds healing."): 8% per point above 10, at most 90%, rolled once per kind per game |
+| **Willpower** | Mana regeneration (0.02 + 0.005 × Wil per turn), and a chance to resist stat drain from monster attacks and altar curses: 4% per point above 10, at most 60% |
 | **Charisma** | Shop prices: each point above 10 takes 3% off what you pay and adds to what you are paid (at most 30% either way) |
-| **Appearance** | Currently tracked; reserved for future systems |
-| **Perception** | Currently tracked; reserved for future systems |
+| **Appearance** | Shopkeepers favour good looks: each point above 10 takes 1% off shop prices and adds to what you are paid (at most 5% either way), on top of Charisma |
+| **Perception** | Sight outside lit rooms (3 tiles at 10, one more per 4 points, 2 to 5; from a room you see one tile less down a corridor), finding traps, and telling whether a monster is asleep: you can tell it is asleep within 6 tiles at Perception 10, one more per 2 points (at least 2); farther off, look says "too far to tell if it sleeps" and it is not highlighted |
 
 The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, mana and dungeon level, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and "Poisoned" when poisoned.
 
@@ -121,7 +121,7 @@ The status bar at the bottom of the screen shows your current HP, total damage, 
 
 Combat is turn-based and uses a probabilistic hit system:
 
-1. **Hit chance** — the game computes an attack score (your total damage + weapon accuracy bonus) and a defense score (target's total defense). The difference is fed into a logistic function to produce a hit probability, so a well-matched fight has roughly a 50% hit rate and a large advantage skews it sharply.
+1. **Hit chance** — the game computes an attack score (your total damage + weapon accuracy bonus; a bow or other missile weapon does not count in melee, so without a melee weapon you fight bare-handed for 1–3 base damage, and shooting counts the missile weapon's bonus instead of your melee weapon's) and a defense score (target's total defense). The difference is fed into a logistic function to produce a hit probability, so a well-matched fight has roughly a 50% hit rate and a large advantage skews it sharply.
 2. **Damage roll** — if the attack hits, raw damage is rolled from the weapon's min/max range, then strength and level bonuses are added, plus a ±2 random variance. Armor Class (AC) from equipped pieces is subtracted last; the minimum dealt is 1.
 3. **Defeat** — a defeated enemy drops XP, gold (added instantly), and may drop loot items on the ground (5% chance per loot entry, or a 5% chance of a random item if the monster has no predefined loot).
 
@@ -186,7 +186,7 @@ Every run starts in **Millhaven**, a hand-made town map (`data/maps/town.json`, 
 Gold buys things. Millhaven has a **General Store** (food, drink, ammo, healing potions and scrolls, light and identify scrolls, cloaks, boots and belts), an **Armorer**, a **Weaponsmith** (weapons, bows, ammo), an **Alchemist** (potions and scrolls), a **Magic Shop** (spellbooks, rings, amulets, magic scrolls) and the **Temple of the Dawn**. Walk into a shopkeeper to trade.
 
 - **Stock** is restocked every time you come back to town, and gets better with the deepest level you have reached: no item worth more than 150 gold + 40 per level is on the shelves. Shop equipment is plain +0 and never cursed. Potions and scrolls you have not identified are still sold under their appearance.
-- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma.
+- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma and, a little, your Appearance.
 - **Selling** pays half an item's value, a quarter for anything not fully identified (an unknown kind, or equipment whose enchantment or curse you don't know yet). You can never sell an item for as much as the shop charges for it. Artifacts can't be sold. What you sell joins the shop's stock until it restocks.
 - **The temple** heals you fully, cures poison, and lifts the curse from everything you wear; it charges nothing if there is nothing to heal, cure or uncurse.
 - **Dungeon shops** are rare: a level's shop room has a 35% chance of a keeper ("You hear the clink of coins"), stocked for that depth at a 50% markup. The shop keeps its stock when you leave and come back.
@@ -232,7 +232,7 @@ Fountains that have run dry, bare bushes, silent altars and cold forges stay tha
 
 Monsters are selected from a pool filtered by **challenge rating** relative to the current dungeon level: `min_cr = (dungeon_level - 1) × 0.5`, `max_cr = dungeon_level × 0.5 + 0.5`. Their HP, strength, and dexterity all scale with their challenge rating and the dungeon level.
 
-Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleeping monsters are drawn in reverse video and wake to nearby noise (your footsteps, doors, fighting). Idle monsters wander until they see you or hear something loud. Alert monsters shout, which can wake their neighbours, then chase you along a shared distance map of the level, open doors on the way and avoid walking through each other. Use look (`x`) to check a monster's state.
+Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleeping monsters close enough for your Perception to tell are drawn in reverse video. They wake to nearby noise (your footsteps, doors, fighting). Idle monsters wander until they see you or hear something loud. Alert monsters shout, which can wake their neighbours, then chase you along a shared distance map of the level, open doors on the way and avoid walking through each other. Use look (`x`) to check a monster's state.
 
 Some monsters have abilities on top of that (see "Adding Content"):
 
@@ -394,7 +394,8 @@ PRogue/
 │   ├── monster_loader.py  # Loads monster templates from data/monsters/; creates loot lists
 │   ├── race_loader.py     # Loads race definitions and stat bonuses from data/races.json
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
-│   ├── shop.py            # Shops: data/shops.json, prices and Charisma, stock by depth, buying, selling, temple
+│   ├── shop.py            # Shops: data/shops.json, prices (Charisma, Appearance), stock by depth, buying, selling, temple
+│   ├── stat_effects.py    # Perception, Intelligence and Willpower rules: corridor sight, telling sleepers, item hints, drain resistance
 │   ├── morgue.py          # End-of-run score, morgue files and high-score table
 │   ├── game_config.py     # Loads run settings (final depth) from data/game.json
 │   ├── systems/           # ECS systems operating on entities each turn
