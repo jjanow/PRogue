@@ -436,7 +436,7 @@ class Entity:
 
     def _stuck_message(self, item: Equipment) -> str:
         item.curse_known = True
-        return f"You can't remove your {self.item_name(item)}. It is cursed!"
+        return f"Your {self.item_name(item)} is welded to you. You can't remove it."
 
     def _put_on(self, item: Equipment, template: str) -> str:
         """Learn what wearing ``item`` reveals; ``template`` gets the item's name as ``{name}``."""
@@ -446,7 +446,7 @@ class Entity:
         message = template.format(name=self.item_name(item))
         if item.cursed and not item.curse_known:
             item.curse_known = True
-            message += f" The {self.item_name(item)} welds itself to you. It is cursed!"
+            message += " It welds itself to you: it is cursed!"
         return message
 
     def tick_worn_equipment(self) -> list[str]:
