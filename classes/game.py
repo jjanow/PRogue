@@ -26,6 +26,12 @@ from classes.item_loader import (
     quest_artifact_names,
 )
 from classes.game_config import load_game_config
+from classes.level_state import (
+    RETURN_SPAWN_CHANCE,
+    LevelState,
+    return_spawn_rolls,
+    settle_enemies,
+)
 from curses import KEY_NPAGE, KEY_PPAGE
 from classes.input_handler import InputHandler
 from classes.message_log import MessageLog, plural, with_article
@@ -123,6 +129,7 @@ class Game:
         self.max_depth: int = 0
         # Names of uniques the player has killed this run; they never appear again.
         self.slain_uniques: set[str] = set()
+        self.level_cache: dict[int, LevelState] = {}
         self.walk_mode: bool = False
         self.auto_explore_mode: bool = False
         self.options_mode: bool = False
@@ -228,6 +235,7 @@ class Game:
         game.victory = False
         game.max_depth = 0
         game.slain_uniques = set()
+        game.level_cache = {}
         game.walk_mode = False
         game.auto_explore_mode = False
         game.options_mode = False
@@ -716,7 +724,12 @@ class Game:
     def player_has_quest_artifact(self) -> bool:
         return any(item.name in quest_artifact_names for item in self.player.inventory)
 
-    def _generate_random_level(self) -> None:
+    def _generate_random_level(self, arrive_on_down_stair: bool = False) -> None:
+        """Generate a fresh dungeon level and its monsters and items.
+
+        The player starts where the generator puts them (the ``<``), or on the ``>`` with
+        ``arrive_on_down_stair``; spawns keep clear of that arrival point either way.
+        """
         self.allow_enemy_spawning = True
         final_level = self.is_final_depth()
         self.map, self.rooms, self.stairs_up_x, self.stairs_up_y, self.stairs_x, self.stairs_y = \
@@ -724,6 +737,8 @@ class Game:
         if final_level:
             # No way further down: the down-stair room is the boss arena
             self.stairs_x = self.stairs_y = None
+        if arrive_on_down_stair and self.stairs_x is not None and self.stairs_y is not None:
+            self.player.x, self.player.y = self.stairs_x, self.stairs_y
         self.height = len(self.map)
         self.width = len(self.map[0]) if self.map else 0
         self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
@@ -739,18 +754,16 @@ class Game:
         self._town_items = list(self.items)
         self.in_town = False
         self.dungeon_level = 1
-        self.max_depth = max(self.max_depth, 1)
         self.messages.append("You descend into the depths of the dungeon...")
-        self.enemies.clear()
-        self.items.clear()
-        self.generate_level()
+        self._enter_depth('down')
 
     def return_to_town(self) -> None:
+        self._cache_current_level()
+        self.messages.append("You climb out of the dungeon and return to Millhaven.")
         self.in_town = True
         self.dungeon_level = 0
-        self.messages.append("You climb out of the dungeon and return to Millhaven.")
-        self.enemies.clear()
-        self.items.clear()
+        self.enemies = []
+        self.items = []
         self.generate_level()
         if self._town_explored is not None:
             self.explored = self._town_explored
@@ -799,7 +812,7 @@ class Game:
         if random.random() >= UNIQUE_SPAWN_CHANCE:
             return
         max_cr = self.dungeon_level * 0.5 + 0.5
-        on_level = {e.name for e in self.enemies}
+        on_level = {e.name for e in self.enemies} | self._cached_enemy_names()
         candidates = [
             m for m in all_monsters
             if m.unique and not m.final_boss
@@ -1131,12 +1144,8 @@ class Game:
         if self.is_final_depth():
             self.messages.append("The dungeon goes no deeper.")
             return
-        self.dungeon_level += 1
-        self.max_depth = max(self.max_depth, self.dungeon_level)
-        self.messages.append(f"You descend to dungeon level {self.dungeon_level}.")
-        self.enemies.clear()
-        self.items.clear()
-        self._generate_random_level()
+        self.messages.append(f"You descend to dungeon level {self.dungeon_level + 1}.")
+        self._travel_to(self.dungeon_level + 1, 'down')
 
     def open_inventory(self) -> None:
         self.inventory_mode = True
@@ -1586,12 +1595,8 @@ class Game:
             self.active_save_slot = None
 
     def previous_level(self) -> None:
-        self.dungeon_level -= 1
-        self.messages.append(f"You ascend to dungeon level {self.dungeon_level}.")
-        self.enemies.clear()
-        self.items.clear()
-        self._generate_random_level()
-        self.player.x, self.player.y = self.stairs_x, self.stairs_y  # type: ignore[assignment]
+        self.messages.append(f"You ascend to dungeon level {self.dungeon_level - 1}.")
+        self._travel_to(self.dungeon_level - 1, 'up')
 
     def debug_reveal_items(self) -> None:
         """Debug helper: know every item kind and everything the player carries."""
@@ -1608,8 +1613,107 @@ class Game:
         """Debug helper: jump straight to the final dungeon level."""
         if self.in_town:
             self.enter_dungeon()
-        self.dungeon_level = self.final_depth - 1
-        self.next_level()
+        if self.is_final_depth():
+            self.messages.append("The dungeon goes no deeper.")
+            return
+        self.messages.append(f"You descend to dungeon level {self.final_depth}.")
+        self._travel_to(self.final_depth, 'down')
+
+    # ------------------------------------------------------------------
+    # Persistent levels
+    # ------------------------------------------------------------------
+    def _travel_to(self, depth: int, via: str) -> None:
+        """Leave the current dungeon level (caching it) for ``depth``, going ``via`` 'down' or 'up'."""
+        self._cache_current_level()
+        self.dungeon_level = depth
+        self._enter_depth(via)
+
+    def _enter_depth(self, via: str) -> None:
+        """Arrive on ``dungeon_level``: restore it from the cache or generate it.
+
+        Arriving ``via`` 'down' puts the player on the level's ``<``, 'up' on its ``>``.
+        """
+        self.max_depth = max(self.max_depth, self.dungeon_level)
+        self.enemies = []
+        self.items = []
+        self.noise_events = []
+        if self._restore_cached_level(via):
+            return
+        self._generate_random_level(arrive_on_down_stair=via == 'up')
+
+    def _cache_current_level(self) -> None:
+        """Store the current dungeon level in ``level_cache`` (the town is kept separately)."""
+        if self.in_town or self.dungeon_level < 1 or not self.map:
+            return
+        self.level_cache[self.dungeon_level] = LevelState(
+            map=self.map,
+            rooms=list(self.rooms),
+            explored=self.explored,
+            items=self.items,
+            enemies=self.enemies,
+            stairs_x=self.stairs_x,
+            stairs_y=self.stairs_y,
+            stairs_up_x=self.stairs_up_x,
+            stairs_up_y=self.stairs_up_y,
+            left_turn=self.turn_count,
+        )
+
+    def _restore_cached_level(self, via: str) -> bool:
+        """Load ``dungeon_level`` from the cache, if it is there, and catch it up on elapsed turns."""
+        state = self.level_cache.pop(self.dungeon_level, None)
+        if state is None:
+            return False
+        self.allow_enemy_spawning = True
+        self.map = state.map
+        self.rooms = state.rooms
+        self.explored = state.explored
+        self.items = state.items
+        self.enemies = state.enemies
+        self.stairs_x, self.stairs_y = state.stairs_x, state.stairs_y
+        self.stairs_up_x, self.stairs_up_y = state.stairs_up_x, state.stairs_up_y
+        self.height = len(self.map)
+        self.width = len(self.map[0]) if self.map else 0
+        self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
+        self._place_on_stairs(via)
+        self.invalidate_flow_field()
+        elapsed = self.turn_count - state.left_turn
+        settle_enemies(self.enemies, elapsed)
+        for _ in range(return_spawn_rolls(elapsed)):
+            if random.random() < RETURN_SPAWN_CHANCE:
+                self._spawn_away_from_player()
+        self.update_fov()
+        return True
+
+    def _place_on_stairs(self, via: str) -> None:
+        """Put the player on the stair they would arrive by, or the other one if it is missing."""
+        up = (self.stairs_up_x, self.stairs_up_y)
+        down = (self.stairs_x, self.stairs_y)
+        order = [up, down] if via == 'down' else [down, up]
+        for x, y in order:
+            if x is not None and y is not None:
+                self.player.x, self.player.y = x, y
+                return
+        pos = self.get_random_floor()
+        if pos is not None:
+            self.player.x, self.player.y = pos
+
+    def _spawn_away_from_player(self) -> None:
+        """One level-appropriate monster on a free floor tile outside the arrival zone."""
+        tiles = [
+            (x, y)
+            for y in range(self.height)
+            for x in range(self.width)
+            if self.map[y][x] == '.'
+            and not self._in_arrival_zone(x, y)
+            and not any(e.x == x and e.y == y for e in self.enemies)
+        ]
+        if tiles:
+            x, y = random.choice(tiles)
+            self.enemies.append(self._make_enemy(x, y))
+
+    def _cached_enemy_names(self) -> set[str]:
+        """Names of the monsters alive on levels the player has left."""
+        return {e.name for state in self.level_cache.values() for e in state.enemies}
 
     def heuristic(self, a: tuple[int, int], b: Any) -> int:
         bx: int
