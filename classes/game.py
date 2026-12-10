@@ -2176,8 +2176,18 @@ class Game:
 
         self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
 
-        for y in range(max(0, py - radius), min(self.height, py + radius + 1)):
-            for x in range(max(0, px - radius), min(self.width, px + radius + 1)):
+        x_lo, x_hi = max(0, px - radius), min(self.width, px + radius + 1)
+        y_lo, y_hi = max(0, py - radius), min(self.height, py + radius + 1)
+        if player_room is not None:
+            # From a room only the room and corridor tiles within doorway reach of it can
+            # show, so skip the line-of-sight trace for everything farther out.
+            rx, ry, rw, rh = player_room
+            reach = max(0, doorway_reach)
+            x_lo, x_hi = max(x_lo, rx - reach), min(x_hi, rx + rw + reach)
+            y_lo, y_hi = max(y_lo, ry - reach), min(y_hi, ry + rh + reach)
+
+        for y in range(y_lo, y_hi):
+            for x in range(x_lo, x_hi):
                 if max(abs(px - x), abs(py - y)) > radius:
                     continue
 

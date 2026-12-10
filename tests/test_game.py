@@ -382,6 +382,49 @@ class TestCorridorSight:
         assert not minimal_game.visible[8][4]
 
 
+def _full_scan_fov(game: Game) -> list[list[bool]]:
+    """update_fov's rule applied to every tile of the map (no bounding box)."""
+    from classes.stat_effects import corridor_sight_radius, doorway_sight
+    px, py = game.player.x, game.player.y
+    room = game.get_room(px, py)
+    perception = game.player.get_stat('perception')
+    radius = corridor_sight_radius(perception) if room is None else max(game.width, game.height)
+    seen = [[False] * game.width for _ in range(game.height)]
+    for y in range(game.height):
+        for x in range(game.width):
+            if max(abs(px - x), abs(py - y)) > radius or not game.has_line_of_sight(px, py, x, y):
+                continue
+            target = game.get_room(x, y)
+            if room is not None:
+                if target is None:
+                    if game.corridor_distance(px, py, x, y) > doorway_sight(perception):
+                        continue
+                elif target != room:
+                    continue
+            seen[y][x] = True
+    return seen
+
+
+class TestFovBoundingBox:
+    def test_matches_a_full_scan_on_generated_levels(self) -> None:
+        import random
+        game = Game(30, 100, None)
+        game.in_town = False
+        for seed in range(6):
+            random.seed(seed)
+            game.dungeon_level = 1 + seed * 3
+            game.enemies = []
+            game._generate_random_level()  # pyright: ignore[reportPrivateUsage]
+            for perception in (4, 10, 22):
+                game.player.perception = perception
+                spots = [(x, y) for y in range(game.height) for x in range(game.width)
+                         if game.map[y][x] in ('.', '/')]
+                for x, y in random.sample(spots, 25):
+                    game.player.x, game.player.y = x, y
+                    game.update_fov()
+                    assert game.visible == _full_scan_fov(game), (seed, perception, x, y)
+
+
 # ---------------------------------------------------------------------------
 # drop_backpack_item
 # ---------------------------------------------------------------------------
