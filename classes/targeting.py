@@ -14,8 +14,8 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.game import Game
 
-# Tiles a projected path cannot pass through.
-BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T'})
+# Tiles a projected path cannot pass through ('$' is a shopkeeper).
+BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T', '$'})
 
 _TILE_NAMES: dict[str, str] = {
     '#': "a wall",

@@ -507,6 +507,12 @@ def test_dungeon_shop_room_gets_a_keeper(minimal_game: Game) -> None:
     assert shop.kind_id in SHOP_CONFIG.dungeon_kinds
 
 
+def test_missiles_stop_before_a_shopkeeper() -> None:
+    from classes.targeting import project_path
+    grid = [list('.....'), list('..$..'), list('.....')]
+    assert project_path(grid, (0, 1), (4, 1)) == [(1, 1)]
+
+
 def test_dungeon_shop_is_rare(minimal_game: Game) -> None:
     with patch('classes.game.SHOP_CONFIG', dataclasses.replace(SHOP_CONFIG, dungeon_chance=0.0)):
         minimal_game._spawn_shop((2, 2, 10, 5))  # pyright: ignore[reportPrivateUsage]
@@ -590,13 +596,19 @@ def test_old_town_save_gets_shopkeepers(town_game: Game, tmp_path: Path, mock_st
 
 
 def test_old_dungeon_save_loads_without_shops(minimal_game: Game, tmp_path: Path, mock_stdscr: MagicMock) -> None:
+    minimal_game.dungeon_level = 2
+    minimal_game._cache_current_level()  # pyright: ignore[reportPrivateUsage]
+    minimal_game.dungeon_level = 3
     sm = SaveManager(str(tmp_path))
     sm.save_game(minimal_game, 1)
     path = tmp_path / 'save_1.json'
     data = json.loads(path.read_text())
     data['version'] = '2.4'
     del data['shops']
+    for entry in data['level_cache']:
+        del entry['shops']
     path.write_text(json.dumps(data))
     loaded = Game.create_minimal(24, 80, mock_stdscr)
     sm.load_game(loaded, 1)
     assert loaded.shops == {}
+    assert loaded.level_cache[2].shops == []
