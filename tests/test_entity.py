@@ -497,3 +497,23 @@ class TestInitializePlayer:
         weapon = e.equipment['a']['item']
         assert weapon is not None
         assert weapon.stat_boost == 1
+
+
+def test_rings_fill_both_ring_slots_then_swap() -> None:
+    player = Entity(0, 0, '@', 'p', 10, 0, 0)
+    rings = [Equipment(f"Ring {n}", "ring", "finger", 1) for n in range(3)]
+    for ring in rings:
+        player.add_item(ring)
+    assert "ring (right)" in player.equip_item(rings[0])
+    assert "ring (left)" in player.equip_item(rings[1])
+    player.equip_item(rings[2])
+    worn = {slot['item'].name for slot in player.equipment.values() if slot['item'] is not None}
+    assert worn == {"Ring 1", "Ring 2"} or worn == {"Ring 0", "Ring 2"}
+    assert len(player.inventory) == 1
+
+
+def test_misc_trophies_load_as_plain_items() -> None:
+    from classes.item_loader import all_equipment, all_misc
+    assert all(e.slot != 'misc' for e in all_equipment)
+    wing = next(i for i in all_misc if i.name == "Bat Wing")
+    assert not isinstance(wing, Equipment)

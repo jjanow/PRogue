@@ -457,15 +457,24 @@ class Entity:
     def get_inventory_items(self) -> list[tuple[Item, int]]:
         return list(self.inventory.items())
 
+    def _slots_for(self, item: Equipment) -> list[EquipmentSlot]:
+        """Equipment slots that ``item`` fits, empty ones first (a "ring" fits either hand)."""
+        fits = [
+            slot for slot in self.equipment.values()
+            if slot['name'] == item.slot or (item.slot == 'ring' and slot['name'].startswith('ring'))
+        ]
+        return sorted(fits, key=lambda slot: slot['item'] is not None)
+
     def equip_item(self, item: Equipment) -> str:
-        for _slot_key, slot in self.equipment.items():
-            if slot['name'] == item.slot:
-                if slot['item']:
-                    self.add_item(slot['item'])
-                slot['item'] = item
-                self.remove_item(item)
-                return f"Equipped {item.name} in {slot['name']} slot."
-        return f"No suitable slot found for {item.name}."
+        slots = self._slots_for(item)
+        if not slots:
+            return f"No suitable slot found for {item.name}."
+        slot = slots[0]
+        if slot['item']:
+            self.add_item(slot['item'])
+        slot['item'] = item
+        self.remove_item(item)
+        return f"Equipped {item.name} in {slot['name']} slot."
 
     def unequip_item(self, slot_key: str) -> str:
         slot = self.equipment.get(slot_key)

@@ -75,7 +75,7 @@ def load_items() -> tuple[
             material_type: Optional[str] = item_data.get('material_type')
             # Check for either 'slot' or 'type' field to determine if it's equipment
             slot: Optional[str] = item_data.get('slot') or item_data.get('type')
-            if slot:
+            if slot and slot != 'misc':
                 eq = Equipment(
                     item_data['name'],
                     slot,
@@ -97,7 +97,7 @@ def load_items() -> tuple[
                     item_data['name'],
                     no_effect,
                     weight=item_data.get('weight', 1),
-                    gold_value=item_data.get('gold', 0),
+                    gold_value=item_data.get('gold', item_data.get('value', 0)),
                     material_type=material_type,
                 )
                 if item_data.get('ammo_type'):
