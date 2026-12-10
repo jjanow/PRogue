@@ -7,8 +7,8 @@
     "blessing_weight_per_piety": 1,
     "max_piety": 10,
     "piety_per_prayer": 3,
-    "sacrifice_piety": 1,
-    "sacrifice_gold_per_piety": 100,
+    "sacrifice_piety": 0,
+    "sacrifice_gold_per_piety": 50,
     "max_sacrifice_piety": 4,
     "blessings": [
       {"effect": "heal", "value": 999, "weight": 3, "message": "A warm light washes over you."},

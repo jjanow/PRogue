@@ -193,7 +193,9 @@ class TestRules:
         cheap = Item("Rock", None, gold_value=0)
         rich = Item("Crown", None, gold_value=10_000)
         mid = Item("Ring", None, gold_value=altar.sacrifice_gold_per_piety)
+        arrow = Item("Arrow", None, gold_value=1)
         assert sacrifice_piety(cheap, altar) == altar.sacrifice_piety
+        assert sacrifice_piety(arrow, altar) == altar.sacrifice_piety
         assert sacrifice_piety(mid, altar) == altar.sacrifice_piety + 1
         assert sacrifice_piety(rich, altar) == altar.max_sacrifice_piety
 

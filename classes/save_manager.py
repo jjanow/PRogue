@@ -272,7 +272,7 @@ class SaveManager:
 
         version: str = save_data.get('version', '1.0')
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
-        # then the level cache (< 2.3), then spells (< 2.4).
+        # then the level cache (< 2.3), then spells (< 2.4), then room features and piety (< 2.6).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_features(save_data)
