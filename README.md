@@ -317,7 +317,7 @@ PRogue/
 ├── pytest.ini             # Test runner configuration
 ├── pyrightconfig.json     # Pyright strict type checking
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
-├── tests/                 # Unit tests (779 tests), one file per module, e.g.
+├── tests/                 # Unit tests (783 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py

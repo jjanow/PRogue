@@ -9,7 +9,8 @@ from unittest.mock import MagicMock, patch
 
 from classes.entity import Entity
 from classes.game import Game
-from classes.item import Item
+from classes.item import Equipment, Item
+from classes.item_loader import all_equipment, all_materials, forge_equipment
 from classes.level_state import (
     MAX_RETURN_SPAWNS,
     RETURN_HEAL_TURNS_PER_HP,
@@ -38,6 +39,22 @@ def _enemy(name: str = "Goblin", health: float = 10, max_health: int = 20) -> En
     enemy = Entity(1, 1, 'g', name, max_health, 0, 0)
     enemy.health = health
     return enemy
+
+
+def _hidden_cursed_sword() -> Equipment:
+    """A -2 cursed weapon whose enchantment and curse the player has not learned yet."""
+    template = next(e for e in all_equipment if e.slot == 'weapon')
+    item = forge_equipment(template, all_materials[5], enchant=False)
+    item.enchantment = -2
+    item.cursed = True
+    item.enchant_known = False
+    item.curse_known = False
+    return item
+
+
+def _ident_fields(item: Item) -> tuple[Any, ...]:
+    assert isinstance(item, Equipment)
+    return (item.name, item.x, item.y, item.enchantment, item.cursed, item.enchant_known, item.curse_known)
 
 
 def _dungeon_game(mock_stdscr: MagicMock, depth: int = 1) -> Game:
@@ -139,6 +156,31 @@ class TestStairsReturnToCachedLevel:
         game.next_level()
         assert _snapshot(game) == lower
         assert (game.player.x, game.player.y) == (game.stairs_up_x, game.stairs_up_y)
+
+    def test_cached_equipment_keeps_unknown_enchantment_and_curse(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        sword = _hidden_cursed_sword()
+        sword.x, sword.y = game.player.x, game.player.y
+        game.items.append(sword)
+        expected = _ident_fields(sword)
+        game.next_level()
+        game.previous_level()
+        assert sword in game.items
+        assert _ident_fields(sword) == expected
+
+    def test_identification_table_is_per_run_not_per_level(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        table = game.identification
+        potion = next(i for i in game.player.inventory if not isinstance(i, Equipment))
+        game.identification.identify(potion)
+        known = set(table.known)
+        appearances = dict(table.appearances)
+        game.next_level()
+        game.next_level()
+        game.previous_level()
+        assert game.identification is table
+        assert table.known == known
+        assert table.appearances == appearances
 
     def test_items_dropped_on_a_level_stay_there(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)
@@ -268,20 +310,56 @@ class TestLevelCacheSave:
         assert [entry['depth'] for entry in data['level_cache']] == [1, 2]
         assert isinstance(data['level_cache'][0]['map'], str)
 
-    def test_old_version_save_loads_with_empty_cache(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
-        game = self._game_with_cache(mock_stdscr, tmp_path)
-        game.save_manager.save_game(game, 1)
+    def _rewrite_save(self, tmp_path: Path, version: str, drop: tuple[str, ...]) -> None:
         path = tmp_path / "save_1.json"
         data = json.loads(path.read_text())
-        data['version'] = '2.0'
-        del data['level_cache']
+        data['version'] = version
+        for key in drop:
+            del data[key]
         path.write_text(json.dumps(data))
+
+    def test_pre_identification_save_gets_both_migrations(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
+        game = self._game_with_cache(mock_stdscr, tmp_path)
+        game.save_manager.save_game(game, 1)
+        self._rewrite_save(tmp_path, '2.0', ('level_cache', 'identification'))
 
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         SaveManager(str(tmp_path)).load_game(loaded, 1)
         assert loaded.level_cache == {}
+        assert loaded.player.identification is not None
         assert loaded.map == game.map
         assert loaded.dungeon_level == 3
+
+    def test_identification_save_gets_level_cache_migration_only(
+        self, mock_stdscr: MagicMock, tmp_path: Path
+    ) -> None:
+        game = self._game_with_cache(mock_stdscr, tmp_path)
+        saved_table = game.identification.to_dict()
+        game.save_manager.save_game(game, 1)
+        self._rewrite_save(tmp_path, '2.2', ('level_cache',))
+
+        loaded = Game.create_minimal(24, 80, mock_stdscr)
+        SaveManager(str(tmp_path)).load_game(loaded, 1)
+        assert loaded.level_cache == {}
+        assert loaded.identification.to_dict() == saved_table
+
+    def test_cached_floor_items_keep_identification_state(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
+        game = _dungeon_game(mock_stdscr)
+        sword = _hidden_cursed_sword()
+        sword.x, sword.y = game.player.x, game.player.y
+        game.items.append(sword)
+        expected = _ident_fields(sword)
+        game.next_level()
+        game.next_level()
+        game.save_manager = SaveManager(save_dir=str(tmp_path))
+        game.save_manager.save_game(game, 1)
+
+        loaded = Game.create_minimal(24, 80, mock_stdscr)
+        SaveManager(str(tmp_path)).load_game(loaded, 1)
+        assert expected in [_ident_fields(i) for i in loaded.level_cache[1].items if isinstance(i, Equipment)]
+        loaded.previous_level()
+        loaded.previous_level()
+        assert expected in [_ident_fields(i) for i in loaded.items if isinstance(i, Equipment)]
 
 
 class TestMigrateLevelCache:
