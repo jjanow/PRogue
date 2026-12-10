@@ -49,7 +49,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `h` `j` `k` `l` / arrow keys / numpad `4` `2` `8` `6` | Move west, south, north, east (moving into a monster attacks it) |
 | `y` `u` `b` `n` / numpad `7` `9` `1` `3` / Home, PgUp, End, PgDn | Move diagonally (north-west, north-east, south-west, south-east) |
 | `5` / numpad centre | Wait one turn |
-| `,` | Pick up the item you are standing on |
+| `,` | Pick up the item you are standing on; with nothing to pick up, use the altar, fountain, forge or herb bush you stand on |
 | `>` / `<` | Go down / up a staircase (in town, `>` on the dungeon entrance enters the dungeon) |
 | `o` then a direction | Open a door (walking into a closed door also opens it) |
 | `c` then a direction | Close a door |
@@ -184,12 +184,23 @@ Each dungeon level is a fixed 80×23 map built by binary space partitioning (BSP
 | Monster den | 2–4 monsters of the same kind |
 | Treasure | 2–4 items on the floor |
 | Tension | Sealed down to one door and packed with monsters; entering the level shows "You sense a certain tension." |
-| Special | One feature: an altar (`A`), a fountain (`~`), a forge (`f`), a patch of herb bushes (`b`) or a trap cluster (`^`). Altars and forges appear from level 4. The features are scenery for now, apart from the traps. |
+| Special | One feature: an altar (`A`), a fountain (`~`), a forge (`f`), a patch of herb bushes (`b`) or a trap cluster (`^`). Altars and forges appear from level 4. See Room Features below. |
 | Empty | Nothing in particular |
 | Shop | Reserved for future shops; currently empty |
 | Boss arena | Final level only: the room where the down staircase would be, holding the final boss |
 
 Outside dens, treasure and tension rooms, the level also gets wandering monsters (about one per 45 floor tiles) and items (about one per 35), and sometimes food. In the dungeon, every 100 turns there is a 40% chance that a new monster appears. The monster pool narrows each level to creatures whose challenge rating matches the current depth.
+
+### Room Features
+
+Walk onto a feature to see what it is, then press `,` to use it (an item lying on the same tile is picked up first). Using a feature takes a turn. Features only exist in the dungeon; the water in Millhaven is just water. What each one does is set in `data/features.json`.
+
+- **Altar (`A`).** `,` opens a menu: `Enter` prays, a letter sacrifices one of that item from your pack. A sacrifice is destroyed but reveals its full nature (kind, enchantment, curse), so you recognise its kind from then on, and it earns piety (1 point, plus 1 per 100 gold of value, at most 4 per item; piety caps at 10). Praying is a gamble between a blessing (full heal, full mana, cure poison, remove curse, +1 to a worn item, identify everything you carry, gold) and a curse (a worn item becomes cursed, lose a point of Strength or Constitution, poison, lose gold, a monster appears next to you). The odds start even and each point of piety adds to the blessing side; a prayer spends 3 piety. Each altar answers 2 prayers, then stays silent (you can still sacrifice there).
+- **Fountain (`~`).** `,` drinks: usually refreshing water, or healing, mana, a cure, a little food, a temporary Strength or Dexterity boost, a few coins, foul water that poisons you, or a monster climbing out. A fountain dries up after 1–3 drinks and becomes floor.
+- **Forge (`f`).** `,` lists the equipment you wear or carry that can still be improved, with each item's price and risk. Working an item raises its enchantment by 1 for 60 gold plus 40 per point it already has, up to +5; the risk starts at 10 % and rises 12 % per point (at most 80 %). On a failure the gold is spent and the metal resists, cracks (enchantment −1) or turns cursed. Either way you learn the item's enchantment. A forge goes cold after 3 jobs.
+- **Herb bush (`b`).** `,` gathers 1–2 herbs and leaves the bush bare: Kingsfoil (heals 20), Bitterroot (cures poison), Mageleaf (10 mana), Trollmoss (+2 Constitution for 40 turns) or Wild Berries (a small meal). Herbs are used from the inventory like potions and never need identifying.
+
+Fountains that have run dry, bare bushes, silent altars and cold forges stay that way when you leave the level and come back, and in saved games.
 
 ### Enemies and Monster AI
 
@@ -306,7 +317,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, every other visited dungeon level (map, explored tiles, items, monsters, stairs), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, every other visited dungeon level (map, explored tiles, items, monsters, stairs, used room features), room feature uses and piety, turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing.
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -334,7 +345,7 @@ PRogue/
 │   ├── test_level_state.py  test_monster_loader.py  test_morgue.py
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
-│   └── test_abilities.py  test_monster_data.py  test_ranged.py
+│   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_features.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
@@ -347,6 +358,7 @@ PRogue/
 │   ├── input_handler.py   # Key-to-action dispatch for movement, menus, targeting and game commands
 │   ├── keybindings_loader.py # Loads data/keybindings.json over built-in defaults
 │   ├── spell_system.py    # Magic: spell data, mana, learning from spellbooks, bolt/beam/ball casting
+│   ├── features.py        # Room features: altar prayers and sacrifices, fountains, forges, herb bushes
 │   ├── targeting.py       # Targeting cursor: path projection, monster cycling, tile descriptions
 │   ├── message_log.py     # Message history: collapses repeats, keeps the last 500 lines
 │   ├── item.py            # Item and Equipment data classes; serialization to/from dict
@@ -366,6 +378,7 @@ PRogue/
     ├── keybindings.json    # Key for every action
     ├── races.json          # Playable races, their stat bonuses and starting spells
     ├── spells.json         # Spells: school, mana cost, range, targeting, effect, power
+    ├── features.json       # Room features: altar, fountain, forge and herb bush tables, uses and costs
     ├── skills.json         # Skill definitions (stealth, magic schools, weapon types, etc.; not used yet)
     ├── game.json           # Run settings (final_depth)
     ├── status.json         # Hunger states and rates, poison defaults
@@ -374,7 +387,7 @@ PRogue/
     ├── materials/
     │   └── materials.json       # The 20 material tiers (Crude → Ethereal) used for all equipment
     ├── items/              # Equipment and consumable templates
-    │   ├── consumables.json     # Potions, scrolls, food, drinks and their effects/values
+    │   ├── consumables.json     # Potions, scrolls, food, drinks, herbs and their effects/values
     │   ├── weapons.json         # Melee weapon templates (damage ranges, accuracy)
     │   ├── missile_weapons.json # Ranged weapon templates
     │   ├── armor.json           # Body armor templates
@@ -418,3 +431,4 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
 - **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
 - **Rebinding a key**: change the action's list in `data/keybindings.json`.
+- **Room feature tuning**: edit `data/features.json`. Altar `blessings`/`curses`, fountain `effects` and forge `failures` are weighted tables of `{"effect", "weight", "value", "duration", "stat", "message"}`. Effects: any consumable effect (`heal`, `restore_mana`, `boost_<stat>`, `cure_poison`, `inflict_poison`, `satiate`, `remove_curse`) or `nothing`, `gold`, `lose_gold`, `enchant_worn`, `curse_worn`, `identify_all`, `drain` (needs `stat`), `summon`; forge failures are `nothing`, `lower` or `curse`. Herb bushes list consumable names with weights. An unknown effect stops the game at load.
