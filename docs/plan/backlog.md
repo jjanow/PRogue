@@ -17,44 +17,13 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 
 ## Phase 1 — Close the Core Loop
 
-The game needs a beginning, a death and an ending before anything else counts as "playable".
-
-### Chunk 0 — Sync README to reality
-- **Goal:** README describes the game as it exists today.
-- **Files:** `README.md`.
-- **Changes:**
-  - BSP generation and room content types.
-  - Town and dungeon transitions.
-  - The full controls table from `data/keybindings.json`: `z` explore, `r` rest, `o`/`c` doors, vi-keys.
-  - `data/maps/` and the single `materials.json`.
-  - `static_map_loader.py` and `keybindings_loader.py` in the file tree.
-  - The correct test count.
-- **Done when:** Every control and mechanic in README can be verified in-game.
+All Phase 1 chunks are done (done.md).
 
 ---
 
 ## Phase 2 — Shared Infrastructure
 
 These are the building blocks that several later systems depend on. Build them once, before the features that use them.
-
-### Chunk 4 — Targeting cursor and look command
-- **Goal:** A reusable "pick a tile or monster" mode.
-- **Files:** new `classes/targeting.py`, `classes/input_handler.py`, `classes/renderer.py`, `classes/game.py` (a new `targeting_mode` flag and callback), `data/keybindings.json`.
-- **Changes:**
-  - Move the cursor with the movement keys; Tab cycles through visible monsters; Enter confirms and Esc cancels.
-  - Draw the projected path as a Bresenham line that stops at walls.
-  - A `look` (`x`) command describes the tile, items and monster under the cursor, including the monster's awake/asleep state and a rough health description.
-- **Tests:** `tests/test_targeting.py` covers path projection, the stop-at-wall rule and cycling through visible targets.
-- **Done when:** `x` lets you inspect any visible tile.
-
-### Chunk 5 — Message log history
-- **Goal:** The player can scroll back through past messages.
-- **Files:** `classes/game.py`, `classes/renderer.py`, `data/keybindings.json` (`Ctrl+P` or `M`).
-- **Changes:**
-  - Cap the stored log at about 500 lines.
-  - Collapse repeated messages ("You hit the goblin ×3").
-  - Add a pageable log screen.
-- **Tests:** Message collapsing and the cap.
 
 ### Chunk 6 — Persistent levels (deferred)
 - **Goal:** Stairs return you to the same level you left.

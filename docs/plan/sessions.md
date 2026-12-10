@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-09 (from PLAN.md "Last session")
+
+PLAN.md split into this index plus docs/plan/, so a session start reads little; chunks 1-3
+moved to done.md. Before that (git log): 2026-11-03 agent rules moved from CLAUDE.md to
+AGENTS.md; 2026-10-30 chunks 1-3 built and documented.
+
 ## Current State (as of commit 253daa7)
 
 **Working:**
