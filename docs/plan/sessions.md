@@ -2,6 +2,11 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10 (from PLAN.md "Last session")
+
+2026-12-10: chunks 0, 4 and 5 built (5b78134 look cursor and message log, 5700ba6 README) and checked
+in the running game through a pty driver; moved to done.md.
+
 ## Session 2026-12-09 (from PLAN.md "Last session")
 
 PLAN.md split into this index plus docs/plan/, so a session start reads little; chunks 1-3

@@ -76,3 +76,55 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   - Add a pageable log screen.
 - **Tests:** Message collapsing and the cap.
 - **Built:** 5b78134 (2026-12-10). Keys: `Ctrl+P` and `M`. Repeats show as `text (xN)` (ASCII, not ×, for terminals without UTF-8). `MessageLog.version` replaced the length check that the rest loop used to detect new messages. Saves keep the whole log (was the last 10 lines).
+
+### Chunk 7 ` here. Finished chunks are in [done.md](done.md). Each chunk lists its goal, the files it
+touches, its tests, the docs to update and a "done when" bar.
+
+This plan breaks the remaining work into chunks, each about one commit (or a small PR), ordered so that every chunk builds only on chunks before it. Each chunk lists its goal, the files it touches, its tests, the docs to update and a "done when" bar.
+
+**Acceptance criteria that apply to every chunk** (they are left out of each chunk below):
+
+- `python -m pytest tests/` is green, and new functions and methods have tests in `tests/` that mirror `classes/`.
+- Code passes pyright strict, like the rest of the codebase.
+- `AGENTS.md` is updated as its maintenance rules require (new files go in "Other Key Classes", new data goes in "Data Files", new fields go in "Adding Content", architecture changes go in "ECS Architecture" or "Game Object").
+- `README.md` controls and mechanics reflect any player-visible change.
+- Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
+- New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
+
+## Phase 1 — Close the Core Loop
+
+All Phase 1 chunks are done (done.md).
+
+---
+
+## Phase 2 — Shared Infrastructure
+
+These are the building blocks that several later systems depend on. Build them once, before the features that use them.
+
+### Chunk 6 — Persistent levels (deferred)
+- **Goal:** Stairs return you to the same level you left.
+- **Files:** `classes/game.py` (`next_level`/`previous_level`), `classes/save_manager.py`.
+- **Changes:**
+  - Cache each level's map, explored grid, items, enemies and stair positions, keyed by depth.
+  - When you return to a level, simulate the elapsed turns cheaply, e.g. with a few ambient spawns.
+  - Serialize the cache using the existing compact map format.
+  - Bump `SAVE_VERSION` and migrate older saves.
+- **Tests:** Descend then ascend restores an identical map and items; save/load round-trips multiple levels.
+- **Decision:** Deferred. Levels stay non-persistent for now (stairs regenerate the level); revisit later. Shops and features (Phase 4) work either way.
+
+---
+
+## Phase 3 — Combat Depth
+
+### Chunk 7 — Ranged combat and throwing
+- **Goal:** Missile weapons fire, and any item can be thrown.
+- **Files:** `classes/combat_system.py`, `classes/game.py`, `classes/item.py` (ammo stacks and a quiver), `data/items/missile_weapons.json` (ammo type and range), new `data/items/ammo.json`, `data/keybindings.json` (`f` fire, `t` throw).
+- **Changes:**
+  - Fire and throw use the targeting cursor from Chunk 4.
+  - Ammo is used up and can be recovered from the floor (with a breakage chance).
+  - Hit chance falls off with range.
+  - Thrown potions shatter and apply their effect to the target.
+  - Ranged attacks make noise.
+- **Tests:** Range falloff, ammo use and recovery, the projectile stopping at the first monster or wall.
+- **Done when:** A bow-wielding character can clear a level at range.
+- **Built:** c005eba (2026-12-10). Keys `f` fire, `t` throw. No separate quiver slot: the quiver is the first pack stack whose `ammo_type` matches the launcher's `launches` (arrow/bolt/stone). Ranges: slings 6, short bows 9, crossbows 10, long bows 12; throw 7 minus weight/3. Hit chance = melee logistic chance x `range_factor` (-6%/tile past the first, floor 25%); damage = ammo roll + launcher roll + dex/2 - armor. Break 35% on hit, 10% on miss. Flight continues past the aimed tile to max range. Thrown potions apply their effect to the monster. Ammo is 3x weighted in the ground loot pool, found in stacks. Covered by tests/test_ranged.py (13 tests); not yet played through in the real game, so "clear a level at range" is unverified there.
