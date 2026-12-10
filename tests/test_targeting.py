@@ -276,3 +276,25 @@ class TestLookCommand:
             minimal_game.renderer.draw(screen)
         stars = [c for c in screen.addch.call_args_list if c.args[2] == '*']
         assert len(stars) == 1
+
+
+class TestSleeperHighlight:
+    def _draw(self, game: Game) -> list[int]:
+        screen = MagicMock()
+        screen.getmaxyx.return_value = (30, 80)
+        screen.inch.return_value = ord('.')
+        with patch('curses.color_pair', return_value=0):
+            game.renderer.draw(screen)
+        return [c.args[3] for c in screen.addch.call_args_list if c.args[2] == 'g']
+
+    def test_near_sleeper_is_reversed_far_one_is_not(self, minimal_game: Game) -> None:
+        _see_all(minimal_game)
+        minimal_game.player.x, minimal_game.player.y = 2, 2
+        minimal_game.player.perception = 10
+        near, far = _enemy(4, 2), _enemy(9, 4)
+        near.ai_state.state = far.ai_state.state = "asleep"
+        minimal_game.enemies = [near, far]
+        attrs = self._draw(minimal_game)
+        assert len(attrs) == 2
+        assert attrs[0] & curses.A_REVERSE
+        assert not attrs[1] & curses.A_REVERSE
