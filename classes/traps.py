@@ -199,9 +199,9 @@ def detection_chance(
 
 
 def disarm_skill_bonus(skill_level: int = 0) -> int:
-    """Points added to Dex when disarming. Hook for the Lockpicking skill (``data/skills.json``
-    is not wired to gameplay yet), so it is 0 for now."""
-    return skill_level
+    """Points added to Dex when disarming: ``lockpick_disarm_per_rank`` (2) per Lockpicking rank."""
+    from classes.skill_system import SETTINGS
+    return int(skill_level * SETTINGS.lockpick_disarm_per_rank)
 
 
 def disarm_chance(
@@ -326,8 +326,11 @@ def adjacent_known_traps(game: Game) -> list[Trap]:
 def attempt_disarm(game: Game, trap: Trap, config: TrapConfig = TRAP_CONFIG) -> bool:
     """Try to disarm ``trap``. Success removes it; failure may set it off
     (``fail_trigger_chance``). Returns True when it was disarmed."""
+    from classes import skill_system
     ttype = trap_type(trap.kind, config)
-    chance = disarm_chance(game.player.get_stat('dexterity'), ttype.difficulty, config=config.disarm)
+    chance = disarm_chance(game.player.get_stat('dexterity'), ttype.difficulty,
+                           skill_system.disarm_rank(game.player), config=config.disarm)
+    game.messages.extend(skill_system.practice(game.player, skill_system.LOCKPICKING, 'disarm_attempt'))
     if random.random() < chance:
         if trap in game.traps:
             game.traps.remove(trap)

@@ -40,6 +40,7 @@ from classes.targeting import TargetingState, describe_tile, enemy_seen, visible
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.stat_effects import corridor_sight_radius, doorway_sight, effect_hint, senses_kind
+from classes import skill_system
 from classes.spell_system import Spell, cast as resolve_cast, get_spell, learn_spell, max_mana_for
 from classes.shop import (
     SHOP_CONFIG,
@@ -427,6 +428,9 @@ class Game:
 
     def combat(self, attacker: Entity, defender: Entity) -> bool:
         defeated = self.combat_system.combat(attacker, defender, self.messages)
+        if not defeated and attacker.offhand_weapon is not None and defender.health > 0:
+            # Dual Wielding: the off-hand weapon swings in the same turn.
+            defeated = self.combat_system.combat(attacker, defender, self.messages, offhand=True)
 
         if defeated:
             if defender in self.enemies:
@@ -510,8 +514,9 @@ class Game:
         if isinstance(launcher.damage, dict):
             damage['min'] = damage.get('min', 1) + launcher.damage.get('min', 0)
             damage['max'] = damage.get('max', 1) + launcher.damage.get('max', 0)
+        skill_accuracy, skill_damage = skill_system.ranged_bonuses(self.player, fired=True)
         self._launch(ammo, (x, y), max(1, launcher.range), damage,
-                     launcher.accuracy_bonus, launcher.damage_bonus, fired=True)
+                     launcher.accuracy_bonus + skill_accuracy, launcher.damage_bonus + skill_damage, fired=True)
 
     def start_throw(self) -> None:
         if not self.player.inventory:
@@ -561,7 +566,8 @@ class Game:
         else:
             damage = {'min': 1, 'max': 2}
         reach = max(2, THROW_RANGE - item.weight // 3)
-        self._launch(item, (x, y), reach, damage, 0, 0, fired=False)
+        skill_accuracy, skill_damage = skill_system.ranged_bonuses(self.player, fired=False)
+        self._launch(item, (x, y), reach, damage, skill_accuracy, skill_damage, fired=False)
 
     def _launch(
         self,
@@ -610,6 +616,10 @@ class Game:
                     self.player, target, damage, chebyshev(origin, flight.landing),
                     self.messages, name, accuracy_bonus, damage_bonus,
                 )
+                if hit:
+                    skill = skill_system.ARCHERY if fired else skill_system.THROWN
+                    self.messages.extend(skill_system.practice(
+                        self.player, skill, 'ranged_hit' if fired else 'thrown_hit'))
             if defeated and target in self.enemies:
                 self._enemy_defeated(self.player, target)
             elif target in self.enemies:
@@ -674,6 +684,8 @@ class Game:
         )
         if result is None:
             return
+        self.messages.extend(skill_system.practice(
+            self.player, skill_system.school_skill(spell.school), 'spell_cast'))
         self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE * 0.5)
         if spell.effect == 'teleport':
             self.invalidate_flow_field()
@@ -2276,7 +2288,8 @@ class Game:
                 return
             self.trap_step_confirm = None
             self.player.x, self.player.y = new_x, new_y
-            self.emit_noise(new_x, new_y, FOOTSTEP_NOISE)
+            self.emit_noise(new_x, new_y, skill_system.footstep_noise(self.player, FOOTSTEP_NOISE))
+            sleepers = self._sleepers_near_player()
             self.invalidate_flow_field()
             trap = trap_at(self.traps, new_x, new_y)
             if trap is not None:
@@ -2285,6 +2298,19 @@ class Game:
                     return
             room_features.announce_feature(self)
             self.process_turn()
+            if any(e.ai_state.state == 'asleep' and e.health > 0 for e in sleepers):
+                # Sneaking past a sleeper that stays asleep trains Stealth.
+                self.messages.extend(skill_system.practice(self.player, skill_system.STEALTH, 'sneak_step'))
+
+    def _sleepers_near_player(self) -> list[Entity]:
+        """Sleeping monsters the player can see within ``sneak_radius`` (Stealth practice)."""
+        radius = skill_system.SETTINGS.sneak_radius
+        px, py = self.player.x, self.player.y
+        return [
+            e for e in self.enemies
+            if e.ai_state.state == 'asleep' and max(abs(e.x - px), abs(e.y - py)) <= radius
+            and 0 <= e.y < len(self.visible) and 0 <= e.x < len(self.visible[e.y]) and self.visible[e.y][e.x]
+        ]
 
     def open_door(self, dx: int, dy: int) -> None:
         tx, ty = self.player.x + dx, self.player.y + dy

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from classes.ranged import trace_flight
 from classes.targeting import BLOCKING_TILES, chebyshev, project_path
+from classes.skill_system import learn_fail_reduction, spell_power_bonus
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -129,7 +130,8 @@ def spell_power(spell: Spell, caster: Entity, rng: random.Random | None = None) 
     """The spell's rolled power plus its share of the caster's intelligence."""
     r = rng or random
     roll = r.randint(spell.power_min, max(spell.power_min, spell.power_max))
-    return max(0, roll + int(caster.get_stat('intelligence') * spell.power_scaling))
+    skill_bonus = spell_power_bonus(caster, spell.school)
+    return max(0, roll + int(caster.get_stat('intelligence') * spell.power_scaling) + skill_bonus)
 
 
 def apply_starting_magic(entity: Entity, spells: Sequence[str]) -> None:
@@ -143,10 +145,11 @@ def apply_starting_magic(entity: Entity, spells: Sequence[str]) -> None:
 # Learning
 # ----------------------------------------------------------------------
 
-def learn_fail_chance(intelligence: float, spell_level: int) -> float:
-    """Chance that studying a spellbook fails: higher for spells above the reader's Int."""
+def learn_fail_chance(intelligence: float, spell_level: int, skill_reduction: float = 0.0) -> float:
+    """Chance that studying a spellbook fails: higher for spells above the reader's Int,
+    lower by ``skill_reduction`` (the school skill's ``learn_fail_reduction``)."""
     margin = intelligence - (2 * spell_level + 6)
-    chance = LEARN_BASE_FAIL - LEARN_FAIL_PER_POINT * margin
+    chance = LEARN_BASE_FAIL - LEARN_FAIL_PER_POINT * margin - skill_reduction
     return min(LEARN_MAX_FAIL, max(LEARN_MIN_FAIL, chance))
 
 
@@ -155,7 +158,8 @@ def learn_spell(entity: Entity, spell: Spell, rng: random.Random | None = None) 
     if spell.id in entity.known_spells:
         return False, f"You already know {spell.name}."
     r = rng or random
-    if r.random() < learn_fail_chance(entity.get_stat('intelligence'), spell.level):
+    reduction = learn_fail_reduction(entity, spell.school)
+    if r.random() < learn_fail_chance(entity.get_stat('intelligence'), spell.level, reduction):
         return False, "You fail to grasp the spell, and the book crumbles to dust."
     entity.known_spells.append(spell.id)
     return True, f"You learn {spell.name}!"

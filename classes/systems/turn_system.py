@@ -4,6 +4,7 @@ import random
 from typing import TYPE_CHECKING, Protocol
 
 from classes.ecs import ACTION_COST
+from classes.skill_system import FIRST_AID, practice, regen_interval
 from classes.spell_system import regenerate_mana
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import StatusSystem, StatusTickResult
@@ -82,11 +83,12 @@ class TurnSystem:
         game.turn_count += 1
         regenerate_mana(game.player)
 
-        if game.turn_count % 10 == 0:
+        if game.turn_count % regen_interval(game.player) == 0:
             heal_amount = min(game.player.max_health - game.player.health, 1)
             game.player.health += heal_amount
             if heal_amount > 0:
                 game.messages.append(f"You feel a bit better. (+{heal_amount} HP)")
+                game.messages.extend(practice(game.player, FIRST_AID, 'first_aid_heal'))
 
         if game.allow_enemy_spawning and game.turn_count - game.last_spawn_turn >= _SPAWN_CHECK_INTERVAL:
             game.last_spawn_turn = game.turn_count

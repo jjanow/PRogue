@@ -134,8 +134,10 @@ class TestDisarmChance:
         assert disarm_chance(0, 100, config=self.cfg) == 0.05
 
     def test_skill_hook_adds_points(self) -> None:
+        # Two Dex points per Lockpicking rank (data/skills.json lockpick_disarm_per_rank).
         assert disarm_skill_bonus(0) == 0
-        assert math.isclose(disarm_chance(10, 10, skill=2, config=self.cfg), 0.55 + 0.08)
+        assert disarm_skill_bonus(2) == 4
+        assert math.isclose(disarm_chance(10, 10, skill=2, config=self.cfg), 0.55 + 0.16)
 
 
 class TestPlacementRules:

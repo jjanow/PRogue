@@ -12,10 +12,20 @@ from classes.item import Equipment, Item
 
 class CombatSystem:
     @staticmethod
-    def combat(attacker: Entity, defender: Entity, messages: list[str]) -> bool:
+    def combat(attacker: Entity, defender: Entity, messages: list[str], offhand: bool = False) -> bool:
+        """One melee attack; ``offhand`` swings the off-hand weapon (Dual Wielding) instead.
+
+        Skills (all neutral at rank 0): the weapon's skill adds accuracy and damage, Backstab
+        multiplies damage on an unaware defender, the off-hand attack has its own accuracy
+        penalty and damage share. A learning attacker practises the weapon's skill (and
+        Backstab, Dual Wielding) on a hit; a learning defender with a shield practises Shields.
+        """
+        from classes import skill_system as skills
         # A launcher is no club: without a melee weapon the attacker fights unarmed.
-        weapon: Optional[Equipment] = attacker.melee_weapon
+        weapon: Optional[Equipment] = attacker.offhand_weapon if offhand else attacker.melee_weapon
         accuracy_bonus: float = weapon.accuracy_bonus if weapon else 0
+        skill_accuracy, skill_damage = skills.weapon_bonuses(attacker, weapon)
+        offhand_accuracy, offhand_share = skills.offhand_modifiers(attacker) if offhand else (0.0, 1.0)
 
         # Determine base weapon damage
         if weapon and weapon.damage is not None:
@@ -36,13 +46,19 @@ class CombatSystem:
             + (weapon.damage_bonus if weapon else 0)
             + attacker.get_stat('strength') * 0.5
             + attacker.level * 0.5
+            + skill_damage
         )
         raw_damage += random.randint(-2, 2)
-        raw_damage = max(1, int(raw_damage))
+        backstab = skills.backstab_multiplier(attacker, defender)
+        raw_damage = max(1, int(raw_damage * backstab * offhand_share))
 
         # Calculate attack and defense scores
-        attack_score = attacker.damage + accuracy_bonus
+        weapon_score = attacker.damage if not offhand else round(
+            attacker.base_attack + (weapon.damage_bonus if weapon else 0), 1)
+        attack_score = weapon_score + accuracy_bonus + skill_accuracy + offhand_accuracy
         defense_score = defender.defense
+        if defender.worn_shield is not None:
+            messages.extend(skills.practice(defender, skills.SHIELDS, 'shield_block'))
 
         # Logistic function converts score difference into win probability
         diff = attack_score - defense_score
@@ -53,9 +69,18 @@ class CombatSystem:
             damage = defender.resisted('physical', max(1, int(raw_damage) - absorbed))
             defender.health -= damage
             msg = f"{attacker.name} hits {defender.name} for {damage} damage"
+            if offhand:
+                msg = f"{attacker.name} hits {defender.name} with the off hand for {damage} damage"
             if absorbed:
                 msg += f" ({absorbed} absorbed)"
+            if backstab > 1.0:
+                msg += " (sneak attack)"
             messages.append(msg + ".")
+            messages.extend(skills.practice(attacker, skills.weapon_skill(weapon), 'weapon_hit'))
+            if skills.is_unaware(defender):
+                messages.extend(skills.practice(attacker, skills.BACKSTAB, 'backstab_hit'))
+            if offhand:
+                messages.extend(skills.practice(attacker, skills.DUAL_WIELDING, 'offhand_hit'))
 
             if defender.health <= 0:
                 messages.append(f"{defender.name} is defeated!")
