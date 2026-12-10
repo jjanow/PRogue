@@ -48,6 +48,8 @@ from classes.monster_loader import (
     spawnable_monsters,
 )
 from classes.save_manager import SaveManager, SaveInfo
+from classes import features as room_features
+from classes.features import FeatureMenu, FeatureState
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import STATUS_CONFIG, StatusSystem, StatusTickResult
 from classes.systems.turn_system import TurnSystem
@@ -133,6 +135,11 @@ class Game:
         # Names of uniques the player has killed this run; they never appear again.
         self.slain_uniques: set[str] = set()
         self.level_cache: dict[int, LevelState] = {}
+        # Room features used on the current level (position -> state; saved), the
+        # player's piety (raised by altar sacrifices) and the open altar/forge menu.
+        self.features: dict[tuple[int, int], FeatureState] = {}
+        self.piety: int = 0
+        self.feature_menu: FeatureMenu | None = None
         self.walk_mode: bool = False
         self.auto_explore_mode: bool = False
         self.options_mode: bool = False
@@ -240,6 +247,9 @@ class Game:
         game.max_depth = 0
         game.slain_uniques = set()
         game.level_cache = {}
+        game.features = {}
+        game.piety = 0
+        game.feature_menu = None
         game.walk_mode = False
         game.auto_explore_mode = False
         game.options_mode = False
@@ -662,6 +672,8 @@ class Game:
             self.handle_identify_input(key)
         elif self.spell_mode:
             self.handle_spell_input(key)
+        elif self.feature_menu is not None:
+            room_features.handle_feature_menu_key(self, key)
         elif self.character_screen_mode:
             self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
@@ -1253,6 +1265,8 @@ class Game:
                 else:
                     self.messages.append(f"You picked up {with_article(self.item_name(item))}.")
                 return
+        if room_features.use_feature(self):
+            return
         self.messages.append("There's nothing here to pick up.")
 
     def use_backpack_item(self, item_key: str) -> None:
@@ -1712,6 +1726,7 @@ class Game:
         self.enemies = []
         self.items = []
         self.noise_events = []
+        self.features = {}
         if self._restore_cached_level(via):
             return
         self._generate_random_level(arrive_on_down_stair=via == 'up')
@@ -1731,7 +1746,9 @@ class Game:
             stairs_up_x=self.stairs_up_x,
             stairs_up_y=self.stairs_up_y,
             left_turn=self.turn_count,
+            features=self.features,
         )
+        self.features = {}
 
     def _restore_cached_level(self, via: str) -> bool:
         """Load ``dungeon_level`` from the cache, if it is there, and catch it up on elapsed turns."""
@@ -1744,6 +1761,7 @@ class Game:
         self.explored = state.explored
         self.items = state.items
         self.enemies = state.enemies
+        self.features = state.features
         self.stairs_x, self.stairs_y = state.stairs_x, state.stairs_y
         self.stairs_up_x, self.stairs_up_y = state.stairs_up_x, state.stairs_up_y
         self.height = len(self.map)
@@ -2104,6 +2122,7 @@ class Game:
                     self.killed_by = "a trap"
                     self.handle_player_death()
                     return
+            room_features.announce_feature(self)
             self.process_turn()
 
     def open_door(self, dx: int, dy: int) -> None:

@@ -260,6 +260,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
             game.renderer.draw_spell_menu(stdscr)
         elif game.identify_mode:
             game.renderer.draw_drop_interface(stdscr, "Identify which item?", game.identify_candidates())
+        elif game.feature_menu is not None:
+            game.renderer.draw_feature_menu(stdscr)
         elif game.options_mode:
             game.renderer.draw_options_menu(stdscr)
         elif game.save_load_menu_mode:

@@ -6,11 +6,12 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from classes.entity import Entity
+    from classes.features import FeatureState
     from classes.item import Item
 
 # Monsters heal 1 HP per this many turns the player spent away (the player's own rate).
@@ -35,6 +36,8 @@ class LevelState:
     stairs_up_x: int | None
     stairs_up_y: int | None
     left_turn: int
+    # Room features used on the level (position -> state); unused ones have no entry.
+    features: dict[tuple[int, int], FeatureState] = field(default_factory=lambda: {})
 
 
 def return_spawn_rolls(elapsed: int) -> int:

@@ -1,0 +1,78 @@
+{
+  "altar": {
+    "name": "altar",
+    "prayers": 2,
+    "blessing_weight": 2,
+    "curse_weight": 2,
+    "blessing_weight_per_piety": 1,
+    "max_piety": 10,
+    "piety_per_prayer": 3,
+    "sacrifice_piety": 1,
+    "sacrifice_gold_per_piety": 100,
+    "max_sacrifice_piety": 4,
+    "blessings": [
+      {"effect": "heal", "value": 999, "weight": 3, "message": "A warm light washes over you."},
+      {"effect": "restore_mana", "value": 999, "weight": 2, "message": "Your mind feels clear."},
+      {"effect": "cure_poison", "weight": 1, "message": "You feel purified."},
+      {"effect": "remove_curse", "weight": 2, "message": "A weight lifts from you."},
+      {"effect": "enchant_worn", "value": 1, "weight": 2, "message": "Your gear glows briefly."},
+      {"effect": "identify_all", "weight": 2, "message": "Knowledge floods your mind."},
+      {"effect": "gold", "value": 75, "weight": 1, "message": "Coins rain down from above."}
+    ],
+    "curses": [
+      {"effect": "curse_worn", "weight": 2, "message": "You feel a malevolent aura surround you."},
+      {"effect": "drain", "stat": "strength", "value": 1, "weight": 1, "message": "You feel weaker."},
+      {"effect": "drain", "stat": "constitution", "value": 1, "weight": 1, "message": "You feel frail."},
+      {"effect": "inflict_poison", "value": 2, "duration": 8, "weight": 2, "message": "A foul taste fills your mouth."},
+      {"effect": "lose_gold", "value": 50, "weight": 1, "message": "Your purse feels lighter."},
+      {"effect": "summon", "value": 1, "weight": 2, "message": "The gods send a servant to punish you!"}
+    ]
+  },
+  "fountain": {
+    "name": "fountain",
+    "uses_min": 1,
+    "uses_max": 3,
+    "spent_tile": ".",
+    "spent_message": "The fountain dries up.",
+    "effects": [
+      {"effect": "nothing", "weight": 4, "message": "The water is cool and refreshing."},
+      {"effect": "heal", "value": 25, "weight": 3, "message": "The water soothes your wounds."},
+      {"effect": "restore_mana", "value": 15, "weight": 2, "message": "The water tingles with magic."},
+      {"effect": "cure_poison", "weight": 1, "message": "The water is pure and cleansing."},
+      {"effect": "satiate", "value": 20, "weight": 2, "message": "The water is strangely filling."},
+      {"effect": "boost_strength", "value": 2, "duration": 50, "weight": 1, "message": "You feel invigorated."},
+      {"effect": "boost_dexterity", "value": 2, "duration": 50, "weight": 1, "message": "You feel nimble."},
+      {"effect": "inflict_poison", "value": 1, "duration": 10, "weight": 2, "message": "The water is foul!"},
+      {"effect": "gold", "value": 20, "weight": 1, "message": "You find coins at the bottom of the basin."},
+      {"effect": "summon", "value": 1, "weight": 1, "message": "Something climbs out of the water!"}
+    ]
+  },
+  "forge": {
+    "name": "forge",
+    "uses": 3,
+    "base_cost": 60,
+    "cost_per_enchantment": 40,
+    "max_enchantment": 5,
+    "base_fail": 0.10,
+    "fail_per_enchantment": 0.12,
+    "max_fail": 0.80,
+    "failures": [
+      {"effect": "nothing", "weight": 3, "message": "The metal resists the hammer; your gold is wasted."},
+      {"effect": "lower", "value": 1, "weight": 2, "message": "The metal cracks under the hammer."},
+      {"effect": "curse", "weight": 1, "message": "Dark smoke pours from the forge as you work."}
+    ]
+  },
+  "herb_bush": {
+    "name": "herb bush",
+    "spent_tile": ".",
+    "count_min": 1,
+    "count_max": 2,
+    "herbs": [
+      {"item": "Kingsfoil", "weight": 3},
+      {"item": "Bitterroot", "weight": 2},
+      {"item": "Mageleaf", "weight": 2},
+      {"item": "Trollmoss", "weight": 1},
+      {"item": "Wild Berries", "weight": 3}
+    ]
+  }
+}

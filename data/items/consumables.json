@@ -472,5 +472,56 @@
     "material_type": "book",
     "weight": 3,
     "gold": 360
+  },
+  {
+    "name": "Kingsfoil",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "heal",
+    "value": 20,
+    "material_type": "herb",
+    "weight": 1,
+    "gold": 15
+  },
+  {
+    "name": "Bitterroot",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "cure_poison",
+    "value": 1,
+    "material_type": "herb",
+    "weight": 1,
+    "gold": 25
+  },
+  {
+    "name": "Mageleaf",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "restore_mana",
+    "value": 10,
+    "material_type": "herb",
+    "weight": 1,
+    "gold": 20
+  },
+  {
+    "name": "Trollmoss",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "boost_constitution",
+    "value": 2,
+    "duration": 40,
+    "material_type": "herb",
+    "weight": 1,
+    "gold": 30
+  },
+  {
+    "name": "Wild Berries",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "satiate",
+    "value": 25,
+    "material_type": "herb",
+    "weight": 1,
+    "gold": 5
   }
 ]
