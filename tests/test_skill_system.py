@@ -44,10 +44,14 @@ def _weapon(name: str = "Dagger") -> Equipment:
 
 
 class _FixedRandom:
-    """Stands in for the ``random`` module in combat: always hits, rolls the low end."""
+    """Stands in for the ``random`` module in combat: ``random()`` gives ``value`` (0 always
+    hits), ``randint`` the low end."""
+
+    def __init__(self, value: float = 0.0) -> None:
+        self.value = value
 
     def random(self) -> float:
-        return 0.0
+        return self.value
 
     def randint(self, a: int, b: int) -> int:
         return a
@@ -314,6 +318,21 @@ class TestMeleeSkills:
         assert skilled == plain + 1  # +0.25 damage per rank
         assert novice.skills.progress["Daggers"] == sk.SETTINGS.gains['weapon_hit']
 
+    def test_weapon_skill_adds_accuracy(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        novice, master = _with_dagger(_learner()), _with_dagger(_learner(Daggers=4))
+        target = self._orc('alert')
+        weapon = novice.melee_weapon
+        assert weapon is not None
+        diff = novice.damage + weapon.accuracy_bonus - target.defense
+        low = 1 / (1 + math.exp(-diff / 5))
+        high = 1 / (1 + math.exp(-(diff + 4.0) / 5))
+        roll = (low + high) / 2
+        monkeypatch.setattr('classes.combat_system.random', _FixedRandom(roll))
+        messages: list[str] = []
+        CombatSystem.combat(novice, target, messages)
+        CombatSystem.combat(master, target, messages)
+        assert "misses" in messages[0] and "hits" in messages[1]
+
     def test_hit_on_unaware_trains_backstab(self, monkeypatch: pytest.MonkeyPatch) -> None:
         hero = _learner()
         self._fight(monkeypatch, hero, self._orc('asleep'))
@@ -436,26 +455,106 @@ class TestGameSkills:
         game.combat(hero, orc)
         assert any("off hand" in m for m in game.messages)
 
-    def test_ranged_shot_trains_archery(self, minimal_game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _fake_ranged(self, game: Game, monkeypatch: pytest.MonkeyPatch) -> dict[str, float]:
+        seen: dict[str, float] = {}
+
+        def fake(attacker: Entity, defender: Entity, damage: dict[str, int], distance: int,
+                 messages: list[str], projectile: str, accuracy_bonus: float = 0,
+                 damage_bonus: float = 0, skill_damage: float = 0) -> tuple[bool, bool]:
+            seen['acc'], seen['dmg'], seen['skill_dmg'] = accuracy_bonus, damage_bonus, skill_damage
+            return True, False
+
+        monkeypatch.setattr(game.combat_system, 'ranged_attack', fake)
+        game.enemies = [Entity(8, 4, 'o', 'Orc', 500, 1, 0)]
+        return seen
+
+    def test_firing_uses_and_trains_archery(self, minimal_game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
+        from classes.item_loader import all_ammo, create_ammo
         game = minimal_game
         hero = game.player
         hero.skills.learns = True
-        hero.skills.ranks["Archery"] = 2
-        orc = Entity(8, 4, 'o', 'Orc', 500, 1, 0)
-        game.enemies = [orc]
-        seen: dict[str, Any] = {}
+        bow = forge_equipment(next(t for t in all_equipment if t.launches == 'arrow'), all_materials[0], enchant=False)
+        hero.equipment['b']['item'] = bow
+        arrows = create_ammo(next(a for a in all_ammo if a.ammo_type == 'arrow'))
+        hero.add_item(arrows, 5)
+        seen = self._fake_ranged(game, monkeypatch)
+        game._fire_at(8, 4)  # pyright: ignore[reportPrivateUsage]
+        plain = dict(seen)
+        hero.skills.ranks["Archery"] = 3
+        game._fire_at(8, 4)  # pyright: ignore[reportPrivateUsage]
+        assert seen['acc'] == approx(plain['acc'] + 3.0)
+        assert seen['dmg'] == plain['dmg']  # the launcher's bonus, unchanged
+        assert (plain['skill_dmg'], seen['skill_dmg']) == (0, approx(0.9))
+        assert hero.skills.progress["Archery"] == 2 * sk.SETTINGS.gains['ranged_hit']  # two hits
 
-        def fake_ranged(attacker: Entity, defender: Entity, damage: dict[str, int], distance: int,
-                        messages: list[str], projectile: str, accuracy_bonus: float = 0,
-                        damage_bonus: float = 0) -> tuple[bool, bool]:
-            seen['acc'], seen['dmg'] = accuracy_bonus, damage_bonus
-            return True, False
+    def test_throwing_uses_and_trains_thrown_weapons(self, minimal_game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
+        game = minimal_game
+        hero = game.player
+        hero.skills.learns = True
+        hero.skills.ranks["Thrown Weapons"] = 2
+        seen = self._fake_ranged(game, monkeypatch)
+        javelin = _weapon("Javelin")
+        hero.add_item(javelin)
+        game._throw_at(javelin, 8, 4)  # pyright: ignore[reportPrivateUsage]
+        assert seen == {'acc': 2.0, 'dmg': 0, 'skill_dmg': approx(0.6)}
+        assert hero.skills.progress["Thrown Weapons"] == sk.SETTINGS.gains['thrown_hit']
 
-        monkeypatch.setattr(game.combat_system, 'ranged_attack', fake_ranged)
-        stone = Equipment("Stone", 'misc', 'hands', 0)
-        game._launch(stone, (8, 4), 6, {'min': 1, 'max': 2}, *sk.ranged_bonuses(hero, True), fired=True)  # pyright: ignore[reportPrivateUsage]
-        assert seen == {'acc': 2.0, 'dmg': approx(0.6)}
-        assert hero.skills.progress["Archery"] == sk.SETTINGS.gains['ranged_hit']
+    def test_disarm_uses_and_trains_lockpicking(self, minimal_game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
+        from classes.traps import TRAP_CONFIG, Trap, attempt_disarm, trap_type
+        game = minimal_game
+        hero = game.player
+        hero.skills.learns = True
+        kind = TRAP_CONFIG.default_type
+        difficulty = trap_type(kind).difficulty
+        dex = hero.get_stat('dexterity')
+        novice, adept = disarm_chance(dex, difficulty, 0), disarm_chance(dex, difficulty, 3)
+        assert adept > novice
+        monkeypatch.setattr('classes.traps.random.random', lambda: (novice + adept) / 2)
+        trap = Trap(6, 4, kind, hidden=False)
+        game.traps = [trap]
+        hero.skills.ranks["Lockpicking"] = 3
+        assert attempt_disarm(game, trap)
+        assert hero.skills.progress["Lockpicking"] == sk.SETTINGS.gains['disarm_attempt']
+        hero.skills.ranks["Lockpicking"] = 0
+        game.traps = [trap]
+        assert not attempt_disarm(game, trap)
+
+    def test_first_aid_heals_sooner(self, minimal_game: Game) -> None:
+        game = minimal_game
+        game.enemies = []
+        hero = game.player
+        hero.skills.learns = True
+        hero.health = hero.max_health - 5
+        game.turn_count = 8
+        game.process_turn()  # turn 9: nothing at rank 0
+        assert hero.health == hero.max_health - 5
+        hero.skills.ranks["First Aid"] = 1
+        game.turn_count = 8
+        game.process_turn()  # turn 9: every 9 turns at rank 1
+        assert hero.health == hero.max_health - 4
+        assert hero.skills.progress["First Aid"] == sk.SETTINGS.gains['first_aid_heal']
+
+    def test_casting_trains_the_school(self, minimal_game: Game) -> None:
+        game = minimal_game
+        game.enemies = []
+        hero = game.player
+        hero.skills.learns = True
+        spell = get_spell('minor_healing')
+        assert spell is not None
+        hero.mana = hero.max_mana = 50
+        game.cast_spell(spell, (hero.x, hero.y))
+        assert hero.skills.progress["Restoration"] == sk.SETTINGS.gains['spell_cast']
+
+    def test_strong_lockpicker_bashes_when_picking_is_hopeless(self, minimal_game: Game) -> None:
+        game = minimal_game
+        hero = game.player
+        hero.skills.ranks["Lockpicking"] = 1
+        hero.dexterity, hero.strength = 1, 20
+        game.dungeon_level = 20
+        game.map[4][6] = '+'
+        game.locked_doors = {(6, 4)}
+        game.try_locked_door(6, 4)
+        assert any("throw your weight" in m for m in game.messages)
 
     def test_skill_screen_spends_points(self, minimal_game: Game) -> None:
         game = minimal_game

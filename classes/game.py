@@ -518,9 +518,8 @@ class Game:
         if isinstance(launcher.damage, dict):
             damage['min'] = damage.get('min', 1) + launcher.damage.get('min', 0)
             damage['max'] = damage.get('max', 1) + launcher.damage.get('max', 0)
-        skill_accuracy, skill_damage = skill_system.ranged_bonuses(self.player, fired=True)
         self._launch(ammo, (x, y), max(1, launcher.range), damage,
-                     launcher.accuracy_bonus + skill_accuracy, launcher.damage_bonus + skill_damage, fired=True)
+                     launcher.accuracy_bonus, launcher.damage_bonus, fired=True)
 
     def start_throw(self) -> None:
         if not self.player.inventory:
@@ -570,8 +569,7 @@ class Game:
         else:
             damage = {'min': 1, 'max': 2}
         reach = max(2, THROW_RANGE - item.weight // 3)
-        skill_accuracy, skill_damage = skill_system.ranged_bonuses(self.player, fired=False)
-        self._launch(item, (x, y), reach, damage, skill_accuracy, skill_damage, fired=False)
+        self._launch(item, (x, y), reach, damage, 0, 0, fired=False)
 
     def _launch(
         self,
@@ -583,7 +581,10 @@ class Game:
         damage_bonus: float,
         fired: bool,
     ) -> None:
-        """Send ``item`` (one piece, already taken from the pack) flying towards ``aim``."""
+        """Send ``item`` (one piece, already taken from the pack) flying towards ``aim``.
+
+        Archery (``fired``) or Thrown Weapons adds its accuracy to the hit and its damage to the roll.
+        """
         from classes.ranged import BREAK_CHANCE_HIT, BREAK_CHANCE_MISS, trace_flight
         from classes.systems.ai_system import COMBAT_NOISE
         from classes.targeting import chebyshev
@@ -616,9 +617,11 @@ class Game:
                 if defeated:
                     self.messages.append(f"{target.name} is defeated!")
             else:
+                skill_accuracy, skill_damage = skill_system.ranged_bonuses(self.player, fired)
                 hit, defeated = self.combat_system.ranged_attack(
                     self.player, target, damage, chebyshev(origin, flight.landing),
-                    self.messages, name, accuracy_bonus, damage_bonus,
+                    self.messages, name, accuracy_bonus + skill_accuracy, damage_bonus,
+                    skill_damage=skill_damage,
                 )
                 if hit:
                     skill = skill_system.ARCHERY if fired else skill_system.THROWN
@@ -2380,12 +2383,13 @@ class Game:
         """Work at the locked door at (x, y); takes a turn.
 
         With Lockpicking (rank 1+) the player picks the lock (Dex, rank and depth; a failure
-        makes a little noise); without it they try to bash the door open with Strength (loud,
-        always at least ``bash_min`` per try, so nobody is ever stuck).
+        makes a little noise) unless bashing is likelier to work; otherwise they try to bash the
+        door open with Strength (loud, always at least ``bash_min`` per try, so nobody is stuck).
         """
         locks = skill_system.SETTINGS.locks
         p = self.player
-        if skill_system.rank(p, skill_system.LOCKPICKING) >= 1:
+        can_pick = skill_system.rank(p, skill_system.LOCKPICKING) >= 1
+        if can_pick and skill_system.lockpick_chance(p, self.dungeon_level) >= skill_system.bash_chance(p):
             self.messages.append("The door is locked. You try to pick the lock...")
             self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_attempt'))
             if random.random() < skill_system.lockpick_chance(p, self.dungeon_level):

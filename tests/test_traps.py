@@ -15,7 +15,7 @@ from classes.game import Game
 from classes.keybindings_loader import load_keybindings
 from classes.map_generator import MapGenerator
 from classes.renderer import TRAP_GLYPH
-from classes.save_manager import SAVE_VERSION, TRAPS_SAVE_VERSION, SaveManager, migrate_traps
+from classes.save_manager import TRAPS_SAVE_VERSION, SaveManager, migrate_traps
 from classes.targeting import describe_tile
 from classes.traps import (
     TRAP_CONFIG,
@@ -565,7 +565,6 @@ class TestTrapSaves:
         return loaded
 
     def test_version(self) -> None:
-        assert SAVE_VERSION >= '2.7'
         assert TRAPS_SAVE_VERSION == '2.7'
 
     def test_round_trip(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:

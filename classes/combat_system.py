@@ -100,13 +100,14 @@ class CombatSystem:
         projectile: str,
         accuracy_bonus: float = 0,
         damage_bonus: float = 0,
+        skill_damage: float = 0,
     ) -> tuple[bool, bool]:
         """Shoot or throw ``projectile`` at ``defender`` from ``distance`` tiles away.
 
         Returns ``(hit, defeated)``. The hit chance is the melee chance scaled by
         ``range_factor``; the attack score is ``base_attack`` plus the launcher's
         bonuses (a wielded melee weapon does not count). Damage is the missile's
-        roll plus half dexterity.
+        roll plus half dexterity (plus ``skill_damage``, which does not count toward the hit).
         """
         from classes.ranged import range_factor
         diff = attacker.base_attack + damage_bonus + accuracy_bonus - defender.defense
@@ -117,6 +118,7 @@ class CombatSystem:
         raw = (
             random.randint(damage.get('min', 1), max(damage.get('min', 1), damage.get('max', 1)))
             + damage_bonus
+            + skill_damage
             + attacker.get_stat('dexterity') * 0.5
         )
         dealt = defender.resisted('physical', max(1, int(raw) - defender.armor))

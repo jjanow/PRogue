@@ -159,7 +159,7 @@ Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every
 | **Conjuration**, **Evocation**, **Restoration** | Spellbooks of that school are 4% less likely to fail; spells of that school get +0.5 power (rounded down) | Casting a spell of that school |
 | **First Aid** | Natural healing every 10 turns, minus round(0.6 × rank), at least every 4 | Each point healed naturally |
 
-**Locked doors.** Some treasure rooms have their doors locked (drawn as a yellow `+`; look says "a locked door"). A locked door never stands between the stairs or blocks any other part of the level. Walk into it (or `o`) to work on it; it takes a turn. With Lockpicking (rank 1 or more) you pick the lock: 30% + 3% per point of Dexterity over 10 + 8% per rank − 1% per dungeon level (5% to 95%); a failure makes a little noise. Without Lockpicking you bash it: 15% + 3% per point of Strength over 10 (5% to 60%), and every try is loud. Monsters can't open locked doors, and auto-explore and auto-walk go around them.
+**Locked doors.** Some treasure rooms have their doors locked (drawn as a yellow `+`; look says "a locked door"). A locked door never stands between the stairs or blocks any other part of the level. Walk into it (or `o`) to work on it; it takes a turn. With Lockpicking (rank 1 or more) you pick the lock: 30% + 3% per point of Dexterity over 10 + 8% per rank − 1% per dungeon level (5% to 95%); a failure makes a little noise. Without Lockpicking, or when bashing is likelier to work, you bash it: 15% + 3% per point of Strength over 10 (5% to 60%), and every try is loud. Monsters can't open locked doors, and auto-explore and auto-walk go around them.
 
 ### Hunger and Poison
 
@@ -385,7 +385,7 @@ PRogue/
 ├── pytest.ini             # Test runner configuration
 ├── pyrightconfig.json     # Pyright strict type checking
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
-├── tests/                 # Unit tests (1106 tests), one file per module, e.g.
+├── tests/                 # Unit tests (1112 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py
