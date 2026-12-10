@@ -42,25 +42,37 @@ pytest tests/test_combat_system.py
 
 ## Controls
 
+Keys are set in `data/keybindings.json`; edit that file to rebind any action (single characters or named keys such as `KEY_UP` or `CTRL_W`). The defaults:
+
 | Key | Action |
 |-----|--------|
-| Arrow keys / Numpad 2,4,6,8 | Move cardinal directions |
-| Numpad 1,3,7,9 | Move diagonally |
-| `5` / Numpad center | Wait one turn |
-| `,` | Pick up item on the ground |
-| `>` / `<` | Descend / ascend a staircase |
-| `0` | Auto-explore the dungeon |
-| `w` | Walk to the nearest staircase |
-| `i` | Open the inventory / equipment screen |
-| `d` | Open the drop interface |
-| `@` | View character sheet |
-| `Ctrl+W` | View detailed combat stats (damage and armor breakdown) |
-| `=` | Open the options menu |
-| `?` | View the in-game help menu |
-| `S` | Save/load menu |
-| `Q` | Quit the game |
+| `h` `j` `k` `l` / arrow keys / numpad `4` `2` `8` `6` | Move west, south, north, east (moving into a monster attacks it) |
+| `y` `u` `b` `n` / numpad `7` `9` `1` `3` / Home, PgUp, End, PgDn | Move diagonally (north-west, north-east, south-west, south-east) |
+| `5` / numpad centre | Wait one turn |
+| `,` | Pick up the item you are standing on |
+| `>` / `<` | Go down / up a staircase (in town, `>` on the dungeon entrance enters the dungeon) |
+| `o` then a direction | Open a door (walking into a closed door also opens it) |
+| `c` then a direction | Close a door |
+| `z` | Auto-explore the level |
+| `w` then `<` or `>` | Walk to the up or down staircase (once you have seen it) |
+| `r` | Rest until healed |
+| `x` | Look: move a cursor to inspect any tile |
+| `Ctrl+P` / `M` | Message log (scroll back through past messages) |
+| `i` | Inventory: press an item's letter to equip or use it |
+| `d` | Drop an item |
+| `@` | Character sheet |
+| `Ctrl+W` | Combat stats (damage and defense breakdown) |
+| `=` | Options (walking animation speed) |
+| `?` | In-game help |
+| `Esc` | Save/load menu |
+| `Q` | Quit (asks for confirmation) |
+| `!` | Debug menu (create items, level up, map the level, jump to the final depth) |
 
-In the inventory screen, press the letter shown next to an item to equip or use it. Use `+`/`.`/PgDn and `-`/`,`/PgUp to page through a long inventory list. Press `ESC` to close any menu.
+In the inventory and drop screens, press the letter shown next to an item. Use `+`/`.`/PgDn and `-`/`,`/PgUp to page through a long list. Press `Esc` to close any menu.
+
+**Look (`x`).** A highlighted cursor appears on your own tile. Move it with the movement keys; `Tab` (and `Shift+Tab`) jumps between the monsters you can see, nearest first. The three message lines describe what is under the cursor: the terrain, items you have seen there and, on a visible tile, the monster with whether it is asleep, wandering or hunting you and a rough health description (unhurt, lightly wounded, wounded, badly wounded, almost dead). A line of `*` shows the straight path from you to the cursor, stopping before the first wall, closed door or tree. `Enter` (or `x` again) copies the description into the message log; `Esc` closes the cursor. Looking takes no game time.
+
+**Message log (`Ctrl+P` or `M`).** Shows up to the last 500 messages, newest at the bottom. Up/Down (or `k`/`j`) scroll a line, PgUp/PgDn (or `-`/`+`/Space) a page, Home/End (or `g`/`G`) jump to the oldest or newest; `Esc`, `q` or `Enter` close it. The same message repeated in a row is shown once with a count, for example `You feel a bit better. (+1 HP) (x3)`. The log is saved with the game.
 
 ---
 
@@ -76,7 +88,7 @@ Before entering the dungeon, you create a character through a series of pre-game
    - **Random roll** — each of the eight stats is rolled 1–20, then racial bonuses are applied. You can reroll as many times as you want.
    - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Racial bonuses are applied after you accept.
 
-Your character starts with a Bronze Dagger equipped in the weapon slot, a Cloth Robe in the armor slot, and two Health Potions and two Food Rations in their inventory.
+Your character starts with a Crude Dagger equipped in the weapon slot, a Crude Robe in the armor slot, and two Health Potions and two Food Rations in their inventory.
 
 ### Character Stats
 
@@ -103,7 +115,7 @@ Combat is turn-based and uses a probabilistic hit system:
 2. **Damage roll** — if the attack hits, raw damage is rolled from the weapon's min/max range, then strength and level bonuses are added, plus a ±2 random variance. Armor Class (AC) from equipped pieces is subtracted last; the minimum dealt is 1.
 3. **Defeat** — a defeated enemy drops XP, gold (added instantly), and may drop loot items on the ground (5% chance per loot entry, or a 5% chance of a random item if the monster has no predefined loot).
 
-Enemies move and attack every turn the player takes an action. Enemies path toward the player using A* pathfinding and attack automatically when adjacent.
+Monsters act on an energy system: each turn you take, every monster gains energy equal to its speed and acts once per 100 energy, so fast monsters can act more than once per turn. Monsters attack automatically when adjacent to you.
 
 ### Leveling Up
 
@@ -115,7 +127,7 @@ Defeating enemies awards XP equal to the monster's XP value. When accumulated XP
 - All eight stats each increase by 1 or 2 (random).
 - Speed increases by 1 or 2 (random).
 
-Every 10 turns the player passively regenerates 1 HP.
+Every 10 turns the player passively regenerates 1 HP. Resting (`r`) repeats turns until you are fully healed; it stops if a monster comes into view or you press a key.
 
 ### Hunger and Poison
 
@@ -138,23 +150,43 @@ The game uses Bresenham line-of-sight tracing. Vision rules differ by location:
 
 Tiles you have seen before are shown in a dimmed color even when out of sight. Items on the ground are revealed when they enter your field of view and remain visible on explored tiles thereafter.
 
+### Millhaven and the Dungeon
+
+Every run starts in **Millhaven**, a hand-made town map (`data/maps/town.json`, loaded by `classes/static_map_loader.py`). The town is fully lit like one big room, no monsters spawn there, trees (`T`) and water (`~`) block movement, and its buildings are scenery for now. The dungeon entrance is the `>` in the middle of town: stand on it and press `>`.
+
+- Going down `>` creates a new level one deeper. Going up `<` creates a new level one shallower; levels are not kept, so a level you return to is a fresh one.
+- Climbing `<` on dungeon level 1 returns you to Millhaven, with the town map you explored and the items you left there restored.
+- Going down you arrive on the new level's up staircase; going up, on its down staircase.
+
 ### Map Generation
 
-Each dungeon level is procedurally generated:
+Each dungeon level is a fixed 80×23 map built by binary space partitioning (BSP):
 
-- Up to 10 rectangular rooms are placed randomly, sized 3–5 tiles tall by 5–7 tiles wide, with overlap checks so rooms never intersect.
-- Rooms are connected sequentially by L-shaped corridors (horizontal-then-vertical or vertical-then-horizontal, chosen randomly).
-- Upstairs (`<`) are placed in the center of the first room; downstairs (`>`) in the center of the last room.
-- The player spawns on the upstairs tile.
-- Enemies and items are scattered on random floor tiles after generation.
+- The map is split recursively into cells (at least 10×8); each cell gets one room 3–9 tiles wide and 3–6 tall, and sibling cells are joined by L-shaped corridors.
+- A level is rejected and rebuilt (up to 10 tries, then a simple fallback layout) if corridors take more than 45% of the floor, rooms cover less than 40% of it, or any room cannot be reached from the up staircase.
+- About 70% of the corridor openings next to rooms get a door (`+`, `/` when open). Doors make noise when opened or closed.
+- The up staircase (`<`) is in one room and the down staircase (`>`) in the room farthest from it.
+- Traps (`^`) are scattered on corridors, about one per 40 floor tiles. Stepping on one deals 1–6 damage and uses it up.
 
-New enemies spawn every 50 turns to keep the dungeon populated. The monster pool narrows each level to creatures whose challenge rating matches the current dungeon depth.
+**Room content types.** Every room is given a type, which decides what spawns in it:
+
+| Type | Contents |
+|------|----------|
+| Monster den | 2–4 monsters of the same kind |
+| Treasure | 2–4 items on the floor |
+| Tension | Sealed down to one door and packed with monsters; entering the level shows "You sense a certain tension." |
+| Special | One feature: an altar (`A`), a fountain (`~`), a forge (`f`), a patch of herb bushes (`b`) or a trap cluster (`^`). Altars and forges appear from level 4. The features are scenery for now, apart from the traps. |
+| Empty | Nothing in particular |
+| Shop | Reserved for future shops; currently empty |
+| Boss arena | Final level only: the room where the down staircase would be, holding the final boss |
+
+Outside dens, treasure and tension rooms, the level also gets wandering monsters (about one per 45 floor tiles) and items (about one per 35), and sometimes food. In the dungeon, every 100 turns there is a 40% chance that a new monster appears. The monster pool narrows each level to creatures whose challenge rating matches the current depth.
 
 ### Enemies and Monster AI
 
 Monsters are selected from a pool filtered by **challenge rating** relative to the current dungeon level: `min_cr = (dungeon_level - 1) × 0.5`, `max_cr = dungeon_level × 0.5 + 0.5`. Their HP, strength, and dexterity all scale with their challenge rating and the dungeon level.
 
-Enemies path toward the player every turn using precomputed BFS paths (one path tree per walkable tile, cached at level generation) with A* as a live fallback. Enemies avoid walking through each other.
+Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleeping monsters are drawn in reverse video and wake to nearby noise (your footsteps, doors, fighting). Idle monsters wander until they see you or hear something loud. Alert monsters shout, which can wake their neighbours, then chase you along a shared distance map of the level, open doors on the way and avoid walking through each other. Use look (`x`) to check a monster's state.
 
 Monster categories found in `data/monsters/`:
 
@@ -211,13 +243,11 @@ Weapons contribute a damage bonus and an accuracy bonus. All other armor slots c
 
 ### Materials System
 
-Equipment items are generated by combining a base item template with a randomly selected material, producing names like "Steel Longsword" or "Mithril Plate". The material determines the item's stat boost power and gold value multiplier.
+Equipment found in the dungeon is generated by combining a base item template with a randomly chosen material, producing names like "Steel Longsword" or "Mithril Plate". All equipment draws from one list of 20 materials in `data/materials/materials.json`, in ascending power:
 
-**Weapon materials** (ascending power):
+Crude → Bone → Flint → Copper → Hide → Bronze → Iron → Hardwood → Steel → Dark Iron → Silver → Cold Iron → Mithril → Moonsilver → Runic Steel → Starmetal → Shadowsteel → Adamantine → Dragonbone → Ethereal
 
-Bronze → Iron → Steel → Mithril → Adamantine → Obsidian → Dragonbone → Ethereal → Legendary
-
-Separate material tables exist for armor, cloth (robes/cloaks), and jewelry (rings/amulets), each with their own tier progression.
+The material's power (1–20) is the item's stat bonus, and the item's gold value is the template's value multiplied by that power.
 
 ### Races
 
@@ -234,14 +264,14 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, turn count, messages, and playtime. The map and boolean grids are compacted to strings before writing.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing.
 
-From the main menu you can create a new character, load an existing save, or manage saves (view details, delete). Mid-game, press `S` to reach the save/load menu.
+From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
 ### Auto-explore and Auto-walk
 
-- **Auto-explore (`0`)** — the game repeatedly pathfinds to the nearest unexplored tile using a Dijkstra scan of the walkable map, walks there with animation, and stops automatically when a monster enters your field of view or the entire level is explored.
-- **Walk to stairs (`w`)** — walks directly to the nearest staircase (upstairs or downstairs) with animation. Any keypress interrupts either auto-movement mode.
+- **Auto-explore (`z`)** — the game repeatedly pathfinds to the nearest unexplored tile using a Dijkstra scan of the walkable map, walks there with animation, and stops automatically when a monster enters your field of view or the entire level is explored.
+- **Walk to stairs (`w`, then `<` or `>`)** — walks to the chosen staircase with animation, once you have seen it. Any keypress interrupts either auto-movement mode.
 
 ---
 
@@ -252,29 +282,29 @@ PRogue/
 ├── pRoguelike.py          # Entry point: main menu, character creation, curses bootstrap
 ├── README.md
 ├── pytest.ini             # Test runner configuration
+├── pyrightconfig.json     # Pyright strict type checking
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
-├── tests/                 # Unit tests (569 tests)
-│   ├── conftest.py
-│   ├── test_combat_system.py
-│   ├── test_ecs.py
-│   ├── test_entity.py
-│   ├── test_game.py
-│   ├── test_item.py
-│   ├── test_item_loader.py
-│   ├── test_map_generator.py
-│   ├── test_monster_loader.py
-│   ├── test_save_manager.py
-│   └── test_systems.py
+├── tests/                 # Unit tests (624 tests), one file per module, e.g.
+│   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
+│   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
+│   ├── test_game.py  test_game_config.py  test_item.py  test_item_loader.py
+│   ├── test_keybindings_loader.py  test_map_generator.py  test_message_log.py
+│   ├── test_monster_loader.py  test_morgue.py  test_save_manager.py  test_static_map.py
+│   └── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 ├── classes/               # All game logic (Python package)
-│   ├── game.py            # Core game state, turn loop, level generation, pathfinding, FOV
+│   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
 │   ├── ecs.py             # Pure-data ECS component dataclasses (Position, Health, Energy, Stats, …)
 │   ├── combat_system.py   # Hit-chance and damage calculation; XP/gold/loot rewards on kill
-│   ├── map_generator.py   # Procedural room and corridor generation; staircase placement
-│   ├── renderer.py        # All curses drawing: map, items, enemies, HUD, menus, screens
-│   ├── input_handler.py   # Key-to-action dispatch for movement, menus, and game commands
+│   ├── map_generator.py   # BSP dungeon generation, room content types, doors, traps, stairs
+│   ├── static_map_loader.py # Loads hand-made maps (the town) from data/maps/
+│   ├── renderer.py        # All curses drawing: map, items, enemies, HUD, look cursor, menus, screens
+│   ├── input_handler.py   # Key-to-action dispatch for movement, menus, targeting and game commands
+│   ├── keybindings_loader.py # Loads data/keybindings.json over built-in defaults
+│   ├── targeting.py       # Targeting cursor: path projection, monster cycling, tile descriptions
+│   ├── message_log.py     # Message history: collapses repeats, keeps the last 500 lines
 │   ├── item.py            # Item and Equipment data classes; serialization to/from dict
-│   ├── item_loader.py     # Loads consumables and equipment from data/; builds effect lambdas
+│   ├── item_loader.py     # Loads consumables, equipment and materials from data/; builds effect lambdas
 │   ├── monster_loader.py  # Loads monster templates from data/monsters/; creates loot lists
 │   ├── race_loader.py     # Loads race definitions and stat bonuses from data/races.json
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
@@ -282,14 +312,19 @@ PRogue/
 │   ├── game_config.py     # Loads run settings (final depth) from data/game.json
 │   ├── systems/           # ECS systems operating on entities each turn
 │   │   ├── turn_system.py    # Energy-based turn loop; passive regen; enemy spawning
-│   │   ├── ai_system.py      # Enemy AI: A* pathfinding and melee attack logic
-│   │   └── status_system.py  # Ticks and expires temporary status effects
+│   │   ├── ai_system.py      # Enemy AI: sleep/idle/alert states, noise, chasing and melee
+│   │   └── status_system.py  # Ticks attribute boosts, hunger and poison
 │   └── __init__.py
 └── data/                  # Game data (JSON); edit these to add content without touching code
+    ├── keybindings.json    # Key for every action
     ├── races.json          # Playable races and their stat bonuses
-    ├── skills.json         # Skill definitions (stealth, magic schools, weapon types, etc.)
+    ├── skills.json         # Skill definitions (stealth, magic schools, weapon types, etc.; not used yet)
     ├── game.json           # Run settings (final_depth)
     ├── status.json         # Hunger states and rates, poison defaults
+    ├── maps/
+    │   └── town.json            # Millhaven: tiles, legend and spawn tags (player start, dungeon entrance)
+    ├── materials/
+    │   └── materials.json       # The 20 material tiers (Crude → Ethereal) used for all equipment
     ├── items/              # Equipment and consumable templates
     │   ├── consumables.json     # Potions, scrolls, food, drinks and their effects/values
     │   ├── weapons.json         # Melee weapon templates (damage ranges, accuracy)
@@ -306,11 +341,6 @@ PRogue/
     │   ├── amulets.json         # Amulet templates
     │   ├── misc.json            # Miscellaneous items (monster drops only, not ground loot)
     │   └── artifacts.json       # Unique artifacts, including the quest item (never random loot)
-    ├── materials/          # Material tiers that are combined with item templates
-    │   ├── weapons.json         # Bronze → Legendary weapon materials
-    │   ├── armor.json           # Armor material tiers
-    │   ├── cloth.json           # Cloth/robe material tiers
-    │   └── jewelry.json         # Jewelry material tiers
     └── monsters/           # Monster definitions grouped by archetype
         ├── humanoids.json       # Goblins, orcs, trolls, etc. (CR 0.25–4.0)
         ├── animals.json         # Beasts and wildlife
@@ -326,5 +356,7 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 
 - **New monster**: add an entry to the appropriate file in `data/monsters/` with `name`, `xp`, `gold`, `challenge_rating`, `archetype`, and optionally `items` (a list of item names from `data/items/`).
 - **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields).
-- **New material**: add an entry to the appropriate file in `data/materials/` with `name` and `power`.
+- **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
+- **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
+- **Rebinding a key**: change the action's list in `data/keybindings.json`.
