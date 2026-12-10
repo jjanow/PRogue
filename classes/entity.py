@@ -334,17 +334,26 @@ class Entity:
     # ------------------------------------------------------------------
 
     @property
+    def melee_weapon(self) -> Optional[Equipment]:
+        """The wielded melee weapon: the ``weapon`` slot's item, never a launcher (``None`` = unarmed)."""
+        for slot in self.equipment.values():
+            if slot['name'] == 'weapon':
+                item = slot['item']
+                if item is not None and item.launches is None:
+                    return item
+        return None
+
+    @property
+    def base_attack(self) -> float:
+        """Attack score without any weapon: base damage plus strength and level bonuses."""
+        return self.base_damage + self.get_stat('strength') * 0.5 + self.level * 0.5
+
+    @property
     def damage(self) -> float:
-        """Total damage output including stat and level bonuses."""
-        weapon: Optional[Equipment] = next(
-            (slot['item'] for slot in self.equipment.values() if slot['name'] in ['weapon', 'missile weapon']),
-            None,
-        )
+        """Melee attack score: ``base_attack`` plus the melee weapon's bonus (a launcher adds nothing)."""
+        weapon = self.melee_weapon
         weapon_bonus = weapon.damage_bonus if weapon else 0
-        strength_bonus = self.get_stat('strength') * 0.5
-        level_bonus = self.level * 0.5
-        total_damage = self.base_damage + weapon_bonus + strength_bonus + level_bonus
-        return round(total_damage, 1)
+        return round(self.base_attack + weapon_bonus, 1)
 
     @property
     def defense(self) -> float:
@@ -381,14 +390,7 @@ class Entity:
 
     def damage_breakdown(self) -> list[tuple[str, float]]:
         components: list[tuple[str, float]] = [("Base damage", self.base_damage)]
-        weapon: Optional[Equipment] = next(
-            (
-                slot["item"]
-                for slot in self.equipment.values()
-                if slot["name"] in ["weapon", "missile weapon"]
-            ),
-            None,
-        )
+        weapon = self.melee_weapon
         if weapon:
             if weapon.damage is not None:
                 if isinstance(weapon.damage, dict):

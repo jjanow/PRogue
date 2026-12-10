@@ -256,3 +256,66 @@ def test_random_drop_is_a_fresh_item_not_the_template() -> None:
     templates = {id(t) for t in [*all_consumables, *all_equipment]}
     for _ in range(30):
         assert id(CombatSystem().create_random_item()) not in templates
+
+
+# ---------------------------------------------------------------------------
+# A launcher is not a melee weapon (play-test bug, chunk 15)
+# ---------------------------------------------------------------------------
+
+def make_launcher(stat_boost: float = 6) -> Equipment:
+    bow = Equipment('Longbow', 'missile weapon', 'hands', stat_boost, damage={'min': 20, 'max': 20})
+    bow.launches = 'arrow'
+    bow.range = 10
+    return bow
+
+
+class TestLauncherIsNotAMeleeWeapon:
+    def test_launcher_does_not_add_to_melee_attack_score(self) -> None:
+        e = make_entity()
+        unarmed = e.damage
+        e.equipment['b']['item'] = make_launcher()
+        assert e.melee_weapon is None
+        assert e.damage == unarmed
+
+    def test_melee_weapon_still_counts_with_launcher_worn(self) -> None:
+        e = make_entity()
+        sword = make_weapon(stat_boost=5)
+        e.equipment['a']['item'] = sword
+        e.equipment['b']['item'] = make_launcher()
+        assert e.melee_weapon is sword
+        assert e.damage == e.base_attack + 5
+
+    def test_melee_with_only_launcher_fights_unarmed(self) -> None:
+        attacker = make_entity()
+        attacker.equipment['b']['item'] = make_launcher()
+        defender = make_entity(health=500)
+        msgs: list[str] = []
+        # Always hit, damage roll jitter 0: unarmed is 1d3, never the bow's 20.
+        with patch('classes.combat_system.random.random', return_value=0.0), \
+             patch('classes.combat_system.random.randint', side_effect=lambda a, b: b if (a, b) == (1, 3) else 0):
+            CombatSystem.combat(attacker, defender, msgs)
+        # 3 (fist) + 5 (strength) + 0.5 (level) = 8
+        assert defender.health == 500 - 8
+
+    def test_damage_breakdown_ignores_launcher(self) -> None:
+        e = make_entity()
+        e.equipment['b']['item'] = make_launcher()
+        assert not any('Longbow' in label for label, _ in e.damage_breakdown())
+
+    def test_ranged_attack_score_uses_launcher_bonus_not_sword(self) -> None:
+        shooter = make_entity()
+        shooter.equipment['a']['item'] = make_weapon(stat_boost=40)
+        target = make_entity(defense=0)
+        target.dexterity = 0
+        target.constitution = 0
+        msgs: list[str] = []
+        # diff = base_attack(5.5) + damage_bonus 6 - defense(0.5); a sword bonus of 40 would push it near 1.
+        expected_diff = shooter.base_attack + 6 - target.defense
+        from classes.ranged import range_factor
+        expected = range_factor(2) / (1 + math.exp(-expected_diff / 5))
+        with patch('classes.combat_system.random.random', return_value=expected - 1e-6):
+            hit, _ = CombatSystem.ranged_attack(shooter, target, {'min': 1, 'max': 1}, 2, msgs, 'arrow', 0, 6)
+        assert hit
+        with patch('classes.combat_system.random.random', return_value=expected + 1e-6):
+            hit, _ = CombatSystem.ranged_attack(shooter, target, {'min': 1, 'max': 1}, 2, msgs, 'arrow', 0, 6)
+        assert not hit

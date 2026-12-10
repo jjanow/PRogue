@@ -13,14 +13,8 @@ from classes.item import Equipment, Item
 class CombatSystem:
     @staticmethod
     def combat(attacker: Entity, defender: Entity, messages: list[str]) -> bool:
-        weapon: Optional[Equipment] = next(
-            (
-                slot['item']
-                for slot in attacker.equipment.values()
-                if slot['name'] in ['weapon', 'missile weapon']
-            ),
-            None,
-        )
+        # A launcher is no club: without a melee weapon the attacker fights unarmed.
+        weapon: Optional[Equipment] = attacker.melee_weapon
         accuracy_bonus: float = weapon.accuracy_bonus if weapon else 0
 
         # Determine base weapon damage
@@ -85,10 +79,12 @@ class CombatSystem:
         """Shoot or throw ``projectile`` at ``defender`` from ``distance`` tiles away.
 
         Returns ``(hit, defeated)``. The hit chance is the melee chance scaled by
-        ``range_factor``; damage is the missile's roll plus half dexterity.
+        ``range_factor``; the attack score is ``base_attack`` plus the launcher's
+        bonuses (a wielded melee weapon does not count). Damage is the missile's
+        roll plus half dexterity.
         """
         from classes.ranged import range_factor
-        diff = attacker.damage + accuracy_bonus - defender.defense
+        diff = attacker.base_attack + damage_bonus + accuracy_bonus - defender.defense
         hit_chance = range_factor(distance) / (1 + math.exp(-diff / 5))
         if random.random() >= hit_chance:
             messages.append(f"The {projectile} misses {defender.name}.")
