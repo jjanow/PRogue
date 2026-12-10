@@ -139,6 +139,10 @@ Every 10 turns the player passively regenerates 1 HP. Resting (`r`) repeats turn
 - **Poison** deals damage each turn until it wears off or an Antidote cures it.
 - **Resting** stops when you take poison or starvation damage, or when hunger worsens to Weak or beyond.
 
+### Persistent Levels
+
+Every dungeon level is kept when you leave it. Taking the stairs back brings you to the same map with what you explored, the items left on the floor and the monsters still alive. Going up puts you on that level's `>`, going down on its `<`. While you were away the monsters there recovered (1 HP per 10 turns, regenerating ones fully, poison wore off) and stopped hunting you, and a few new ones may have wandered in (one 40 % chance per 100 turns away, at most 3), never near the stairs you arrive on. Millhaven keeps what you explored and dropped there as before. Saves hold every visited level; saves from older versions load with the other levels unvisited.
+
 ### Winning and Death
 
 - **Winning** — the dungeon is 20 levels deep (`final_depth` in `data/game.json`). The deepest level has no down stairs and a boss arena guarded by Malgareth the Hollow King (`K`), who always drops the Crown of Millhaven (`&`). Carry the Crown back up to Millhaven to win.
@@ -293,7 +297,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, every other visited dungeon level (map, explored tiles, items, monsters, stairs), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing.
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -313,12 +317,13 @@ PRogue/
 ├── pytest.ini             # Test runner configuration
 ├── pyrightconfig.json     # Pyright strict type checking
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
-├── tests/                 # Unit tests (753 tests), one file per module, e.g.
+├── tests/                 # Unit tests (779 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py
 │   ├── test_keybindings_loader.py  test_map_generator.py  test_message_log.py
-│   ├── test_monster_loader.py  test_morgue.py  test_save_manager.py  test_static_map.py
+│   ├── test_level_state.py  test_monster_loader.py  test_morgue.py
+│   ├── test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py
 ├── classes/               # All game logic (Python package)
@@ -327,6 +332,7 @@ PRogue/
 │   ├── ecs.py             # Pure-data ECS component dataclasses (Position, Health, Energy, Stats, …)
 │   ├── combat_system.py   # Hit-chance and damage calculation; XP/gold/loot rewards on kill
 │   ├── map_generator.py   # BSP dungeon generation, room content types, doors, traps, stairs
+│   ├── level_state.py     # Persistent levels: cached LevelState, catch-up for turns spent away
 │   ├── static_map_loader.py # Loads hand-made maps (the town) from data/maps/
 │   ├── renderer.py        # All curses drawing: map, items, enemies, HUD, look cursor, menus, screens
 │   ├── input_handler.py   # Key-to-action dispatch for movement, menus, targeting and game commands
