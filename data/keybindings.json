@@ -29,5 +29,6 @@
   "throw":         ["t"],
   "cast":          ["Z"],
   "search":        ["s"],
-  "disarm":        ["D"]
+  "disarm":        ["D"],
+  "skills":        ["S"]
 }

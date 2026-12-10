@@ -8,6 +8,7 @@ from classes.item_loader import is_artifact, spellbook_spells
 from classes.message_log import log_window, plural
 from classes.save_manager import SaveInfo
 from classes.shop import SHOP_PAGE_SIZE, SHOPKEEPER_TILE, sell_offer
+from classes import skill_system
 from classes.spell_system import get_spell
 from classes.targeting import describe_tile, enemy_seen, project_path, shows_asleep
 
@@ -534,6 +535,39 @@ class Renderer:
             stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
         stdscr.refresh()
 
+    def skill_screen_lines(self) -> tuple[str, list[str]]:
+        """Header and one line per skill: key, name, rank, practice toward the next rank, point cost."""
+        p = self.game.player
+        header = f"Skills: a letter spends skill points, escape exits.  Unspent points: {p.skills.points}"
+        lines: list[str] = []
+        for i, name in enumerate(skill_system.skill_names()[:26]):
+            r = skill_system.rank(p, name)
+            if r >= skill_system.SETTINGS.max_rank:
+                practice, cost = "max", "-"
+            else:
+                done = p.skills.progress.get(name, 0.0)
+                practice = f"{int(100 * done / skill_system.progress_needed(p, name)):>3}%"
+                cost = str(skill_system.point_cost(p, name))
+            lines.append(f"{chr(97 + i)}) {name:<15} rank {r:>2}  practice {practice:>4}  cost {cost:>2}")
+        return header, lines
+
+    def draw_skill_screen(self, stdscr: curses.window) -> None:
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        header, lines = self.skill_screen_lines()
+        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        descriptions = skill_system.SKILL_CONFIG.skills
+        names = skill_system.skill_names()
+        for i, line in enumerate(lines):
+            if i + 2 >= height - 2:
+                break
+            text = f"{line}  {descriptions[names[i]].description}"
+            stdscr.addstr(i + 2, 0, text[:width - 1], curses.color_pair(4))
+        last = self.game.messages[-1] if len(self.game.messages) else ""
+        if height > 2:
+            stdscr.addstr(height - 1, 0, last[:width - 1], curses.color_pair(6))
+        stdscr.refresh()
+
     def draw_equipment_screen(self, stdscr: curses.window) -> None:
         stdscr.clear()
         height, _width = stdscr.getmaxyx()
@@ -901,6 +935,7 @@ class Renderer:
             "Rest until healed: r",
             "Search for hidden traps: s",
             "Disarm a found trap: D",
+            "Skills (spend skill points): S",
             "Walk to stairs: w",
             "Combat stats: Ctrl+W",
             "Options menu: =",

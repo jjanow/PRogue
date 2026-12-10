@@ -142,6 +142,8 @@ class Game:
         self.throw_mode: bool = False
         self.identify_mode: bool = False
         self.spell_mode: bool = False
+        # The skill screen (S): ranks, practice and spending skill points.
+        self.skills_mode: bool = False
         self.shop_mode: bool = False
         self.active_shop: Shop | None = None
         self.shop_selling: bool = False
@@ -269,6 +271,7 @@ class Game:
         game.throw_mode = False
         game.identify_mode = False
         game.spell_mode = False
+        game.skills_mode = False
         game.shop_mode = False
         game.active_shop = None
         game.shop_selling = False
@@ -671,6 +674,23 @@ class Game:
             lambda x, y: self._cast_at(spell, x, y),
         )
 
+    def open_skill_screen(self) -> None:
+        self.skills_mode = True
+
+    def handle_skills_input(self, key: int) -> None:
+        """Skill screen: a letter spends skill points on that skill, Esc closes."""
+        if key == 27:
+            self.skills_mode = False
+            return
+        if not 97 <= key <= 122:
+            return
+        names = skill_system.skill_names()
+        index = key - 97
+        if not 0 <= index < len(names):
+            return
+        _, message = skill_system.spend_points(self.player, names[index])
+        self.messages.append(message)
+
     def _cast_at(self, spell: Spell, x: int, y: int) -> None:
         if (x, y) == (self.player.x, self.player.y):
             self.messages.append("You need to aim the spell away from yourself.")
@@ -720,6 +740,8 @@ class Game:
             self.handle_identify_input(key)
         elif self.spell_mode:
             self.handle_spell_input(key)
+        elif self.skills_mode:
+            self.handle_skills_input(key)
         elif self.feature_menu is not None:
             room_features.handle_feature_menu_key(self, key)
         elif self.character_screen_mode:

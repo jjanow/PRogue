@@ -31,6 +31,13 @@ from classes.game import Game
 from classes.item import Equipment
 from classes.race_loader import Race, all_races
 from classes.spell_system import apply_starting_magic
+from classes.skill_system import (
+    SETTINGS as SKILL_SETTINGS,
+    SKILL_CONFIG,
+    apply_starting_skills,
+    random_starting_skills,
+    skill_names,
+)
 from classes.save_manager import SaveManager, SaveInfo
 from curses import KEY_NPAGE, KEY_PPAGE
 
@@ -113,6 +120,37 @@ def point_buy_curses(
     return stats
 
 
+def choose_starting_skills() -> list[str]:
+    """Pick ``starting_picks`` skills (rank ``starting_rank`` each) with letter keys.
+
+    The skill step of character creation; chunk 17's classes can replace it with class skills.
+    """
+    names = skill_names()
+    picks = SKILL_SETTINGS.starting_picks
+    chosen: list[str] = []
+    while True:
+        clear_screen()
+        print(f"Choose {picks} starting skills (a letter toggles a skill, Enter accepts):")
+        for idx, name in enumerate(names):
+            mark = "*" if name in chosen else " "
+            desc = SKILL_CONFIG.skills[name].description
+            print(f"  {chr(97 + idx)}) [{mark}] {name:<15} {desc}")
+        print(f"Chosen: {len(chosen)}/{picks}")
+        ch = get_single_key()
+        if ch in ("\r", "\n"):
+            if len(chosen) == picks:
+                clear_screen()
+                return chosen
+            continue
+        index = ord(ch.lower()) - 97 if len(ch) == 1 else -1
+        if 0 <= index < len(names):
+            name = names[index]
+            if name in chosen:
+                chosen.remove(name)
+            elif len(chosen) < picks:
+                chosen.append(name)
+
+
 def character_creation_cli() -> dict[str, Any]:
     """Simple command line character creation before launching curses."""
     clear_screen()
@@ -176,12 +214,15 @@ def character_creation_cli() -> dict[str, Any]:
         for attr in attributes:
             stats[attr] = max(1, stats[attr] + race.bonuses.get(attr, 0))
 
+    skills = choose_starting_skills()
+
     return {
         "name": name,
         "gender": gender,
         "sex": sex,
         "race": race.name,
         "stats": stats,
+        "skills": skills,
     }
 
 
@@ -260,6 +301,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
             game.renderer.draw_shop(stdscr)
         elif game.spell_mode:
             game.renderer.draw_spell_menu(stdscr)
+        elif game.skills_mode:
+            game.renderer.draw_skill_screen(stdscr)
         elif game.identify_mode:
             game.renderer.draw_drop_interface(stdscr, "Identify which item?", game.identify_candidates())
         elif game.feature_menu is not None:
@@ -341,6 +384,7 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     game.player.health = game.player.max_health
     race = next((r for r in all_races if r.name == game.player.race), None)
     apply_starting_magic(game.player, race.spells if race is not None else [])
+    apply_starting_skills(game.player, [str(s) for s in char_data.get("skills", [])])
 
     return _run_main_loop(stdscr, game)
 
@@ -404,6 +448,7 @@ if __name__ == "__main__":
             "sex": sex,
             "race": race.name,
             "stats": stats,
+            "skills": random_starting_skills(),
         }
 
     def show_load_menu() -> int | None:

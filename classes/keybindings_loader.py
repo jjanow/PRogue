@@ -59,6 +59,7 @@ _DEFAULTS: dict[str, list[str]] = {
     "cast":          ["Z"],
     "search":        ["s"],
     "disarm":        ["D"],
+    "skills":        ["S"],
 }
 
 
@@ -99,6 +100,7 @@ class Keybindings:
     cast: frozenset[int] = field(default_factory=_empty_frozenset)
     search: frozenset[int] = field(default_factory=_empty_frozenset)
     disarm: frozenset[int] = field(default_factory=_empty_frozenset)
+    skills: frozenset[int] = field(default_factory=_empty_frozenset)
 
 
 def _parse_key(s: str) -> int:

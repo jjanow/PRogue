@@ -288,6 +288,10 @@ class InputHandler:
             self.game.start_disarm()
             return
 
+        if key in self.kb.skills:
+            self.game.open_skill_screen()
+            return
+
         if key in self.kb.auto_explore:
             self.game.auto_explore()
             return

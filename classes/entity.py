@@ -723,6 +723,8 @@ class Entity:
     def initialize_player(self, seed: Optional[int] = None) -> None:
         """Starting kit, and a new appearance table (shuffled by ``seed``, random when omitted)."""
         self.identification = Identification.generate(seed)
+        # The player gains skill practice and skill points (monsters never do).
+        self.skills.learns = True
         health_potion = next((item for item in all_consumables if item.name == "Health Potion"), None)
         if health_potion:
             self.add_item(health_potion)
