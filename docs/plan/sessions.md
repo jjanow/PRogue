@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, third (from PLAN.md "Last session")
+
+2026-12-10 (third session): chunk 7 play-tested and fixed, chunks 8 and 9 built and checked in the running game
+(pty driver, scratch only); backlog.md and done.md repaired after the chunk 7 move had put chunk 6 and the
+backlog intro into done.md.
+
 ## Session 2026-12-10, second (from PLAN.md "Last session")
 
 2026-12-10 (second session): chunk 7 built (c005eba, after WIP 0e8ea80) and unit-tested; not yet run

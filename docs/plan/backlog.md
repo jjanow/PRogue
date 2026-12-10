@@ -23,18 +23,9 @@ All Phase 1 chunks are done (done.md).
 
 ## Phase 2 — Shared Infrastructure
 
-These are the building blocks that several later systems depend on. Build them once, before the features that use them.
+All Phase 2 chunks are done (done.md).
 
-### Chunk 6 — Persistent levels (deferred)
-- **Goal:** Stairs return you to the same level you left.
-- **Files:** `classes/game.py` (`next_level`/`previous_level`), `classes/save_manager.py`.
-- **Changes:**
-  - Cache each level's map, explored grid, items, enemies and stair positions, keyed by depth.
-  - When you return to a level, simulate the elapsed turns cheaply, e.g. with a few ambient spawns.
-  - Serialize the cache using the existing compact map format.
-  - Bump `SAVE_VERSION` and migrate older saves.
-- **Tests:** Descend then ascend restores an identical map and items; save/load round-trips multiple levels.
-- **Decision:** Deferred. Levels stay non-persistent for now (stairs regenerate the level); revisit later. Shops and features (Phase 4) work either way.
+These are the building blocks that several later systems depend on. Build them once, before the features that use them.
 
 ---
 
@@ -46,16 +37,7 @@ Chunks 7, 8 and 9 are done (done.md).
 
 ## Phase 4 — Items and Economy
 
-### Chunk 10 — Item identification
-- **Goal:** Unknown items create risk and discovery.
-- **Files:** new `classes/identification.py`, `classes/item.py`, `classes/item_loader.py`, `classes/entity.py` (`identify_item`), `classes/save_manager.py`, new `data/items/appearances.json`.
-- **Changes:**
-  - Potions, scrolls, rings and amulets get randomized appearances ("murky potion", "scroll labelled XOTH") from a per-game shuffled table that is saved.
-  - Using an item identifies its type.
-  - Equipment enchantment (+/-) stays hidden until the item is worn for N turns or identified.
-  - Scroll of Identify works.
-  - Cursed items can't be unequipped until uncursed. Add a Remove Curse scroll.
-- **Tests:** The shuffle is deterministic per seed, the mapping survives save/load, using an item identifies it, and cursed items stick.
+Chunk 10 is done (done.md).
 
 ### Chunk 11 — Magic system
 - **Goal:** Mana has a purpose.
@@ -225,7 +207,7 @@ Chunks 7, 8 and 9 are done (done.md).
 0 ─ 1 ─ 2 ─ 3                     (core loop; do first, in order)
 4 ─┬─ 7 ─────────────┐
    └─ 11 (also 8)    │
-5 independent; 6 deferred     │
+5, 6 independent (done)      │
 8 ─ 9                │
 10 ─ 12 ─ 13         │
 14 needs 15 (Per) or a stub

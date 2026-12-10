@@ -2,7 +2,7 @@
 
 Finished chunks, moved out of PLAN.md (2026-12-09) verbatim from the plan; grep `^### Chunk 2 `. Built in commits
 0517778 (chunk 1), 280b96b and e27a7d3 (chunk 2), 2703d3d (chunk 3), documented in a58e84a (all 2026-10-30); the
-plan itself records no playthrough check of the "done when" bars for chunks 1-3. Chunks 0, 4, 5, 7, 8 and 9 (2026-12-10) are below with their commits. Open chunks: [backlog.md](backlog.md).
+plan itself records no playthrough check of the "done when" bars for chunks 1-3. Chunks 0, 4, 5, 6, 7, 8, 9 and 10 (2026-12-10) are below with their commits. Open chunks: [backlog.md](backlog.md).
 
 ## Phase 1 — Close the Core Loop
 
@@ -77,6 +77,18 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - **Tests:** Message collapsing and the cap.
 - **Built:** 5b78134 (2026-12-10). Keys: `Ctrl+P` and `M`. Repeats show as `text (xN)` (ASCII, not ×, for terminals without UTF-8). `MessageLog.version` replaced the length check that the rest loop used to detect new messages. Saves keep the whole log (was the last 10 lines).
 
+### Chunk 6 — Persistent levels
+- **Goal:** Stairs return you to the same level you left.
+- **Files:** `classes/game.py` (`next_level`/`previous_level`), `classes/save_manager.py`.
+- **Changes:**
+  - Cache each level's map, explored grid, items, enemies and stair positions, keyed by depth.
+  - When you return to a level, simulate the elapsed turns cheaply, e.g. with a few ambient spawns.
+  - Serialize the cache using the existing compact map format.
+  - Bump `SAVE_VERSION` and migrate older saves.
+- **Tests:** Descend then ascend restores an identical map and items; save/load round-trips multiple levels.
+- **Decision:** Deferred on 2026-12-09, then built on 2026-12-10 at the user's request. The town is not cached (it is a fixed map that already keeps its explored tiles and dropped items); the final level is cached like any other, so the boss persists with its health. Monsters on a revisited level heal, finish their poison (left at 1 HP at least), drop back from alert to idle, and up to 3 spawn rolls (40% per 100 turns away) add newcomers away from the arrival stair.
+- **Built:** d3e1446, 465b030, 4eead2c, 468623c (2026-12-10; `classes/level_state.py`, `SAVE_VERSION` 2.3, `migrate_level_cache`). 26 tests in `tests/test_level_state.py`. Play-tested (pty driver) on the branch: levels 1 and 2 identical after down and up, also after save, quit and reload. On merged main with chunk 10: town and back gave an identical level 1 with a dropped unknown scroll still there under its unknown name; a save with level 1 cached (version 2.3) reloaded in a new process with the appearance table intact; the user's old 2.0 save in slot 1 loads.
+
 ## Phase 3 — Combat Depth
 
 ### Chunk 7 — Ranged combat and throwing
@@ -119,3 +131,20 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   - Add 3–5 out-of-depth uniques with fixed names and guaranteed loot.
 - **Tests:** A data validation test: every monster loads, its CR is in range, and its loot item names resolve.
 - **Built:** 2ee7e8a (2026-12-10). "CR band" is read as the spawn window of each dungeon level (level L draws CR (L-1)x0.5 to Lx0.5+0.5); every level 1-20 now has at least 4 monsters (levels 12-20 used to fall back to the whole roster). All 50 old monsters got traits and their own map letter (`char` now applies to every monster, not just uniques); 22 new monsters (3 early, 19 at CR 5.5-10.5); 4 uniques (Grishnak the Cutpurse King CR 2, Old Mother Silkweave 4, Sir Corvin the Unburied 6.5, The Clockwork Marksman 9) with new artifacts in `data/items/artifacts.json`. Out-of-depth placement needed code: `Game._maybe_spawn_unique` (15% per level, CR up to 2.5 above the level's pool), `slain_uniques` saved. Loot fixes: Bone Knight drops Plate Mail, new misc Phylactery. Related fixes in 421276c (rings could never be worn; misc trophies loaded as equipment). tests/test_monster_data.py.
+
+---
+
+## Phase 4 — Items and Economy
+
+### Chunk 10 — Item identification
+- **Goal:** Unknown items create risk and discovery.
+- **Files:** new `classes/identification.py`, `classes/item.py`, `classes/item_loader.py`, `classes/entity.py` (`identify_item`), `classes/save_manager.py`, new `data/items/appearances.json`.
+- **Changes:**
+  - Potions, scrolls, rings and amulets get randomized appearances ("murky potion", "scroll labelled XOTH") from a per-game shuffled table that is saved.
+  - Using an item identifies its type.
+  - Equipment enchantment (+/-) stays hidden until the item is worn for N turns or identified.
+  - Scroll of Identify works.
+  - Cursed items can't be unequipped until uncursed. Add a Remove Curse scroll.
+- **Tests:** The shuffle is deterministic per seed, the mapping survives save/load, using an item identifies it, and cursed items stick.
+- **Built:** da4ac57, bfbceb0, 5831a22, cdeaffa (2026-12-10; `SAVE_VERSION` 2.2, `migrate_identification`). Rings and amulets are identified by material (`ring:Mithril`); equipment no longer stacks; 18% of forged gear rolls +1..+3, 10% comes out cursed at -1..-3; enchantment shows after 50 turns worn; putting on a cursed item welds it. Old saves mark carried items as known. 39 tests in `tests/test_identification.py`. Play-tested (pty driver): unknown names, reading identifies, names survive save and load; the in-game Identify list and in-game Remove Curse were only unit-tested.
+- **Found:** debug menu `d` (amulet) and `i` (gauntlets) never fire, because `Game.handle_input` takes them as drop and inventory first. Saves from before 421276c show misc trophies as "+0 …" equipment.
