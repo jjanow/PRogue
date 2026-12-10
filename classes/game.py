@@ -121,6 +121,8 @@ class Game:
         self.shops: dict[tuple[int, int], Shop] = {}
         # Traps on the current level (classes/traps.py); hidden ones are never shown.
         self.traps: list[Trap] = []
+        # Locked doors on the current level: '+' tiles only (classes/locks.py; saved).
+        self.locked_doors: set[tuple[int, int]] = set()
         # Bumped whenever a trap is found, triggered or disarmed (auto-walk stops on it).
         self.trap_events: int = 0
         self.trap_step_confirm: tuple[int, int] | None = None
@@ -244,6 +246,7 @@ class Game:
         game.allow_enemy_spawning = True
         game.final_depth = load_game_config().final_depth
         game.traps = []
+        game.locked_doors = set()
         game.trap_events = 0
         game.trap_step_confirm = None
         game.disarm_mode = False
@@ -813,6 +816,7 @@ class Game:
         loader = StaticMapLoader()
         self.map, self.rooms, spawns, meta = loader.load(_TOWN_MAP_PATH)
         self.traps = []
+        self.locked_doors = set()
         self.height = len(self.map)
         self.width = len(self.map[0]) if self.map else 0
 
@@ -1867,6 +1871,7 @@ class Game:
         self.enemies = []
         self.items = []
         self.traps = []
+        self.locked_doors = set()
         self.noise_events = []
         self.features = {}
         if self._restore_cached_level(via):
@@ -1891,6 +1896,7 @@ class Game:
             shops=list(self.shops.values()),
             features=self.features,
             traps=self.traps,
+            locked_doors=self.locked_doors,
         )
         self.features = {}
 
@@ -1908,6 +1914,7 @@ class Game:
         self.shops = {(shop.x, shop.y): shop for shop in state.shops}
         self.features = state.features
         self.traps = state.traps
+        self.locked_doors = state.locked_doors
         self.stairs_x, self.stairs_y = state.stairs_x, state.stairs_y
         self.stairs_up_x, self.stairs_up_y = state.stairs_up_x, state.stairs_up_y
         self.height = len(self.map)

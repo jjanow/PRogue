@@ -16,12 +16,13 @@ from classes.level_state import LevelState
 from classes.map_generator import MapGenerator
 from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
+from classes.skill_system import skills_from_dict, skills_to_dict
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.7'
+SAVE_VERSION = '2.8'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -34,6 +35,8 @@ SHOPS_SAVE_VERSION = '2.5'
 FEATURES_SAVE_VERSION = '2.6'
 # The first version that stores traps as an overlay instead of '^' map tiles (chunk 14).
 TRAPS_SAVE_VERSION = '2.7'
+# The first version with skills and locked doors (chunk 16).
+SKILLS_SAVE_VERSION = '2.8'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -133,6 +136,27 @@ def migrate_traps(save_data: dict[str, Any]) -> None:
     game_state['map'], game_state['traps'] = _legacy_traps(game_state['map'])
     for entry in save_data.get('level_cache', []):
         entry['map'], entry['traps'] = _legacy_traps(entry['map'])
+
+
+def migrate_skills(save_data: dict[str, Any]) -> None:
+    """A save from before ``SKILLS_SAVE_VERSION`` has no skills and no locked doors: the
+    player loads with no ranks, learning from now on, and the skill points of the levels
+    already gained; no door on the current or any cached level is locked."""
+    from classes.skill_system import SETTINGS
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    player: dict[str, Any] = save_data['player']
+    if version >= _version_tuple(SKILLS_SAVE_VERSION) and 'skills' in player:
+        return
+    player['skills'] = {
+        'ranks': {},
+        'progress': {},
+        'points': max(0, int(player.get('level', 1)) - 1) * SETTINGS.points_per_level,
+        'aptitudes': {},
+        'learns': True,
+    }
+    save_data['game_state']['locked_doors'] = []
+    for entry in save_data.get('level_cache', []):
+        entry['locked_doors'] = []
 
 
 class SaveManager:
@@ -254,6 +278,7 @@ class SaveManager:
                 'max_psi': game.player.max_psi,
                 'psi': game.player.psi,
                 'known_spells': list(game.player.known_spells),
+                'skills': skills_to_dict(game.player),
                 'money': game.player.money,
                 'deity': game.player.deity,
                 'birth': game.player.birth,
@@ -279,6 +304,7 @@ class SaveManager:
                 'items': self._serialize_items(game.items),
                 'enemies': self._serialize_enemies(game.enemies),
                 'traps': [trap.to_dict() for trap in game.traps],
+                'locked_doors': sorted([x, y] for x, y in game.locked_doors),
                 'visible': self._serialize_2d_array(game.visible),
                 'explored': self._serialize_2d_array(game.explored),
                 'town_explored': self._serialize_2d_array(
@@ -318,12 +344,13 @@ class SaveManager:
         version: str = save_data.get('version', '1.0')
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
-        # features and piety (< 2.6), then traps (< 2.7).
+        # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
         migrate_features(save_data)
         migrate_traps(save_data)
+        migrate_skills(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -351,6 +378,7 @@ class SaveManager:
         game.player.max_psi = player_data['max_psi']
         game.player.psi = player_data['psi']
         game.player.known_spells = [str(s) for s in player_data['known_spells']]
+        skills_from_dict(game.player, player_data['skills'])
         game.player.money = player_data['money']
         game.player.deity = player_data['deity']
         game.player.birth = player_data['birth']
@@ -396,6 +424,7 @@ class SaveManager:
             game.explored = game_state['explored']
 
         game.traps = [Trap.from_dict(t) for t in game_state.get('traps', [])]
+        game.locked_doors = {(int(p[0]), int(p[1])) for p in game_state.get('locked_doors', [])}
         game.trap_step_confirm = None
         game.disarm_mode = False
         game.stairs_x = game_state['stairs_x']
@@ -462,6 +491,7 @@ class SaveManager:
                 'shops': [shop.to_dict() for shop in state.shops],
                 'features': feature_states_to_list(state.features),
                 'traps': [trap.to_dict() for trap in state.traps],
+                'locked_doors': sorted([x, y] for x, y in state.locked_doors),
             }
             for depth, state in sorted(cache.items())
         ]
@@ -486,6 +516,7 @@ class SaveManager:
                 shops=[Shop.from_dict(raw) for raw in entry.get('shops', [])],
                 features=feature_states_from_list(entry.get('features', [])),
                 traps=[Trap.from_dict(t) for t in entry.get('traps', [])],
+                locked_doors={(int(p[0]), int(p[1])) for p in entry.get('locked_doors', [])},
             )
         return cache
 

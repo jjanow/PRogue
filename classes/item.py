@@ -130,6 +130,8 @@ class Equipment(Item):
         # Missile weapons: the ammo they shoot and their range in tiles.
         self.launches: Optional[str] = None
         self.range: int = 0
+        # Weapons: the skill (data/skills.json) that trains with and boosts this weapon.
+        self.skill: Optional[str] = None
 
     def __eq__(self, other: object) -> bool:
         return self is other
@@ -163,6 +165,7 @@ class Equipment(Item):
             'accuracy_bonus': self.accuracy_bonus,
             'launches': self.launches,
             'range': self.range,
+            'skill': self.skill,
             'enchantment': self.enchantment,
             'cursed': self.cursed,
             'enchant_known': self.enchant_known,
@@ -191,6 +194,12 @@ class Equipment(Item):
         equipment.seen = data.get('seen', False)
         equipment.launches = data.get('launches')
         equipment.range = data.get('range', 0)
+        if 'skill' in data:
+            equipment.skill = data['skill']
+        elif equipment.is_weapon:
+            # Saves from before skills: the skill of the weapon template the name ends with.
+            from classes.item_loader import weapon_skill_for
+            equipment.skill = weapon_skill_for(equipment.name)
         equipment.enchantment = int(data.get('enchantment', 0))
         equipment.cursed = bool(data.get('cursed', False))
         # Saves from before identification hold only plain +0 items: known.

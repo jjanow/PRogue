@@ -563,7 +563,7 @@ class TestTrapSaves:
         return loaded
 
     def test_version(self) -> None:
-        assert SAVE_VERSION == '2.7'
+        assert SAVE_VERSION >= '2.7'
         assert TRAPS_SAVE_VERSION == '2.7'
 
     def test_round_trip(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:

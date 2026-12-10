@@ -47,6 +47,8 @@ class LevelState:
     # Room features used on the level (position -> state); unused ones have no entry.
     features: dict[tuple[int, int], FeatureState] = field(default_factory=lambda: {})
     traps: list[Trap] = field(default_factory=_no_traps)
+    # Positions of locked doors ('+' tiles; see classes/locks.py).
+    locked_doors: set[tuple[int, int]] = field(default_factory=lambda: set[tuple[int, int]]())
 
 
 def return_spawn_rolls(elapsed: int) -> int:

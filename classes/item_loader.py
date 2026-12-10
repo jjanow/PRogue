@@ -100,6 +100,7 @@ def load_items() -> tuple[
                 )
                 eq.launches = item_data.get('ammo_type')
                 eq.range = item_data.get('range', 0)
+                eq.skill = item_data.get('skill')
                 equipment.append(eq)
             else:
                 no_effect: Callable[[Entity], None] = lambda e: None
@@ -229,6 +230,18 @@ def create_ammo(template: Item, quantity: int = 1) -> Item:
     return ammo
 
 
+def weapon_skill_for(name: str) -> Optional[str]:
+    """The skill of the weapon template ``name`` is made from ("Steel Long Spear" -> the
+    "Long Spear" template, the longest matching name), or ``None``."""
+    matches = [
+        t for t in all_equipment
+        if t.is_weapon and (name == t.name or name.endswith(' ' + t.name))
+    ]
+    if not matches:
+        return None
+    return max(matches, key=lambda t: len(t.name)).skill
+
+
 def forge_equipment(
     template: Equipment,
     material: Optional[Material] = None,
@@ -256,6 +269,7 @@ def forge_equipment(
     )
     equipment.launches = template.launches
     equipment.range = template.range
+    equipment.skill = template.skill
     if enchant:
         equipment.enchantment, equipment.cursed = roll_enchantment(rng)
         equipment.enchant_known = False

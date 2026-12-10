@@ -8,6 +8,7 @@ from classes.item_loader import (
     all_consumables,
     all_equipment,
     all_materials,
+    forge_equipment,
 )
 from classes.ecs import (
     AbilitiesComponent,
@@ -27,8 +28,10 @@ from classes.ecs import (
     MoneyComponent,
     LootComponent,
     StatusEffectsComponent,
+    SkillsComponent,
 )
 from classes.systems.status_system import STATUS_CONFIG, hunger_stat_penalty, hunger_state
+from classes.skill_system import can_dual_wield, grant_level_points, is_one_handed, shield_defense
 
 
 def _make_equipment_slots() -> dict[str, EquipmentSlot]:
@@ -76,6 +79,7 @@ class Entity:
         self.status_comp = StatusEffectsComponent()
         self.ai_state = AIStateComponent()
         self.abilities = AbilitiesComponent()
+        self.skills = SkillsComponent()
         # What this entity knows about item kinds (the player only; None for monsters).
         self.identification: Optional[Identification] = None
 
@@ -344,6 +348,26 @@ class Entity:
         return None
 
     @property
+    def worn_shield(self) -> Optional[Equipment]:
+        """The shield in the shield slot (``None`` when empty or holding an off-hand weapon)."""
+        for slot in self.equipment.values():
+            if slot['name'] == 'shield':
+                item = slot['item']
+                if item is not None and item.slot == 'shield':
+                    return item
+        return None
+
+    @property
+    def offhand_weapon(self) -> Optional[Equipment]:
+        """A melee weapon wielded in the shield slot (Dual Wielding), or ``None``."""
+        for slot in self.equipment.values():
+            if slot['name'] == 'shield':
+                item = slot['item']
+                if item is not None and item.slot == 'weapon' and item.launches is None:
+                    return item
+        return None
+
+    @property
     def base_attack(self) -> float:
         """Attack score without any weapon: base damage plus strength and level bonuses."""
         return self.base_damage + self.get_stat('strength') * 0.5 + self.level * 0.5
@@ -372,6 +396,7 @@ class Entity:
             + dexterity_bonus
             + constitution_bonus
             + level_bonus
+            + shield_defense(self)
         )
         return round(total_defense, 1)
 
@@ -421,6 +446,9 @@ class Entity:
         components.append((f"Dexterity {dexterity}", dexterity * 0.3))
         components.append((f"Constitution {constitution}", constitution * 0.2))
         components.append((f"Level {self.level}", self.level * 0.5))
+        shields = shield_defense(self)
+        if shields:
+            components.append(("Shields skill", shields))
         return components
 
     # ------------------------------------------------------------------
@@ -429,7 +457,8 @@ class Entity:
 
     def equip(self, item: Equipment, slot_key: str) -> str:
         slot = self.equipment[slot_key]
-        if item.slot == slot['name']:
+        offhand = slot['name'] == 'shield' and can_dual_wield(self) and is_one_handed(item)
+        if item.slot == slot['name'] or offhand:
             old_item: Optional[Equipment] = slot['item']
             if old_item is not None and old_item.cursed:
                 return self._stuck_message(old_item)
@@ -512,7 +541,19 @@ class Entity:
             slot for slot in self.equipment.values()
             if slot['name'] == item.slot or (item.slot == 'ring' and slot['name'].startswith('ring'))
         ]
+        if self._offhand_allowed(item):
+            fits += [slot for slot in self.equipment.values() if slot['name'] == 'shield']
         return sorted(fits, key=lambda slot: slot['item'] is not None)
+
+    def _offhand_allowed(self, item: Equipment) -> bool:
+        """With Dual Wielding, a one-handed weapon may go in an empty shield slot while a
+        one-handed weapon is wielded (it never displaces a worn shield)."""
+        if not (can_dual_wield(self) and is_one_handed(item)):
+            return False
+        main = self.melee_weapon
+        if main is None or not is_one_handed(main):
+            return False
+        return any(slot['name'] == 'shield' and slot['item'] is None for slot in self.equipment.values())
 
     def equip_item(self, item: Equipment) -> str:
         slots = self._slots_for(item)
@@ -552,6 +593,7 @@ class Entity:
             self.level_up()
 
     def level_up(self) -> None:
+        grant_level_points(self)
         self.level += 1
         self.xp -= self.xp_to_next_level
         self.xp_to_next_level = int(self.xp_to_next_level * 1.5)
@@ -697,33 +739,10 @@ class Entity:
         starter_mat = next((m for m in all_materials if m.power == 1), all_materials[0])
 
         if dagger_base:
-            dagger = Equipment(
-                f"{starter_mat.name} {dagger_base.name}",
-                dagger_base.slot,
-                dagger_base.body_part,
-                starter_mat.power,
-                damage=dagger_base.damage,
-                ac=dagger_base.ac,
-                accuracy_bonus=dagger_base.accuracy_bonus,
-                weight=dagger_base.weight,
-                material_type=starter_mat.name,
-                gold_value=dagger_base.gold_value * starter_mat.value_multiplier,
-            )
-            self.equip(dagger, 'a')
+            self.equip(forge_equipment(dagger_base, starter_mat, enchant=False), 'a')
 
         if robe_base:
-            robe = Equipment(
-                f"{starter_mat.name} {robe_base.name}",
-                robe_base.slot,
-                robe_base.body_part,
-                starter_mat.power,
-                damage=robe_base.damage,
-                ac=robe_base.ac,
-                weight=robe_base.weight,
-                material_type=starter_mat.name,
-                gold_value=robe_base.gold_value * starter_mat.value_multiplier,
-            )
-            self.equip(robe, 'f')
+            self.equip(forge_equipment(robe_base, starter_mat, enchant=False), 'f')
 
         # The starting kit is familiar: its kinds are known from the start.
         for item in list(self.inventory):

@@ -151,6 +151,29 @@ class StatusEffectsComponent:
     hunger_ticks: int = 0
 
 
+def _empty_ranks() -> dict[str, int]:
+    return {}
+
+
+def _empty_progress() -> dict[str, float]:
+    return {}
+
+
+@dataclass
+class SkillsComponent:
+    """Skill ranks (``data/skills.json``; rules in ``classes/skill_system.py``).
+
+    ``progress`` is practice toward each skill's next rank, ``points`` unspent skill points,
+    ``aptitudes`` per-entity ``cost_multiplier`` overrides. Only an entity with ``learns``
+    (the player) gains practice and points; monsters keep empty skills.
+    """
+    ranks: dict[str, int] = field(default_factory=_empty_ranks)
+    progress: dict[str, float] = field(default_factory=_empty_progress)
+    points: int = 0
+    aptitudes: dict[str, float] = field(default_factory=_empty_progress)
+    learns: bool = False
+
+
 @dataclass
 class AIStateComponent:
     state: str = "idle"  # "asleep" | "idle" | "alert" | "fleeing"
