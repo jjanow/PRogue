@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, sixth (from PLAN.md "Last session")
+
+2026-12-10 (sixth session): chunks 12, 13 and 14 built by three agents in parallel worktrees, merged in order
+(12 fast-forward, then 13 and 14 with save migrations chained 2.5 → 2.6 → 2.7); merged result smoke-tested
+headless (shop, forge and traps on one level through cache, save/load and town return) and launched in a pty.
+
 ## Session 2026-12-10, fifth (from PLAN.md "Last session")
 
 2026-12-10 (fifth session): chunk 11 magic built, unit-tested (47 tests) and play-tested in the real game as an
