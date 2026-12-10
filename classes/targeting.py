@@ -1,0 +1,187 @@
+"""Targeting cursor: pick a tile or monster, project a path to it and describe what is there.
+
+The cursor state lives in ``TargetingState`` (held by ``Game.targeting`` while
+``Game.targeting_mode`` is set). The look command (``x``) and later ranged
+attacks and spells use the same mode with different confirm callbacks.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from classes.entity import Entity
+    from classes.game import Game
+
+# Tiles a projected path cannot pass through.
+BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T'})
+
+_TILE_NAMES: dict[str, str] = {
+    '#': "a wall",
+    '.': "the floor",
+    '+': "a closed door",
+    '/': "an open door",
+    '<': "a staircase leading up",
+    '>': "a staircase leading down",
+    'T': "a tree",
+    'A': "an altar",
+    'f': "a forge",
+    'b': "a herb bush",
+    '^': "a trap",
+}
+
+_AI_STATE_TEXT: dict[str, str] = {
+    "asleep": "asleep",
+    "idle": "awake, wandering",
+    "alert": "awake, hunting you",
+}
+
+
+def _empty_targets() -> list[Entity]:
+    return []
+
+
+@dataclass
+class TargetingState:
+    """The cursor of an open targeting mode."""
+    x: int
+    y: int
+    prompt: str
+    on_confirm: Callable[[int, int], None]
+    targets: list[Entity] = field(default_factory=_empty_targets)
+    target_index: int = -1
+
+
+def bresenham(x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int]]:
+    """All grid points on the line from (x0, y0) to (x1, y1), both ends included."""
+    points: list[tuple[int, int]] = []
+    dx = abs(x1 - x0)
+    dy = -abs(y1 - y0)
+    sx = 1 if x0 < x1 else -1
+    sy = 1 if y0 < y1 else -1
+    err = dx + dy
+    x, y = x0, y0
+    while True:
+        points.append((x, y))
+        if x == x1 and y == y1:
+            return points
+        e2 = 2 * err
+        if e2 >= dy:
+            err += dy
+            x += sx
+        if e2 <= dx:
+            err += dx
+            y += sy
+
+
+def project_path(
+    grid: Sequence[Sequence[str]],
+    start: tuple[int, int],
+    target: tuple[int, int],
+    blocking: frozenset[str] = BLOCKING_TILES,
+) -> list[tuple[int, int]]:
+    """Tiles a projectile from ``start`` to ``target`` crosses, without ``start``.
+
+    The path stops before the first blocking tile (a wall, closed door or tree)
+    or the edge of the map, so its last point is where a missile would land.
+    """
+    path: list[tuple[int, int]] = []
+    for x, y in bresenham(start[0], start[1], target[0], target[1])[1:]:
+        if not (0 <= y < len(grid) and 0 <= x < len(grid[y])):
+            break
+        if grid[y][x] in blocking:
+            break
+        path.append((x, y))
+    return path
+
+
+def chebyshev(a: tuple[int, int], b: tuple[int, int]) -> int:
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+
+
+def visible_targets(
+    enemies: Sequence[Entity],
+    visible: Sequence[Sequence[bool]],
+    origin: tuple[int, int],
+) -> list[Entity]:
+    """Living enemies on visible tiles, nearest first (ties broken top-left first)."""
+    found = [
+        e for e in enemies
+        if e.health > 0
+        and 0 <= e.y < len(visible) and 0 <= e.x < len(visible[e.y])
+        and visible[e.y][e.x]
+    ]
+    found.sort(key=lambda e: (chebyshev(origin, (e.x, e.y)), e.y, e.x))
+    return found
+
+
+def cycle_target(state: TargetingState, step: int = 1) -> Entity | None:
+    """Move the cursor to the next (or, with ``step=-1``, previous) target."""
+    if not state.targets:
+        return None
+    if state.target_index < 0:
+        state.target_index = 0 if step > 0 else len(state.targets) - 1
+    else:
+        state.target_index = (state.target_index + step) % len(state.targets)
+    target = state.targets[state.target_index]
+    state.x, state.y = target.x, target.y
+    return target
+
+
+def move_cursor(state: TargetingState, dx: int, dy: int, width: int, height: int) -> None:
+    """Move the cursor by (dx, dy), clamped to the map."""
+    state.x = max(0, min(width - 1, state.x + dx))
+    state.y = max(0, min(height - 1, state.y + dy))
+
+
+def health_description(health: float, max_health: float) -> str:
+    """A rough description of how hurt a creature is."""
+    if max_health <= 0:
+        return "unhurt"
+    ratio = health / max_health
+    if ratio >= 1:
+        return "unhurt"
+    if ratio >= 0.75:
+        return "lightly wounded"
+    if ratio >= 0.5:
+        return "wounded"
+    if ratio >= 0.25:
+        return "badly wounded"
+    return "almost dead"
+
+
+def tile_name(tile: str, in_town: bool) -> str:
+    if tile == '~':
+        return "water" if in_town else "a fountain"
+    if tile == '>' and in_town:
+        return "the dungeon entrance"
+    return _TILE_NAMES.get(tile, f"'{tile}'")
+
+
+def describe_tile(game: Game, x: int, y: int) -> list[str]:
+    """What the player knows about the tile at (x, y): terrain, monster and items."""
+    if not (0 <= y < len(game.map) and 0 <= x < len(game.map[y])):
+        return ["There is nothing there."]
+    if not game.explored[y][x]:
+        return ["You don't know what is there."]
+    visible = game.visible[y][x]
+    where = "You see" if visible else "You remember"
+    lines: list[str] = []
+    if (x, y) == (game.player.x, game.player.y):
+        lines.append("That is you.")
+    elif visible:
+        for enemy in game.enemies:
+            if (enemy.x, enemy.y) == (x, y) and enemy.health > 0:
+                state = _AI_STATE_TEXT.get(enemy.ai_state.state, enemy.ai_state.state)
+                hurt = health_description(enemy.health, enemy.max_health)
+                lines.append(f"You see {enemy.name} ({state}, {hurt}).")
+                break
+    items = [
+        item.name for item in game.items
+        if (item.x, item.y) == (x, y) and (visible or item.seen)
+    ]
+    if items:
+        lines.append(f"{where} {', '.join(items)} here.")
+    lines.append(f"{where} {tile_name(game.map[y][x], game.in_town)}.")
+    return lines

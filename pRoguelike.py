@@ -241,7 +241,9 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
     return to the main menu, ``False`` when the player quit.
     """
     while True:
-        if game.character_stats_mode:
+        if game.message_log_mode:
+            game.renderer.draw_message_log(stdscr)
+        elif game.character_stats_mode:
             game.renderer.draw_character_stats_screen(stdscr)
         elif game.combat_stats_mode:
             game.renderer.draw_combat_stats_screen(stdscr)

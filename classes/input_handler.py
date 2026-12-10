@@ -5,6 +5,11 @@ from typing import TYPE_CHECKING
 
 from classes.item import Equipment
 from classes.keybindings_loader import Keybindings, load_keybindings
+from classes.message_log import clamp_offset
+from classes.targeting import cycle_target, move_cursor
+
+_ENTER_KEYS = (10, 13, curses.KEY_ENTER)
+_TAB = 9
 
 if TYPE_CHECKING:
     from classes.game import Game
@@ -15,7 +20,75 @@ class InputHandler:
         self.game = game
         self.kb: Keybindings = keybindings if keybindings is not None else load_keybindings()
 
+    def direction_keys(self) -> dict[int, tuple[int, int]]:
+        """Movement keys mapped to their (dx, dy) step."""
+        kb = self.kb
+        keys: dict[int, tuple[int, int]] = {}
+        for codes, step in (
+            (kb.move_n, (0, -1)), (kb.move_s, (0, 1)), (kb.move_w, (-1, 0)), (kb.move_e, (1, 0)),
+            (kb.move_nw, (-1, -1)), (kb.move_ne, (1, -1)), (kb.move_sw, (-1, 1)), (kb.move_se, (1, 1)),
+        ):
+            for k in codes:
+                keys[k] = step
+        return keys
+
+    def handle_targeting_input(self, key: int) -> None:
+        """Cursor keys move, Tab/Shift+Tab cycle visible monsters, Enter confirms, Esc cancels."""
+        state = self.game.targeting
+        if state is None:
+            self.game.targeting_mode = False
+            return
+        if key == 27:
+            self.game.cancel_targeting()
+        elif key in _ENTER_KEYS or key in self.kb.look:
+            self.game.confirm_targeting()
+        elif key == _TAB:
+            if cycle_target(state) is None:
+                self.game.messages.append("No visible monsters.")
+        elif key == curses.KEY_BTAB:
+            if cycle_target(state, -1) is None:
+                self.game.messages.append("No visible monsters.")
+        else:
+            step = self.direction_keys().get(key)
+            if step is not None:
+                move_cursor(state, step[0], step[1], self.game.width, self.game.height)
+
+    def message_log_page_size(self) -> int:
+        return max(1, self.game.screen_height - 2)
+
+    def handle_message_log_input(self, key: int) -> None:
+        """Scroll the message history; Esc, q or Enter closes it."""
+        game = self.game
+        page = self.message_log_page_size()
+        total = len(game.messages)
+        if key in (27, ord('q')) or key in _ENTER_KEYS or key in self.kb.message_log:
+            game.message_log_mode = False
+            game.message_log_offset = 0
+            return
+        offset = game.message_log_offset
+        if key in (curses.KEY_PPAGE, ord('-')):
+            offset += page
+        elif key in (curses.KEY_NPAGE, ord('+'), ord(' ')):
+            offset -= page
+        elif key in (curses.KEY_HOME, ord('g')):
+            offset = total
+        elif key in (curses.KEY_END, ord('G')):
+            offset = 0
+        elif key in self.kb.move_n:
+            offset += 1
+        elif key in self.kb.move_s:
+            offset -= 1
+        game.message_log_offset = clamp_offset(offset, total, page)
+
     def handle_input(self, key: int) -> bool:
+        if self.game.targeting_mode:
+            self.handle_targeting_input(key)
+            return False
+
+        if self.game.message_log_mode:
+            self.handle_message_log_input(key)
+            return False
+
         if self.game.debug_mode:
             self.handle_debug_input(key)
             return False  # Don't exit the game
@@ -70,46 +143,19 @@ class InputHandler:
         return False  # Don't exit the game
 
     def handle_main_game_input(self, key: int) -> None:
-        if self.game.open_mode:
+        if self.game.open_mode or self.game.close_mode:
+            closing = self.game.close_mode
             self.game.open_mode = False
-            kb = self.kb
-            direction_keys: dict[int, tuple[int, int]] = {}
-            for k in kb.move_n:  direction_keys[k] = (0, -1)
-            for k in kb.move_s:  direction_keys[k] = (0, 1)
-            for k in kb.move_w:  direction_keys[k] = (-1, 0)
-            for k in kb.move_e:  direction_keys[k] = (1, 0)
-            for k in kb.move_nw: direction_keys[k] = (-1, -1)
-            for k in kb.move_ne: direction_keys[k] = (1, -1)
-            for k in kb.move_sw: direction_keys[k] = (-1, 1)
-            for k in kb.move_se: direction_keys[k] = (1, 1)
-            if key == 27:  # ESC cancels
-                return
-            if key in direction_keys:
-                dx, dy = direction_keys[key]
-                self.game.open_door(dx, dy)
-            else:
-                self.game.messages.append("Open cancelled.")
-            return
-
-        if self.game.close_mode:
             self.game.close_mode = False
-            kb = self.kb
-            direction_keys = {}
-            for k in kb.move_n:  direction_keys[k] = (0, -1)
-            for k in kb.move_s:  direction_keys[k] = (0, 1)
-            for k in kb.move_w:  direction_keys[k] = (-1, 0)
-            for k in kb.move_e:  direction_keys[k] = (1, 0)
-            for k in kb.move_nw: direction_keys[k] = (-1, -1)
-            for k in kb.move_ne: direction_keys[k] = (1, -1)
-            for k in kb.move_sw: direction_keys[k] = (-1, 1)
-            for k in kb.move_se: direction_keys[k] = (1, 1)
             if key == 27:  # ESC cancels
                 return
-            if key in direction_keys:
-                dx, dy = direction_keys[key]
-                self.game.close_door(dx, dy)
+            step = self.direction_keys().get(key)
+            if step is None:
+                self.game.messages.append("Close cancelled." if closing else "Open cancelled.")
+            elif closing:
+                self.game.close_door(*step)
             else:
-                self.game.messages.append("Close cancelled.")
+                self.game.open_door(*step)
             return
 
         if self.game.walk_mode:
@@ -163,6 +209,14 @@ class InputHandler:
                 self.game.messages.append("Walk to stairs: < or >")
             return
 
+        if key in self.kb.look:
+            self.game.start_look()
+            return
+
+        if key in self.kb.message_log:
+            self.game.open_message_log()
+            return
+
         if key in self.kb.auto_explore:
             self.game.auto_explore()
             return
@@ -178,16 +232,7 @@ class InputHandler:
             self.game.help_mode = True
             return
 
-        kb: Keybindings = self.kb
-        movement_keys: dict[int, tuple[int, int]] = {}
-        for k in kb.move_n:  movement_keys[k] = (0, -1)
-        for k in kb.move_s:  movement_keys[k] = (0, 1)
-        for k in kb.move_w:  movement_keys[k] = (-1, 0)
-        for k in kb.move_e:  movement_keys[k] = (1, 0)
-        for k in kb.move_nw: movement_keys[k] = (-1, -1)
-        for k in kb.move_ne: movement_keys[k] = (1, -1)
-        for k in kb.move_sw: movement_keys[k] = (-1, 1)
-        for k in kb.move_se: movement_keys[k] = (1, 1)
+        movement_keys = self.direction_keys()
 
         if key in movement_keys:
             dx, dy = movement_keys[key]

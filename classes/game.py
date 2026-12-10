@@ -6,7 +6,7 @@ import sys
 import time
 from datetime import datetime
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,8 @@ from classes.item_loader import (
 from classes.game_config import load_game_config
 from curses import KEY_NPAGE, KEY_PPAGE
 from classes.input_handler import InputHandler
+from classes.message_log import MessageLog
+from classes.targeting import TargetingState, describe_tile, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes import morgue
@@ -68,7 +70,7 @@ class Game:
         self.inventory_page: int = 0
         self.items_per_page: int = 26
         self.items: list[Item] = []
-        self.messages: list[str] = []
+        self.messages = MessageLog()
         self.turn_count: int = 0
         self.last_spawn_turn: int = 0
         self.in_town: bool = True
@@ -130,6 +132,19 @@ class Game:
         self.start_time: float = time.time()
         self._flow_field: _FlowField | None = None
         self.noise_events: list[tuple[int, int, float]] = []
+        self.targeting_mode: bool = False
+        self.targeting: TargetingState | None = None
+        self.message_log_mode: bool = False
+        self.message_log_offset: int = 0
+
+    @property
+    def messages(self) -> MessageLog:
+        """The message log; assigning any list of strings wraps it in a ``MessageLog``."""
+        return self._messages
+
+    @messages.setter
+    def messages(self, value: Iterable[str]) -> None:
+        self._messages = value if isinstance(value, MessageLog) else MessageLog(value)
 
     @classmethod
     def create_minimal(cls, height: int, width: int, stdscr: curses.window | None) -> Game:
@@ -208,6 +223,10 @@ class Game:
         game.start_time = time.time()
         game._flow_field = None
         game.noise_events: list[tuple[int, int, float]] = []
+        game.targeting_mode = False
+        game.targeting = None
+        game.message_log_mode = False
+        game.message_log_offset = 0
 
         game.map_generator = MapGenerator(game.screen_height, game.screen_width)
         game.input_handler = InputHandler(game)
@@ -363,6 +382,9 @@ class Game:
         return defeated
 
     def handle_input(self, key: int) -> bool:
+        if self.targeting_mode or self.message_log_mode:
+            self.input_handler.handle_input(key)
+            return False
         if self.inventory_mode:
             self.input_handler.handle_inventory_input(key)
         elif self.backpack_mode:
@@ -386,6 +408,44 @@ class Game:
         else:
             self.input_handler.handle_input(key)
         return False
+
+    def start_targeting(
+        self,
+        prompt: str,
+        on_confirm: Callable[[int, int], None],
+        start_at_nearest: bool = True,
+    ) -> None:
+        """Open the targeting cursor; ``on_confirm(x, y)`` runs when the player presses Enter."""
+        origin = (self.player.x, self.player.y)
+        targets = visible_targets(self.enemies, self.visible, origin)
+        self.targeting = TargetingState(origin[0], origin[1], prompt, on_confirm, targets)
+        if start_at_nearest and targets:
+            self.targeting.target_index = 0
+            self.targeting.x, self.targeting.y = targets[0].x, targets[0].y
+        self.targeting_mode = True
+
+    def confirm_targeting(self) -> None:
+        state = self.targeting
+        self.cancel_targeting()
+        if state is not None:
+            state.on_confirm(state.x, state.y)
+
+    def cancel_targeting(self) -> None:
+        self.targeting_mode = False
+        self.targeting = None
+
+    def start_look(self) -> None:
+        """The look command: describe whatever tile the player picks."""
+        self.start_targeting("Look: move the cursor, Tab for monsters, Enter to describe, Esc to cancel.",
+                             self._look_at, start_at_nearest=False)
+
+    def _look_at(self, x: int, y: int) -> None:
+        for line in describe_tile(self, x, y):
+            self.messages.append(line)
+
+    def open_message_log(self) -> None:
+        self.message_log_mode = True
+        self.message_log_offset = 0
 
     def handle_backpack_input(self, key: int) -> None:
         inventory_items = self.player.get_inventory_items()
@@ -1111,7 +1171,7 @@ class Game:
             last_health = p.health
             last_mana = p.mana
             last_psi = p.psi
-            last_msg_count = len(self.messages)
+            last_msg_version = self.messages.version
             need_draw = True
 
             while True:
@@ -1153,12 +1213,12 @@ class Game:
                         p.psi = min(p.max_psi, p.psi + 1)
 
                 if (p.health != last_health or p.mana != last_mana or
-                        p.psi != last_psi or len(self.messages) != last_msg_count):
+                        p.psi != last_psi or self.messages.version != last_msg_version):
                     need_draw = True
                     last_health = p.health
                     last_mana = p.mana
                     last_psi = p.psi
-                    last_msg_count = len(self.messages)
+                    last_msg_version = self.messages.version
 
                 if self.stdscr and need_draw:
                     self.renderer.draw(self.stdscr)

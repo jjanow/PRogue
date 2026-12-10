@@ -171,7 +171,7 @@ class SaveManager:
                 'stairs_up_y': game.stairs_up_y,
                 'turn_count': game.turn_count,
                 'last_spawn_turn': game.last_spawn_turn,
-                'messages': game.messages[-10:],
+                'messages': list(game.messages),
                 'time': getattr(game, 'time', 0),
             },
         }

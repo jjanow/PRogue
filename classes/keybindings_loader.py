@@ -21,6 +21,7 @@ _NAMED_KEYS: dict[str, int] = {
     "KEY_C3":    curses.KEY_C3,
     "KEY_B2":    curses.KEY_B2,
     "CTRL_W":    23,
+    "CTRL_P":    16,
     "ENTER":     10,
     "BACKSPACE": 8,
     "DEL":       127,
@@ -51,6 +52,8 @@ _DEFAULTS: dict[str, list[str]] = {
     "open_door":     ["o"],
     "close_door":    ["c"],
     "rest":          ["r"],
+    "look":          ["x"],
+    "message_log":   ["CTRL_P", "M"],
 }
 
 
@@ -84,6 +87,8 @@ class Keybindings:
     open_door: frozenset[int] = field(default_factory=_empty_frozenset)
     close_door: frozenset[int] = field(default_factory=_empty_frozenset)
     rest: frozenset[int] = field(default_factory=_empty_frozenset)
+    look: frozenset[int] = field(default_factory=_empty_frozenset)
+    message_log: frozenset[int] = field(default_factory=_empty_frozenset)
 
 
 def _parse_key(s: str) -> int:

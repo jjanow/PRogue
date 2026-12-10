@@ -258,13 +258,17 @@ class TestLoadGame:
         assert loaded.enemies[0].health == 18.0
         assert loaded.enemies[0].x == 3
 
-    def test_messages_last_10_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
+    def test_message_log_history_round_trips(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         def mutate(g: Game) -> None:
             g.messages = [f'msg{i}' for i in range(15)]
+            g.messages.append('msg14')
         _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
-        # Only last 10 are saved
-        assert len(loaded.messages) <= 10
-        assert 'msg14' in loaded.messages
+        assert list(loaded.messages) == [f'msg{i}' for i in range(14)] + ['msg14 (x2)']
+
+    def test_loaded_messages_are_a_message_log(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
+        from classes.message_log import MessageLog
+        _, loaded = self._save_and_load(tmp_path, mock_stdscr, lambda g: None)
+        assert isinstance(loaded.messages, MessageLog)
 
     def test_load_nonexistent_slot_raises(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         sm = SaveManager(save_dir=str(tmp_path))

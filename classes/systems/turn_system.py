@@ -16,7 +16,8 @@ class _GameLike(Protocol):
     player: Entity
     enemies: list[Entity]
     items: list[Item]
-    messages: list[str]
+    @property
+    def messages(self) -> list[str]: ...
     turn_count: int
     last_spawn_turn: int
     allow_enemy_spawning: bool

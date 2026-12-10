@@ -19,7 +19,8 @@ SLEEP_SPAWN_CHANCE: float = 0.40
 
 class _GameLike(Protocol):
     player: Entity
-    messages: list[str]
+    @property
+    def messages(self) -> list[str]: ...
     map: list[list[str]]
     combat_system: CombatSystem
     enemies: list[Entity]

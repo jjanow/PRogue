@@ -5,7 +5,9 @@ from typing import TYPE_CHECKING
 
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact
+from classes.message_log import log_window
 from classes.save_manager import SaveInfo
+from classes.targeting import describe_tile, project_path
 
 if TYPE_CHECKING:
     from classes.game import Game
@@ -169,6 +171,23 @@ class Renderer:
         if 0 <= py_s < vp_h and 0 <= px_s < vp_w:
             stdscr.addch(py_s + off_y, px_s + off_x, self.game.player.char, curses.color_pair(2))
 
+        targeting = self.game.targeting if self.game.targeting_mode else None
+        if targeting is not None:
+            def to_screen(mx: int, my: int) -> tuple[int, int] | None:
+                sy, sx = my - cam_y, mx - cam_x
+                if 0 <= sy < vp_h and 0 <= sx < vp_w and sy < map_h and sx < map_w:
+                    return sy + off_y, sx + off_x
+                return None
+
+            for tx, ty in self.targeting_path()[:-1]:
+                pos = to_screen(tx, ty)
+                if pos is not None:
+                    stdscr.addch(pos[0], pos[1], '*', curses.color_pair(6))
+            pos = to_screen(targeting.x, targeting.y)
+            if pos is not None:
+                ch = stdscr.inch(pos[0], pos[1]) & 0xFF
+                stdscr.addch(pos[0], pos[1], chr(ch) if ch else ' ', curses.color_pair(4) | curses.A_REVERSE)
+
         # Status bar
         health_line = f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {self.game.player.damage:.1f} | Defense: {self.game.player.defense:.1f}"
         stdscr.addstr(height - 6, 0, health_line[:width - 1])
@@ -185,10 +204,47 @@ class Renderer:
         if self.game.rest_mode:
             stdscr.addstr(height - 4, 0, "Resting..."[:width - 1], curses.color_pair(6))
 
-        for i, message in enumerate(self.game.messages[-3:]):
+        for i, message in enumerate(self.message_lines()):
             if height - 3 + i < height:
-                stdscr.addstr(height - 3 + i, 0, str(message)[:width])
+                stdscr.addstr(height - 3 + i, 0, str(message)[:width - 1])
 
+        stdscr.refresh()
+
+    def targeting_path(self) -> list[tuple[int, int]]:
+        """The projected path from the player to the targeting cursor (empty when not targeting)."""
+        state = self.game.targeting
+        if not self.game.targeting_mode or state is None:
+            return []
+        start = (self.game.player.x, self.game.player.y)
+        return project_path(self.game.map, start, (state.x, state.y))
+
+    def message_lines(self) -> list[str]:
+        """The three lines under the HUD: the prompt and description when targeting, else recent messages."""
+        state = self.game.targeting
+        if self.game.targeting_mode and state is not None:
+            return ([state.prompt] + describe_tile(self.game, state.x, state.y))[:3]
+        return [str(m) for m in self.game.messages[-3:]]
+
+    def message_log_lines(self, page: int) -> list[str]:
+        """The slice of the message history shown on one log page."""
+        messages = self.game.messages
+        start, end = log_window(len(messages), page, self.game.message_log_offset)
+        return [str(m) for m in messages[start:end]]
+
+    def draw_message_log(self, stdscr: curses.window) -> None:
+        """Full-screen, pageable message history (newest at the bottom)."""
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        page = max(1, height - 2)
+        total = len(self.game.messages)
+        header = "Message log (Up/Down scroll, PgUp/PgDn page, Home/End, Esc to close)"
+        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        lines = self.message_log_lines(page)
+        for i, line in enumerate(lines, start=1):
+            stdscr.addstr(i, 0, line[:width - 1], curses.color_pair(4))
+        start, end = log_window(total, page, self.game.message_log_offset)
+        footer = f"Lines {start + 1}-{end} of {total}" if total else "No messages yet."
+        stdscr.addstr(height - 1, 0, footer[:width - 1], curses.color_pair(7))
         stdscr.refresh()
 
     def status_labels(self) -> list[str]:
@@ -700,8 +756,11 @@ class Renderer:
             "Open door: o (or walk into it)",
             "Close door: c",
             "Open inventory: i",
+            "Drop item: d",
             "Character info: @",
-            "Auto-explore: 0",
+            "Auto-explore: z",
+            "Look at a tile: x (Tab cycles monsters)",
+            "Message log: Ctrl+P or M",
             "Rest until healed: r",
             "Walk to stairs: w",
             "Combat stats: Ctrl+W",
