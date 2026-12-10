@@ -18,19 +18,16 @@ decision so far (chunk 6 deferred) is recorded in its chunk in backlog.md.
 
 ## Where we are
 
-Phase 1 done and Phase 2 done apart from chunk 6 (parked). Chunk 7 done: `f` fires the missile weapon,
-`t` throws any pack item (ammo stacks, range falloff, breakage and recovery, potions shatter on monsters). Chunk 0: README matches the game (controls from
-`data/keybindings.json`, town, BSP generation, materials, file tree). Chunk 4: look cursor (`x`) with a reusable
-`Game.start_targeting(prompt, on_confirm)` for ranged attacks and spells. Chunk 5: message log (`Ctrl+P`/`M`,
-500 lines, repeats collapsed, saved). 637 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`)
-shows only the 18 errors already on 911506d.
+Phases 1-3 done apart from chunk 6 (parked). This session: chunk 7 play-tested in the real game (fixes in
+30ff937), chunk 8 monster ability schema (8c23b12), chunk 9 monster roster (2ee7e8a: 72 regular monsters, every
+depth 1-20 has 4+, 4 out-of-depth uniques), plus ring and misc-trophy fixes (421276c). 714 tests pass; pyright
+(`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on 911506d.
 
 ## Next, in order
 
-1. Play-test chunk 7 in the real game (a bow character clearing a level at range); tune ranges or
-   breakage if it feels off.
-2. **Chunk 8** monster ability schema, then **9** monster content pass.
-3. Then Phase 4 (10-14) per the dependency summary in backlog.md; chunk 11 also builds on chunk 4.
+1. **Phase 4: chunk 10** item identification, then **11** magic (builds on chunk 4; monsters already carry
+   `spells`), **12** shops, then 13-14, per the dependency summary in backlog.md.
+2. Deep levels are brutal (CR formula, noted in chunk 21); worth a look before long play-tests below level 10.
 Milestone "fully playable": chunks 0-4, 7, 10, 11, 12, 15, 17; still to do: 10, 11, 12, 15, 17.
 
 ## Parked
@@ -43,5 +40,6 @@ None.
 
 ## Last session
 
-2026-12-10 (second session): chunk 7 built (c005eba, after WIP 0e8ea80) and unit-tested; not yet run
-in the real game (session was short on tokens). Previous entry: docs/plan/sessions.md.
+2026-12-10 (third session): chunk 7 play-tested and fixed, chunks 8 and 9 built and checked in the running game
+(pty driver, scratch only); backlog.md and done.md repaired after the chunk 7 move had put chunk 6 and the
+backlog intro into done.md. Previous entry: docs/plan/sessions.md.

@@ -2,7 +2,7 @@
 
 Finished chunks, moved out of PLAN.md (2026-12-09) verbatim from the plan; grep `^### Chunk 2 `. Built in commits
 0517778 (chunk 1), 280b96b and e27a7d3 (chunk 2), 2703d3d (chunk 3), documented in a58e84a (all 2026-10-30); the
-plan itself records no playthrough check of the "done when" bars for chunks 1-3. Chunks 0, 4 and 5 (2026-12-10) are below with their commits. Open chunks: [backlog.md](backlog.md).
+plan itself records no playthrough check of the "done when" bars for chunks 1-3. Chunks 0, 4, 5, 7, 8 and 9 (2026-12-10) are below with their commits. Open chunks: [backlog.md](backlog.md).
 
 ## Phase 1 — Close the Core Loop
 
@@ -77,43 +77,6 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - **Tests:** Message collapsing and the cap.
 - **Built:** 5b78134 (2026-12-10). Keys: `Ctrl+P` and `M`. Repeats show as `text (xN)` (ASCII, not ×, for terminals without UTF-8). `MessageLog.version` replaced the length check that the rest loop used to detect new messages. Saves keep the whole log (was the last 10 lines).
 
-### Chunk 7 ` here. Finished chunks are in [done.md](done.md). Each chunk lists its goal, the files it
-touches, its tests, the docs to update and a "done when" bar.
-
-This plan breaks the remaining work into chunks, each about one commit (or a small PR), ordered so that every chunk builds only on chunks before it. Each chunk lists its goal, the files it touches, its tests, the docs to update and a "done when" bar.
-
-**Acceptance criteria that apply to every chunk** (they are left out of each chunk below):
-
-- `python -m pytest tests/` is green, and new functions and methods have tests in `tests/` that mirror `classes/`.
-- Code passes pyright strict, like the rest of the codebase.
-- `AGENTS.md` is updated as its maintenance rules require (new files go in "Other Key Classes", new data goes in "Data Files", new fields go in "Adding Content", architecture changes go in "ECS Architecture" or "Game Object").
-- `README.md` controls and mechanics reflect any player-visible change.
-- Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
-- New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
-
-## Phase 1 — Close the Core Loop
-
-All Phase 1 chunks are done (done.md).
-
----
-
-## Phase 2 — Shared Infrastructure
-
-These are the building blocks that several later systems depend on. Build them once, before the features that use them.
-
-### Chunk 6 — Persistent levels (deferred)
-- **Goal:** Stairs return you to the same level you left.
-- **Files:** `classes/game.py` (`next_level`/`previous_level`), `classes/save_manager.py`.
-- **Changes:**
-  - Cache each level's map, explored grid, items, enemies and stair positions, keyed by depth.
-  - When you return to a level, simulate the elapsed turns cheaply, e.g. with a few ambient spawns.
-  - Serialize the cache using the existing compact map format.
-  - Bump `SAVE_VERSION` and migrate older saves.
-- **Tests:** Descend then ascend restores an identical map and items; save/load round-trips multiple levels.
-- **Decision:** Deferred. Levels stay non-persistent for now (stairs regenerate the level); revisit later. Shops and features (Phase 4) work either way.
-
----
-
 ## Phase 3 — Combat Depth
 
 ### Chunk 7 — Ranged combat and throwing
@@ -127,4 +90,32 @@ These are the building blocks that several later systems depend on. Build them o
   - Ranged attacks make noise.
 - **Tests:** Range falloff, ammo use and recovery, the projectile stopping at the first monster or wall.
 - **Done when:** A bow-wielding character can clear a level at range.
-- **Built:** c005eba (2026-12-10). Keys `f` fire, `t` throw. No separate quiver slot: the quiver is the first pack stack whose `ammo_type` matches the launcher's `launches` (arrow/bolt/stone). Ranges: slings 6, short bows 9, crossbows 10, long bows 12; throw 7 minus weight/3. Hit chance = melee logistic chance x `range_factor` (-6%/tile past the first, floor 25%); damage = ammo roll + launcher roll + dex/2 - armor. Break 35% on hit, 10% on miss. Flight continues past the aimed tile to max range. Thrown potions apply their effect to the monster. Ammo is 3x weighted in the ground loot pool, found in stacks. Covered by tests/test_ranged.py (13 tests); not yet played through in the real game, so "clear a level at range" is unverified there.
+- **Built:** c005eba (2026-12-10). Keys `f` fire, `t` throw. No separate quiver slot: the quiver is the first pack stack whose `ammo_type` matches the launcher's `launches` (arrow/bolt/stone). Ranges: slings 6, short bows 9, crossbows 10, long bows 12; throw 7 minus weight/3. Hit chance = melee logistic chance x `range_factor` (-6%/tile past the first, floor 25%); damage = ammo roll + launcher roll + dex/2 - armor. Break 35% on hit, 10% on miss. Flight continues past the aimed tile to max range. Thrown potions apply their effect to the monster. Ammo is 3x weighted in the ground loot pool, found in stacks. Covered by tests/test_ranged.py (13 tests).
+- **Play-tested:** 2026-12-10 in the real game (pty driver): bow and sling characters cleared rooms and corridors at range on dungeon level 1, with thrown items and potions. Fixes from it in 30ff937: monster-dropped and debug-made launchers had no ammo type or range (could not fire); the debug menu asked for the wrong slot; dropping one arrow duplicated the stack; landing ammo now joins a pile; throw menu paging; potion-on-monster messages; no monsters in the arrival room; ammo glyph `{`. Ranges and breakage felt right and were left as they are. Ranged damage (missile roll + material bonus + dex/2) matches melee damage; overall numbers are for chunk 21.
+
+### Chunk 8 — Monster ability schema
+- **Goal:** Monsters can do more than walk up and hit.
+- **Files:** `classes/monster_loader.py`, `classes/systems/ai_system.py`, `classes/ecs.py` (a new `AbilitiesComponent`), `data/monsters/*.json`.
+- **Changes:** Add optional monster fields:
+  - `speed`
+  - `ranged` (`{damage, range, ammo_name}`)
+  - `spells` (a list of spell ids, which Chunk 11 makes work)
+  - `on_hit` effects (poison, drain stat, steal gold)
+  - `flee_below_hp` (a fraction)
+  - `resistances`
+  - `flags`: `regenerates`, `pack`, `invisible`, `never_sleeps`
+
+  The AI uses these: ranged monsters keep their distance, cowards flee, packs move together. Missing fields fall back to today's defaults, so existing JSON keeps working.
+- **Tests:** Loader defaults, flee transitions, ranged AI picking a shot over moving in, `on_hit` poison applying.
+- **Docs:** Update the "Monster" bullet under "Adding Content" in AGENTS.md.
+- **Built:** 8c23b12 (2026-12-10). `AbilitiesComponent` on every entity (`classes/ecs.py`, with `RangedAttack`, `OnHitEffect`, `abilities_from_dict`/`abilities_to_dict`, the JSON and save format; unknown flags or effects fail at load). AI states gain `fleeing` (flee below `flee_below_hp`, back once health is twice that, fight when cornered; thieves flee `THIEF_FLEE_TURNS` after stealing). Ranged monsters shoot at 2..range on a clear line with no monster in the way. Packs alert together within 8 tiles and regroup while idle; pack monsters spawn with 1-3 mates. Monsters now tick poison (after resistance) and `regenerates`; a monster poisoned to death credits the player (`Game.enemy_died`). `physical` resistance applies to melee and ranged hits. Invisible monsters show only when adjacent (`targeting.enemy_seen`). All enemies come from `Game._make_enemy_from_template`. Spells are stored only (chunk 11). tests/test_abilities.py (36 tests).
+
+### Chunk 9 — Monster content pass
+- **Goal:** Use the Chunk 8 schema to fill out the roster.
+- **Files:** `data/monsters/*.json` only.
+- **Changes:**
+  - Give every existing monster at least one distinguishing trait.
+  - Add monsters so each CR band (0.25 to boss) has at least 4 choices.
+  - Add 3–5 out-of-depth uniques with fixed names and guaranteed loot.
+- **Tests:** A data validation test: every monster loads, its CR is in range, and its loot item names resolve.
+- **Built:** 2ee7e8a (2026-12-10). "CR band" is read as the spawn window of each dungeon level (level L draws CR (L-1)x0.5 to Lx0.5+0.5); every level 1-20 now has at least 4 monsters (levels 12-20 used to fall back to the whole roster). All 50 old monsters got traits and their own map letter (`char` now applies to every monster, not just uniques); 22 new monsters (3 early, 19 at CR 5.5-10.5); 4 uniques (Grishnak the Cutpurse King CR 2, Old Mother Silkweave 4, Sir Corvin the Unburied 6.5, The Clockwork Marksman 9) with new artifacts in `data/items/artifacts.json`. Out-of-depth placement needed code: `Game._maybe_spawn_unique` (15% per level, CR up to 2.5 above the level's pool), `slain_uniques` saved. Loot fixes: Bone Knight drops Plate Mail, new misc Phylactery. Related fixes in 421276c (rings could never be worn; misc trophies loaded as equipment). tests/test_monster_data.py.

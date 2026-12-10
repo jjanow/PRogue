@@ -1,32 +1,46 @@
 # Backlog: open chunks
 
 The chunks still to do, moved out of PLAN.md (2026-12-09); PLAN.md lists the next ones in order. Chunk numbers never
-change: grep `^(Chunk 7 done: see done.md.)
+change: grep `^### Chunk 10 ` here. Finished chunks are in [done.md](done.md). Each chunk lists its goal, the files it
+touches, its tests, the docs to update and a "done when" bar.
 
-### Chunk 8 — Monster ability schema
-- **Goal:** Monsters can do more than walk up and hit.
-- **Files:** `classes/monster_loader.py`, `classes/systems/ai_system.py`, `classes/ecs.py` (a new `AbilitiesComponent`), `data/monsters/*.json`.
-- **Changes:** Add optional monster fields:
-  - `speed`
-  - `ranged` (`{damage, range, ammo_name}`)
-  - `spells` (a list of spell ids, which Chunk 11 makes work)
-  - `on_hit` effects (poison, drain stat, steal gold)
-  - `flee_below_hp` (a fraction)
-  - `resistances`
-  - `flags`: `regenerates`, `pack`, `invisible`, `never_sleeps`
+This plan breaks the remaining work into chunks, each about one commit (or a small PR), ordered so that every chunk builds only on chunks before it. Each chunk lists its goal, the files it touches, its tests, the docs to update and a "done when" bar.
 
-  The AI uses these: ranged monsters keep their distance, cowards flee, packs move together. Missing fields fall back to today's defaults, so existing JSON keeps working.
-- **Tests:** Loader defaults, flee transitions, ranged AI picking a shot over moving in, `on_hit` poison applying.
-- **Docs:** Update the "Monster" bullet under "Adding Content" in AGENTS.md.
+**Acceptance criteria that apply to every chunk** (they are left out of each chunk below):
 
-### Chunk 9 — Monster content pass
-- **Goal:** Use the Chunk 8 schema to fill out the roster.
-- **Files:** `data/monsters/*.json` only.
+- `python -m pytest tests/` is green, and new functions and methods have tests in `tests/` that mirror `classes/`.
+- Code passes pyright strict, like the rest of the codebase.
+- `AGENTS.md` is updated as its maintenance rules require (new files go in "Other Key Classes", new data goes in "Data Files", new fields go in "Adding Content", architecture changes go in "ECS Architecture" or "Game Object").
+- `README.md` controls and mechanics reflect any player-visible change.
+- Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
+- New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
+
+## Phase 1 — Close the Core Loop
+
+All Phase 1 chunks are done (done.md).
+
+---
+
+## Phase 2 — Shared Infrastructure
+
+These are the building blocks that several later systems depend on. Build them once, before the features that use them.
+
+### Chunk 6 — Persistent levels (deferred)
+- **Goal:** Stairs return you to the same level you left.
+- **Files:** `classes/game.py` (`next_level`/`previous_level`), `classes/save_manager.py`.
 - **Changes:**
-  - Give every existing monster at least one distinguishing trait.
-  - Add monsters so each CR band (0.25 to boss) has at least 4 choices.
-  - Add 3–5 out-of-depth uniques with fixed names and guaranteed loot.
-- **Tests:** A data validation test: every monster loads, its CR is in range, and its loot item names resolve.
+  - Cache each level's map, explored grid, items, enemies and stair positions, keyed by depth.
+  - When you return to a level, simulate the elapsed turns cheaply, e.g. with a few ambient spawns.
+  - Serialize the cache using the existing compact map format.
+  - Bump `SAVE_VERSION` and migrate older saves.
+- **Tests:** Descend then ascend restores an identical map and items; save/load round-trips multiple levels.
+- **Decision:** Deferred. Levels stay non-persistent for now (stairs regenerate the level); revisit later. Shops and features (Phase 4) work either way.
+
+---
+
+## Phase 3 — Combat Depth
+
+Chunks 7, 8 and 9 are done (done.md).
 
 ---
 
@@ -53,6 +67,7 @@ change: grep `^(Chunk 7 done: see done.md.)
   - Starting kits per race or class may include a spell.
   - Monster `spells` from Chunk 8 use the same system.
 - **Tests:** Cost deduction, fail chance, bolt/ball area resolution, a monster casting.
+- **Note (2026-12-10):** monsters already carry `spells` (ids) from chunk 8, unused so far; no monster data lists any yet.
 
 ### Chunk 12 — Shops and the gold economy
 - **Goal:** Gold buys things.
@@ -99,6 +114,7 @@ change: grep `^(Chunk 7 done: see done.md.)
   - **Charisma:** shop prices (Chunk 12).
   - **Appearance:** a small reaction modifier, e.g. some monsters become hostile later or shopkeepers give a discount. Keep it light.
 - **Tests:** One test per stat effect.
+- **Found in play-test (2026-12-10):** with no melee weapon equipped, `CombatSystem.combat` bashes with the equipped missile weapon at its full damage, and `Entity.damage` adds the missile weapon's bonus to the melee attack score.
 
 ### Chunk 16 — Skills
 - **Goal:** `data/skills.json` drives real progression.
@@ -168,6 +184,7 @@ change: grep `^(Chunk 7 done: see done.md.)
   - Record depth reached, cause of death and turns per level across N seeded runs.
   - Tune XP curve, monster scaling (`_make_enemy`), item drop rates, hunger rate and shop prices until a median bot reaches mid-depth and dies there.
 - **Tests:** The simulator runs a short seeded game to completion without exceptions.
+- **Found (2026-12-10):** the CR formula in `_make_enemy_from_template` explodes deep down: a CR 10 monster on level 20 has about 1300 HP and strength about 540 (hits for ~270), against a final boss with fixed 600 HP and strength 80. Levels 12-20 only spawn such monsters since chunk 9.
 
 ### Chunk 22 — Seeds and reproducibility
 - **Goal:** Runs can be shared and bugs reproduced.
@@ -189,6 +206,7 @@ change: grep `^(Chunk 7 done: see done.md.)
   - Update the help screen from `keybindings.json` automatically.
   - Optional tutorial hints on the first run.
 - **Tests:** The help text is generated from keybindings, and the auto-pickup filter works.
+- **Found in play-test (2026-12-10):** `f` with no monster in sight opens the cursor on yourself and Enter says "You can't shoot yourself"; say "No target in sight" up front instead. All consumables (food included) share the `!` glyph.
 
 ### Chunk 24 — Release hardening
 - **Goal:** It runs everywhere and doesn't lose saves.

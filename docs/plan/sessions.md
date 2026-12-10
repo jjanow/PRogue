@@ -2,6 +2,11 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, second (from PLAN.md "Last session")
+
+2026-12-10 (second session): chunk 7 built (c005eba, after WIP 0e8ea80) and unit-tested; not yet run
+in the real game (session was short on tokens).
+
 ## Session 2026-12-10 (from PLAN.md "Last session")
 
 2026-12-10: chunks 0, 4 and 5 built (5b78134 look cursor and message log, 5700ba6 README) and checked
