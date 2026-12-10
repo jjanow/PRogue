@@ -1,0 +1,301 @@
+"""Persistent levels: LevelState helpers, the Game level cache and its save format."""
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+from classes.entity import Entity
+from classes.game import Game
+from classes.item import Item
+from classes.level_state import (
+    MAX_RETURN_SPAWNS,
+    RETURN_HEAL_TURNS_PER_HP,
+    RETURN_SPAWN_INTERVAL,
+    return_spawn_rolls,
+    settle_enemies,
+)
+from classes.save_manager import SAVE_VERSION, SaveManager, migrate_level_cache
+
+Snapshot = tuple[Any, ...]
+
+
+def _snapshot(game: Game) -> Snapshot:
+    """Everything a returning player should find unchanged on a level (explored only grows:
+    arriving on the other stair reveals what is around it)."""
+    return (
+        [row[:] for row in game.map],
+        list(game.rooms),
+        sorted((i.name, i.x, i.y) for i in game.items),
+        sorted((e.name, e.x, e.y, e.health, e.ai_state.state) for e in game.enemies),
+        (game.stairs_x, game.stairs_y, game.stairs_up_x, game.stairs_up_y),
+    )
+
+
+def _enemy(name: str = "Goblin", health: float = 10, max_health: int = 20) -> Entity:
+    enemy = Entity(1, 1, 'g', name, max_health, 0, 0)
+    enemy.health = health
+    return enemy
+
+
+def _dungeon_game(mock_stdscr: MagicMock, depth: int = 1) -> Game:
+    random.seed(1234)
+    game = Game.create_minimal(24, 80, mock_stdscr)
+    game.in_town = False
+    game.dungeon_level = depth
+    game._generate_random_level()  # type: ignore[reportPrivateUsage]
+    return game
+
+
+class TestReturnSpawnRolls:
+    def test_no_rolls_for_short_absence(self) -> None:
+        assert return_spawn_rolls(0) == 0
+        assert return_spawn_rolls(RETURN_SPAWN_INTERVAL - 1) == 0
+
+    def test_one_roll_per_interval(self) -> None:
+        assert return_spawn_rolls(2 * RETURN_SPAWN_INTERVAL) == 2
+
+    def test_capped(self) -> None:
+        assert return_spawn_rolls(100 * RETURN_SPAWN_INTERVAL) == MAX_RETURN_SPAWNS
+
+
+class TestSettleEnemies:
+    def test_heals_by_elapsed_turns(self) -> None:
+        enemy = _enemy(health=5, max_health=20)
+        settle_enemies([enemy], 3 * RETURN_HEAL_TURNS_PER_HP)
+        assert enemy.health == 8
+
+    def test_heal_capped_at_max(self) -> None:
+        enemy = _enemy(health=5, max_health=20)
+        settle_enemies([enemy], 1000)
+        assert enemy.health == 20
+
+    def test_regenerating_monster_fully_healed(self) -> None:
+        enemy = _enemy(health=1, max_health=50)
+        enemy.abilities.flags = {'regenerates'}
+        settle_enemies([enemy], 1)
+        assert enemy.health == 50
+
+    def test_alert_and_fleeing_go_idle_sleepers_stay_asleep(self) -> None:
+        alert, fleeing, asleep = _enemy(), _enemy(), _enemy()
+        alert.ai_state.state = 'alert'
+        fleeing.ai_state.state = 'fleeing'
+        fleeing.ai_state.flee_turns = 4
+        asleep.ai_state.state = 'asleep'
+        settle_enemies([alert, fleeing, asleep], 50)
+        assert alert.ai_state.state == 'idle'
+        assert fleeing.ai_state.state == 'idle'
+        assert fleeing.ai_state.flee_turns == 0
+        assert asleep.ai_state.state == 'asleep'
+
+    def test_poison_runs_out_without_killing(self) -> None:
+        enemy = _enemy(health=5, max_health=20)
+        enemy.status_comp.poisoned = True
+        enemy.status_comp.poison_turns = 10
+        enemy.status_comp.poison_damage = 3
+        settle_enemies([enemy], 10)
+        assert enemy.status_comp.poisoned is False
+        assert enemy.health == 1 + 10 // RETURN_HEAL_TURNS_PER_HP
+
+    def test_no_elapsed_time_changes_nothing(self) -> None:
+        enemy = _enemy(health=5)
+        enemy.ai_state.state = 'alert'
+        settle_enemies([enemy], 0)
+        assert enemy.health == 5
+        assert enemy.ai_state.state == 'alert'
+
+
+class TestStairsReturnToCachedLevel:
+    def test_descend_then_ascend_restores_level(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        game.explored[1][1] = True
+        explored_before = [row[:] for row in game.explored]
+        before = _snapshot(game)
+        game.next_level()
+        assert game.dungeon_level == 2
+        assert 1 in game.level_cache
+        game.previous_level()
+        assert game.dungeon_level == 1
+        assert _snapshot(game) == before
+        assert all(
+            game.explored[y][x]
+            for y, row in enumerate(explored_before) for x, cell in enumerate(row) if cell
+        )
+        assert 1 not in game.level_cache and 2 in game.level_cache
+
+    def test_ascend_places_player_on_down_stair(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        game.next_level()
+        game.previous_level()
+        assert (game.player.x, game.player.y) == (game.stairs_x, game.stairs_y)
+
+    def test_descend_again_restores_lower_level_on_up_stair(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        game.next_level()
+        lower = _snapshot(game)
+        game.previous_level()
+        game.next_level()
+        assert _snapshot(game) == lower
+        assert (game.player.x, game.player.y) == (game.stairs_up_x, game.stairs_up_y)
+
+    def test_items_dropped_on_a_level_stay_there(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        dropped = Item("Marker Stone", None)
+        dropped.x, dropped.y = game.player.x, game.player.y
+        game.items.append(dropped)
+        game.next_level()
+        assert dropped not in game.items
+        game.previous_level()
+        assert dropped in game.items
+
+    def test_ascend_to_unvisited_level_generates_it_on_down_stair(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr, depth=4)
+        game.previous_level()
+        assert game.dungeon_level == 3
+        assert (game.player.x, game.player.y) == (game.stairs_x, game.stairs_y)
+        assert 4 in game.level_cache
+
+    def test_town_round_trip_keeps_level_one(self, mock_stdscr: MagicMock) -> None:
+        random.seed(99)
+        game = Game.create_minimal(24, 80, mock_stdscr)
+        game.in_town = True
+        game.dungeon_level = 0
+        game.generate_level()
+        game.enter_dungeon()
+        before = _snapshot(game)
+        game.return_to_town()
+        assert game.in_town and 1 in game.level_cache
+        game.enter_dungeon()
+        assert _snapshot(game) == before
+        assert (game.player.x, game.player.y) == (game.stairs_up_x, game.stairs_up_y)
+
+    def test_elapsed_turns_heal_monsters_and_may_spawn(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        game.enemies.append(_enemy(health=1, max_health=30))
+        wounded = game.enemies[-1]
+        count = len(game.enemies)
+        game.next_level()
+        game.turn_count += 10 * RETURN_SPAWN_INTERVAL
+        with patch('classes.game.random.random', return_value=0.0):
+            game.previous_level()
+        assert wounded.health == 30
+        assert len(game.enemies) == count + MAX_RETURN_SPAWNS
+
+    def test_return_spawns_keep_clear_of_arrival(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        old = set(map(id, game.enemies))
+        game.next_level()
+        game.turn_count += 10 * RETURN_SPAWN_INTERVAL
+        with patch('classes.game.random.random', return_value=0.0):
+            game.previous_level()
+        new = [e for e in game.enemies if id(e) not in old]
+        assert new
+        assert not any(game._in_arrival_zone(e.x, e.y) for e in new)  # type: ignore[reportPrivateUsage]
+
+    def test_debug_descend_caches_current_level_at_its_depth(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        level_one = _snapshot(game)
+        game.debug_descend_to_final_depth()
+        assert game.dungeon_level == game.final_depth
+        assert set(game.level_cache) == {1}
+        assert game.level_cache[1].map == level_one[0]
+
+    def test_unique_alive_on_cached_level_is_not_spawned_again(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        game.enemies.append(_enemy(name="Unique Marker"))
+        game.next_level()
+        assert "Unique Marker" in game._cached_enemy_names()  # type: ignore[reportPrivateUsage]
+
+
+class TestLevelCacheSave:
+    def _game_with_cache(self, mock_stdscr: MagicMock, tmp_path: Path) -> Game:
+        game = _dungeon_game(mock_stdscr)
+        game.save_manager = SaveManager(save_dir=str(tmp_path))
+        game.explored[2][3] = True
+        game.next_level()
+        game.explored[4][5] = True
+        game.turn_count += 7
+        game.next_level()
+        return game
+
+    def test_round_trips_multiple_cached_levels(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
+        game = self._game_with_cache(mock_stdscr, tmp_path)
+        assert set(game.level_cache) == {1, 2}
+        expected = {
+            depth: (
+                state.map, state.rooms, state.explored,
+                sorted((i.name, i.x, i.y) for i in state.items),
+                sorted((e.name, e.x, e.y, e.health) for e in state.enemies),
+                (state.stairs_x, state.stairs_y, state.stairs_up_x, state.stairs_up_y),
+                state.left_turn,
+            )
+            for depth, state in game.level_cache.items()
+        }
+        game.save_manager.save_game(game, 1)
+
+        loaded = Game.create_minimal(24, 80, mock_stdscr)
+        SaveManager(str(tmp_path)).load_game(loaded, 1)
+        got = {
+            depth: (
+                state.map, state.rooms, state.explored,
+                sorted((i.name, i.x, i.y) for i in state.items),
+                sorted((e.name, e.x, e.y, e.health) for e in state.enemies),
+                (state.stairs_x, state.stairs_y, state.stairs_up_x, state.stairs_up_y),
+                state.left_turn,
+            )
+            for depth, state in loaded.level_cache.items()
+        }
+        assert got == expected
+        assert loaded.level_cache[2].left_turn == 7
+
+    def test_loaded_cache_is_used_by_stairs(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
+        game = self._game_with_cache(mock_stdscr, tmp_path)
+        level_two_map = [row[:] for row in game.level_cache[2].map]
+        game.save_manager.save_game(game, 1)
+        loaded = Game.create_minimal(24, 80, mock_stdscr)
+        SaveManager(str(tmp_path)).load_game(loaded, 1)
+        loaded.previous_level()
+        assert loaded.dungeon_level == 2
+        assert loaded.map == level_two_map
+
+    def test_save_writes_current_version(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
+        game = self._game_with_cache(mock_stdscr, tmp_path)
+        game.save_manager.save_game(game, 1)
+        data = json.loads((tmp_path / "save_1.json").read_text())
+        assert data['version'] == SAVE_VERSION == '2.3'
+        assert [entry['depth'] for entry in data['level_cache']] == [1, 2]
+        assert isinstance(data['level_cache'][0]['map'], str)
+
+    def test_old_version_save_loads_with_empty_cache(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
+        game = self._game_with_cache(mock_stdscr, tmp_path)
+        game.save_manager.save_game(game, 1)
+        path = tmp_path / "save_1.json"
+        data = json.loads(path.read_text())
+        data['version'] = '2.0'
+        del data['level_cache']
+        path.write_text(json.dumps(data))
+
+        loaded = Game.create_minimal(24, 80, mock_stdscr)
+        SaveManager(str(tmp_path)).load_game(loaded, 1)
+        assert loaded.level_cache == {}
+        assert loaded.map == game.map
+        assert loaded.dungeon_level == 3
+
+
+class TestMigrateLevelCache:
+    def test_old_version_gets_empty_cache(self) -> None:
+        data: dict[str, Any] = {'version': '2.0', 'level_cache': [{'depth': 1}]}
+        migrate_level_cache(data)
+        assert data['level_cache'] == []
+
+    def test_missing_version_gets_empty_cache(self) -> None:
+        data: dict[str, Any] = {}
+        migrate_level_cache(data)
+        assert data['level_cache'] == []
+
+    def test_current_version_keeps_cache(self) -> None:
+        data: dict[str, Any] = {'version': '2.3', 'level_cache': [{'depth': 1}]}
+        migrate_level_cache(data)
+        assert data['level_cache'] == [{'depth': 1}]

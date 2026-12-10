@@ -11,15 +11,18 @@ from typing import Any, TYPE_CHECKING
 from classes.ecs import abilities_from_dict, abilities_to_dict
 from classes.identification import Identification
 from classes.item import Item, Equipment
+from classes.level_state import LevelState
 from classes.map_generator import MapGenerator
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.2'
+SAVE_VERSION = '2.3'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
+# The first version that stores the level cache (chunk 6).
+LEVEL_CACHE_SAVE_VERSION = '2.3'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -48,6 +51,14 @@ def migrate_identification(player: Entity) -> Identification:
     return ident
 
 SaveInfo = dict[str, str | int | bool | float]
+
+
+def migrate_level_cache(save_data: dict[str, Any]) -> None:
+    """A save from before ``LEVEL_CACHE_SAVE_VERSION`` has no level cache: it loads with
+    every level other than the current one unvisited (they regenerate when entered)."""
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    if version < _version_tuple(LEVEL_CACHE_SAVE_VERSION) or 'level_cache' not in save_data:
+        save_data['level_cache'] = []
 
 
 class SaveManager:
@@ -206,6 +217,7 @@ class SaveManager:
                 'messages': list(game.messages),
                 'time': getattr(game, 'time', 0),
             },
+            'level_cache': self._serialize_level_cache(game.level_cache),
         }
 
         save_file = self.save_dir / f"save_{slot}.json"
@@ -225,6 +237,9 @@ class SaveManager:
             save_data: dict[str, Any] = json.load(f)
 
         version: str = save_data.get('version', '1.0')
+        # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
+        # then the level cache (< 2.3).
+        migrate_level_cache(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -318,6 +333,7 @@ class SaveManager:
         else:
             game._town_explored = None
         game._town_items = self._deserialize_items(game_state.get('town_items', []))
+        game.level_cache = self._deserialize_level_cache(save_data['level_cache'])
 
         game.height = len(game.map)
         game.width = len(game.map[0]) if game.map else 0
@@ -330,6 +346,45 @@ class SaveManager:
 
         game.update_fov()
         return True
+
+    def _serialize_level_cache(self, cache: dict[int, LevelState]) -> list[dict[str, Any]]:
+        """The levels the player has left, maps and explored grids in the compact string format."""
+        return [
+            {
+                'depth': depth,
+                'map': self._serialize_map(state.map),
+                'rooms': [list(room) for room in state.rooms],
+                'explored': self._serialize_2d_array(state.explored),
+                'items': self._serialize_items(state.items),
+                'enemies': self._serialize_enemies(state.enemies),
+                'stairs_x': state.stairs_x,
+                'stairs_y': state.stairs_y,
+                'stairs_up_x': state.stairs_up_x,
+                'stairs_up_y': state.stairs_up_y,
+                'left_turn': state.left_turn,
+            }
+            for depth, state in sorted(cache.items())
+        ]
+
+    def _deserialize_level_cache(self, entries: list[dict[str, Any]]) -> dict[int, LevelState]:
+        cache: dict[int, LevelState] = {}
+        for entry in entries:
+            level_map = self._deserialize_map(entry['map'])
+            height = len(level_map)
+            width = len(level_map[0]) if level_map else 0
+            cache[int(entry['depth'])] = LevelState(
+                map=level_map,
+                rooms=[(int(r[0]), int(r[1]), int(r[2]), int(r[3])) for r in entry['rooms']],
+                explored=self._deserialize_2d_array(entry['explored'], width, height),
+                items=self._deserialize_items(entry['items']),
+                enemies=self._deserialize_enemies(entry['enemies']),
+                stairs_x=entry['stairs_x'],
+                stairs_y=entry['stairs_y'],
+                stairs_up_x=entry['stairs_up_x'],
+                stairs_up_y=entry['stairs_up_y'],
+                left_turn=int(entry.get('left_turn', 0)),
+            )
+        return cache
 
     def delete_save(self, slot: int) -> bool:
         if slot < 1 or slot > self.max_slots:
