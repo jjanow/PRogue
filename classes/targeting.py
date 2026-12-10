@@ -10,6 +10,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from classes.message_log import with_article
+from classes.traps import known_trap_at, trap_type
+
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.game import Game
@@ -191,5 +194,8 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
     ]
     if items:
         lines.append(f"{where} {', '.join(items)} here.")
+    trap = known_trap_at(game.traps, x, y)
+    if trap is not None:
+        lines.append(f"{where} {with_article(trap_type(trap.kind).name)} here.")
     lines.append(f"{where} {tile_name(game.map[y][x], game.in_town)}.")
     return lines

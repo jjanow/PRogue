@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from classes.features import FeatureState
     from classes.item import Item
     from classes.shop import Shop
+    from classes.traps import Trap
 
 # Monsters heal 1 HP per this many turns the player spent away (the player's own rate).
 RETURN_HEAL_TURNS_PER_HP = 10
@@ -22,6 +23,10 @@ RETURN_HEAL_TURNS_PER_HP = 10
 RETURN_SPAWN_INTERVAL = 100
 RETURN_SPAWN_CHANCE = 0.40
 MAX_RETURN_SPAWNS = 3
+
+
+def _no_traps() -> list[Trap]:
+    return []
 
 
 @dataclass
@@ -41,6 +46,7 @@ class LevelState:
     shops: list[Shop] = field(default_factory=lambda: [])
     # Room features used on the level (position -> state); unused ones have no entry.
     features: dict[tuple[int, int], FeatureState] = field(default_factory=lambda: {})
+    traps: list[Trap] = field(default_factory=_no_traps)
 
 
 def return_spawn_rolls(elapsed: int) -> int:

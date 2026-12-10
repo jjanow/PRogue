@@ -34,6 +34,9 @@ ITEM_ICONS = {
 ARTIFACT_ICON = '&'
 BOOK_ICON = '?'
 AMMO_ICON = '{'
+# A found trap: '^' in magenta (helmets are '^' in yellow).
+TRAP_GLYPH = '^'
+TRAP_COLOR_PAIR = 7
 
 class Renderer:
     def __init__(self, game: Game) -> None:
@@ -156,6 +159,16 @@ class Renderer:
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(9) | attr)
                 else:
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(1) | attr)
+
+        # Found traps only; hidden ones are never drawn.
+        for trap in self.game.traps:
+            if trap.hidden or not self.game.explored[trap.y][trap.x]:
+                continue
+            sy, sx = trap.y - cam_y, trap.x - cam_x
+            if not (0 <= sy < vp_h and 0 <= sx < vp_w):
+                continue
+            attr = curses.A_NORMAL if self.game.visible[trap.y][trap.x] else curses.A_DIM
+            stdscr.addch(sy + off_y, sx + off_x, TRAP_GLYPH, curses.color_pair(TRAP_COLOR_PAIR) | attr)
 
         for item in self.game.items:
             iy, ix = item.y, item.x
@@ -884,6 +897,8 @@ class Renderer:
             "Look at a tile: x (Tab cycles monsters)",
             "Message log: Ctrl+P or M",
             "Rest until healed: r",
+            "Search for hidden traps: s",
+            "Disarm a found trap: D",
             "Walk to stairs: w",
             "Combat stats: Ctrl+W",
             "Options menu: =",

@@ -15,12 +15,13 @@ from classes.item import Item, Equipment
 from classes.level_state import LevelState
 from classes.map_generator import MapGenerator
 from classes.shop import Shop
+from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.6'
+SAVE_VERSION = '2.7'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -31,6 +32,8 @@ SPELLS_SAVE_VERSION = '2.4'
 SHOPS_SAVE_VERSION = '2.5'
 # The first version that stores room feature state and piety (chunk 13).
 FEATURES_SAVE_VERSION = '2.6'
+# The first version that stores traps as an overlay instead of '^' map tiles (chunk 14).
+TRAPS_SAVE_VERSION = '2.7'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -102,6 +105,34 @@ def migrate_features(save_data: dict[str, Any]) -> None:
     save_data['piety'] = 0
     for entry in save_data.get('level_cache', []):
         entry['features'] = []
+
+
+def _legacy_traps(raw_map: Any) -> tuple[Any, list[dict[str, Any]]]:
+    """Lift the ``^`` tiles out of a saved map (the compact string, or a list of rows
+    in saves before 2.0) and return the cleaned map plus a found trap for each."""
+    if isinstance(raw_map, str):
+        rows = [list(row) for row in raw_map.split('\n')] if raw_map else []
+        spots = lift_trap_tiles(rows)
+        cleaned: Any = '\n'.join(''.join(row) for row in rows)
+    else:
+        rows_any: list[list[str]] = [list(row) for row in raw_map]  # pyright: ignore[reportUnknownArgumentType, reportUnknownVariableType]
+        spots = lift_trap_tiles(rows_any)
+        cleaned = rows_any
+    traps = [Trap(x, y, TRAP_CONFIG.default_type, hidden=False).to_dict() for x, y in spots]
+    return cleaned, traps
+
+
+def migrate_traps(save_data: dict[str, Any]) -> None:
+    """A save from before ``TRAPS_SAVE_VERSION`` kept traps as ``^`` map tiles, visible to the
+    player. Each one, on the current level and on every cached level, becomes a found trap of
+    the default type on a floor tile. Runs after ``migrate_level_cache``."""
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    game_state: dict[str, Any] = save_data['game_state']
+    if version >= _version_tuple(TRAPS_SAVE_VERSION) and 'traps' in game_state:
+        return
+    game_state['map'], game_state['traps'] = _legacy_traps(game_state['map'])
+    for entry in save_data.get('level_cache', []):
+        entry['map'], entry['traps'] = _legacy_traps(entry['map'])
 
 
 class SaveManager:
@@ -247,6 +278,7 @@ class SaveManager:
                 'rooms': game._serialize_rooms(game.rooms),
                 'items': self._serialize_items(game.items),
                 'enemies': self._serialize_enemies(game.enemies),
+                'traps': [trap.to_dict() for trap in game.traps],
                 'visible': self._serialize_2d_array(game.visible),
                 'explored': self._serialize_2d_array(game.explored),
                 'town_explored': self._serialize_2d_array(
@@ -286,11 +318,12 @@ class SaveManager:
         version: str = save_data.get('version', '1.0')
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
-        # features and piety (< 2.6).
+        # features and piety (< 2.6), then traps (< 2.7).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
         migrate_features(save_data)
+        migrate_traps(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -362,6 +395,9 @@ class SaveManager:
             game.visible = game_state['visible']
             game.explored = game_state['explored']
 
+        game.traps = [Trap.from_dict(t) for t in game_state.get('traps', [])]
+        game.trap_step_confirm = None
+        game.disarm_mode = False
         game.stairs_x = game_state['stairs_x']
         game.stairs_y = game_state['stairs_y']
         game.stairs_up_x = game_state['stairs_up_x']
@@ -425,6 +461,7 @@ class SaveManager:
                 'left_turn': state.left_turn,
                 'shops': [shop.to_dict() for shop in state.shops],
                 'features': feature_states_to_list(state.features),
+                'traps': [trap.to_dict() for trap in state.traps],
             }
             for depth, state in sorted(cache.items())
         ]
@@ -448,6 +485,7 @@ class SaveManager:
                 left_turn=int(entry.get('left_turn', 0)),
                 shops=[Shop.from_dict(raw) for raw in entry.get('shops', [])],
                 features=feature_states_from_list(entry.get('features', [])),
+                traps=[Trap.from_dict(t) for t in entry.get('traps', [])],
             )
         return cache
 

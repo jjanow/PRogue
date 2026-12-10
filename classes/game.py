@@ -49,6 +49,8 @@ from classes.shop import (
     shopkeeper_spot,
 )
 from classes import morgue
+from classes import traps as trap_system
+from classes.traps import Trap, known_trap_at, trap_at, trap_type
 from classes.monster_loader import (
     MonsterTemplate,
     all_monsters,
@@ -116,6 +118,12 @@ class Game:
         self.max_depth: int = 0
         # Shopkeepers on the current map by position (town shops, or a dungeon shop).
         self.shops: dict[tuple[int, int], Shop] = {}
+        # Traps on the current level (classes/traps.py); hidden ones are never shown.
+        self.traps: list[Trap] = []
+        # Bumped whenever a trap is found, triggered or disarmed (auto-walk stops on it).
+        self.trap_events: int = 0
+        self.trap_step_confirm: tuple[int, int] | None = None
+        self.disarm_mode: bool = False
         self.generate_level()
         self.inventory_page = 0
         self.inventory_mode: bool = False
@@ -234,6 +242,10 @@ class Game:
         game._town_items = []
         game.allow_enemy_spawning = True
         game.final_depth = load_game_config().final_depth
+        game.traps = []
+        game.trap_events = 0
+        game.trap_step_confirm = None
+        game.disarm_mode = False
         game.stairs_x = None
         game.stairs_y = None
         game.stairs_up_x = None
@@ -799,6 +811,7 @@ class Game:
     def _load_town_map(self) -> None:
         loader = StaticMapLoader()
         self.map, self.rooms, spawns, meta = loader.load(_TOWN_MAP_PATH)
+        self.traps = []
         self.height = len(self.map)
         self.width = len(self.map[0]) if self.map else 0
 
@@ -854,6 +867,8 @@ class Game:
         self._spawn_by_content_types()
         self._spawn_ambient()
         self._maybe_spawn_unique()
+        self.traps = []
+        trap_system.scatter_traps(self, self.map_generator.trap_spots)
 
     def enter_dungeon(self) -> None:
         self._town_explored = copy.deepcopy(self.explored)
@@ -1288,7 +1303,38 @@ class Game:
         return best
 
     def process_turn(self) -> StatusTickResult:
-        return self.turn_system.process(self)  # type: ignore[arg-type]
+        result = self.turn_system.process(self)  # type: ignore[arg-type]
+        trap_system.passive_detect(self)
+        return result
+
+    def search_for_traps(self) -> None:
+        """The search command: a better chance to find nearby hidden traps; takes a turn."""
+        trap_system.search(self)
+        self.process_turn()
+
+    def start_disarm(self) -> None:
+        """The disarm command: the one found trap in reach, or ask for a direction."""
+        near = trap_system.adjacent_known_traps(self)
+        if not near:
+            self.messages.append("You know of no trap within reach.")
+        elif len(near) == 1:
+            self.disarm_trap(near[0])
+        else:
+            self.disarm_mode = True
+            self.messages.append("Disarm in which direction?")
+
+    def disarm_in_direction(self, dx: int, dy: int) -> None:
+        trap = known_trap_at(self.traps, self.player.x + dx, self.player.y + dy)
+        if trap is None:
+            self.messages.append("You know of no trap there.")
+            return
+        self.disarm_trap(trap)
+
+    def disarm_trap(self, trap: Trap) -> None:
+        """Try to disarm ``trap`` (Dex-based; failing may set it off); takes a turn."""
+        trap_system.attempt_disarm(self, trap)
+        if not self.game_over:
+            self.process_turn()
 
     def check_collisions(self) -> None:
         for item in self.items[:]:
@@ -1449,6 +1495,13 @@ class Game:
                     return False
                 path = raw_path
 
+        if any(known_trap_at(self.traps, sx, sy) is not None for sx, sy in path[1:]):
+            safe = trap_system.safe_path(self, target_pos)
+            if safe is None:
+                self.messages.append("A trap you know of blocks the way.")
+                return False
+            path = safe
+
         interrupted = False
         draw_steps = animate and self.stdscr is not None and self.walk_speed > 0
         check_keys = animate and self.stdscr is not None
@@ -1468,9 +1521,16 @@ class Game:
                 dx = step[0] - self.player.x
                 dy = step[1] - self.player.y
                 prev_x, prev_y = self.player.x, self.player.y
+                trap_events, depth = self.trap_events, self.dungeon_level
                 self.player_move_or_attack(dx, dy)
 
                 if self.quit:
+                    interrupted = True
+                    break
+
+                if (self.trap_events != trap_events or self.dungeon_level != depth
+                        or (self.player.x, self.player.y) not in (step, (prev_x, prev_y))):
+                    # A trap was found or went off (maybe moving the player): stop here.
                     interrupted = True
                     break
 
@@ -1538,6 +1598,7 @@ class Game:
                 nx, ny = x + dx, y + dy
                 if (0 <= nx < self.width and 0 <= ny < self.height and
                         self.map[ny][nx] in ['.', '<', '>', '+', '/', '^', 'A', '~', 'f', 'b'] and
+                        known_trap_at(self.traps, nx, ny) is None and
                         (nx, ny) not in visited):
                     heapq.heappush(heap, (d + 1, (nx, ny)))
         return None
@@ -1793,6 +1854,7 @@ class Game:
         self.max_depth = max(self.max_depth, self.dungeon_level)
         self.enemies = []
         self.items = []
+        self.traps = []
         self.noise_events = []
         self.features = {}
         if self._restore_cached_level(via):
@@ -1816,6 +1878,7 @@ class Game:
             left_turn=self.turn_count,
             shops=list(self.shops.values()),
             features=self.features,
+            traps=self.traps,
         )
         self.features = {}
 
@@ -1832,6 +1895,7 @@ class Game:
         self.enemies = state.enemies
         self.shops = {(shop.x, shop.y): shop for shop in state.shops}
         self.features = state.features
+        self.traps = state.traps
         self.stairs_x, self.stairs_y = state.stairs_x, state.stairs_y
         self.stairs_up_x, self.stairs_up_y = state.stairs_up_x, state.stairs_up_y
         self.height = len(self.map)
@@ -2182,17 +2246,20 @@ class Game:
             self.process_turn()
         elif self.is_valid_move(new_x, new_y):
             from classes.systems.ai_system import FOOTSTEP_NOISE
+            known = known_trap_at(self.traps, new_x, new_y)
+            if known is not None and self.trap_step_confirm != (new_x, new_y):
+                self.trap_step_confirm = (new_x, new_y)
+                self.messages.append(
+                    f"There is {with_article(trap_type(known.kind).name)} there. Move again to step on it, or D to disarm it.")
+                return
+            self.trap_step_confirm = None
             self.player.x, self.player.y = new_x, new_y
             self.emit_noise(new_x, new_y, FOOTSTEP_NOISE)
             self.invalidate_flow_field()
-            if self.map[new_y][new_x] == '^':
-                dmg = random.randint(1, 6)
-                self.player.health -= dmg
-                self.messages.append(f"You triggered a trap! -{dmg} HP")
-                self.map[new_y][new_x] = '.'
-                if self.player.health <= 0:
-                    self.killed_by = "a trap"
-                    self.handle_player_death()
+            trap = trap_at(self.traps, new_x, new_y)
+            if trap is not None:
+                trap_system.trigger_trap(self, trap)
+                if self.game_over:
                     return
             room_features.announce_feature(self)
             self.process_turn()

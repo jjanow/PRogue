@@ -62,6 +62,8 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `f` | Fire your missile weapon (needs matching ammo in your pack) |
 | `t` | Throw an item from your pack |
 | `Z` | Cast a spell (opens your spell list) |
+| `s` | Search for hidden traps around you (takes a turn) |
+| `D` | Disarm a trap you have found next to you (asks for a direction if there are several) |
 | `i` | Inventory: press an item's letter to equip or use it |
 | `d` | Drop an item |
 | `@` | Character sheet |
@@ -143,6 +145,15 @@ Every 10 turns the player passively regenerates 1 HP. Resting (`r`) repeats turn
 - **Poison** deals damage each turn until it wears off or an Antidote cures it.
 - **Resting** stops when you take poison or starvation damage, or when hunger worsens to Weak or beyond.
 
+### Traps
+
+Traps are hidden until you find them, and only found traps are shown on the map (a magenta `^`), described by look (`x`) or avoided by auto-explore and walking to the stairs.
+
+- **Finding traps.** Every turn you have a small chance to notice each hidden trap you can see within 3 tiles; Perception raises it and distance lowers it. Searching (`s`, takes a turn) gives a much better chance for every trap within 2 tiles. A trap you step on is found the hard way.
+- **Trap kinds.** A *dart trap* deals a little damage and poisons you. A *trap door* (from level 2) drops you to the next level (on the deepest level it is only a shallow pit). A *teleport trap* (from level 3) moves you somewhere else on the level. An *alarm trap* wakes every monster on the level and sets them hunting you. A *summoning trap* (from level 4) calls 2–3 monsters of the level's depth around you, already hunting. Triggered traps stay armed.
+- **Known traps.** Walking into a trap you know of asks you to move again before you step on it. Auto-explore and walking to the stairs route around known traps and stop when a trap is found or goes off.
+- **Disarming (`D`).** Works on a found trap under or next to you and takes a turn. The chance rises with Dexterity against the trap's difficulty (darts are easiest, summoning traps hardest); a failed attempt sets the trap off half the time. Traps, their difficulty and the detection and disarm tuning are in `data/traps.json`.
+
 ### Persistent Levels
 
 Every dungeon level is kept when you leave it. Taking the stairs back brings you to the same map with what you explored, the items left on the floor and the monsters still alive. Going up puts you on that level's `>`, going down on its `<`. While you were away the monsters there recovered (1 HP per 10 turns, regenerating ones fully, poison wore off) and stopped hunting you, and a few new ones may have wandered in (one 40 % chance per 100 turns away, at most 3), never near the stairs you arrive on. Millhaven keeps what you explored and dropped there as before. Saves hold every visited level; saves from older versions load with the other levels unvisited.
@@ -190,7 +201,7 @@ Each dungeon level is a fixed 80×23 map built by binary space partitioning (BSP
 - A level is rejected and rebuilt (up to 10 tries, then a simple fallback layout) if corridors take more than 45% of the floor, rooms cover less than 40% of it, or any room cannot be reached from the up staircase.
 - About 70% of the corridor openings next to rooms get a door (`+`, `/` when open). Doors make noise when opened or closed.
 - The up staircase (`<`) is in one room and the down staircase (`>`) in the room farthest from it.
-- Traps (`^`) are scattered on corridors, about one per 40 floor tiles. Stepping on one deals 1–6 damage and uses it up.
+- Hidden traps are scattered over the floor: 2 on level 1, one more every few levels (up to 10), never on the stairs or near where you arrive. See [Traps](#traps).
 
 **Room content types.** Every room is given a type, which decides what spawns in it:
 
@@ -199,7 +210,7 @@ Each dungeon level is a fixed 80×23 map built by binary space partitioning (BSP
 | Monster den | 2–4 monsters of the same kind |
 | Treasure | 2–4 items on the floor |
 | Tension | Sealed down to one door and packed with monsters; entering the level shows "You sense a certain tension." |
-| Special | One feature: an altar (`A`), a fountain (`~`), a forge (`f`), a patch of herb bushes (`b`) or a trap cluster (`^`). Altars and forges appear from level 4. See Room Features below. |
+| Special | One feature: an altar (`A`), a fountain (`~`), a forge (`f`), a patch of herb bushes (`b`) or a trap cluster (2–3 hidden traps). Altars and forges appear from level 4. See Room Features below. |
 | Empty | Nothing in particular |
 | Shop | Reserved for future shops; currently empty |
 | Boss arena | Final level only: the room where the down staircase would be, holding the final boss |
@@ -332,7 +343,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, every other visited dungeon level (map, explored tiles, items, monsters, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps on each level (found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap.
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -360,13 +371,14 @@ PRogue/
 │   ├── test_level_state.py  test_monster_loader.py  test_morgue.py
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
-│   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py
+│   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
 │   ├── ecs.py             # Pure-data ECS component dataclasses (Position, Health, Energy, Stats, …)
 │   ├── combat_system.py   # Hit-chance and damage calculation; XP/gold/loot rewards on kill
-│   ├── map_generator.py   # BSP dungeon generation, room content types, doors, traps, stairs
+│   ├── map_generator.py   # BSP dungeon generation, room content types, doors, trap-cluster spots, stairs
+│   ├── traps.py           # Hidden traps: types from data/traps.json, detection, search, disarm, effects
 │   ├── level_state.py     # Persistent levels: cached LevelState, catch-up for turns spent away
 │   ├── static_map_loader.py # Loads hand-made maps (the town) from data/maps/
 │   ├── renderer.py        # All curses drawing: map, items, enemies, HUD, look cursor, menus, screens
@@ -399,6 +411,7 @@ PRogue/
     ├── skills.json         # Skill definitions (stealth, magic schools, weapon types, etc.; not used yet)
     ├── game.json           # Run settings (final_depth)
     ├── status.json         # Hunger states and rates, poison defaults
+    ├── traps.json          # Trap kinds, detection and disarm tuning, traps per level
     ├── maps/
     │   └── town.json            # Millhaven: tiles, legend and spawn tags (player start, dungeon entrance, shopkeepers)
     ├── materials/
@@ -447,5 +460,6 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
 - **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
+- **New trap**: add an entry to `traps` in `data/traps.json` with `id`, `name`, `effect` (`dart`, `pit`, `teleport`, `alarm` or `summon`), `min_depth`, `weight` and `difficulty`, plus what its effect uses: `damage` (`{"min", "max"}`), `poison_damage` and `poison_turns` (dart), `noise` (alarm), `summon` (`{"min", "max"}`).
 - **Rebinding a key**: change the action's list in `data/keybindings.json`.
 - **Room feature tuning**: edit `data/features.json`. Altar `blessings`/`curses`, fountain `effects` and forge `failures` are weighted tables of `{"effect", "weight", "value", "duration", "stat", "message"}`. Effects: any consumable effect (`heal`, `restore_mana`, `boost_<stat>`, `cure_poison`, `inflict_poison`, `satiate`, `remove_curse`) or `nothing`, `gold`, `lose_gold`, `enchant_worn`, `curse_worn`, `identify_all`, `drain` (needs `stat`), `summon`; forge failures are `nothing`, `lower` or `curse`. Herb bushes list consumable names with weights. An unknown effect stops the game at load.
