@@ -481,6 +481,19 @@ class Renderer:
         stdscr.addstr(height - 1, 0, help_line[:width - 1], curses.color_pair(7))
         stdscr.refresh()
 
+    def draw_feature_menu(self, stdscr: curses.window) -> None:
+        """The altar (pray or sacrifice) or forge (improve an item) menu."""
+        from classes.features import feature_menu_lines, feature_menu_title
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        header = f"{feature_menu_title(self.game)} (+/- page, escape to cancel)"
+        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        for i, line in enumerate(feature_menu_lines(self.game)):
+            if i + 2 >= height:
+                break
+            stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
+        stdscr.refresh()
+
     def spell_menu_lines(self) -> list[str]:
         """One line per known spell: key, name, mana cost, targeting and range."""
         lines: list[str] = []
@@ -859,7 +872,7 @@ class Renderer:
             "Help (press escape to exit):",
             "Movement: hjkl or arrow keys; diagonals yubn",
             "Wait: 5",
-            "Pick up item: ','",
+            "Pick up item / use feature: ','",
             "Open door: o (or walk into it)",
             "Close door: c",
             "Open inventory: i",

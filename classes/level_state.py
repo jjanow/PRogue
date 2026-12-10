@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from classes.entity import Entity
+    from classes.features import FeatureState
     from classes.item import Item
     from classes.shop import Shop
 
@@ -38,6 +39,8 @@ class LevelState:
     left_turn: int
     # Shopkeepers on the level (a rare dungeon shop keeps its stock while the player is away).
     shops: list[Shop] = field(default_factory=lambda: [])
+    # Room features used on the level (position -> state); unused ones have no entry.
+    features: dict[tuple[int, int], FeatureState] = field(default_factory=lambda: {})
 
 
 def return_spawn_rolls(elapsed: int) -> int:

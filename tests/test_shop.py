@@ -540,8 +540,9 @@ def test_new_dungeon_level_has_no_stale_shops(town_game: Game) -> None:
 # Saving
 # ----------------------------------------------------------------------
 
-def test_save_version_is_shops_version() -> None:
-    assert SAVE_VERSION == SHOPS_SAVE_VERSION == '2.5'
+def test_save_version_includes_shops() -> None:
+    assert SHOPS_SAVE_VERSION == '2.5'
+    assert tuple(map(int, SAVE_VERSION.split('.'))) >= (2, 5)
 
 
 def test_town_shops_round_trip(town_game: Game, tmp_path: Path, mock_stdscr: MagicMock) -> None:

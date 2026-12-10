@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 from classes.ecs import abilities_from_dict, abilities_to_dict
+from classes.features import feature_states_from_list, feature_states_to_list
 from classes.identification import Identification
 from classes.item import Item, Equipment
 from classes.level_state import LevelState
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.5'
+SAVE_VERSION = '2.6'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -28,6 +29,8 @@ LEVEL_CACHE_SAVE_VERSION = '2.3'
 SPELLS_SAVE_VERSION = '2.4'
 # The first version that stores shops (chunk 12).
 SHOPS_SAVE_VERSION = '2.5'
+# The first version that stores room feature state and piety (chunk 13).
+FEATURES_SAVE_VERSION = '2.6'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -87,6 +90,18 @@ def migrate_shops(save_data: dict[str, Any]) -> None:
     version = _version_tuple(str(save_data.get('version', '1.0')))
     if version < _version_tuple(SHOPS_SAVE_VERSION) or 'shops' not in save_data:
         save_data['shops'] = None
+
+
+def migrate_features(save_data: dict[str, Any]) -> None:
+    """A save from before ``FEATURES_SAVE_VERSION`` has no feature state and no piety:
+    every altar, fountain, forge and herb bush loads unused, and piety starts at 0."""
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    if version >= _version_tuple(FEATURES_SAVE_VERSION) and 'features' in save_data:
+        return
+    save_data['features'] = []
+    save_data['piety'] = 0
+    for entry in save_data.get('level_cache', []):
+        entry['features'] = []
 
 
 class SaveManager:
@@ -248,6 +263,8 @@ class SaveManager:
             },
             'level_cache': self._serialize_level_cache(game.level_cache),
             'shops': [shop.to_dict() for shop in game.shops.values()],
+            'features': feature_states_to_list(game.features),
+            'piety': game.piety,
         }
 
         save_file = self.save_dir / f"save_{slot}.json"
@@ -268,10 +285,12 @@ class SaveManager:
 
         version: str = save_data.get('version', '1.0')
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
-        # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5).
+        # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
+        # features and piety (< 2.6).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
+        migrate_features(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -371,6 +390,9 @@ class SaveManager:
         raw_shops: list[dict[str, Any]] | None = save_data['shops']
         if raw_shops is not None:
             game.shops = {(shop.x, shop.y): shop for shop in (Shop.from_dict(raw) for raw in raw_shops)}
+        game.features = feature_states_from_list(save_data.get('features', []))
+        game.piety = int(save_data.get('piety', 0))
+        game.feature_menu = None
 
         game.height = len(game.map)
         game.width = len(game.map[0]) if game.map else 0
@@ -402,6 +424,7 @@ class SaveManager:
                 'stairs_up_y': state.stairs_up_y,
                 'left_turn': state.left_turn,
                 'shops': [shop.to_dict() for shop in state.shops],
+                'features': feature_states_to_list(state.features),
             }
             for depth, state in sorted(cache.items())
         ]
@@ -424,6 +447,7 @@ class SaveManager:
                 stairs_up_y=entry['stairs_up_y'],
                 left_turn=int(entry.get('left_turn', 0)),
                 shops=[Shop.from_dict(raw) for raw in entry.get('shops', [])],
+                features=feature_states_from_list(entry.get('features', [])),
             )
         return cache
 
