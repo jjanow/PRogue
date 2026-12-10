@@ -7,7 +7,7 @@ from classes.item import Equipment, Item
 from classes.item_loader import is_artifact
 from classes.message_log import log_window
 from classes.save_manager import SaveInfo
-from classes.targeting import describe_tile, project_path
+from classes.targeting import describe_tile, enemy_seen, project_path
 
 if TYPE_CHECKING:
     from classes.game import Game
@@ -158,12 +158,13 @@ class Renderer:
             attr = curses.A_NORMAL if self.game.visible[iy][ix] else curses.A_DIM
             stdscr.addch(sy + off_y, sx + off_x, icon, curses.color_pair(4) | attr)
 
+        origin = (self.game.player.x, self.game.player.y)
         for enemy in self.game.enemies:
             sy, sx = enemy.y - cam_y, enemy.x - cam_x
             if (
                 0 <= sy < vp_h
                 and 0 <= sx < vp_w
-                and self.game.visible[enemy.y][enemy.x]
+                and enemy_seen(enemy, self.game.visible, origin)
             ):
                 attr = curses.color_pair(3)
                 if enemy.ai_state.state == "asleep":

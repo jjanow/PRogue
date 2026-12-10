@@ -3,6 +3,8 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING, Protocol
 
+from classes.message_log import with_article
+
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.combat_system import CombatSystem
@@ -16,6 +18,15 @@ _ALERT_NOISE_THRESHOLD: float = 8.0
 
 SLEEP_SPAWN_CHANCE: float = 0.40
 
+# Pack members within this many tiles of an alerted member join the hunt.
+PACK_ALERT_RADIUS: int = 8
+# An idle pack member farther than this from its nearest mate walks back towards it.
+PACK_COHESION: int = 2
+# Actions a thief flees for after stealing gold.
+THIEF_FLEE_TURNS: int = 20
+# Tiles monsters can step on (open doors included).
+_WALKABLE = ('.', '/')
+
 
 class _GameLike(Protocol):
     player: Entity
@@ -28,6 +39,7 @@ class _GameLike(Protocol):
     killed_by: str
     width: int
     height: int
+    visible: list[list[bool]]
 
     def distance(self, entity1: Entity, entity2: Entity) -> float: ...
     def has_line_of_sight(self, x1: int, y1: int, x2: int, y2: int) -> bool: ...
@@ -55,15 +67,20 @@ class AISystem:
                     return
             state = enemy.ai_state.state
 
+        if state == "fleeing":
+            self._flee_or_recover(enemy, game)
+            return
+
         if state == "alert":
-            if (game.distance(enemy, game.player) <= 1 and
-                    game.has_line_of_sight(enemy.x, enemy.y, game.player.x, game.player.y)):
-                defeated = game.combat_system.combat(enemy, game.player, game.messages)
-                game.emit_noise(enemy.x, enemy.y, COMBAT_NOISE)
-                if defeated:
-                    game.killed_by = enemy.name
-                    game.handle_player_death()
-            else:
+            if self._should_flee(enemy):
+                self._start_fleeing(enemy, game)
+                self._flee_or_recover(enemy, game)
+                return
+            adjacent = (game.distance(enemy, game.player) <= 1 and
+                        game.has_line_of_sight(enemy.x, enemy.y, game.player.x, game.player.y))
+            if adjacent:
+                self._melee(enemy, game)
+            elif not self._try_shoot(enemy, game):
                 next_pos = game.get_flow_next_step(enemy)
                 if next_pos:
                     if game.map[next_pos[1]][next_pos[0]] == '+':
@@ -71,6 +88,178 @@ class AISystem:
                         game.invalidate_flow_field()
                     else:
                         enemy.x, enemy.y = next_pos
+
+    # ------------------------------------------------------------------
+    # Attacks
+    # ------------------------------------------------------------------
+
+    def _melee(self, enemy: Entity, game: _GameLike) -> None:
+        player = game.player
+        health_before = player.health
+        defeated = game.combat_system.combat(enemy, player, game.messages)
+        game.emit_noise(enemy.x, enemy.y, COMBAT_NOISE)
+        if defeated:
+            game.killed_by = enemy.name
+            game.handle_player_death()
+        elif player.health < health_before:
+            self._apply_on_hit(enemy, game)
+
+    def _apply_on_hit(self, enemy: Entity, game: _GameLike) -> None:
+        """Extra effects of a melee hit that landed (poison, stat drain, gold theft)."""
+        player = game.player
+        for effect in enemy.abilities.on_hit:
+            if random.random() >= effect.chance:
+                continue
+            if effect.kind == 'poison':
+                player.apply_poison(effect.amount, max(1, effect.duration))
+                game.messages.append(f"The {enemy.name}'s attack poisons you!")
+            elif effect.kind == 'drain':
+                current = getattr(player.stats, effect.stat)
+                lowered = max(1, current - max(1, int(effect.amount)))
+                if lowered < current:
+                    setattr(player.stats, effect.stat, lowered)
+                    game.messages.append(f"You feel your {effect.stat} drain away!")
+            elif effect.kind == 'steal_gold':
+                stolen = min(player.money, random.randint(1, max(1, int(effect.amount))))
+                if stolen > 0:
+                    player.money -= stolen
+                    enemy.gold_reward += stolen
+                    game.messages.append(f"The {enemy.name} steals {stolen} gold and runs!")
+                    enemy.ai_state.state = "fleeing"
+                    enemy.ai_state.flee_turns = THIEF_FLEE_TURNS
+                    return
+
+    def _try_shoot(self, enemy: Entity, game: _GameLike) -> bool:
+        """Shoot at the player if this monster has a ranged attack and a clear line; True if it did."""
+        from classes.ranged import trace_flight
+        ranged = enemy.abilities.ranged
+        if ranged is None:
+            return False
+        player = game.player
+        dist = max(abs(enemy.x - player.x), abs(enemy.y - player.y))
+        if not 2 <= dist <= ranged.range:
+            return False
+        others = [e for e in game.enemies if e is not enemy]
+        flight = trace_flight(game.map, (enemy.x, enemy.y), (player.x, player.y), [player, *others], ranged.range)
+        if flight.target is not player:
+            return False  # a wall, a door or another monster is in the way
+        game.messages.append(f"The {enemy.name} fires {with_article(ranged.ammo_name)}.")
+        game.emit_noise(enemy.x, enemy.y, COMBAT_NOISE * 0.6)
+        _, defeated = game.combat_system.ranged_attack(
+            enemy, player, {'min': ranged.damage_min, 'max': ranged.damage_max},
+            dist, game.messages, ranged.ammo_name,
+        )
+        if defeated:
+            game.killed_by = enemy.name
+            game.handle_player_death()
+        return True
+
+    # ------------------------------------------------------------------
+    # Fleeing
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _health_fraction(enemy: Entity) -> float:
+        return enemy.health / enemy.max_health if enemy.max_health > 0 else 1.0
+
+    def _should_flee(self, enemy: Entity) -> bool:
+        threshold = enemy.abilities.flee_below_hp
+        return threshold > 0 and self._health_fraction(enemy) < threshold
+
+    def _start_fleeing(self, enemy: Entity, game: _GameLike) -> None:
+        enemy.ai_state.state = "fleeing"
+        enemy.ai_state.flee_turns = 0
+        if self._seen(enemy, game):
+            game.messages.append(f"The {enemy.name} turns to flee!")
+
+    def _flee_or_recover(self, enemy: Entity, game: _GameLike) -> None:
+        """Step away from the player; fight when cornered; turn back once safe or healed."""
+        ai = enemy.ai_state
+        if ai.flee_turns > 0:
+            ai.flee_turns -= 1
+            if ai.flee_turns == 0:
+                ai.state = "alert"
+                return
+        elif self._health_fraction(enemy) >= min(1.0, enemy.abilities.flee_below_hp * 2):
+            ai.state = "alert"
+            if self._seen(enemy, game):
+                game.messages.append(f"The {enemy.name} regains its courage.")
+            return
+        step = self._flee_step(enemy, game)
+        if step is not None:
+            enemy.x, enemy.y = step
+        elif game.distance(enemy, game.player) <= 1:
+            self._melee(enemy, game)  # cornered
+
+    def _flee_step(self, enemy: Entity, game: _GameLike) -> tuple[int, int] | None:
+        """The free neighbouring tile that gets farthest from the player, if any gets farther."""
+        px, py = game.player.x, game.player.y
+        best: tuple[int, int] | None = None
+        best_dist = max(abs(enemy.x - px), abs(enemy.y - py))
+        best_manhattan = abs(enemy.x - px) + abs(enemy.y - py)
+        occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                nx, ny = enemy.x + dx, enemy.y + dy
+                if (dx, dy) == (0, 0) or not self._free(nx, ny, game, occupied):
+                    continue
+                dist = max(abs(nx - px), abs(ny - py))
+                manhattan = abs(nx - px) + abs(ny - py)
+                if (dist, manhattan) > (best_dist, best_manhattan):
+                    best, best_dist, best_manhattan = (nx, ny), dist, manhattan
+        return best
+
+    @staticmethod
+    def _free(x: int, y: int, game: _GameLike, occupied: set[tuple[int, int]]) -> bool:
+        return (0 <= x < game.width and 0 <= y < game.height
+                and game.map[y][x] in _WALKABLE
+                and (x, y) not in occupied
+                and (x, y) != (game.player.x, game.player.y))
+
+    @staticmethod
+    def _seen(enemy: Entity, game: _GameLike) -> bool:
+        visible = game.visible
+        return (0 <= enemy.y < len(visible) and 0 <= enemy.x < len(visible[enemy.y])
+                and visible[enemy.y][enemy.x])
+
+    # ------------------------------------------------------------------
+    # Packs
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _pack_mates(enemy: Entity, game: _GameLike, radius: int) -> list[Entity]:
+        return [
+            e for e in game.enemies
+            if e is not enemy and e.health > 0 and e.name == enemy.name and e.has_flag('pack')
+            and max(abs(e.x - enemy.x), abs(e.y - enemy.y)) <= radius
+        ]
+
+    def _alert_pack(self, enemy: Entity, game: _GameLike) -> None:
+        """The rest of the pack nearby joins the hunt (no message each: one shout covers it)."""
+        if not enemy.has_flag('pack'):
+            return
+        for mate in self._pack_mates(enemy, game, PACK_ALERT_RADIUS):
+            if mate.ai_state.state in ("asleep", "idle"):
+                mate.ai_state.state = "alert"
+
+    def _follow_pack(self, enemy: Entity, game: _GameLike) -> bool:
+        """Step towards the nearest pack mate when it is too far away; True if this monster moved."""
+        if not enemy.has_flag('pack'):
+            return False
+        mates = self._pack_mates(enemy, game, game.width + game.height)
+        if not mates:
+            return False
+        nearest = min(mates, key=lambda m: max(abs(m.x - enemy.x), abs(m.y - enemy.y)))
+        if max(abs(nearest.x - enemy.x), abs(nearest.y - enemy.y)) <= PACK_COHESION:
+            return False
+        dx = (nearest.x > enemy.x) - (nearest.x < enemy.x)
+        dy = (nearest.y > enemy.y) - (nearest.y < enemy.y)
+        occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
+        for sx, sy in ((dx, dy), (dx, 0), (0, dy)):
+            if (sx, sy) != (0, 0) and self._free(enemy.x + sx, enemy.y + sy, game, occupied):
+                enemy.x, enemy.y = enemy.x + sx, enemy.y + sy
+                return True
+        return False
 
     def _can_see_player(self, enemy: Entity, game: _GameLike) -> bool:
         dist = game.distance(enemy, game.player)
@@ -81,6 +270,7 @@ class AISystem:
         if enemy.ai_state.state == "alert":
             return
         enemy.ai_state.state = "alert"
+        self._alert_pack(enemy, game)
         game.emit_noise(enemy.x, enemy.y, _SHOUT_NOISE)
         if reason == "spots":
             game.messages.append(f"The {enemy.name} spots you!")
@@ -107,6 +297,8 @@ class AISystem:
                     return
 
     def _wander(self, enemy: Entity, game: _GameLike) -> None:
+        if self._follow_pack(enemy, game):
+            return
         dirs = [
             (0, 1), (0, -1), (1, 0), (-1, 0),
             (1, 1), (1, -1), (-1, 1), (-1, -1),

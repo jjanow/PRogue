@@ -28,7 +28,7 @@ from classes.game_config import load_game_config
 from curses import KEY_NPAGE, KEY_PPAGE
 from classes.input_handler import InputHandler
 from classes.message_log import MessageLog, plural, with_article
-from classes.targeting import TargetingState, describe_tile, visible_targets
+from classes.targeting import TargetingState, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes import morgue
@@ -361,6 +361,17 @@ class Game:
             self.process_turn()
 
         return defeated
+
+    def any_enemy_seen(self) -> bool:
+        """True if the player can see at least one monster (invisible ones only when adjacent)."""
+        origin = (self.player.x, self.player.y)
+        return any(enemy_seen(e, self.visible, origin) for e in self.enemies)
+
+    def enemy_died(self, enemy: Entity) -> None:
+        """A monster died of something other than an attack (poison): the player gets the credit."""
+        if enemy in self.enemies:
+            self.messages.append(f"{enemy.name} dies.")
+            self._enemy_defeated(self.player, enemy)
 
     def _enemy_defeated(self, attacker: Entity, defender: Entity) -> None:
         self.enemies.remove(defender)
@@ -697,7 +708,6 @@ class Game:
         self._spawn_ambient()
 
     def enter_dungeon(self) -> None:
-        import copy
         self._town_explored = copy.deepcopy(self.explored)
         self._town_items = list(self.items)
         self.in_town = False
@@ -790,8 +800,35 @@ class Game:
         enemy.xp_reward = template.xp
         enemy.gold_reward = template.gold
         enemy.loot = template.create_loot()
+        enemy.speed = template.speed
+        enemy.abilities = copy.deepcopy(template.abilities)
         self._init_ai_state(enemy)
         return enemy
+
+    def _spawn_pack_mates(self, leader: Entity, template: MonsterTemplate) -> None:
+        """Put 1-3 more of a pack monster on free floor next to ``leader``."""
+        if not leader.has_flag('pack'):
+            return
+        wanted = random.randint(1, 3)
+        spots = [
+            (leader.x + dx, leader.y + dy)
+            for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+            if (dx or dy)
+        ]
+        random.shuffle(spots)
+        for x, y in spots:
+            if wanted == 0:
+                break
+            if (
+                0 <= y < self.height and 0 <= x < self.width
+                and self.map[y][x] == '.'
+                and not any((e.x, e.y) == (x, y) for e in self.enemies)
+                and not self._in_arrival_zone(x, y)
+            ):
+                mate = self._make_enemy_from_template(template, x, y)
+                mate.ai_state.state = leader.ai_state.state
+                self.enemies.append(mate)
+                wanted -= 1
 
     def _get_room_floor(
         self, room: tuple[int, int, int, int]
@@ -837,24 +874,11 @@ class Game:
 
     def _spawn_den(self, room: tuple[int, int, int, int]) -> None:
         template = self.get_monster_template()
-        df = template.challenge_rating
         count = random.randint(2, 4)
         tiles = self._get_room_floor(room)
         random.shuffle(tiles)
         for x, y in tiles[:count]:
-            health = max(3, int((random.randint(20, 40) + self.dungeon_level * 5) * df))
-            enemy = Entity(x, y, 'E', template.name, health, 0, 0)
-            raw_dmg = max(1, int((random.randint(5, 10) + self.dungeon_level) * df))
-            raw_def = int((random.randint(0, 3) + self.dungeon_level // 2) * df)
-            enemy.strength = raw_dmg * 2
-            enemy.dexterity = max(1, raw_def * 3)
-            enemy.constitution = max(1, raw_def * 2)
-            enemy.level = max(1, round(template.challenge_rating * 2))
-            enemy.xp_reward = template.xp
-            enemy.gold_reward = template.gold
-            enemy.loot = template.create_loot()
-            self._init_ai_state(enemy)
-            self.enemies.append(enemy)
+            self.enemies.append(self._make_enemy_from_template(template, x, y))
 
     def _spawn_treasure(self, room: tuple[int, int, int, int]) -> None:
         tiles = self._get_room_floor(room)
@@ -909,7 +933,12 @@ class Game:
         ]
         random.shuffle(monster_tiles)
         for x, y in monster_tiles[:monster_budget]:
-            self.enemies.append(self._make_enemy(x, y))
+            if any((e.x, e.y) == (x, y) for e in self.enemies):
+                continue  # a pack mate took this tile
+            template = self.get_monster_template()
+            enemy = self._make_enemy_from_template(template, x, y)
+            self.enemies.append(enemy)
+            self._spawn_pack_mates(enemy, template)
 
         # Room interior tiles (non-content rooms) for items
         room_tiles = [
@@ -957,22 +986,9 @@ class Game:
                 break
             x, y = pos
             template = self.get_monster_template()
-            difficulty_factor = template.challenge_rating
-            health = max(3, int((random.randint(20, 40) + self.dungeon_level * 5) * difficulty_factor))
-            enemy = Entity(x, y, 'E', template.name, health, 0, 0)
-
-            raw_damage = max(1, int((random.randint(5, 10) + self.dungeon_level) * difficulty_factor))
-            raw_defense = int((random.randint(0, 3) + self.dungeon_level // 2) * difficulty_factor)
-
-            enemy.strength = raw_damage * 2
-            enemy.dexterity = max(1, raw_defense * 3)
-            enemy.constitution = max(1, raw_defense * 2)
-            enemy.level = max(1, round(template.challenge_rating * 2))
-            enemy.xp_reward = template.xp
-            enemy.gold_reward = template.gold
-            enemy.loot = template.create_loot()
-            self._init_ai_state(enemy)
+            enemy = self._make_enemy_from_template(template, x, y)
             self.enemies.append(enemy)
+            self._spawn_pack_mates(enemy, template)
 
     def get_random_floor(self, max_attempts: int = 1000) -> tuple[int, int] | None:
         """Return coordinates of a random walkable tile or ``None`` if none are available."""
@@ -998,7 +1014,7 @@ class Game:
 
     def _init_ai_state(self, enemy: Entity) -> None:
         from classes.systems.ai_system import SLEEP_SPAWN_CHANCE
-        if random.random() < SLEEP_SPAWN_CHANCE:
+        if not enemy.has_flag('never_sleeps') and random.random() < SLEEP_SPAWN_CHANCE:
             enemy.ai_state.state = "asleep"
         else:
             enemy.ai_state.state = "idle"
@@ -1235,7 +1251,7 @@ class Game:
                     interrupted = True
                     break
 
-                if any(self.visible[e.y][e.x] for e in self.enemies):
+                if self.any_enemy_seen():
                     self.messages.append("Monster spotted!")
                     interrupted = True
                     break
@@ -1312,7 +1328,7 @@ class Game:
         while self.auto_explore_mode and attempts_without_progress < max_attempts:
             if self.quit:
                 break
-            if any(self.visible[e.y][e.x] for e in self.enemies):
+            if self.any_enemy_seen():
                 self.messages.append("Monster spotted!")
                 break
 
@@ -1344,7 +1360,7 @@ class Game:
             self.messages.append("You are already fully rested.")
             return
 
-        if any(self.visible[e.y][e.x] for e in self.enemies):
+        if self.any_enemy_seen():
             self.messages.append("You cannot rest with enemies nearby.")
             return
 
@@ -1369,7 +1385,7 @@ class Game:
                     need_draw = True
                     break
 
-                if any(self.visible[e.y][e.x] for e in self.enemies):
+                if self.any_enemy_seen():
                     self.messages.append("Your rest is interrupted by a nearby enemy!")
                     need_draw = True
                     break

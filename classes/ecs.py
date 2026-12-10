@@ -1,7 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from collections import Counter
-from typing import Optional, TypedDict, TYPE_CHECKING
+from typing import Any, Optional, TypedDict, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from classes.item import Item, Equipment
@@ -151,7 +151,143 @@ class StatusEffectsComponent:
 
 @dataclass
 class AIStateComponent:
-    state: str = "idle"  # "asleep" | "idle" | "alert"
+    state: str = "idle"  # "asleep" | "idle" | "alert" | "fleeing"
     wander_dx: int = 0
     wander_dy: int = 0
     wander_turns_left: int = 0
+    # Actions left to flee after a theft; 0 means "flee until healthy" while fleeing.
+    flee_turns: int = 0
+
+
+# Monster ability flags understood by the systems (see AbilitiesComponent.flags).
+MONSTER_FLAGS = frozenset({'regenerates', 'pack', 'invisible', 'never_sleeps'})
+# On-hit effect kinds understood by AISystem (see OnHitEffect.kind).
+ON_HIT_KINDS = frozenset({'poison', 'drain', 'steal_gold'})
+# Stats a 'drain' on-hit effect may lower.
+DRAINABLE_STATS = frozenset({
+    'strength', 'dexterity', 'constitution', 'intelligence',
+    'willpower', 'charisma', 'appearance', 'perception',
+})
+
+
+def _empty_on_hit() -> list[OnHitEffect]:
+    return []
+
+
+def _empty_resistances() -> dict[str, float]:
+    return {}
+
+
+def _empty_flags() -> set[str]:
+    return set()
+
+
+@dataclass
+class RangedAttack:
+    """A monster's missile attack: damage roll, reach in tiles and what it shoots."""
+    damage_min: int = 1
+    damage_max: int = 4
+    range: int = 6
+    ammo_name: str = "arrow"
+
+
+@dataclass
+class OnHitEffect:
+    """Something extra that happens when a monster's melee attack lands.
+
+    ``poison``: ``amount`` damage per turn for ``duration`` turns.
+    ``drain``: lowers ``stat`` permanently by ``amount`` (never below 1).
+    ``steal_gold``: takes up to ``amount`` gold, then the thief flees.
+    """
+    kind: str
+    amount: float = 1.0
+    duration: int = 0
+    stat: str = ""
+    chance: float = 1.0
+
+
+@dataclass
+class AbilitiesComponent:
+    """What a monster can do beyond walking up and hitting (all optional).
+
+    ``flee_below_hp`` is a fraction of max health (0 = never flees).
+    ``resistances`` maps a damage type ("physical", "poison", ...) to the fraction
+    of that damage ignored: 1.0 is immunity, a negative value a weakness.
+    ``spells`` holds spell ids for the magic system.
+    """
+    ranged: Optional[RangedAttack] = None
+    spells: list[str] = field(default_factory=_empty_names)
+    on_hit: list[OnHitEffect] = field(default_factory=_empty_on_hit)
+    flee_below_hp: float = 0.0
+    resistances: dict[str, float] = field(default_factory=_empty_resistances)
+    flags: set[str] = field(default_factory=_empty_flags)
+
+
+def abilities_from_dict(data: dict[str, Any], owner: str = "monster") -> AbilitiesComponent:
+    """Build abilities from the monster JSON fields (also the save format); missing keys keep defaults.
+
+    Raises ``ValueError`` naming ``owner`` for an unknown flag or on-hit effect, or a malformed field.
+    """
+    abilities = AbilitiesComponent()
+    ranged = data.get('ranged')
+    if ranged is not None:
+        damage = ranged.get('damage', {})
+        abilities.ranged = RangedAttack(
+            damage_min=int(damage.get('min', 1)),
+            damage_max=int(damage.get('max', damage.get('min', 4))),
+            range=int(ranged.get('range', 6)),
+            ammo_name=str(ranged.get('ammo_name', 'arrow')),
+        )
+        if abilities.ranged.range < 2 or abilities.ranged.damage_max < abilities.ranged.damage_min:
+            raise ValueError(f"{owner}: 'ranged' needs range >= 2 and damage max >= min")
+    abilities.spells = [str(s) for s in data.get('spells', [])]
+    for raw in data.get('on_hit', []):
+        kind = raw.get('effect')
+        if kind not in ON_HIT_KINDS:
+            raise ValueError(f"{owner}: unknown on_hit effect {kind!r}")
+        effect = OnHitEffect(
+            kind=kind,
+            amount=float(raw.get('amount', 1)),
+            duration=int(raw.get('duration', 0)),
+            stat=str(raw.get('stat', '')),
+            chance=float(raw.get('chance', 1.0)),
+        )
+        if kind == 'drain' and effect.stat not in DRAINABLE_STATS:
+            raise ValueError(f"{owner}: a 'drain' on_hit effect needs a 'stat' from {sorted(DRAINABLE_STATS)}")
+        abilities.on_hit.append(effect)
+    abilities.flee_below_hp = float(data.get('flee_below_hp', 0.0))
+    if not 0.0 <= abilities.flee_below_hp < 1.0:
+        raise ValueError(f"{owner}: 'flee_below_hp' must be a fraction below 1")
+    abilities.resistances = {str(k): float(v) for k, v in data.get('resistances', {}).items()}
+    flags = {str(f) for f in data.get('flags', [])}
+    unknown = flags - MONSTER_FLAGS
+    if unknown:
+        raise ValueError(f"{owner}: unknown flags {sorted(unknown)}")
+    abilities.flags = flags
+    return abilities
+
+
+def abilities_to_dict(abilities: AbilitiesComponent) -> dict[str, Any]:
+    """The inverse of ``abilities_from_dict`` (only non-default fields)."""
+    data: dict[str, Any] = {}
+    if abilities.ranged is not None:
+        r = abilities.ranged
+        data['ranged'] = {
+            'damage': {'min': r.damage_min, 'max': r.damage_max},
+            'range': r.range,
+            'ammo_name': r.ammo_name,
+        }
+    if abilities.spells:
+        data['spells'] = list(abilities.spells)
+    if abilities.on_hit:
+        data['on_hit'] = [
+            {'effect': e.kind, 'amount': e.amount, 'duration': e.duration, 'stat': e.stat, 'chance': e.chance}
+            for e in abilities.on_hit
+        ]
+    if abilities.flee_below_hp:
+        data['flee_below_hp'] = abilities.flee_below_hp
+    if abilities.resistances:
+        data['resistances'] = dict(abilities.resistances)
+    if abilities.flags:
+        data['flags'] = sorted(abilities.flags)
+    return data

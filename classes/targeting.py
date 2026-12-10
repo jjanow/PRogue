@@ -35,7 +35,18 @@ _AI_STATE_TEXT: dict[str, str] = {
     "asleep": "asleep",
     "idle": "awake, wandering",
     "alert": "awake, hunting you",
+    "fleeing": "fleeing from you",
 }
+
+
+def enemy_seen(enemy: Entity, visible: Sequence[Sequence[bool]], origin: tuple[int, int]) -> bool:
+    """True if the player at ``origin`` can see ``enemy``: alive, on a visible tile, and,
+    for an ``invisible`` monster, right next to the player."""
+    if enemy.health <= 0:
+        return False
+    if not (0 <= enemy.y < len(visible) and 0 <= enemy.x < len(visible[enemy.y]) and visible[enemy.y][enemy.x]):
+        return False
+    return not enemy.has_flag('invisible') or chebyshev(origin, (enemy.x, enemy.y)) <= 1
 
 
 def _empty_targets() -> list[Entity]:
@@ -106,12 +117,7 @@ def visible_targets(
     origin: tuple[int, int],
 ) -> list[Entity]:
     """Living enemies on visible tiles, nearest first (ties broken top-left first)."""
-    found = [
-        e for e in enemies
-        if e.health > 0
-        and 0 <= e.y < len(visible) and 0 <= e.x < len(visible[e.y])
-        and visible[e.y][e.x]
-    ]
+    found = [e for e in enemies if enemy_seen(e, visible, origin)]
     found.sort(key=lambda e: (chebyshev(origin, (e.x, e.y)), e.y, e.x))
     return found
 
@@ -171,8 +177,9 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
     if (x, y) == (game.player.x, game.player.y):
         lines.append("That is you.")
     elif visible:
+        origin = (game.player.x, game.player.y)
         for enemy in game.enemies:
-            if (enemy.x, enemy.y) == (x, y) and enemy.health > 0:
+            if (enemy.x, enemy.y) == (x, y) and enemy_seen(enemy, game.visible, origin):
                 state = _AI_STATE_TEXT.get(enemy.ai_state.state, enemy.ai_state.state)
                 hurt = health_description(enemy.health, enemy.max_health)
                 lines.append(f"You see {enemy.name} ({state}, {hurt}).")

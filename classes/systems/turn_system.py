@@ -23,10 +23,12 @@ class _GameLike(Protocol):
     allow_enemy_spawning: bool
     noise_events: list[tuple[int, int, float]]
     killed_by: str
+    visible: list[list[bool]]
 
     def handle_player_death(self) -> None: ...
     def spawn_enemies(self, num_enemies: int) -> None: ...
     def update_fov(self, radius: int | None = None) -> None: ...
+    def enemy_died(self, enemy: Entity) -> None: ...
 
 
 _SPAWN_CHECK_INTERVAL = 100
@@ -55,7 +57,21 @@ class TurnSystem:
                     return False
         return True
 
+    def _tick_monster_statuses(self, game: _GameLike) -> None:
+        """Poison and regeneration for every monster; poisoned-to-death monsters die."""
+        for enemy in game.enemies[:]:
+            if enemy.health <= 0:
+                continue
+            seen = (
+                0 <= enemy.y < len(game.visible) and 0 <= enemy.x < len(game.visible[enemy.y])
+                and game.visible[enemy.y][enemy.x]
+            )
+            self.status_system.update_monster(enemy, game.messages, seen)
+            if enemy.health <= 0:
+                game.enemy_died(enemy)
+
     def process(self, game: _GameLike) -> StatusTickResult:
+        self._tick_monster_statuses(game)
         if not self._run_enemies(game):
             return StatusTickResult()
 

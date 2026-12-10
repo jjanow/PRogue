@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
+from classes.ecs import abilities_from_dict, abilities_to_dict
 from classes.item import Item, Equipment
 from classes.map_generator import MapGenerator
 
@@ -397,6 +398,7 @@ class SaveManager:
                 'xp_reward': enemy.xp_reward,
                 'gold_reward': enemy.gold_reward,
                 'guaranteed_loot': list(enemy.guaranteed_loot),
+                'abilities': abilities_to_dict(enemy.abilities),
                 'inventory': self._serialize_inventory(enemy.inventory),
                 'equipment': self._serialize_equipment(enemy.equipment),
                 'ai_state': {
@@ -404,6 +406,7 @@ class SaveManager:
                     'wander_dx': enemy.ai_state.wander_dx,
                     'wander_dy': enemy.ai_state.wander_dy,
                     'wander_turns_left': enemy.ai_state.wander_turns_left,
+                    'flee_turns': enemy.ai_state.flee_turns,
                 },
             }
             serialized.append(enemy_data)
@@ -423,12 +426,13 @@ class SaveManager:
                 enemy_data['base_damage'],
                 enemy_data['base_defense'],
             )
-            skip = {'x', 'y', 'char', 'name', 'max_health', 'base_damage', 'base_defense', 'inventory', 'equipment', 'ai_state'}
+            skip = {'x', 'y', 'char', 'name', 'max_health', 'base_damage', 'base_defense', 'inventory', 'equipment', 'ai_state', 'abilities'}
             for key, value in enemy_data.items():
                 if key not in skip:
                     setattr(enemy, key, value)
             enemy.inventory = self._deserialize_inventory(enemy_data['inventory'])
             enemy.equipment = self._deserialize_equipment(enemy_data['equipment'])
+            enemy.abilities = abilities_from_dict(enemy_data.get('abilities', {}), owner=enemy.name)
             ai_raw = enemy_data.get('ai_state')
             if ai_raw:
                 from classes.ecs import AIStateComponent
@@ -437,6 +441,7 @@ class SaveManager:
                     wander_dx=ai_raw.get('wander_dx', 0),
                     wander_dy=ai_raw.get('wander_dy', 0),
                     wander_turns_left=ai_raw.get('wander_turns_left', 0),
+                    flee_turns=ai_raw.get('flee_turns', 0),
                 )
             else:
                 enemy.ai_state.state = 'alert'

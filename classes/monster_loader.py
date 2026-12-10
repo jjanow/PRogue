@@ -4,6 +4,7 @@ import os
 import json
 from typing import TYPE_CHECKING
 
+from classes.ecs import AbilitiesComponent, abilities_from_dict
 from classes.item import Item, Equipment
 from classes.item_loader import all_items, forge_equipment
 
@@ -25,6 +26,8 @@ class MonsterTemplate:
         char: str = 'E',
         stat_overrides: dict[str, int] | None = None,
         guaranteed_loot: list[str] | None = None,
+        speed: int = 100,
+        abilities: AbilitiesComponent | None = None,
     ) -> None:
         self.name = name
         self.xp = xp
@@ -40,6 +43,10 @@ class MonsterTemplate:
         self.stat_overrides: dict[str, int] = stat_overrides if stat_overrides is not None else {}
         # Item names (artifacts) always dropped on death
         self.guaranteed_loot: list[str] = guaranteed_loot if guaranteed_loot is not None else []
+        # Energy gained per tick (100 = one action per player turn)
+        self.speed = speed
+        # Ranged attack, spells, on-hit effects, fleeing, resistances and flags
+        self.abilities = abilities if abilities is not None else AbilitiesComponent()
 
     def create_loot(self) -> list[Item]:
         loot: list[Item] = []
@@ -91,6 +98,8 @@ def load_monsters(monsters_dir: str = _MONSTERS_DIR) -> list[MonsterTemplate]:
                     char=m.get('char', 'E'),
                     stat_overrides={k: int(m[k]) for k in _STAT_OVERRIDE_KEYS if k in m},
                     guaranteed_loot=list(m.get('guaranteed_loot', [])),
+                    speed=int(m.get('speed', 100)),
+                    abilities=abilities_from_dict(m, owner=f"{fname}: {m['name']}"),
                 )
             )
     return templates

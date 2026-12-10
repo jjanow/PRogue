@@ -123,6 +123,10 @@ class StatusTickResult:
         return self.hunger_worsened and self.new_state_penalized
 
 
+# Share of max health a monster with the ``regenerates`` flag heals each turn (plus 1 HP).
+REGEN_PER_TURN = 0.03
+
+
 class StatusSystem:
     def __init__(self, config: StatusConfig | None = None) -> None:
         self.config = config if config is not None else STATUS_CONFIG
@@ -186,3 +190,23 @@ class StatusSystem:
             status.poison_damage = 0.0
             if entity.health > 0:
                 messages.append("The poison wears off.")
+
+    def update_monster(self, monster: Entity, messages: list[str], seen: bool) -> None:
+        """One turn of a monster's statuses: poison (after resistance) and the ``regenerates`` flag.
+
+        Messages are only logged when the player can see the monster (``seen``).
+        """
+        status = monster.status_comp
+        if status.poisoned:
+            raw = status.poison_damage if status.poison_damage > 0 else self.config.poison_default_damage
+            dmg = monster.resisted('poison', raw)
+            monster.health = max(0.0, monster.health - dmg)
+            if seen and dmg > 0:
+                messages.append(f"{monster.name} suffers from poison. (-{dmg:g} HP)")
+            status.poison_turns -= 1
+            if status.poison_turns <= 0:
+                status.poisoned = False
+                status.poison_turns = 0
+                status.poison_damage = 0.0
+        if monster.has_flag('regenerates') and 0 < monster.health < monster.max_health:
+            monster.health = min(monster.max_health, monster.health + REGEN_PER_TURN * monster.max_health + 1)

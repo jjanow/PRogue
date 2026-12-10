@@ -192,6 +192,18 @@ Monsters are selected from a pool filtered by **challenge rating** relative to t
 
 Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleeping monsters are drawn in reverse video and wake to nearby noise (your footsteps, doors, fighting). Idle monsters wander until they see you or hear something loud. Alert monsters shout, which can wake their neighbours, then chase you along a shared distance map of the level, open doors on the way and avoid walking through each other. Use look (`x`) to check a monster's state.
 
+Some monsters have abilities on top of that (see "Adding Content"):
+
+- **Fast or slow** monsters act more or less than once per turn.
+- **Archers** and other ranged monsters shoot from a distance when they have a clear line to you instead of walking up; nothing else may stand in the way.
+- **Cowards** flee once badly hurt and come back if they heal; a cornered one still fights.
+- **On-hit effects**: some hits poison you, drain a stat for good, or steal gold (the thief then runs; kill it to get the gold back).
+- **Packs** spawn together, stay close while wandering, and all join in when one of them spots you.
+- **Resistances** reduce (or, with immunity, cancel) physical or poison damage; a weakness increases it.
+- **Regenerating** monsters heal every turn, **invisible** ones only show when right next to you, and some **never sleep**.
+
+There are no monsters in the room you arrive in on a new level.
+
 Monster categories found in `data/monsters/`:
 
 | File | Contents |
@@ -295,7 +307,8 @@ PRogue/
 │   ├── test_game.py  test_game_config.py  test_item.py  test_item_loader.py
 │   ├── test_keybindings_loader.py  test_map_generator.py  test_message_log.py
 │   ├── test_monster_loader.py  test_morgue.py  test_save_manager.py  test_static_map.py
-│   └── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
+│   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
+│   └── test_abilities.py  test_ranged.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
@@ -359,7 +372,16 @@ PRogue/
 
 Because all game data lives in JSON files under `data/`, new content can be added without modifying Python code:
 
-- **New monster**: add an entry to the appropriate file in `data/monsters/` with `name`, `xp`, `gold`, `challenge_rating`, `archetype`, and optionally `items` (a list of item names from `data/items/`).
+- **New monster**: add an entry to the appropriate file in `data/monsters/` with `name`, `xp`, `gold`, `challenge_rating`, `archetype`, and optionally `items` (a list of item names from `data/items/`). Optional abilities:
+  - `speed`: energy per turn (default 100 = one action per turn)
+  - `ranged`: `{"damage": {"min": 1, "max": 6}, "range": 7, "ammo_name": "arrow"}`
+  - `spells`: a list of spell ids (stored; casting arrives with the magic system)
+  - `on_hit`: a list of `{"effect": "poison", "amount": 2, "duration": 5, "chance": 0.5}`; effects are `poison` (`amount` per turn for `duration` turns), `drain` (lowers `stat` by `amount`) and `steal_gold` (up to `amount`)
+  - `flee_below_hp`: flee below this fraction of max health, e.g. `0.25`
+  - `resistances`: e.g. `{"physical": 0.5, "poison": 1.0}` (fraction ignored; negative for a weakness)
+  - `flags`: any of `regenerates`, `pack`, `invisible`, `never_sleeps`
+
+  An unknown flag or effect stops the game at load with an error naming the monster.
 - **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields).
 - **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).

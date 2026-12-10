@@ -9,6 +9,7 @@ from classes.item_loader import (
     all_materials,
 )
 from classes.ecs import (
+    AbilitiesComponent,
     AIStateComponent,
     BoostEffect,
     EquipmentSlot,
@@ -73,6 +74,18 @@ class Entity:
         self.loot_comp = LootComponent()
         self.status_comp = StatusEffectsComponent()
         self.ai_state = AIStateComponent()
+        self.abilities = AbilitiesComponent()
+
+    def has_flag(self, flag: str) -> bool:
+        """True if this entity's abilities carry ``flag`` (e.g. "pack", "invisible")."""
+        return flag in self.abilities.flags
+
+    def resisted(self, damage_type: str, amount: float) -> int:
+        """``amount`` of ``damage_type`` damage after resistance (0 when immune, at least 1 otherwise)."""
+        resist = self.abilities.resistances.get(damage_type, 0.0)
+        if resist >= 1.0:
+            return 0
+        return max(1, int(round(amount * (1.0 - resist))))
 
     def get_component(self, comp_type: Any) -> Any:
         for v in vars(self).values():

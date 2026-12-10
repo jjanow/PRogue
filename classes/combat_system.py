@@ -56,7 +56,7 @@ class CombatSystem:
 
         if random.random() < hit_chance:
             absorbed = defender.armor
-            damage = max(1, int(raw_damage) - absorbed)
+            damage = defender.resisted('physical', max(1, int(raw_damage) - absorbed))
             defender.health -= damage
             msg = f"{attacker.name} hits {defender.name} for {damage} damage"
             if absorbed:
@@ -98,7 +98,7 @@ class CombatSystem:
             + damage_bonus
             + attacker.get_stat('dexterity') * 0.5
         )
-        dealt = max(1, int(raw) - defender.armor)
+        dealt = defender.resisted('physical', max(1, int(raw) - defender.armor))
         defender.health -= dealt
         messages.append(f"The {projectile} hits {defender.name} for {dealt} damage.")
         if defender.health <= 0:
