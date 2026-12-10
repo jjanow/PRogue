@@ -2,6 +2,11 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, fifth (from PLAN.md "Last session")
+
+2026-12-10 (fifth session): chunk 11 magic built, unit-tested (47 tests) and play-tested in the real game as an
+Elf (pty driver; test save in slot 7, deleted; the user's slot 1 save only read).
+
 ## Session 2026-12-10, fourth (from PLAN.md "Last session")
 
 2026-12-10 (fourth session): chunks 6 and 10 built by two agents in parallel worktrees, chunk 6 rebased on

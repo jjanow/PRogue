@@ -18,17 +18,18 @@ are recorded in their chunk (chunk 6's town and final-level choices are in done.
 
 ## Where we are
 
-Phases 1-3 done; from phase 4, chunks 10 (identification) and 11 (magic, 8b32c39: `data/spells.json`, spellbooks,
-`Z` to cast, eight monster casters, `SAVE_VERSION` 2.4). 830 tests pass; pyright (`uvx pyright --pythonpath
-"$(which python)"`) shows only the 18 errors already on 911506d.
+Phases 1-4 done: chunk 12 shops (`$` keepers in town, rare dungeon shops, temple), 13 room features (altar,
+fountain, forge, herb bush with `,`), 14 traps (hidden overlay, `s` search, `D` disarm); `SAVE_VERSION` 2.7.
+1013 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on 911506d.
 
 ## Next, in order
 
-1. **Phase 4: chunk 12** shops (sell prices can use identified vs unidentified; spellbooks are a natural shop
-   item), then 13-14, per the dependency summary in backlog.md.
-2. Play-test magic deeper: monster casters, spellbooks on the floor, ball and beam spells were only
-   unit-tested (chunk 11 in done.md). Deep levels are brutal (CR formula, noted in chunk 21).
-Milestone "fully playable": chunks 0-4, 7, 10, 11, 12, 15, 17; still to do: 12, 15, 17.
+1. **Phase 5: chunk 15** wire every stat (Perception already drives trap detection; Charisma drives shop
+   prices), then 16 skills (Lockpicking hooks `traps.disarm_skill_bonus`), then 17 classes.
+2. Play-test the new systems together in the real game: shops with real gold (start gold is 0), altar and forge
+   odds, trap density by depth; magic casters and ball/beam spells are still unit-tested only (chunk 11).
+   Known quirks of 12-14 are listed in done.md. Deep levels are brutal (CR formula, chunk 21).
+Milestone "fully playable": chunks 0-4, 7, 10, 11, 12, 15, 17; still to do: 15, 17.
 
 ## Parked
 
@@ -40,5 +41,6 @@ None.
 
 ## Last session
 
-2026-12-10 (fifth session): chunk 11 magic built, unit-tested (47 tests) and play-tested in the real game as an
-Elf (pty driver; test save in slot 7, deleted; the user's slot 1 save only read). Previous entry: docs/plan/sessions.md.
+2026-12-10 (sixth session): chunks 12, 13 and 14 built by three agents in parallel worktrees, merged in order
+(12 fast-forward, then 13 and 14 with save migrations chained 2.5 → 2.6 → 2.7); merged result smoke-tested
+headless (shop, forge and traps on one level through cache, save/load and town return) and launched in a pty.
