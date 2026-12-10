@@ -442,7 +442,7 @@ def scatter_traps(
     game: Game, cluster_spots: Iterable[tuple[int, int]] = (), config: TrapConfig = TRAP_CONFIG,
 ) -> None:
     """Fill ``game.traps`` for a freshly generated level: one trap per trap-cluster spot plus
-    ``ambient_trap_count`` on random floor tiles away from the stairs and the arrival zone."""
+    ``ambient_trap_count`` on random floor tiles, all away from the stairs and the arrival zone."""
     depth = game.dungeon_level
     final_level = game.is_final_depth()
     taken: set[tuple[int, int]] = set()
@@ -453,7 +453,8 @@ def scatter_traps(
         game.traps.append(Trap(x, y, choose_trap_kind(depth, final_level, config)))
 
     for x, y in cluster_spots:
-        if (x, y) not in taken and (x, y) not in stairs:
+        if (x, y) not in taken and (x, y) not in stairs \
+                and not game._in_arrival_zone(x, y):  # pyright: ignore[reportPrivateUsage]
             add(x, y)
     tiles = [
         (x, y)

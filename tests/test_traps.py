@@ -448,6 +448,37 @@ class TestHiddenTrapsStayHidden:
         assert minimal_game.traps[0].hidden is False
         assert not any("alarm echoes" in m for m in minimal_game.messages)
 
+    def _dead_end(self, game: Game) -> None:
+        """A one-wide corridor east of the room: (12, 4)..(14, 4); only (14, 4) unexplored."""
+        for x in (12, 13, 14):
+            game.map[4][x] = '.'
+        _see_all(game)
+        game.explored[4][14] = False
+
+    def test_hidden_trap_changes_no_pathing(self, minimal_game: Game) -> None:
+        self._dead_end(minimal_game)
+        minimal_game.traps = []
+        target = minimal_game.find_nearest_unexplored()
+        path = safe_path(minimal_game, (14, 4))
+        minimal_game.traps = [Trap(12, 4, 'dart'), Trap(6, 4, 'pit')]
+        assert minimal_game.find_nearest_unexplored() == target
+        assert safe_path(minimal_game, (14, 4)) == path
+        assert target is not None and path is not None
+
+    def test_found_trap_sealing_the_way_hides_what_is_beyond(self, minimal_game: Game) -> None:
+        self._dead_end(minimal_game)
+        minimal_game.traps = [Trap(12, 4, 'dart', hidden=False)]
+        assert minimal_game.find_nearest_unexplored() is None
+        assert safe_path(minimal_game, (14, 4)) is None
+
+    def test_walk_to_refuses_to_cross_a_found_trap(self, minimal_game: Game) -> None:
+        self._dead_end(minimal_game)
+        minimal_game.traps = [Trap(12, 4, 'dart', hidden=False)]
+        start = (minimal_game.player.x, minimal_game.player.y)
+        assert minimal_game.walk_to(14, 4) is False
+        assert (minimal_game.player.x, minimal_game.player.y) == start
+        assert minimal_game.messages[-1] == "A trap you know of blocks the way."
+
     def test_walk_to_stops_when_a_hidden_trap_goes_off(self, minimal_game: Game) -> None:
         _see_all(minimal_game)
         minimal_game.player.health = 100
@@ -489,10 +520,20 @@ class TestGeneration:
         assert not any(game._in_arrival_zone(t.x, t.y) for t in game.traps)  # type: ignore[reportPrivateUsage]
 
     def test_cluster_spots_become_traps(self, minimal_game: Game) -> None:
+        # The player stands in a corridor east of the room, so the room is outside the arrival zone.
+        for x in range(12, 19):
+            minimal_game.map[4][x] = '.'
+        minimal_game.player.x, minimal_game.player.y = 18, 4
         minimal_game.traps = []
-        scatter_traps(minimal_game, cluster_spots=[(10, 6), (11, 6)])
+        scatter_traps(minimal_game, cluster_spots=[(3, 6), (4, 6)])
         spots = {(t.x, t.y) for t in minimal_game.traps}
-        assert {(10, 6), (11, 6)} <= spots
+        assert {(3, 6), (4, 6)} <= spots
+
+    def test_cluster_spots_skip_arrival_zone(self, minimal_game: Game) -> None:
+        minimal_game.traps = []
+        px, py = minimal_game.player.x, minimal_game.player.y
+        scatter_traps(minimal_game, cluster_spots=[(px + 1, py)])
+        assert (px + 1, py) not in {(t.x, t.y) for t in minimal_game.traps}
 
     def test_town_has_no_traps(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)
