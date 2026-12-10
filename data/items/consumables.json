@@ -384,5 +384,93 @@
     "material_type": "drink",
     "weight": 1,
     "gold": 20
+  },
+  {
+    "name": "Spellbook of Magic Missile",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "magic_missile",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 60
+  },
+  {
+    "name": "Spellbook of Minor Healing",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "minor_healing",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 60
+  },
+  {
+    "name": "Spellbook of Blink",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "blink",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 120
+  },
+  {
+    "name": "Spellbook of Fire Bolt",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "fire_bolt",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 180
+  },
+  {
+    "name": "Spellbook of Poison Cloud",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "poison_cloud",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 180
+  },
+  {
+    "name": "Spellbook of Frost Ray",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "frost_ray",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 240
+  },
+  {
+    "name": "Spellbook of Healing",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "healing",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 300
+  },
+  {
+    "name": "Spellbook of Fireball",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "fireball",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 360
   }
 ]

@@ -225,6 +225,10 @@ class InputHandler:
             self.game.start_throw()
             return
 
+        if key in self.kb.cast:
+            self.game.start_cast()
+            return
+
         if key in self.kb.auto_explore:
             self.game.auto_explore()
             return

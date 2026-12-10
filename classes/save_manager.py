@@ -18,11 +18,13 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.3'
+SAVE_VERSION = '2.4'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
 LEVEL_CACHE_SAVE_VERSION = '2.3'
+# The first version that stores known spells (chunk 11).
+SPELLS_SAVE_VERSION = '2.4'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -59,6 +61,20 @@ def migrate_level_cache(save_data: dict[str, Any]) -> None:
     version = _version_tuple(str(save_data.get('version', '1.0')))
     if version < _version_tuple(LEVEL_CACHE_SAVE_VERSION) or 'level_cache' not in save_data:
         save_data['level_cache'] = []
+
+
+def migrate_spells(save_data: dict[str, Any]) -> None:
+    """A save from before ``SPELLS_SAVE_VERSION`` knows no spells, and its fixed 10 max
+    mana is raised to what Int and level give now (current mana rises by the same amount)."""
+    from classes.spell_system import max_mana_for
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    player: dict[str, Any] = save_data['player']
+    if version >= _version_tuple(SPELLS_SAVE_VERSION) and 'known_spells' in player:
+        return
+    player['known_spells'] = []
+    new_max = max(float(player['max_mana']), max_mana_for(int(player['intelligence']), int(player['level'])))
+    player['mana'] = float(player['mana']) + new_max - float(player['max_mana'])
+    player['max_mana'] = new_max
 
 
 class SaveManager:
@@ -179,6 +195,7 @@ class SaveManager:
                 'mana': game.player.mana,
                 'max_psi': game.player.max_psi,
                 'psi': game.player.psi,
+                'known_spells': list(game.player.known_spells),
                 'money': game.player.money,
                 'deity': game.player.deity,
                 'birth': game.player.birth,
@@ -238,8 +255,9 @@ class SaveManager:
 
         version: str = save_data.get('version', '1.0')
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
-        # then the level cache (< 2.3).
+        # then the level cache (< 2.3), then spells (< 2.4).
         migrate_level_cache(save_data)
+        migrate_spells(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -266,6 +284,7 @@ class SaveManager:
         game.player.mana = player_data['mana']
         game.player.max_psi = player_data['max_psi']
         game.player.psi = player_data['psi']
+        game.player.known_spells = [str(s) for s in player_data['known_spells']]
         game.player.money = player_data['money']
         game.player.deity = player_data['deity']
         game.player.birth = player_data['birth']

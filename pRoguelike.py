@@ -30,6 +30,7 @@ sys.path.append(os.path.dirname(os.path.realpath(__file__)))
 from classes.game import Game
 from classes.item import Equipment
 from classes.race_loader import Race, all_races
+from classes.spell_system import apply_starting_magic
 from classes.save_manager import SaveManager, SaveInfo
 from curses import KEY_NPAGE, KEY_PPAGE
 
@@ -255,6 +256,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
             game.renderer.draw_drop_interface(stdscr)
         elif game.throw_mode:
             game.renderer.draw_drop_interface(stdscr, "Throw which item?")
+        elif game.spell_mode:
+            game.renderer.draw_spell_menu(stdscr)
         elif game.identify_mode:
             game.renderer.draw_drop_interface(stdscr, "Identify which item?", game.identify_candidates())
         elif game.options_mode:
@@ -332,6 +335,8 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
 
     game.player.max_health = 50 + game.player.constitution * 5
     game.player.health = game.player.max_health
+    race = next((r for r in all_races if r.name == game.player.race), None)
+    apply_starting_magic(game.player, race.spells if race is not None else [])
 
     return _run_main_loop(stdscr, game)
 

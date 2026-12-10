@@ -8,6 +8,7 @@ from classes.message_log import with_article
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.combat_system import CombatSystem
+    from classes.spell_system import Spell
 
 # Noise levels emitted by various actions
 FOOTSTEP_NOISE: float = 2.0
@@ -24,6 +25,10 @@ PACK_ALERT_RADIUS: int = 8
 PACK_COHESION: int = 2
 # Actions a thief flees for after stealing gold.
 THIEF_FLEE_TURNS: int = 20
+# Chance per action that an alert caster with a usable spell casts it.
+MONSTER_CAST_CHANCE: float = 0.35
+# A caster below this share of its health casts a healing spell when it knows one.
+MONSTER_HEAL_BELOW: float = 0.5
 # Tiles monsters can step on (open doors included).
 _WALKABLE = ('.', '/')
 
@@ -78,6 +83,8 @@ class AISystem:
                 return
             adjacent = (game.distance(enemy, game.player) <= 1 and
                         game.has_line_of_sight(enemy.x, enemy.y, game.player.x, game.player.y))
+            if self._try_cast(enemy, game):
+                return
             if adjacent:
                 self._melee(enemy, game)
             elif not self._try_shoot(enemy, game):
@@ -150,6 +157,61 @@ class AISystem:
             dist, game.messages, ranged.ammo_name,
         )
         if defeated:
+            game.killed_by = enemy.name
+            game.handle_player_death()
+        return True
+
+    def usable_spells(self, enemy: Entity, game: _GameLike) -> list[Spell]:
+        """Spells ``enemy`` could cast at the player right now (mana, range, a clear line)."""
+        from classes.spell_system import beam_hits, get_spell
+        from classes.ranged import trace_flight
+        player = game.player
+        origin = (enemy.x, enemy.y)
+        dist = max(abs(enemy.x - player.x), abs(enemy.y - player.y))
+        others = [e for e in game.enemies if e is not enemy]
+        usable: list[Spell] = []
+        for spell_id in enemy.abilities.spells:
+            spell = get_spell(spell_id)
+            if spell is None or spell.mana_cost > enemy.mana:
+                continue
+            if spell.targeting == 'self':
+                if spell.effect == 'heal' and self._health_fraction(enemy) < MONSTER_HEAL_BELOW:
+                    usable.append(spell)
+                continue
+            if dist > spell.range or not game.has_line_of_sight(enemy.x, enemy.y, player.x, player.y):
+                continue
+            if spell.targeting == 'ball' and dist <= spell.radius:
+                continue  # it would catch the caster in the burst
+            if spell.targeting == 'beam':
+                _, hits = beam_hits(game.map, origin, (player.x, player.y), [player, *others], spell.range)
+                if player not in hits:
+                    continue
+            else:
+                flight = trace_flight(game.map, origin, (player.x, player.y), [player, *others], spell.range)
+                if flight.target is not player:
+                    continue
+            usable.append(spell)
+        return usable
+
+    def _try_cast(self, enemy: Entity, game: _GameLike) -> bool:
+        """Cast one of the monster's spells (same rules as the player's); True if it did."""
+        from classes.spell_system import cast
+        if not enemy.abilities.spells:
+            return False
+        usable = self.usable_spells(enemy, game)
+        if not usable or random.random() >= MONSTER_CAST_CHANCE:
+            return False
+        spell = random.choice(usable)
+        player = game.player
+        aim = (enemy.x, enemy.y) if spell.targeting == 'self' else (player.x, player.y)
+        result = cast(enemy, spell, aim, game.map, [player, *game.enemies], game.messages, player=player)
+        if result is None:
+            return False
+        game.emit_noise(enemy.x, enemy.y, COMBAT_NOISE * 0.6)
+        for victim in result.killed:
+            if victim is not player and victim in game.enemies:
+                game.enemies.remove(victim)  # friendly fire: no loot or credit for anyone
+        if player in result.killed:
             game.killed_by = enemy.name
             game.handle_player_death()
         return True

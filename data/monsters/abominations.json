@@ -9,7 +9,8 @@
     "char": "i",
     "speed": 150,
     "flee_below_hp": 0.5,
-    "resistances": {"physical": 0.3, "poison": 1.0}
+    "resistances": {"physical": 0.3, "poison": 1.0},
+    "spells": ["magic_missile"]
   },
   {
     "name": "Chaos Spawn",
@@ -137,7 +138,8 @@
     "char": "U",
     "on_hit": [{"effect": "drain", "stat": "intelligence", "amount": 1, "chance": 0.5}],
     "flee_below_hp": 0.3,
-    "flags": ["never_sleeps"]
+    "flags": ["never_sleeps"],
+    "spells": ["magic_missile", "frost_ray"]
   },
   {
     "name": "Drider",
@@ -172,6 +174,7 @@
     "char": "&",
     "on_hit": [{"effect": "poison", "amount": 6, "duration": 6, "chance": 0.4}],
     "resistances": {"physical": 0.3, "fire": 1.0},
-    "flags": ["regenerates", "never_sleeps"]
+    "flags": ["regenerates", "never_sleeps"],
+    "spells": ["fire_bolt", "fireball"]
   }
 ]

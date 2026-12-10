@@ -306,7 +306,7 @@ class TestLevelCacheSave:
         game = self._game_with_cache(mock_stdscr, tmp_path)
         game.save_manager.save_game(game, 1)
         data = json.loads((tmp_path / "save_1.json").read_text())
-        assert data['version'] == SAVE_VERSION == '2.3'
+        assert data['version'] == SAVE_VERSION
         assert [entry['depth'] for entry in data['level_cache']] == [1, 2]
         assert isinstance(data['level_cache'][0]['map'], str)
 

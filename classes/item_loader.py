@@ -18,6 +18,10 @@ _ARTIFACTS_PATH = os.path.join(
 )
 
 
+# Spellbook name -> the spell id it teaches (consumables with ``"effect": "learn_spell"``).
+spellbook_spells: dict[str, str] = {}
+
+
 class Material:
     def __init__(self, name: str, power: float) -> None:
         self.name = name
@@ -51,7 +55,10 @@ def load_items() -> tuple[
     all_mats = load_materials()
 
     consumables: list[Item] = []
+    spellbook_spells.clear()
     for item_data in consumable_data:
+        if item_data.get('spell'):
+            spellbook_spells[item_data['name']] = str(item_data['spell'])
         effect = create_effect(item_data['effect'], item_data['value'], item_data.get('duration', None))
         item = Item(
             item_data['name'],
@@ -190,6 +197,9 @@ def create_effect(
         fn = lambda e: e.detect_magic()
     elif effect_type == 'light':
         fn = lambda e: e.cast_light()
+    elif effect_type == 'learn_spell':
+        # Game.use_item handles spellbooks (learning needs the fail roll and messages).
+        fn = lambda e: "You leaf through the book."
     elif effect_type in ('poison', 'damage'):
         fn = lambda e: e.take_damage(value)
     else:

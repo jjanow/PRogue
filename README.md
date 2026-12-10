@@ -60,6 +60,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `Ctrl+P` / `M` | Message log (scroll back through past messages) |
 | `f` | Fire your missile weapon (needs matching ammo in your pack) |
 | `t` | Throw an item from your pack |
+| `Z` | Cast a spell (opens your spell list) |
 | `i` | Inventory: press an item's letter to equip or use it |
 | `d` | Drop an item |
 | `@` | Character sheet |
@@ -103,13 +104,13 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Strength** | Each point adds 0.5 to damage output |
 | **Dexterity** | Each point adds 0.3 to defense |
 | **Constitution** | Each point adds 0.2 to defense; starting max HP = 50 + constitution × 5 |
-| **Intelligence** | Currently tracked; reserved for future magic systems |
-| **Willpower** | Currently tracked; reserved for future systems |
+| **Intelligence** | Max mana (5 + Int + 2 per level past the first), spell power, and the chance to learn a spell from a book |
+| **Willpower** | Mana regeneration (0.02 + 0.005 × Wil per turn) |
 | **Charisma** | Currently tracked; reserved for future systems |
 | **Appearance** | Currently tracked; reserved for future systems |
 | **Perception** | Currently tracked; reserved for future systems |
 
-The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, and dungeon level, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and "Poisoned" when poisoned.
+The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, mana and dungeon level, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and "Poisoned" when poisoned.
 
 ### Combat
 
@@ -282,6 +283,14 @@ Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a
 - **Scroll of Identify.** Reading it opens a list of the unidentified items in your pack; pick one to learn its kind, enchantment and curse. `Esc` wastes the scroll.
 - Your starting kit is known. The debug menu's `r` reveals every item.
 
+### Magic
+
+Spells cost mana, which refills a little every turn (faster with higher Willpower). Learn spells by reading spellbooks (shown as `?` on the floor, found like other loot): the chance to fail rises with the spell's level and falls with Intelligence, and a failed study destroys the book. A book for a spell you already know is kept. Elves start knowing Magic Missile and Gnomes Minor Healing.
+
+Press `Z` to see your spells and pick one by letter. Self spells (healing, Blink) take effect at once; the others open the targeting cursor like firing. A **bolt** hits the first creature on its line, a **beam** hits every creature along the line up to a wall, and a **ball** flies to the aimed tile (or the first creature in the way) and bursts there, hitting everything within its radius that it can reach, you included. Spell damage counts against monster resistances (fire, cold, poison, magic). Casting takes a turn and makes noise. Spells: Magic Missile, Minor Healing, Blink, Fire Bolt, Poison Cloud, Frost Ray, Healing and Fireball (`data/spells.json`).
+
+Some monsters cast the same spells (Will-o'-Wisps, Dark Elves, Arcane Sentinels, Liches, Mind Flayers, Fire Giants, Pit Lords and Malgareth): they need mana and a clear line, won't throw a fireball at you from point-blank range, and heal themselves when badly hurt.
+
 ### Races
 
 Six playable races are available, each with stat modifiers applied during character creation:
@@ -337,6 +346,7 @@ PRogue/
 │   ├── renderer.py        # All curses drawing: map, items, enemies, HUD, look cursor, menus, screens
 │   ├── input_handler.py   # Key-to-action dispatch for movement, menus, targeting and game commands
 │   ├── keybindings_loader.py # Loads data/keybindings.json over built-in defaults
+│   ├── spell_system.py    # Magic: spell data, mana, learning from spellbooks, bolt/beam/ball casting
 │   ├── targeting.py       # Targeting cursor: path projection, monster cycling, tile descriptions
 │   ├── message_log.py     # Message history: collapses repeats, keeps the last 500 lines
 │   ├── item.py            # Item and Equipment data classes; serialization to/from dict
@@ -354,7 +364,8 @@ PRogue/
 │   └── __init__.py
 └── data/                  # Game data (JSON); edit these to add content without touching code
     ├── keybindings.json    # Key for every action
-    ├── races.json          # Playable races and their stat bonuses
+    ├── races.json          # Playable races, their stat bonuses and starting spells
+    ├── spells.json         # Spells: school, mana cost, range, targeting, effect, power
     ├── skills.json         # Skill definitions (stealth, magic schools, weapon types, etc.; not used yet)
     ├── game.json           # Run settings (final_depth)
     ├── status.json         # Hunger states and rates, poison defaults

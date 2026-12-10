@@ -119,7 +119,8 @@
     "char": "L",
     "ranged": {"damage": {"min": 8, "max": 14}, "range": 8, "ammo_name": "bolt of necrotic energy"},
     "resistances": {"physical": 0.25, "poison": 1.0},
-    "flags": ["never_sleeps"]
+    "flags": ["never_sleeps"],
+    "spells": ["frost_ray", "fireball", "healing"]
   },
   {
     "name": "Death Knight",

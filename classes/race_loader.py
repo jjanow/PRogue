@@ -4,9 +4,11 @@ import json
 import os
 
 class Race:
-    def __init__(self, name: str, bonuses: dict[str, int]) -> None:
+    def __init__(self, name: str, bonuses: dict[str, int], spells: list[str] | None = None) -> None:
         self.name = name
         self.bonuses = bonuses
+        # Spell ids a character of this race knows from the start.
+        self.spells: list[str] = list(spells or [])
 
 
 def load_races() -> list[Race]:
@@ -15,7 +17,7 @@ def load_races() -> list[Race]:
     with open(races_path, 'r') as file:
         race_data = json.load(file)
 
-    races = [Race(r['name'], r.get('bonuses', {})) for r in race_data]
+    races = [Race(r['name'], r.get('bonuses', {}), r.get('spells', [])) for r in race_data]
     return races
 
 

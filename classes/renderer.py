@@ -4,9 +4,10 @@ import curses
 from typing import TYPE_CHECKING
 
 from classes.item import Equipment, Item
-from classes.item_loader import is_artifact
+from classes.item_loader import is_artifact, spellbook_spells
 from classes.message_log import log_window
 from classes.save_manager import SaveInfo
+from classes.spell_system import get_spell
 from classes.targeting import describe_tile, enemy_seen, project_path
 
 if TYPE_CHECKING:
@@ -30,6 +31,7 @@ ITEM_ICONS = {
 }
 
 ARTIFACT_ICON = '&'
+BOOK_ICON = '?'
 AMMO_ICON = '{'
 
 class Renderer:
@@ -43,6 +45,8 @@ class Renderer:
             return ITEM_ICONS.get(item.slot, '?')
         if item.is_ammo:
             return AMMO_ICON
+        if item.material_type == 'book':
+            return BOOK_ICON
         return '!'
 
     def _format_item_stats(self, item: Item) -> str:
@@ -91,6 +95,10 @@ class Renderer:
         else:
             if getattr(item, 'effect_type', None) == 'heal':
                 info.append(f"Heal {item.value}")
+            elif item.effect_type == 'learn_spell':
+                spell = get_spell(spellbook_spells.get(item.name, ''))
+                if spell is not None:
+                    info.append(f"Teaches {spell.name} (level {spell.level}, {spell.mana_cost} mana)")
             elif getattr(item, 'effect_type', None) == 'restore_mana':
                 info.append(f"Mana {item.value}")
             else_effect: str = getattr(item, 'effect_type', '') or ''
@@ -207,7 +215,10 @@ class Renderer:
             stdscr.addstr(height - 6, col, text, curses.color_pair(4))
             col += len(text)
         location = "Millhaven (Town)" if self.game.in_town else f"Dungeon Level {self.game.dungeon_level}"
-        stdscr.addstr(height - 5, 0, f"Level: {self.game.player.level} | XP: {self.game.player.xp}/{self.game.player.xp_to_next_level} | Location: {location}")
+        p = self.game.player
+        level_line = (f"Level: {p.level} | XP: {p.xp}/{p.xp_to_next_level} | "
+                      f"Mana: {int(p.mana)}/{int(p.max_mana)} | Location: {location}")
+        stdscr.addstr(height - 5, 0, level_line[:width - 1])
 
         if self.game.rest_mode:
             stdscr.addstr(height - 4, 0, "Resting..."[:width - 1], curses.color_pair(6))
@@ -310,7 +321,7 @@ class Renderer:
             f"XP: {self.game.player.xp}/{self.game.player.xp_to_next_level}",
             "",
             f"Health: {self.game.player.health}/{self.game.player.max_health}",
-            f"Mana: {self.game.player.mana}/{self.game.player.max_mana}",
+            f"Mana: {int(self.game.player.mana)}/{int(self.game.player.max_mana)}",
             f"Psi: {self.game.player.psi}/{self.game.player.max_psi}",
             "",
             f"Base Damage: {self.game.player.base_damage}",
@@ -412,6 +423,30 @@ class Renderer:
 
         stdscr.refresh()
 
+    def spell_menu_lines(self) -> list[str]:
+        """One line per known spell: key, name, mana cost, targeting and range."""
+        lines: list[str] = []
+        for i, spell_id in enumerate(self.game.player.known_spells[:26]):
+            spell = get_spell(spell_id)
+            if spell is None:
+                continue
+            reach = "self" if spell.targeting == 'self' else f"{spell.targeting}, range {spell.range}"
+            if spell.radius:
+                reach += f", radius {spell.radius}"
+            lines.append(f"{chr(97 + i)}) {spell.name:<16} {spell.mana_cost:>2} mana  ({spell.school}, {reach})")
+        return lines
+
+    def draw_spell_menu(self, stdscr: curses.window) -> None:
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        p = self.game.player
+        header = f"Cast which spell? (escape to cancel)  Mana: {int(p.mana)}/{int(p.max_mana)}"
+        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        for i, line in enumerate(self.spell_menu_lines()):
+            if i + 2 >= height:
+                break
+            stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
+        stdscr.refresh()
 
     def draw_equipment_screen(self, stdscr: curses.window) -> None:
         stdscr.clear()
@@ -447,7 +482,7 @@ class Renderer:
             f"Toughness: {self.game.player.constitution}",
             f"Charisma: {self.game.player.charisma}",
             f"Appearance: {self.game.player.appearance}",
-            f"Mana: {self.game.player.mana}",
+            f"Mana: {int(self.game.player.mana)}/{int(self.game.player.max_mana)}",
             f"Perception: {self.game.player.perception}",
         ]
 
@@ -773,6 +808,7 @@ class Renderer:
             "Drop item: d",
             "Character info: @",
             "Auto-explore: z",
+            "Cast a spell: Z (learn spells by reading spellbooks)",
             "Look at a tile: x (Tab cycles monsters)",
             "Message log: Ctrl+P or M",
             "Rest until healed: r",

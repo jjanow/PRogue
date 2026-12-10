@@ -24,6 +24,7 @@ from classes.item_loader import (
     forge_equipment,
     is_artifact,
     quest_artifact_names,
+    spellbook_spells,
 )
 from classes.game_config import load_game_config
 from classes.level_state import (
@@ -38,6 +39,7 @@ from classes.message_log import MessageLog, plural, with_article
 from classes.targeting import TargetingState, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
+from classes.spell_system import Spell, cast as resolve_cast, get_spell, learn_spell, max_mana_for
 from classes import morgue
 from classes.monster_loader import (
     MonsterTemplate,
@@ -113,6 +115,7 @@ class Game:
         self.drop_mode: bool = False
         self.throw_mode: bool = False
         self.identify_mode: bool = False
+        self.spell_mode: bool = False
         self.input_handler = InputHandler(self)
         self.renderer = Renderer(self)
         self.combat_system = CombatSystem()
@@ -226,6 +229,7 @@ class Game:
         game.drop_mode = False
         game.throw_mode = False
         game.identify_mode = False
+        game.spell_mode = False
         game.time = 0
         game.selected_slot = None
         game.debug_mode = False
@@ -575,6 +579,73 @@ class Game:
             self.place_on_floor(landed, *flight.landing)
         self.process_turn()
 
+    # ------------------------------------------------------------------
+    # Magic
+    # ------------------------------------------------------------------
+    def start_cast(self) -> None:
+        """Open the spell menu (the cast command)."""
+        if not self.player.known_spells:
+            self.messages.append("You don't know any spells. Read a spellbook to learn one.")
+            return
+        self.spell_mode = True
+
+    def handle_spell_input(self, key: int) -> None:
+        if key == 27:
+            self.spell_mode = False
+            return
+        if not 97 <= key <= 122:
+            return
+        index = key - 97
+        self.spell_mode = False
+        spells = self.player.known_spells
+        spell = get_spell(spells[index]) if 0 <= index < len(spells) else None
+        if spell is None:
+            self.messages.append("You don't know that spell.")
+            return
+        if self.player.mana < spell.mana_cost:
+            self.messages.append(
+                f"You need {spell.mana_cost} mana to cast {spell.name}; you have {int(self.player.mana)}."
+            )
+            return
+        if spell.targeting == 'self':
+            self.cast_spell(spell, (self.player.x, self.player.y))
+            return
+        self.start_targeting(
+            f"Cast {spell.name} ({spell.mana_cost} mana): Tab for monsters, Enter to cast, Esc to cancel.",
+            lambda x, y: self._cast_at(spell, x, y),
+        )
+
+    def _cast_at(self, spell: Spell, x: int, y: int) -> None:
+        if (x, y) == (self.player.x, self.player.y):
+            self.messages.append("You need to aim the spell away from yourself.")
+            return
+        self.cast_spell(spell, (x, y))
+
+    def cast_spell(self, spell: Spell, aim: tuple[int, int]) -> None:
+        """The player casts ``spell`` at ``aim``; kills are credited, then a turn passes."""
+        from classes.systems.ai_system import COMBAT_NOISE
+        result = resolve_cast(
+            self.player, spell, aim, self.map, [self.player, *self.enemies], self.messages, player=self.player,
+        )
+        if result is None:
+            return
+        self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE * 0.5)
+        if spell.effect == 'teleport':
+            self.invalidate_flow_field()
+            self.update_fov()
+        for victim in result.hits:
+            if victim is self.player:
+                continue
+            if victim in result.killed and victim in self.enemies:
+                self._enemy_defeated(self.player, victim)
+            elif victim in self.enemies:
+                self.emit_noise(victim.x, victim.y, COMBAT_NOISE)
+        if self.player in result.killed:
+            self.killed_by = f"their own {spell.name}"
+            self.handle_player_death()
+            return
+        self.process_turn()
+
     def handle_input(self, key: int) -> bool:
         if self.targeting_mode or self.message_log_mode:
             self.input_handler.handle_input(key)
@@ -589,6 +660,8 @@ class Game:
             self.handle_throw_input(key)
         elif self.identify_mode:
             self.handle_identify_input(key)
+        elif self.spell_mode:
+            self.handle_spell_input(key)
         elif self.character_screen_mode:
             self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
@@ -870,6 +943,10 @@ class Game:
         enemy.loot = template.create_loot()
         enemy.speed = template.speed
         enemy.abilities = copy.deepcopy(template.abilities)
+        if enemy.abilities.spells:
+            # Casters: Int grows with level and sets spell power and mana.
+            enemy.intelligence = 8 + enemy.level
+            enemy.max_mana = enemy.mana = max_mana_for(enemy.intelligence, enemy.level)
         self._init_ai_state(enemy)
         return enemy
 
@@ -1474,8 +1551,6 @@ class Game:
                     break
 
                 if self.turn_count % 10 == 0:
-                    if p.mana < p.max_mana:
-                        p.mana = min(p.max_mana, p.mana + 1)
                     if p.psi < p.max_psi:
                         p.psi = min(p.max_psi, p.psi + 1)
 
@@ -1926,6 +2001,9 @@ class Game:
             self.messages.append(f"You hold the {item.name} aloft. It must be returned to Millhaven.")
         elif item in self.player.inventory:
             name_before = self.item_name(item)
+            if item.effect_type == 'learn_spell':
+                self._read_spellbook(item, name_before)
+                return
             if item.effect_type == 'identify':
                 self.player.remove_item(item)
                 self.messages.append(f"You read the {name_before}.")
@@ -1938,6 +2016,20 @@ class Game:
             self._learn_kind(item, name_before)
         else:
             self.messages.append(f"You don't have {self.item_name(item)}")
+
+    def _read_spellbook(self, book: Item, name: str) -> None:
+        """Study a spellbook: learn its spell or (on a failed Int roll) lose the book."""
+        spell = get_spell(spellbook_spells.get(book.name, ''))
+        if spell is None:
+            self.messages.append(f"The {name} is written in no language you know.")
+            return
+        if spell.id in self.player.known_spells:
+            self.messages.append(f"You already know {spell.name}.")
+            return
+        self.player.remove_item(book)
+        self.messages.append(f"You study the {name}.")
+        _, message = learn_spell(self.player, spell)
+        self.messages.append(message)
 
     def _learn_kind(self, item: Item, name_before: str) -> None:
         """Using ``item`` identifies its kind; say so when that is news."""

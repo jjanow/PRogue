@@ -222,6 +222,11 @@ class Entity:
     def max_mana(self, v: float) -> None: self.mana_comp.max_mana = v
 
     @property
+    def known_spells(self) -> list[str]: return self.mana_comp.known_spells
+    @known_spells.setter
+    def known_spells(self, v: list[str]) -> None: self.mana_comp.known_spells = v
+
+    @property
     def psi(self) -> float: return self.mana_comp.psi
     @psi.setter
     def psi(self, v: float) -> None: self.mana_comp.psi = v
@@ -557,6 +562,10 @@ class Entity:
         for stat in stat_names:
             setattr(self, stat, getattr(self, stat) + random.randint(1, 2))
         self.speed += random.randint(1, 2)
+        from classes.spell_system import max_mana_for
+        new_max = max(self.max_mana, max_mana_for(self.intelligence, self.level))
+        self.mana += new_max - self.max_mana
+        self.max_mana = new_max
 
     # ------------------------------------------------------------------
     # Health / mana / status

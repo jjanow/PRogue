@@ -4,6 +4,7 @@ import random
 from typing import TYPE_CHECKING, Protocol
 
 from classes.ecs import ACTION_COST
+from classes.spell_system import regenerate_mana
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import StatusSystem, StatusTickResult
 
@@ -59,10 +60,12 @@ class TurnSystem:
         return True
 
     def _tick_monster_statuses(self, game: _GameLike) -> None:
-        """Poison and regeneration for every monster; poisoned-to-death monsters die."""
+        """Poison, regeneration and mana for every monster; poisoned-to-death monsters die."""
         for enemy in game.enemies[:]:
             if enemy.health <= 0:
                 continue
+            if enemy.abilities.spells:
+                regenerate_mana(enemy)
             seen = (
                 0 <= enemy.y < len(game.visible) and 0 <= enemy.x < len(game.visible[enemy.y])
                 and game.visible[enemy.y][enemy.x]
@@ -77,6 +80,7 @@ class TurnSystem:
             return StatusTickResult()
 
         game.turn_count += 1
+        regenerate_mana(game.player)
 
         if game.turn_count % 10 == 0:
             heal_amount = min(game.player.max_health - game.player.health, 1)

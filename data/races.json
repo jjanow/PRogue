@@ -20,7 +20,10 @@
       "appearance": 1,
       "constitution": -2,
       "strength": -1
-    }
+    },
+    "spells": [
+      "magic_missile"
+    ]
   },
   {
     "name": "Dwarf",
@@ -56,6 +59,9 @@
       "dexterity": 1,
       "strength": -1,
       "constitution": -1
-    }
+    },
+    "spells": [
+      "minor_healing"
+    ]
   }
 ]

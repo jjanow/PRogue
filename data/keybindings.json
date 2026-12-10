@@ -26,5 +26,6 @@
   "look":          ["x"],
   "message_log":   ["CTRL_P", "M"],
   "fire":          ["f"],
-  "throw":         ["t"]
+  "throw":         ["t"],
+  "cast":          ["Z"]
 }

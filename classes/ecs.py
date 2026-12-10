@@ -100,6 +100,8 @@ class ManaComponent:
     max_mana: float = 10.0
     psi: float = 10.0
     max_psi: float = 10.0
+    # Spell ids the player has learned (monsters cast ``AbilitiesComponent.spells``).
+    known_spells: list[str] = field(default_factory=_empty_names)
 
 
 @dataclass
