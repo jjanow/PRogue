@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from classes.item import Equipment
 from classes.keybindings_loader import Keybindings, load_keybindings
 from classes.message_log import clamp_offset, plural
+from classes.shop import SHOP_PAGE_SIZE, buy, buy_service, sell
 from classes.targeting import cycle_target, move_cursor
 
 _ENTER_KEYS = (10, 13, curses.KEY_ENTER)
@@ -80,9 +81,48 @@ class InputHandler:
             offset -= 1
         game.message_log_offset = clamp_offset(offset, total, page)
 
+    def handle_shop_input(self, key: int) -> None:
+        """Shop screen: a-z buys (or sells, or pays for a temple service), Tab switches between
+        buying and selling, +/- or PgDn/PgUp page, Esc leaves."""
+        game = self.game
+        shop = game.active_shop
+        if shop is None or key == 27:
+            game.close_shop()
+            return
+        if key == _TAB and not shop.kind.is_temple:
+            game.shop_selling = not game.shop_selling
+            game.shop_page = 0
+            return
+        total = len(game.player.inventory) if game.shop_selling else len(shop.stock)
+        last_page = max(0, (total - 1) // SHOP_PAGE_SIZE)
+        if key in (curses.KEY_NPAGE, ord('+'), ord('=')):
+            game.shop_page = min(game.shop_page + 1, last_page)
+            return
+        if key in (curses.KEY_PPAGE, ord('-')):
+            game.shop_page = max(0, game.shop_page - 1)
+            return
+        if not ord('a') <= key <= ord('z'):
+            return
+        index = key - ord('a') + game.shop_page * SHOP_PAGE_SIZE
+        player = game.player
+        if shop.kind.is_temple:
+            game.messages.append(buy_service(shop, key - ord('a'), player))
+        elif game.shop_selling:
+            items = player.get_inventory_items()
+            if 0 <= index < len(items):
+                game.messages.append(sell(shop, items[index][0], player))
+        else:
+            game.messages.append(buy(shop, index, player))
+        total = len(player.inventory) if game.shop_selling else len(shop.stock)
+        game.shop_page = min(game.shop_page, max(0, (total - 1) // SHOP_PAGE_SIZE))
+
     def handle_input(self, key: int) -> bool:
         if self.game.targeting_mode:
             self.handle_targeting_input(key)
+            return False
+
+        if self.game.shop_mode:
+            self.handle_shop_input(key)
             return False
 
         if self.game.message_log_mode:

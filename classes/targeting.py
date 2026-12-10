@@ -25,6 +25,7 @@ _TILE_NAMES: dict[str, str] = {
     '<': "a staircase leading up",
     '>': "a staircase leading down",
     'T': "a tree",
+    '$': "a shopkeeper",
     'A': "an altar",
     'f': "a forge",
     'b': "a herb bush",

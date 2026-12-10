@@ -256,6 +256,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
             game.renderer.draw_drop_interface(stdscr)
         elif game.throw_mode:
             game.renderer.draw_drop_interface(stdscr, "Throw which item?")
+        elif game.shop_mode:
+            game.renderer.draw_shop(stdscr)
         elif game.spell_mode:
             game.renderer.draw_spell_menu(stdscr)
         elif game.identify_mode:

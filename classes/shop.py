@@ -14,7 +14,7 @@ import math
 import random
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from classes.item import Equipment, Item
 from classes.item_loader import (
@@ -38,6 +38,8 @@ TOWN_SHOP_TAG_PREFIX = "shop:"
 
 STOCK_KINDS = frozenset({'consumable', 'equipment', 'ammo'})
 SERVICE_EFFECTS = frozenset({'heal', 'cure_poison', 'remove_curse'})
+# Lines per page of the shop screen (one letter each).
+SHOP_PAGE_SIZE = 26
 
 
 @dataclass(frozen=True)
@@ -98,7 +100,10 @@ class ShopConfig:
 
 
 def _str_tuple(raw: Any) -> tuple[str, ...]:
-    return tuple(str(v) for v in raw) if isinstance(raw, list) else ()
+    if not isinstance(raw, list):
+        return ()
+    values: list[Any] = cast(list[Any], raw)
+    return tuple(str(v) for v in values)
 
 
 def load_shop_config(path: str | Path = SHOPS_PATH) -> ShopConfig:

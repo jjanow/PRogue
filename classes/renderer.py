@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING
 
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact, spellbook_spells
-from classes.message_log import log_window
+from classes.message_log import log_window, plural
 from classes.save_manager import SaveInfo
+from classes.shop import SHOP_PAGE_SIZE, SHOPKEEPER_TILE, sell_offer
 from classes.spell_system import get_spell
 from classes.targeting import describe_tile, enemy_seen, project_path
 
@@ -149,6 +150,8 @@ class Renderer:
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | attr)
                 elif cell == 'T':
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(8) | attr)
+                elif cell == SHOPKEEPER_TILE:
+                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4) | curses.A_BOLD | attr)
                 elif cell == '~':
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(9) | attr)
                 else:
@@ -421,6 +424,61 @@ class Renderer:
         footer = f"Page {self.game.backpack_page + 1}/{total_pages}"
         stdscr.addstr(height - 1, 0, footer[:width-1], curses.color_pair(7))
 
+        stdscr.refresh()
+
+    def shop_screen_lines(self) -> tuple[str, list[str], str]:
+        """The shop screen: header, one line per entry on the current page, and the key help."""
+        game = self.game
+        shop = game.active_shop
+        if shop is None:
+            return "", [], ""
+        player = game.player
+        charisma = player.get_stat('charisma')
+        keeper = shop.kind.keeper
+        lines: list[str] = []
+        start = game.shop_page * SHOP_PAGE_SIZE
+        if shop.kind.is_temple:
+            header = f"{shop.name} ({keeper})  Gold: {player.money}"
+            for i, service in enumerate(shop.kind.services[:SHOP_PAGE_SIZE]):
+                lines.append(f"{chr(97 + i)}) {service.name:<40} {shop.service_price(service, charisma):>6} gold")
+            return header, lines, "a-z: pay for a service   Esc: leave"
+        if game.shop_selling:
+            header = f"{shop.name} ({keeper}) - Sell  Gold: {player.money}"
+            items = player.get_inventory_items()[start:start + SHOP_PAGE_SIZE]
+            for i, (item, count) in enumerate(items):
+                name = game.item_name(item)
+                if count > 1:
+                    name = f"{name} x{count}"
+                sold = count if item.is_ammo else 1
+                offer = "won't buy" if is_artifact(item) else f"{sell_offer(item, sold, player):>6} gold"
+                lines.append(f"{chr(97 + i)}) {name:<40} {offer}")
+            if not lines:
+                lines.append("You have nothing to sell.")
+            return header, lines, "a-z: sell   Tab: buy   +/-: page   Esc: leave"
+        header = f"{shop.name} ({keeper}) - Buy  Gold: {player.money}"
+        for i, entry in enumerate(shop.stock[start:start + SHOP_PAGE_SIZE]):
+            name = game.item_name(entry.item)
+            unit = shop.unit_count(entry)
+            label = f"{unit} {plural(name, unit)}" if unit > 1 else name
+            if entry.count > unit:
+                label = f"{label} [{entry.count} left]"
+            lines.append(f"{chr(97 + i)}) {label:<40} {shop.price_of(entry, charisma):>6} gold")
+        if not lines:
+            lines.append("The shelves are bare.")
+        return header, lines, "a-z: buy   Tab: sell   +/-: page   Esc: leave"
+
+    def draw_shop(self, stdscr: curses.window) -> None:
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        header, lines, help_line = self.shop_screen_lines()
+        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        for i, line in enumerate(lines):
+            if i + 2 >= height - 2:
+                break
+            stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
+        if self.game.messages and height > 3:
+            stdscr.addstr(height - 2, 0, str(self.game.messages[-1])[:width - 1])
+        stdscr.addstr(height - 1, 0, help_line[:width - 1], curses.color_pair(7))
         stdscr.refresh()
 
     def spell_menu_lines(self) -> list[str]:
@@ -809,6 +867,7 @@ class Renderer:
             "Character info: @",
             "Auto-explore: z",
             "Cast a spell: Z (learn spells by reading spellbooks)",
+            "Trade: walk into a shopkeeper ($); Tab switches buy/sell",
             "Look at a tile: x (Tab cycles monsters)",
             "Message log: Ctrl+P or M",
             "Rest until healed: r",
