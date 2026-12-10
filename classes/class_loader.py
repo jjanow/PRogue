@@ -240,7 +240,7 @@ def give_class_kit(entity: Entity, cls: CharacterClass) -> None:
     and the kit's potion and scroll kinds are the only ones known."""
     for slot in entity.equipment.values():
         slot['item'] = None
-    entity.inventory = {}
+    entity.inventory.clear()
     if entity.identification is not None:
         entity.identification.known.clear()
     for food_name, count in STATUS_CONFIG.starting_food.items():
