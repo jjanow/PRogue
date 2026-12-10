@@ -177,9 +177,6 @@ class TestRanks:
         sk.apply_starting_skills(e, ["Stealth", "Archery", "Not A Skill"])
         assert e.skills.learns
         assert e.skills.ranks == {"Stealth": sk.SETTINGS.starting_rank, "Archery": sk.SETTINGS.starting_rank}
-        picks = sk.random_starting_skills(random.Random(3))
-        assert len(set(picks)) == sk.SETTINGS.starting_picks
-        assert set(picks) <= set(sk.skill_names())
 
     def test_dict_round_trip_drops_unknown_skills(self) -> None:
         e = _learner(Swords=3)
@@ -580,7 +577,8 @@ class TestGameSkills:
 
 class TestSkillSaves:
     def test_version(self) -> None:
-        assert SAVE_VERSION == SKILLS_SAVE_VERSION == '2.8'
+        assert SKILLS_SAVE_VERSION == '2.8'
+        assert tuple(map(int, SAVE_VERSION.split('.'))) >= (2, 8)
 
     def test_round_trip(self, minimal_game: Game, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         game = minimal_game

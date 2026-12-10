@@ -1,0 +1,103 @@
+{
+  "free_skill_picks": 1,
+  "classes": [
+    {
+      "name": "Warrior",
+      "description": "Armored front-line fighter: sword, shield and mail, quick to master weapons.",
+      "bonuses": {"strength": 1, "constitution": 1},
+      "gold": 20,
+      "kit": [
+        "Crude Arming Sword",
+        "Crude Ring Mail",
+        "Crude Buckler",
+        "Crude Helm",
+        {"name": "Health Potion", "count": 2}
+      ],
+      "skills": {"Swords": 2, "Shields": 1, "Axes": 1},
+      "aptitudes": {
+        "Swords": 0.7, "Axes": 0.7, "Blunt Weapons": 0.8, "Polearms": 0.8, "Shields": 0.7,
+        "Conjuration": 1.6, "Evocation": 1.6, "Restoration": 1.6
+      },
+      "spells": []
+    },
+    {
+      "name": "Ranger",
+      "description": "Archer and scout: a bow, a quiver of arrows and a short sword for close work.",
+      "bonuses": {"dexterity": 1, "perception": 1},
+      "gold": 15,
+      "kit": [
+        "Crude Hunting Bow",
+        "Crude Short Sword",
+        "Crude Padded Armor",
+        "Crude Hooded Cloak",
+        {"name": "Arrow", "count": 40},
+        {"name": "Health Potion", "count": 2}
+      ],
+      "skills": {"Archery": 2, "Thrown Weapons": 1, "Stealth": 1},
+      "aptitudes": {
+        "Archery": 0.6, "Thrown Weapons": 0.7, "Stealth": 0.8, "First Aid": 0.7,
+        "Conjuration": 1.4, "Evocation": 1.4, "Restoration": 1.4
+      },
+      "spells": []
+    },
+    {
+      "name": "Mage",
+      "description": "Spellcaster: knows Magic Missile and Blink, learns spells fast, frail in melee.",
+      "bonuses": {"intelligence": 2, "willpower": 1},
+      "gold": 10,
+      "kit": [
+        "Crude Dagger",
+        "Crude Robe",
+        "Crude Hood",
+        {"name": "Minor Mana Potion", "count": 3},
+        {"name": "Health Potion", "count": 1}
+      ],
+      "skills": {"Evocation": 2, "Conjuration": 1},
+      "aptitudes": {
+        "Conjuration": 0.6, "Evocation": 0.6, "Restoration": 0.6,
+        "Swords": 1.5, "Axes": 1.5, "Blunt Weapons": 1.5, "Polearms": 1.5, "Shields": 1.5, "Dual Wielding": 1.5
+      },
+      "spells": ["magic_missile", "blink"]
+    },
+    {
+      "name": "Rogue",
+      "description": "Sneak and thief: a dagger in each hand, quiet feet, deadly on sleeping foes, opens locks.",
+      "bonuses": {"dexterity": 2},
+      "gold": 40,
+      "kit": [
+        "Crude Dagger",
+        "Crude Dagger",
+        "Crude Quilted Chestpiece",
+        "Crude Hooded Cloak",
+        {"name": "Antidote", "count": 1},
+        {"name": "Health Potion", "count": 1}
+      ],
+      "skills": {"Stealth": 2, "Backstab": 2, "Lockpicking": 2, "Daggers": 1, "Dual Wielding": 1},
+      "aptitudes": {
+        "Stealth": 0.6, "Backstab": 0.6, "Lockpicking": 0.6, "Daggers": 0.6, "Dual Wielding": 0.8,
+        "Thrown Weapons": 0.8, "Shields": 1.4,
+        "Conjuration": 1.3, "Evocation": 1.3, "Restoration": 1.3
+      },
+      "spells": []
+    },
+    {
+      "name": "Cleric",
+      "description": "Armored healer: mace, shield and mail, knows Minor Healing, strong in Restoration.",
+      "bonuses": {"willpower": 2},
+      "gold": 25,
+      "kit": [
+        "Crude Holy Mace",
+        "Crude Ring Mail",
+        "Crude Round Shield",
+        {"name": "Cure Light Wounds", "count": 2},
+        {"name": "Minor Mana Potion", "count": 1}
+      ],
+      "skills": {"Restoration": 2, "Blunt Weapons": 1, "Shields": 1},
+      "aptitudes": {
+        "Restoration": 0.6, "Blunt Weapons": 0.7, "Shields": 0.8, "First Aid": 0.6,
+        "Swords": 1.3, "Axes": 1.3, "Daggers": 1.3, "Evocation": 1.4
+      },
+      "spells": ["minor_healing"]
+    }
+  ]
+}

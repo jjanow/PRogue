@@ -31,12 +31,16 @@ from classes.game import Game
 from classes.item import Equipment
 from classes.race_loader import Race, all_races
 from classes.spell_system import apply_starting_magic
-from classes.skill_system import (
-    SETTINGS as SKILL_SETTINGS,
-    SKILL_CONFIG,
-    apply_starting_skills,
-    random_starting_skills,
-    skill_names,
+from classes.skill_system import SETTINGS as SKILL_SETTINGS, SKILL_CONFIG, apply_starting_skills
+from classes.class_loader import (
+    CLASS_CONFIG,
+    CharacterClass,
+    all_classes,
+    apply_class,
+    apply_class_bonuses,
+    free_pick_options,
+    get_class,
+    random_free_picks,
 )
 from classes.save_manager import SaveManager, SaveInfo
 from curses import KEY_NPAGE, KEY_PPAGE
@@ -120,17 +124,33 @@ def point_buy_curses(
     return stats
 
 
-def choose_starting_skills() -> list[str]:
-    """Pick ``starting_picks`` skills (rank ``starting_rank`` each) with letter keys.
-
-    The skill step of character creation; chunk 17's classes can replace it with class skills.
-    """
-    names = skill_names()
-    picks = SKILL_SETTINGS.starting_picks
-    chosen: list[str] = []
+def choose_class() -> CharacterClass:
+    """Pick a class with a single key; each line shows its description."""
     while True:
         clear_screen()
-        print(f"Choose {picks} starting skills (a letter toggles a skill, Enter accepts):")
+        print("Choose Class:")
+        for idx, cls in enumerate(all_classes, 1):
+            print(f"  {idx}) {cls.name:<8} {cls.description}")
+        ch = get_single_key()
+        if ch.isdigit():
+            sel = int(ch) - 1
+            if 0 <= sel < len(all_classes):
+                clear_screen()
+                return all_classes[sel]
+
+
+def choose_free_skills(cls: CharacterClass) -> list[str]:
+    """Pick ``free_skill_picks`` extra skills (rank ``starting_rank`` each) with letter keys,
+    from the skills ``cls`` does not start with."""
+    names = free_pick_options(cls)
+    picks = min(CLASS_CONFIG.free_skill_picks, len(names))
+    chosen: list[str] = []
+    while picks > 0:
+        clear_screen()
+        class_skills = ", ".join(f"{name} {rank}" for name, rank in cls.skills.items())
+        print(f"{cls.name} skills: {class_skills}")
+        print(f"Choose {picks} more skill(s) at rank {SKILL_SETTINGS.starting_rank} "
+              "(a letter toggles a skill, Enter accepts):")
         for idx, name in enumerate(names):
             mark = "*" if name in chosen else " "
             desc = SKILL_CONFIG.skills[name].description
@@ -139,8 +159,7 @@ def choose_starting_skills() -> list[str]:
         ch = get_single_key()
         if ch in ("\r", "\n"):
             if len(chosen) == picks:
-                clear_screen()
-                return chosen
+                break
             continue
         index = ord(ch.lower()) - 97 if len(ch) == 1 else -1
         if 0 <= index < len(names):
@@ -149,6 +168,16 @@ def choose_starting_skills() -> list[str]:
                 chosen.remove(name)
             elif len(chosen) < picks:
                 chosen.append(name)
+    clear_screen()
+    return chosen
+
+
+def combined_bonuses(race: Race, cls: CharacterClass) -> dict[str, int]:
+    """Race plus class stat bonuses."""
+    bonuses = dict(race.bonuses)
+    for stat, bonus in cls.bonuses.items():
+        bonuses[stat] = bonuses.get(stat, 0) + bonus
+    return bonuses
 
 
 def character_creation_cli() -> dict[str, Any]:
@@ -168,6 +197,9 @@ def character_creation_cli() -> dict[str, Any]:
     )
     race: Race = next(r for r in all_races if r.name == race_name)
     clear_screen()
+
+    cls = choose_class()
+    bonuses = combined_bonuses(race, cls)
 
     attributes = [
         "strength",
@@ -195,10 +227,10 @@ def character_creation_cli() -> dict[str, Any]:
             clear_screen()
             base_stats = {attr: random.randint(1, 20) for attr in attributes}
             stats = {}
-            print("Rolled stats (base + racial bonus = total):")
+            print("Rolled stats (base + race and class bonus = total):")
             for attr in attributes:
                 base = base_stats[attr]
-                bonus = race.bonuses.get(attr, 0)
+                bonus = bonuses.get(attr, 0)
                 total = max(1, base + bonus)
                 stats[attr] = total
                 print(f"  {attr.title():<12}: {base:2d} + {bonus:+2d} = {total:2d}")
@@ -209,18 +241,19 @@ def character_creation_cli() -> dict[str, Any]:
                 break
     else:
         stats = {attr: 10 for attr in attributes}
-        stats = wrapper(point_buy_curses, stats, race.bonuses, 20)
+        stats = wrapper(point_buy_curses, stats, bonuses, 20)
 
         for attr in attributes:
-            stats[attr] = max(1, stats[attr] + race.bonuses.get(attr, 0))
+            stats[attr] = max(1, stats[attr] + bonuses.get(attr, 0))
 
-    skills = choose_starting_skills()
+    skills = choose_free_skills(cls)
 
     return {
         "name": name,
         "gender": gender,
         "sex": sex,
         "race": race.name,
+        "class": cls.name,
         "stats": stats,
         "skills": skills,
     }
@@ -383,8 +416,14 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     game.player.max_health = 50 + game.player.constitution * 5
     game.player.health = game.player.max_health
     race = next((r for r in all_races if r.name == game.player.race), None)
-    apply_starting_magic(game.player, race.spells if race is not None else [])
-    apply_starting_skills(game.player, [str(s) for s in char_data.get("skills", [])])
+    race_spells = race.spells if race is not None else []
+    free_picks = [str(s) for s in char_data.get("skills", [])]
+    cls = get_class(str(char_data.get("class", "")))
+    if cls is not None:
+        apply_class(game.player, cls, race_spells, free_picks)
+    else:
+        apply_starting_magic(game.player, race_spells)
+        apply_starting_skills(game.player, free_picks)
 
     return _run_main_loop(stdscr, game)
 
@@ -435,20 +474,22 @@ if __name__ == "__main__":
         sex = random.choice(_sex_options)
         gender = sex
         race: Race = random.choice(all_races)
+        cls: CharacterClass = random.choice(all_classes)
 
         base_stats: dict[str, int] = {attr: random.randint(1, 20) for attr in _attributes}
-        stats: dict[str, int] = {
+        stats: dict[str, int] = apply_class_bonuses({
             attr: max(1, base_stats[attr] + race.bonuses.get(attr, 0))
             for attr in _attributes
-        }
+        }, cls)
 
         return {
             "name": name,
             "gender": gender,
             "sex": sex,
             "race": race.name,
+            "class": cls.name,
             "stats": stats,
-            "skills": random_starting_skills(),
+            "skills": random_free_picks(cls),
         }
 
     def show_load_menu() -> int | None:
@@ -620,7 +661,7 @@ if __name__ == "__main__":
 
         if choice == "random":
             char_data = generate_random_character()
-            print(f"Starting as {char_data['name']} the {char_data['race']}...")
+            print(f"Starting as {char_data['name']} the {char_data['race']} {char_data['class']}...")
 
             def run(stdscr: curses.window) -> bool:
                 return main(stdscr, char_data)

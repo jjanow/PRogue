@@ -251,6 +251,11 @@ class Entity:
     def race(self, v: str) -> None: self.char_info.race = v
 
     @property
+    def player_class(self) -> str: return self.char_info.player_class
+    @player_class.setter
+    def player_class(self, v: str) -> None: self.char_info.player_class = v
+
+    @property
     def gender(self) -> str: return self.char_info.gender
     @gender.setter
     def gender(self, v: str) -> None: self.char_info.gender = v

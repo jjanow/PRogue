@@ -16,7 +16,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import random
 from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -82,7 +81,6 @@ class SkillSettings:
     max_rank: int = 10
     progress_per_rank: float = 12.0
     points_per_level: int = 2
-    starting_picks: int = 3
     starting_rank: int = 1
     gains: dict[str, float] = field(default_factory=_default_gains)
     stealth_noise_per_rank: float = 0.07
@@ -142,7 +140,7 @@ def _build_settings(raw: dict[str, Any]) -> SkillSettings:
                 str(k): (int(v) if k == 'max_entries' else float(v)) for k, v in dict(value).items()
             }
             kwargs['locks'] = LockSettings(**lock_kwargs)
-        elif f.name in ('max_rank', 'points_per_level', 'starting_picks', 'starting_rank', 'sneak_radius',
+        elif f.name in ('max_rank', 'points_per_level', 'starting_rank', 'sneak_radius',
                         'offhand_max_weight', 'regen_interval', 'first_aid_min_interval'):
             kwargs[f.name] = int(value)
         else:
@@ -263,19 +261,12 @@ def grant_level_points(entity: Entity) -> None:
 def apply_starting_skills(entity: Entity, names: list[str]) -> None:
     """A new character: it learns from now on, and each named skill starts at ``starting_rank``.
 
-    Unknown names are ignored. Chunk 17's classes can call this with class-granted skills.
+    Unknown names are ignored. Used for a character's free skill picks (``class_loader.apply_class``).
     """
     entity.skills.learns = True
     for name in names:
         if name in SKILL_CONFIG.skills:
             entity.skills.ranks[name] = max(rank(entity, name), SETTINGS.starting_rank)
-
-
-def random_starting_skills(rng: Optional[random.Random] = None) -> list[str]:
-    """``starting_picks`` distinct random skills (the quick-start character)."""
-    r = rng if rng is not None else random
-    names = skill_names()
-    return r.sample(names, min(SETTINGS.starting_picks, len(names)))
 
 
 def skills_to_dict(entity: Entity) -> dict[str, Any]:

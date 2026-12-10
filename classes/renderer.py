@@ -234,7 +234,8 @@ class Renderer:
             col += len(text)
         location = "Millhaven (Town)" if self.game.in_town else f"Dungeon Level {self.game.dungeon_level}"
         p = self.game.player
-        level_line = (f"Level: {p.level} | XP: {p.xp}/{p.xp_to_next_level} | "
+        class_part = f"{p.player_class} | " if p.player_class else ""
+        level_line = (f"{class_part}Level: {p.level} | XP: {p.xp}/{p.xp_to_next_level} | "
                       f"Mana: {int(p.mana)}/{int(p.max_mana)} | Location: {location}")
         stdscr.addstr(height - 5, 0, level_line[:width - 1])
 
@@ -335,6 +336,7 @@ class Renderer:
         # Left column: Basic Info
         left_column: list[str] = [
             f"Name: {self.game.player.name.title()}",
+            f"Class: {self.game.player.player_class or 'None'}",
             f"Level: {self.game.player.level}",
             f"XP: {self.game.player.xp}/{self.game.player.xp_to_next_level}",
             "",
@@ -612,6 +614,7 @@ class Renderer:
             f"Gender: {getattr(self.game.player, 'gender', 'Unknown').title()}",
             f"Sex: {getattr(self.game.player, 'sex', 'Unknown')}",
             f"Race: {getattr(self.game.player, 'race', 'Unknown')}",
+            f"Class: {self.game.player.player_class or 'None'}",
             f"HP: {self.game.player.health}/{self.game.player.max_health}",
             f"PP: {self.game.player.psi}/{self.game.player.max_psi}",
             f"Speed: {self.game.player.speed}",
@@ -887,7 +890,7 @@ class Renderer:
         lines: list[str] = [
             title,
             "",
-            f"{player.name} the {player.race}".strip(),
+            f"{player.name} the {player.race} {player.player_class}".strip(),
             fate,
             "",
             f"Depth:  {game.dungeon_level}",

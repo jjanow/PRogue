@@ -108,6 +108,8 @@ class ManaComponent:
 class CharacterInfoComponent:
     name: str = ""
     race: str = ""
+    # The player's character class (data/classes.json); empty for monsters.
+    player_class: str = ""
     gender: str = ""
     sex: str = ""
     deity: str = "None"

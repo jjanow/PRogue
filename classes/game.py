@@ -1846,6 +1846,7 @@ class Game:
         record = morgue.RunRecord(
             name=player.name,
             race=player.race,
+            player_class=player.player_class,
             character_level=player.level,
             depth=max(self.dungeon_level, self.max_depth),
             turns=self.turn_count,

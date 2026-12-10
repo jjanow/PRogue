@@ -27,6 +27,7 @@ class RunRecord:
     killed_by: str
     score: int
     timestamp: str
+    player_class: str = ""
     equipment: list[str] = field(default_factory=lambda: [])
     inventory: list[str] = field(default_factory=lambda: [])
     messages: list[str] = field(default_factory=lambda: [])
@@ -65,6 +66,7 @@ def format_morgue(record: RunRecord) -> str:
         "=" * 40,
         f"Name:      {record.name}",
         f"Race:      {record.race}",
+        f"Class:     {record.player_class or 'None'}",
         f"Outcome:   {record.outcome}",
         f"Fate:      {describe_fate(record)}",
         f"Depth:     {record.depth}",
@@ -140,6 +142,7 @@ def record_score(
     scores.append({
         "name": record.name,
         "race": record.race,
+        "class": record.player_class,
         "score": record.score,
         "outcome": record.outcome,
         "killed_by": "" if record.victory else record.killed_by,
