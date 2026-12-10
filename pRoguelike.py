@@ -253,6 +253,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
             game.renderer.draw_backpack(stdscr)
         elif game.drop_mode:
             game.renderer.draw_drop_interface(stdscr)
+        elif game.throw_mode:
+            game.renderer.draw_drop_interface(stdscr, "Throw which item?")
         elif game.options_mode:
             game.renderer.draw_options_menu(stdscr)
         elif game.save_load_menu_mode:

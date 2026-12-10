@@ -29,6 +29,15 @@ class Item:
         # only be visible outside the current field of view after they have been
         # discovered once.
         self.seen = False
+        # Ammunition: which launcher it fits ("arrow", "bolt", "stone"), its
+        # damage, and the stack size it is found in (min, max).
+        self.ammo_type: Optional[str] = None
+        self.ammo_damage: Optional[dict[str, int]] = None
+        self.stack_range: tuple[int, int] = (1, 1)
+
+    @property
+    def is_ammo(self) -> bool:
+        return self.ammo_type is not None
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, Item):
@@ -52,6 +61,8 @@ class Item:
             'y': self.y,
             'quantity': self.quantity,
             'seen': self.seen,
+            'ammo_type': self.ammo_type,
+            'ammo_damage': self.ammo_damage,
         }
 
     @classmethod
@@ -76,6 +87,8 @@ class Item:
         item.y = data.get('y')
         item.quantity = data.get('quantity', 1)
         item.seen = data.get('seen', False)
+        item.ammo_type = data.get('ammo_type')
+        item.ammo_damage = data.get('ammo_damage')
         return item
 
 
@@ -110,6 +123,9 @@ class Equipment(Item):
 
         self.accuracy_bonus = accuracy_bonus
         self.material_type = material_type
+        # Missile weapons: the ammo they shoot and their range in tiles.
+        self.launches: Optional[str] = None
+        self.range: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         base_dict = super().to_dict()
@@ -122,6 +138,8 @@ class Equipment(Item):
             'damage_bonus': self.damage_bonus,
             'defense_bonus': self.defense_bonus,
             'accuracy_bonus': self.accuracy_bonus,
+            'launches': self.launches,
+            'range': self.range,
         })
         return base_dict
 
@@ -143,4 +161,6 @@ class Equipment(Item):
         equipment.y = data.get('y')
         equipment.quantity = data.get('quantity', 1)
         equipment.seen = data.get('seen', False)
+        equipment.launches = data.get('launches')
+        equipment.range = data.get('range', 0)
         return equipment

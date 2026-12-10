@@ -15,9 +15,11 @@ from classes.item import Item, Equipment
 from classes.map_generator import MapGenerator, RoomType
 from classes.static_map_loader import StaticMapLoader
 from classes.item_loader import (
+    all_ammo,
     all_consumables,
     all_equipment,
     all_materials,
+    create_ammo,
     is_artifact,
     quest_artifact_names,
 )
@@ -95,6 +97,7 @@ class Game:
         self.backpack_mode: bool = False
         self.backpack_page: int = 0
         self.drop_mode: bool = False
+        self.throw_mode: bool = False
         self.input_handler = InputHandler(self)
         self.renderer = Renderer(self)
         self.combat_system = CombatSystem()
@@ -192,6 +195,7 @@ class Game:
         game.backpack_mode = False
         game.backpack_page = 0
         game.drop_mode = False
+        game.throw_mode = False
         game.time = 0
         game.selected_slot = None
         game.debug_mode = False
@@ -271,13 +275,15 @@ class Game:
             self.items.append(item)
 
     def create_random_item(self) -> Item:
-        ground_loot_pool: list[Item | Equipment] = list(all_consumables) + list(all_equipment)
+        ground_loot_pool: list[Item | Equipment] = list(all_consumables) + list(all_equipment) + list(all_ammo) * 3
         item_template = random.choice(ground_loot_pool)
+        if item_template.is_ammo:
+            return create_ammo(item_template, random.randint(*item_template.stack_range))
         if isinstance(item_template, Equipment):
             material = random.choice(all_materials)
             name = f"{material.name} {item_template.name}"
             stat = material.power
-            return Equipment(
+            equipment = Equipment(
                 name,
                 item_template.slot,
                 item_template.body_part,
@@ -289,6 +295,9 @@ class Game:
                 material_type=material.name,
                 gold_value=item_template.gold_value * material.value_multiplier,
             )
+            equipment.launches = item_template.launches
+            equipment.range = item_template.range
+            return equipment
         else:
             return Item(
                 item_template.name,
@@ -363,15 +372,7 @@ class Game:
 
         if defeated:
             if defender in self.enemies:
-                self.enemies.remove(defender)
-
-                dropped_items: list[Item] = []
-                if attacker == self.player:
-                    dropped_items = self.combat_system.player_attack_enemy(attacker, defender, self.messages)
-
-                for item in dropped_items:
-                    self.items.append(item)
-                    self.messages.append(f"{defender.name} dropped a {item.name}!")
+                self._enemy_defeated(attacker, defender)
             elif defender == self.player:
                 self.killed_by = attacker.name
                 self.handle_player_death()
@@ -380,6 +381,165 @@ class Game:
             self.process_turn()
 
         return defeated
+
+    def _enemy_defeated(self, attacker: Entity, defender: Entity) -> None:
+        self.enemies.remove(defender)
+        dropped_items: list[Item] = []
+        if attacker == self.player:
+            dropped_items = self.combat_system.player_attack_enemy(attacker, defender, self.messages)
+        for item in dropped_items:
+            self.items.append(item)
+            self.messages.append(f"{defender.name} dropped a {item.name}!")
+
+    # ------------------------------------------------------------------
+    # Ranged combat and throwing
+    # ------------------------------------------------------------------
+    def missile_weapon(self) -> Equipment | None:
+        for slot in self.player.equipment.values():
+            if slot['name'] == 'missile weapon' and slot['item'] is not None:
+                return slot['item']
+        return None
+
+    def quiver(self) -> tuple[Item, int] | None:
+        """The ammo stack in the pack that fits the equipped missile weapon."""
+        launcher = self.missile_weapon()
+        if launcher is None or launcher.launches is None:
+            return None
+        for item, count in self.player.get_inventory_items():
+            if item.ammo_type == launcher.launches and count > 0:
+                return item, count
+        return None
+
+    def start_fire(self) -> None:
+        launcher = self.missile_weapon()
+        if launcher is None or launcher.launches is None:
+            self.messages.append("You have no missile weapon equipped.")
+            return
+        stack = self.quiver()
+        if stack is None:
+            self.messages.append(f"You have no {launcher.launches}s for your {launcher.name}.")
+            return
+        ammo, count = stack
+        self.start_targeting(
+            f"Fire {ammo.name} ({count} left): Tab for monsters, Enter to fire, Esc to cancel.",
+            self._fire_at,
+        )
+
+    def _fire_at(self, x: int, y: int) -> None:
+        launcher = self.missile_weapon()
+        stack = self.quiver()
+        if launcher is None or stack is None:
+            return
+        if (x, y) == (self.player.x, self.player.y):
+            self.messages.append("You can't shoot yourself.")
+            return
+        ammo, _ = stack
+        self.player.remove_item(ammo)
+        damage = dict(ammo.ammo_damage or {'min': 1, 'max': 2})
+        if isinstance(launcher.damage, dict):
+            damage['min'] = damage.get('min', 1) + launcher.damage.get('min', 0)
+            damage['max'] = damage.get('max', 1) + launcher.damage.get('max', 0)
+        self._launch(ammo, (x, y), max(1, launcher.range), damage,
+                     launcher.accuracy_bonus, launcher.damage_bonus, fired=True)
+
+    def start_throw(self) -> None:
+        if not self.player.inventory:
+            self.messages.append("You have nothing to throw.")
+            return
+        self.throw_mode = True
+        self.backpack_page = 0
+
+    def handle_throw_input(self, key: int) -> None:
+        if key == 27:
+            self.throw_mode = False
+            return
+        if not 97 <= key <= 122:
+            return
+        items = self.player.get_inventory_items()
+        index = key - 97 + self.backpack_page * self.items_per_page
+        self.throw_mode = False
+        if not 0 <= index < len(items):
+            self.messages.append("Invalid item.")
+            return
+        item, _ = items[index]
+        if is_artifact(item):
+            self.messages.append(f"You won't risk throwing the {item.name}.")
+            return
+        self.start_targeting(
+            f"Throw {item.name}: Tab for monsters, Enter to throw, Esc to cancel.",
+            lambda tx, ty: self._throw_at(item, tx, ty),
+        )
+
+    def _throw_at(self, item: Item, x: int, y: int) -> None:
+        from classes.ranged import THROW_RANGE
+        if (x, y) == (self.player.x, self.player.y):
+            self.messages.append("You keep hold of it.")
+            return
+        if not self.player.remove_item(item):
+            return
+        if isinstance(item, Equipment) and isinstance(item.damage, dict) and item.slot == 'weapon':
+            damage = dict(item.damage)
+        elif item.ammo_damage is not None:
+            damage = dict(item.ammo_damage)
+        else:
+            damage = {'min': 1, 'max': 2}
+        reach = max(2, THROW_RANGE - item.weight // 3)
+        self._launch(item, (x, y), reach, damage, 0, 0, fired=False)
+
+    def _launch(
+        self,
+        item: Item,
+        aim: tuple[int, int],
+        max_range: int,
+        damage: dict[str, int],
+        accuracy_bonus: float,
+        damage_bonus: float,
+        fired: bool,
+    ) -> None:
+        """Send ``item`` (one piece, already taken from the pack) flying towards ``aim``."""
+        from classes.ranged import BREAK_CHANCE_HIT, BREAK_CHANCE_MISS, trace_flight
+        from classes.systems.ai_system import COMBAT_NOISE
+        from classes.targeting import chebyshev
+        origin = (self.player.x, self.player.y)
+        flight = trace_flight(self.map, origin, aim, self.enemies, max_range)
+        name = item.name.lower()
+        verb = "fire" if fired else "throw"
+        self.messages.append(f"You {verb} the {name}.")
+        self.emit_noise(origin[0], origin[1], COMBAT_NOISE * (0.6 if fired else 0.4))
+        is_potion = item.material_type == 'potion'
+        hit = False
+        target = flight.target
+        if target is not None:
+            if is_potion:
+                hit = True
+                self.messages.append(f"The {name} shatters on {target.name}!")
+                if item.effect is not None:
+                    result = item.effect(target)
+                    if isinstance(result, str) and result:
+                        self.messages.append(result)
+                defeated = target.health <= 0
+                if defeated:
+                    self.messages.append(f"{target.name} is defeated!")
+            else:
+                hit, defeated = self.combat_system.ranged_attack(
+                    self.player, target, damage, chebyshev(origin, flight.landing),
+                    self.messages, name, accuracy_bonus, damage_bonus,
+                )
+            if defeated and target in self.enemies:
+                self._enemy_defeated(self.player, target)
+            elif target in self.enemies:
+                self.emit_noise(target.x, target.y, COMBAT_NOISE)
+        if is_potion:
+            if target is None:
+                self.messages.append(f"The {name} shatters.")
+        elif item.is_ammo and random.random() < (BREAK_CHANCE_HIT if hit else BREAK_CHANCE_MISS):
+            self.messages.append(f"The {name} breaks.")
+        else:
+            landed = create_ammo(item) if item.is_ammo else item
+            landed.x, landed.y = flight.landing
+            landed.seen = True
+            self.items.append(landed)
+        self.process_turn()
 
     def handle_input(self, key: int) -> bool:
         if self.targeting_mode or self.message_log_mode:
@@ -391,6 +551,8 @@ class Game:
             self.handle_backpack_input(key)
         elif self.drop_mode:
             self.handle_drop_input(key)
+        elif self.throw_mode:
+            self.handle_throw_input(key)
         elif self.character_screen_mode:
             self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
@@ -909,9 +1071,13 @@ class Game:
     def pickup_item(self) -> None:
         for item in self.items:
             if item.x == self.player.x and item.y == self.player.y:
-                self.player.add_item(item)
+                count = item.quantity if item.is_ammo else 1
+                self.player.add_item(item, count)
                 self.items.remove(item)
-                self.messages.append(f"You picked up a {item.name}.")
+                if count > 1:
+                    self.messages.append(f"You picked up {count} {item.name}s.")
+                else:
+                    self.messages.append(f"You picked up a {item.name}.")
                 return
         self.messages.append("There's nothing here to pick up.")
 

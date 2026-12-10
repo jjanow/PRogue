@@ -24,5 +24,7 @@
   "close_door":    ["c"],
   "rest":          ["r"],
   "look":          ["x"],
-  "message_log":   ["CTRL_P", "M"]
+  "message_log":   ["CTRL_P", "M"],
+  "fire":          ["f"],
+  "throw":         ["t"]
 }

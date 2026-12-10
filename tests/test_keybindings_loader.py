@@ -147,9 +147,9 @@ class TestLoadKeybindingsCustomFile:
         assert ord("k") in kb.move_n   # untouched
 
     def test_override_movement_keys(self, tmp_path: Path) -> None:
-        path = self._write(tmp_path, {"move_n": ["t"], "move_s": ["g"]})
+        path = self._write(tmp_path, {"move_n": ["v"], "move_s": ["g"]})
         kb = load_keybindings(path)
-        assert ord("t") in kb.move_n
+        assert ord("v") in kb.move_n
         assert ord("k") not in kb.move_n
         assert ord("g") in kb.move_s
 

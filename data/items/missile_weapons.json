@@ -7,7 +7,9 @@
       "min": 2,
       "max": 8
     },
-    "weight": 4
+    "weight": 4,
+    "ammo_type": "bolt",
+    "range": 10
   },
   {
     "name": "Heavy Crossbow",
@@ -17,7 +19,9 @@
       "min": 2,
       "max": 8
     },
-    "weight": 6
+    "weight": 6,
+    "ammo_type": "bolt",
+    "range": 10
   },
   {
     "name": "Repeating Crossbow",
@@ -27,7 +31,9 @@
       "min": 2,
       "max": 8
     },
-    "weight": 5
+    "weight": 5,
+    "ammo_type": "bolt",
+    "range": 10
   },
   {
     "name": "Siege Crossbow",
@@ -37,7 +43,9 @@
       "min": 2,
       "max": 8
     },
-    "weight": 8
+    "weight": 8,
+    "ammo_type": "bolt",
+    "range": 10
   },
   {
     "name": "Arbalest",
@@ -47,7 +55,9 @@
       "min": 2,
       "max": 8
     },
-    "weight": 7
+    "weight": 7,
+    "ammo_type": "bolt",
+    "range": 10
   },
   {
     "name": "Simple Longbow",
@@ -57,7 +67,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 2
+    "weight": 2,
+    "ammo_type": "arrow",
+    "range": 12
   },
   {
     "name": "Composite Longbow",
@@ -67,7 +79,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 3
+    "weight": 3,
+    "ammo_type": "arrow",
+    "range": 12
   },
   {
     "name": "Recurve Longbow",
@@ -77,7 +91,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 3
+    "weight": 3,
+    "ammo_type": "arrow",
+    "range": 12
   },
   {
     "name": "Greatbow",
@@ -87,7 +103,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 4
+    "weight": 4,
+    "ammo_type": "arrow",
+    "range": 12
   },
   {
     "name": "Elven Longbow",
@@ -97,7 +115,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 2
+    "weight": 2,
+    "ammo_type": "arrow",
+    "range": 12
   },
   {
     "name": "Simple Shortbow",
@@ -107,7 +127,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 1
+    "weight": 1,
+    "ammo_type": "arrow",
+    "range": 9
   },
   {
     "name": "Composite Shortbow",
@@ -117,7 +139,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 2
+    "weight": 2,
+    "ammo_type": "arrow",
+    "range": 9
   },
   {
     "name": "Recurve Shortbow",
@@ -127,7 +151,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 2
+    "weight": 2,
+    "ammo_type": "arrow",
+    "range": 9
   },
   {
     "name": "Hunting Bow",
@@ -137,7 +163,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 2
+    "weight": 2,
+    "ammo_type": "arrow",
+    "range": 9
   },
   {
     "name": "Elven Shortbow",
@@ -147,7 +175,9 @@
       "min": 1,
       "max": 6
     },
-    "weight": 1
+    "weight": 1,
+    "ammo_type": "arrow",
+    "range": 9
   },
   {
     "name": "Simple Sling",
@@ -157,7 +187,9 @@
       "min": 1,
       "max": 4
     },
-    "weight": 1
+    "weight": 1,
+    "ammo_type": "stone",
+    "range": 6
   },
   {
     "name": "Staff Sling",
@@ -167,7 +199,9 @@
       "min": 1,
       "max": 4
     },
-    "weight": 2
+    "weight": 2,
+    "ammo_type": "stone",
+    "range": 6
   },
   {
     "name": "Heavy Sling",
@@ -177,7 +211,9 @@
       "min": 1,
       "max": 4
     },
-    "weight": 1
+    "weight": 1,
+    "ammo_type": "stone",
+    "range": 6
   },
   {
     "name": "Whip Sling",
@@ -187,7 +223,9 @@
       "min": 1,
       "max": 4
     },
-    "weight": 1
+    "weight": 1,
+    "ammo_type": "stone",
+    "range": 6
   },
   {
     "name": "Precision Sling",
@@ -197,7 +235,9 @@
       "min": 1,
       "max": 4
     },
-    "weight": 1
+    "weight": 1,
+    "ammo_type": "stone",
+    "range": 6
   },
   {
     "name": "Sling",
@@ -207,6 +247,8 @@
       "min": 1,
       "max": 4
     },
-    "weight": 1
+    "weight": 1,
+    "ammo_type": "stone",
+    "range": 6
   }
 ]

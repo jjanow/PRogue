@@ -87,6 +87,8 @@ def load_items() -> tuple[
                     material_type=material_type,
                     gold_value=item_data.get('gold', 50),
                 )
+                eq.launches = item_data.get('ammo_type')
+                eq.range = item_data.get('range', 0)
                 equipment.append(eq)
             else:
                 no_effect: Callable[[Entity], None] = lambda e: None
@@ -97,6 +99,12 @@ def load_items() -> tuple[
                     gold_value=item_data.get('gold', 0),
                     material_type=material_type,
                 )
+                if item_data.get('ammo_type'):
+                    misc.effect = None
+                    misc.ammo_type = item_data['ammo_type']
+                    misc.ammo_damage = item_data.get('damage', {'min': 1, 'max': 2})
+                    lo, hi = item_data.get('stack', [1, 1])
+                    misc.stack_range = (lo, hi)
                 misc_items.append(misc)
 
     all_items: list[Item | Equipment] = consumables + equipment + misc_items  # type: ignore[assignment]
@@ -192,3 +200,14 @@ def create_effect(
 ) = load_items()
 
 all_artifacts, quest_artifact_names = load_artifacts()
+all_ammo: list[Item] = [item for item in all_misc if item.is_ammo]
+
+
+def create_ammo(template: Item, quantity: int = 1) -> Item:
+    """A fresh ammo item copied from ``template``, ``quantity`` pieces in the stack."""
+    ammo = Item(template.name, None, weight=template.weight, gold_value=template.gold_value)
+    ammo.ammo_type = template.ammo_type
+    ammo.ammo_damage = template.ammo_damage
+    ammo.stack_range = template.stack_range
+    ammo.quantity = quantity
+    return ammo

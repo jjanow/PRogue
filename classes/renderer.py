@@ -376,11 +376,11 @@ class Renderer:
 
         stdscr.refresh()
 
-    def draw_drop_interface(self, stdscr: curses.window) -> None:
+    def draw_drop_interface(self, stdscr: curses.window, title: str = "Drop Items") -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
-        header = "Drop Items (press '+' for next page, '-' for previous page, escape to exit)"
+        header = f"{title} (press '+' for next page, '-' for previous page, escape to exit)"
         stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
 
         backpack_items = self.game.player.get_inventory_items()

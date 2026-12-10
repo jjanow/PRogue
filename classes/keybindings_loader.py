@@ -54,6 +54,8 @@ _DEFAULTS: dict[str, list[str]] = {
     "rest":          ["r"],
     "look":          ["x"],
     "message_log":   ["CTRL_P", "M"],
+    "fire":          ["f"],
+    "throw":         ["t"],
 }
 
 
@@ -89,6 +91,8 @@ class Keybindings:
     rest: frozenset[int] = field(default_factory=_empty_frozenset)
     look: frozenset[int] = field(default_factory=_empty_frozenset)
     message_log: frozenset[int] = field(default_factory=_empty_frozenset)
+    fire: frozenset[int] = field(default_factory=_empty_frozenset)
+    throw: frozenset[int] = field(default_factory=_empty_frozenset)
 
 
 def _parse_key(s: str) -> int:

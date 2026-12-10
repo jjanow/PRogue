@@ -425,12 +425,12 @@ class Entity:
                 return effect_result
         return f"You don't have {item.name}"
 
-    def add_item(self, item: Item) -> None:
+    def add_item(self, item: Item, count: int = 1) -> None:
         existing_item = next((i for i in self.inventory if i.name == item.name), None)
         if existing_item:
-            self.inventory[existing_item] += 1
+            self.inventory[existing_item] += count
         else:
-            self.inventory[item] = 1
+            self.inventory[item] = count
 
     def remove_item(self, item: Item) -> bool:
         existing_item = next((i for i in self.inventory if i.name == item.name), None)

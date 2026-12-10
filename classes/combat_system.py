@@ -71,6 +71,41 @@ class CombatSystem:
 
         return False  # Enemy not defeated
 
+    @staticmethod
+    def ranged_attack(
+        attacker: Entity,
+        defender: Entity,
+        damage: dict[str, int],
+        distance: int,
+        messages: list[str],
+        projectile: str,
+        accuracy_bonus: float = 0,
+        damage_bonus: float = 0,
+    ) -> tuple[bool, bool]:
+        """Shoot or throw ``projectile`` at ``defender`` from ``distance`` tiles away.
+
+        Returns ``(hit, defeated)``. The hit chance is the melee chance scaled by
+        ``range_factor``; damage is the missile's roll plus half dexterity.
+        """
+        from classes.ranged import range_factor
+        diff = attacker.damage + accuracy_bonus - defender.defense
+        hit_chance = range_factor(distance) / (1 + math.exp(-diff / 5))
+        if random.random() >= hit_chance:
+            messages.append(f"The {projectile} misses {defender.name}.")
+            return False, False
+        raw = (
+            random.randint(damage.get('min', 1), max(damage.get('min', 1), damage.get('max', 1)))
+            + damage_bonus
+            + attacker.get_stat('dexterity') * 0.5
+        )
+        dealt = max(1, int(raw) - defender.armor)
+        defender.health -= dealt
+        messages.append(f"The {projectile} hits {defender.name} for {dealt} damage.")
+        if defender.health <= 0:
+            messages.append(f"{defender.name} is defeated!")
+            return True, True
+        return True, False
+
     def create_random_item(self) -> Item | Equipment:
         from classes.item_loader import all_consumables, all_equipment
         # Exclude misc items from random drops - they should only drop from monsters

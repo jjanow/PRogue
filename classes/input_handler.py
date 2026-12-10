@@ -217,6 +217,14 @@ class InputHandler:
             self.game.open_message_log()
             return
 
+        if key in self.kb.fire:
+            self.game.start_fire()
+            return
+
+        if key in self.kb.throw:
+            self.game.start_throw()
+            return
+
         if key in self.kb.auto_explore:
             self.game.auto_explore()
             return
