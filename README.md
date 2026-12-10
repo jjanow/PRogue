@@ -52,6 +52,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `,` | Pick up the item you are standing on |
 | `>` / `<` | Go down / up a staircase (in town, `>` on the dungeon entrance enters the dungeon) |
 | `o` then a direction | Open a door (walking into a closed door also opens it) |
+| walk into `$` | Trade with a shopkeeper (opens the shop screen) |
 | `c` then a direction | Close a door |
 | `z` | Auto-explore the level |
 | `w` then `<` or `>` | Walk to the up or down staircase (once you have seen it) |
@@ -76,6 +77,8 @@ In the inventory and drop screens, press the letter shown next to an item. Use `
 **Look (`x`).** A highlighted cursor appears on your own tile. Move it with the movement keys; `Tab` (and `Shift+Tab`) jumps between the monsters you can see, nearest first. The three message lines describe what is under the cursor: the terrain, items you have seen there and, on a visible tile, the monster with whether it is asleep, wandering or hunting you and a rough health description (unhurt, lightly wounded, wounded, badly wounded, almost dead). A line of `*` shows the straight path from you to the cursor, stopping before the first wall, closed door or tree. `Enter` (or `x` again) copies the description into the message log; `Esc` closes the cursor. Looking takes no game time.
 
 **Fire (`f`) and throw (`t`).** Both open the look cursor on the nearest visible monster; `Tab` picks another, `Enter` shoots. Bows shoot arrows, crossbows bolts and slings stones (found in stacks on the floor); the ammo in your pack that fits your equipped missile weapon is your quiver. Each weapon has a range (slings 6, short bows 9, crossbows 10, long bows 12) and the hit chance drops the farther the target is. The missile stops at the first monster or wall on its line, or flies on past the aimed tile to its full range. Ammo that hits breaks 35% of the time (10% on a miss); otherwise it lands where it stopped (joining any pile of the same ammo there) and can be picked up again with `,`. Dropping ammo drops the whole stack. `t` lets you pick any pack item to throw (range 7, less for heavy things): weapons hit for their own damage, and potions shatter and work on the monster they hit (a healing potion heals it). Shooting and throwing make noise and take a turn.
+
+**Shops (walk into a `$`).** The shop screen lists what the keeper sells with prices; press an item's letter to buy one (ammo comes in bundles of 10). `Tab` switches to selling: your pack is listed with what the keeper offers, and a letter sells one item (a whole stack of ammo). `+`/`-` or PgDn/PgUp page through long lists, `Esc` leaves. At the temple the letters pay for a service. Trading takes no game time.
 
 **Message log (`Ctrl+P` or `M`).** Shows up to the last 500 messages, newest at the bottom. Up/Down (or `k`/`j`) scroll a line, PgUp/PgDn (or `-`/`+`/Space) a page, Home/End (or `g`/`G`) jump to the oldest or newest; `Esc`, `q` or `Enter` close it. The same message repeated in a row is shown once with a count, for example `You feel a bit better. (+1 HP) (x3)`. The log is saved with the game.
 
@@ -106,7 +109,7 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Constitution** | Each point adds 0.2 to defense; starting max HP = 50 + constitution × 5 |
 | **Intelligence** | Max mana (5 + Int + 2 per level past the first), spell power, and the chance to learn a spell from a book |
 | **Willpower** | Mana regeneration (0.02 + 0.005 × Wil per turn) |
-| **Charisma** | Currently tracked; reserved for future systems |
+| **Charisma** | Shop prices: each point above 10 takes 3% off what you pay and adds to what you are paid (at most 30% either way) |
 | **Appearance** | Currently tracked; reserved for future systems |
 | **Perception** | Currently tracked; reserved for future systems |
 
@@ -161,11 +164,23 @@ Tiles you have seen before are shown in a dimmed color even when out of sight. I
 
 ### Millhaven and the Dungeon
 
-Every run starts in **Millhaven**, a hand-made town map (`data/maps/town.json`, loaded by `classes/static_map_loader.py`). The town is fully lit like one big room, no monsters spawn there, trees (`T`) and water (`~`) block movement, and its buildings are scenery for now. The dungeon entrance is the `>` in the middle of town: stand on it and press `>`.
+Every run starts in **Millhaven**, a hand-made town map (`data/maps/town.json`, loaded by `classes/static_map_loader.py`). The town is fully lit like one big room, no monsters spawn there, trees (`T`) and water (`~`) block movement, and shopkeepers (`$`) stand inside its buildings (see Shops below). The dungeon entrance is the `>` in the middle of town: stand on it and press `>`.
 
 - Going down `>` creates a new level one deeper. Going up `<` creates a new level one shallower; levels are not kept, so a level you return to is a fresh one.
 - Climbing `<` on dungeon level 1 returns you to Millhaven, with the town map you explored and the items you left there restored.
 - Going down you arrive on the new level's up staircase; going up, on its down staircase.
+
+### Shops and Gold
+
+Gold buys things. Millhaven has a **General Store** (food, drink, ammo, light and identify scrolls, cloaks and boots), an **Armorer**, a **Weaponsmith** (weapons, bows, ammo), an **Alchemist** (potions and scrolls), a **Magic Shop** (spellbooks, rings, amulets, magic scrolls) and the **Temple of the Dawn**. Walk into a shopkeeper to trade.
+
+- **Stock** is restocked every time you come back to town, and gets better with the deepest level you have reached: no item worth more than 150 gold + 40 per level is on the shelves. Shop equipment is plain +0 and never cursed. Potions and scrolls you have not identified are still sold under their appearance.
+- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma.
+- **Selling** pays half an item's value, a quarter for anything not fully identified (an unknown kind, or equipment whose enchantment or curse you don't know yet). You can never sell an item for as much as the shop charges for it. Artifacts can't be sold. What you sell joins the shop's stock until it restocks.
+- **The temple** heals you fully, cures poison, and lifts the curse from everything you wear; it charges nothing if there is nothing to heal, cure or uncurse.
+- **Dungeon shops** are rare: a level's shop room has a 35% chance of a keeper ("You hear the clink of coins"), stocked for that depth at a 50% markup. The shop keeps its stock when you leave and come back.
+
+Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 
 ### Map Generation
 
@@ -306,7 +321,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, every other visited dungeon level (map, explored tiles, items, monsters, stairs), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, every other visited dungeon level (map, explored tiles, items, monsters, stairs, shops), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing.
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -334,7 +349,7 @@ PRogue/
 │   ├── test_level_state.py  test_monster_loader.py  test_morgue.py
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
-│   └── test_abilities.py  test_monster_data.py  test_ranged.py
+│   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
@@ -355,6 +370,7 @@ PRogue/
 │   ├── monster_loader.py  # Loads monster templates from data/monsters/; creates loot lists
 │   ├── race_loader.py     # Loads race definitions and stat bonuses from data/races.json
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
+│   ├── shop.py            # Shops: data/shops.json, prices and Charisma, stock by depth, buying, selling, temple
 │   ├── morgue.py          # End-of-run score, morgue files and high-score table
 │   ├── game_config.py     # Loads run settings (final depth) from data/game.json
 │   ├── systems/           # ECS systems operating on entities each turn
@@ -366,11 +382,12 @@ PRogue/
     ├── keybindings.json    # Key for every action
     ├── races.json          # Playable races, their stat bonuses and starting spells
     ├── spells.json         # Spells: school, mana cost, range, targeting, effect, power
+    ├── shops.json          # Shop kinds, keepers, stock rules, pricing, temple services, dungeon shops
     ├── skills.json         # Skill definitions (stealth, magic schools, weapon types, etc.; not used yet)
     ├── game.json           # Run settings (final_depth)
     ├── status.json         # Hunger states and rates, poison defaults
     ├── maps/
-    │   └── town.json            # Millhaven: tiles, legend and spawn tags (player start, dungeon entrance)
+    │   └── town.json            # Millhaven: tiles, legend and spawn tags (player start, dungeon entrance, shopkeepers)
     ├── materials/
     │   └── materials.json       # The 20 material tiers (Crude → Ethereal) used for all equipment
     ├── items/              # Equipment and consumable templates
