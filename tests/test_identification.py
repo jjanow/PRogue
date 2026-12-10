@@ -369,6 +369,18 @@ class TestCurses(unittest.TestCase):
         self.assertIn('need some help', self.player.remove_curse())
 
 
+class TestMorgue(unittest.TestCase):
+    def test_morgue_lists_real_names(self) -> None:
+        game = make_game()
+        sword = forged('weapon', enchantment=-2, cursed=True)
+        game.player.add_item(sword)
+        game.player.add_item(consumable('Speed Potion'))
+        game.end_run(victory=False)
+        text = Path(game.morgue_path).read_text()
+        self.assertIn(f"-2 {sword.name} (cursed)", text)
+        self.assertIn('Speed Potion', text)
+
+
 class TestSaveLoad(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
