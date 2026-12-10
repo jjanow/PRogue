@@ -1850,6 +1850,8 @@ class Game:
         if not self.identify_candidates():
             self.messages.append("You have nothing left to identify.")
             return
+        self.inventory_mode = False
+        self.backpack_mode = False
         self.identify_mode = True
         self.backpack_page = 0
 
