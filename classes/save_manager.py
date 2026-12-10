@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.9'
+SAVE_VERSION = '2.10'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -39,6 +39,8 @@ TRAPS_SAVE_VERSION = '2.7'
 SKILLS_SAVE_VERSION = '2.8'
 # The first version that stores the player's class (chunk 17).
 CLASS_SAVE_VERSION = '2.9'
+# The first version that records whether the borg played the character.
+BORG_SAVE_VERSION = '2.10'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -169,6 +171,14 @@ def migrate_class(save_data: dict[str, Any]) -> None:
     if version >= _version_tuple(CLASS_SAVE_VERSION) and 'player_class' in player:
         return
     player['player_class'] = str(player.get('player_class', ''))
+
+
+def migrate_borg(save_data: dict[str, Any]) -> None:
+    """A save from before ``BORG_SAVE_VERSION`` predates the borg: it never played."""
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    if version >= _version_tuple(BORG_SAVE_VERSION) and 'borg_used' in save_data:
+        return
+    save_data['borg_used'] = False
 
 
 class SaveManager:
@@ -336,6 +346,7 @@ class SaveManager:
             'shops': [shop.to_dict() for shop in game.shops.values()],
             'features': feature_states_to_list(game.features),
             'piety': game.piety,
+            'borg_used': game.borg_used,
         }
 
         save_file = self.save_dir / f"save_{slot}.json"
@@ -358,7 +369,7 @@ class SaveManager:
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
-        # then the class (< 2.9).
+        # then the class (< 2.9), then the borg flag (< 2.10).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -366,6 +377,7 @@ class SaveManager:
         migrate_traps(save_data)
         migrate_skills(save_data)
         migrate_class(save_data)
+        migrate_borg(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -473,6 +485,8 @@ class SaveManager:
             game.shops = {(shop.x, shop.y): shop for shop in (Shop.from_dict(raw) for raw in raw_shops)}
         game.features = feature_states_from_list(save_data.get('features', []))
         game.piety = int(save_data.get('piety', 0))
+        game.borg_used = bool(save_data['borg_used'])
+        game.borg = None
         game.feature_menu = None
 
         game.height = len(game.map)

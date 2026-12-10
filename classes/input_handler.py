@@ -296,6 +296,10 @@ class InputHandler:
             self.game.auto_explore()
             return
 
+        if key in self.kb.borg:
+            self.game.toggle_borg()
+            return
+
         if key in self.kb.rest:
             self.game.rest_until_healed()
             return

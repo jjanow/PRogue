@@ -348,12 +348,22 @@ class TestMeleeSkills:
         assert any("off hand" in m for m in messages)
         assert hero.skills.progress["Dual Wielding"] == sk.SETTINGS.gains['offhand_hit']
 
-    def test_shield_wearer_trains_shields_when_attacked(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _shielded_hero(self) -> Entity:
         hero = _learner()
         shield_template = next(t for t in all_equipment if t.slot == 'shield')
         hero.equipment['e']['item'] = forge_equipment(shield_template, all_materials[0], enchant=False)
-        self._fight(monkeypatch, self._orc('alert'), hero)
+        return hero
+
+    def test_shield_wearer_trains_shields_on_a_blocked_attack(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        hero = self._shielded_hero()
+        monkeypatch.setattr('classes.combat_system.random', _FixedRandom(1.0))  # always misses
+        CombatSystem.combat(self._orc('alert'), hero, [])
         assert hero.skills.progress["Shields"] == sk.SETTINGS.gains['shield_block']
+
+    def test_a_hit_does_not_train_shields(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        hero = self._shielded_hero()
+        self._fight(monkeypatch, self._orc('alert'), hero)
+        assert hero.skills.progress.get("Shields", 0) == 0
 
     def test_monsters_never_backstab(self, monkeypatch: pytest.MonkeyPatch) -> None:
         orc = self._orc('alert')

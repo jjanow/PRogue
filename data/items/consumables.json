@@ -348,7 +348,7 @@
     "type": "consumable",
     "body_part": "inventory",
     "effect": "satiate",
-    "value": 50,
+    "value": 150,
     "material_type": "food",
     "weight": 2,
     "gold": 10
@@ -358,7 +358,7 @@
     "type": "consumable",
     "body_part": "inventory",
     "effect": "satiate",
-    "value": 100,
+    "value": 250,
     "material_type": "food",
     "weight": 1,
     "gold": 25
@@ -519,7 +519,7 @@
     "type": "consumable",
     "body_part": "inventory",
     "effect": "satiate",
-    "value": 25,
+    "value": 50,
     "material_type": "herb",
     "weight": 1,
     "gold": 5

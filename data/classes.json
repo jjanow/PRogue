@@ -5,7 +5,7 @@
       "name": "Warrior",
       "description": "Armored front-line fighter: sword, shield and mail, quick to master weapons.",
       "bonuses": {"strength": 1, "constitution": 1},
-      "gold": 20,
+      "gold": 60,
       "kit": [
         "Crude Arming Sword",
         "Crude Ring Mail",
@@ -24,7 +24,7 @@
       "name": "Ranger",
       "description": "Archer and scout: a bow, a quiver of arrows and a short sword for close work.",
       "bonuses": {"dexterity": 1, "perception": 1},
-      "gold": 15,
+      "gold": 55,
       "kit": [
         "Crude Hunting Bow",
         "Crude Short Sword",
@@ -44,7 +44,7 @@
       "name": "Mage",
       "description": "Spellcaster: knows Magic Missile and Blink, learns spells fast, frail in melee.",
       "bonuses": {"intelligence": 2, "willpower": 1},
-      "gold": 10,
+      "gold": 50,
       "kit": [
         "Crude Dagger",
         "Crude Robe",
@@ -63,7 +63,7 @@
       "name": "Rogue",
       "description": "Sneak and thief: a dagger in each hand, quiet feet, deadly on sleeping foes, opens locks.",
       "bonuses": {"dexterity": 2},
-      "gold": 40,
+      "gold": 80,
       "kit": [
         "Crude Dagger",
         "Crude Dagger",
@@ -84,7 +84,7 @@
       "name": "Cleric",
       "description": "Armored healer: mace, shield and mail, knows Minor Healing, strong in Restoration.",
       "bonuses": {"willpower": 2},
-      "gold": 25,
+      "gold": 60,
       "kit": [
         "Crude Holy Mace",
         "Crude Ring Mail",

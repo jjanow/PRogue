@@ -1,7 +1,7 @@
 {
   "settings": {
     "max_rank": 10,
-    "progress_per_rank": 12,
+    "progress_per_rank": 35,
     "points_per_level": 2,
     "starting_rank": 1,
     "gains": {
@@ -15,8 +15,8 @@
       "disarm_attempt": 1,
       "lock_attempt": 1,
       "lock_opened": 3,
-      "shield_block": 1,
-      "first_aid_heal": 0.5
+      "shield_block": 0.3,
+      "first_aid_heal": 0.2
     },
     "stealth_noise_per_rank": 0.07,
     "stealth_min_noise_factor": 0.3,

@@ -39,6 +39,7 @@ from classes.message_log import MessageLog, plural, with_article
 from classes.targeting import TargetingState, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
+from classes.borg import Borg
 from classes.stat_effects import corridor_sight_radius, doorway_sight, effect_hint, senses_kind
 from classes import skill_system
 from classes.locks import place_locks
@@ -171,6 +172,11 @@ class Game:
         self.feature_menu: FeatureMenu | None = None
         self.walk_mode: bool = False
         self.auto_explore_mode: bool = False
+        # The borg (Ctrl+B) playing the character, whether it ever has (saved, shown in the
+        # run record), and the first-use warning waiting for a second press.
+        self.borg: Borg | None = None
+        self.borg_used: bool = False
+        self.borg_confirm: bool = False
         self.options_mode: bool = False
         self.walk_speed: int = 5
         self.help_mode: bool = False
@@ -292,6 +298,9 @@ class Game:
         game.feature_menu = None
         game.walk_mode = False
         game.auto_explore_mode = False
+        game.borg = None
+        game.borg_used = False
+        game.borg_confirm = False
         game.options_mode = False
         game.walk_speed = 5
         game.help_mode = False
@@ -1038,11 +1047,14 @@ class Game:
         return self._make_enemy_from_template(self.get_monster_template(), x, y)
 
     def _make_enemy_from_template(self, template: MonsterTemplate, x: int, y: int) -> Entity:
-        df = template.challenge_rating
-        health = max(3, int((random.randint(20, 40) + self.dungeon_level * 5) * df))
+        # Stats grow linearly with the challenge rating alone (a level's pool already tracks its
+        # depth), keeping pace with the player's level gains: about 35 HP, 4 strength-damage and
+        # 2.5 defence per CR point.
+        cr = template.challenge_rating
+        health = max(3, int(random.randint(25, 45) * cr + 5))
         enemy = Entity(x, y, template.char, template.name, health, 0, 0)
-        raw_dmg = max(1, int((random.randint(5, 10) + self.dungeon_level) * df))
-        raw_def = int((random.randint(0, 3) + self.dungeon_level // 2) * df)
+        raw_dmg = max(1, int(random.randint(3, 6) + 4 * cr))
+        raw_def = int(random.randint(0, 3) + 2.5 * cr)
         enemy.strength = raw_dmg * 2
         enemy.dexterity = max(1, raw_def * 3)
         enemy.constitution = max(1, raw_def * 2)
@@ -1640,8 +1652,10 @@ class Game:
             else:
                 self.messages.append("There are no stairs leading down here.")
 
-    def find_nearest_unexplored(self) -> tuple[int, int] | None:
-        """Return coordinates of the nearest tile that will reveal unexplored areas."""
+    def find_nearest_unexplored(self, cross_traps: bool = False) -> tuple[int, int] | None:
+        """Return coordinates of the nearest tile that will reveal unexplored areas.
+
+        Found traps stop the search unless ``cross_traps`` (the bot then deals with the trap)."""
         start = (self.player.x, self.player.y)
         heap: list[tuple[int, tuple[int, int]]] = [(0, start)]
         visited: set[tuple[int, int]] = set()
@@ -1671,10 +1685,42 @@ class Game:
                 if (0 <= nx < self.width and 0 <= ny < self.height and
                         self.map[ny][nx] in ['.', '<', '>', '+', '/', '^', 'A', '~', 'f', 'b'] and
                         (nx, ny) not in self.locked_doors and
-                        known_trap_at(self.traps, nx, ny) is None and
+                        (cross_traps or known_trap_at(self.traps, nx, ny) is None) and
                         (nx, ny) not in visited):
                     heapq.heappush(heap, (d + 1, (nx, ny)))
         return None
+
+    def toggle_borg(self) -> None:
+        """Ctrl+B: hand the character to the borg, or take it back. The first use in a run
+        warns that the run will be marked as played by the borg and needs a second press."""
+        if self.borg is not None:
+            self.stop_borg("You take back control.")
+            return
+        if not self.borg_used and not self.borg_confirm:
+            self.borg_confirm = True
+            self.messages.append(
+                "The borg will play this character, and the run record will say so. "
+                "Press Ctrl+B again to start it.")
+            return
+        self.borg_confirm = False
+        self.borg_used = True
+        self.borg = Borg(self)
+        self.messages.append("The borg takes over. Press any key to take back control.")
+
+    def stop_borg(self, reason: str) -> None:
+        """Hand control back to the player with ``reason`` as the message."""
+        self.borg = None
+        self.messages.append(reason)
+
+    def borg_turn(self) -> None:
+        """One borg decision (the main loop calls this while the borg plays)."""
+        if self.borg is None:
+            return
+        if self.shop_mode:  # walked into a shopkeeper on the way
+            self.close_shop()
+        stop = self.borg.play_turn()
+        if stop is not None and not self.game_over:
+            self.stop_borg(f"The borg stops: {stop}.")
 
     def auto_explore(self) -> None:
         """Automatically explore the dungeon until a monster is seen."""
@@ -1847,6 +1893,7 @@ class Game:
             name=player.name,
             race=player.race,
             player_class=player.player_class,
+            borg_used=self.borg_used,
             character_level=player.level,
             depth=max(self.dungeon_level, self.max_depth),
             turns=self.turn_count,

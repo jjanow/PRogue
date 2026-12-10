@@ -18,7 +18,7 @@ class CombatSystem:
         Skills (all neutral at rank 0): the weapon's skill adds accuracy and damage, Backstab
         multiplies damage on an unaware defender, the off-hand attack has its own accuracy
         penalty and damage share. A learning attacker practises the weapon's skill (and
-        Backstab, Dual Wielding) on a hit; a learning defender with a shield practises Shields.
+        Backstab, Dual Wielding) on a hit; a learning defender with a shield practises Shields when the attack misses.
         """
         from classes import skill_system as skills
         # A launcher is no club: without a melee weapon the attacker fights unarmed.
@@ -57,8 +57,6 @@ class CombatSystem:
             attacker.base_attack + (weapon.damage_bonus if weapon else 0), 1)
         attack_score = weapon_score + accuracy_bonus + skill_accuracy + offhand_accuracy
         defense_score = defender.defense
-        if defender.worn_shield is not None:
-            messages.extend(skills.practice(defender, skills.SHIELDS, 'shield_block'))
 
         # Logistic function converts score difference into win probability
         diff = attack_score - defense_score
@@ -87,6 +85,9 @@ class CombatSystem:
                 return True  # Enemy defeated
         else:
             messages.append(f"{attacker.name} misses {defender.name}.")
+            if defender.worn_shield is not None:
+                # Only a blocked (missed) attack trains Shields.
+                messages.extend(skills.practice(defender, skills.SHIELDS, 'shield_block'))
 
         return False  # Enemy not defeated
 

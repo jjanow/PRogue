@@ -2,7 +2,7 @@
   "hunger": {
     "turns_per_point": 10,
     "penalized_stats": ["strength", "dexterity"],
-    "food_spawn_chance": 0.6,
+    "food_spawn_chance": 0.75,
     "starting_food": {"Food Ration": 2},
     "states": [
       {"name": "Satiated", "min": 0},

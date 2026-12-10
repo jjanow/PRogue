@@ -1,0 +1,446 @@
+"""The borg: a bot that plays the character (``Ctrl+B`` in the game, ``tools/simulate.py`` for runs).
+
+Like Angband's Borg it plays by the game's own commands: fights what it sees, heals, eats,
+cures poison, picks up and equips better gear, spends skill points, deals with found traps in
+its way, explores and takes the stairs down. It never shops, prays, forges or goes back up.
+
+In the game (``knows_all=False``) it only uses item kinds the player has identified and tries an
+unknown potion or scroll when safe; the simulation harness lets it read true names
+(``knows_all=True``) and drop to the next level when no stair is found (``forced_descent``).
+"""
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Callable, Optional, Sequence
+
+from classes import skill_system
+from classes.item import Equipment, Item
+from classes.monster_loader import all_monsters
+from classes.spell_system import SPELLS, Spell
+from classes.targeting import enemy_seen
+from classes.traps import known_trap_at
+
+if TYPE_CHECKING:
+    from classes.entity import Entity
+    from classes.game import Game
+
+HUNGRY_STATES = frozenset({'Hungry', 'Weak', 'Fainting', 'Starving'})
+FAMISHED_STATES = frozenset({'Weak', 'Fainting', 'Starving'})  # eat even with monsters in view
+
+
+def chebyshev(ax: int, ay: int, bx: int, by: int) -> int:
+    return max(abs(ax - bx), abs(ay - by))
+
+
+
+@dataclass
+class BorgStats:
+    """What the borg did: the harness reports it per run."""
+    class_name: str
+    seed: int
+    depth: int = 0
+    level: int = 1
+    turns: int = 0
+    killed_by: str = ''
+    end: str = ''  # died, turn cap, stuck, boss slain
+    turns_per_depth: dict[int, int] = field(default_factory=lambda: {})
+    level_at_depth: dict[int, int] = field(default_factory=lambda: {})
+    kills: int = 0
+    potions: int = 0
+    casts: int = 0
+    shots: int = 0
+    meals: int = 0
+    forced_descents: int = 0
+    food_left: int = 0
+    skill_ranks: dict[str, int] = field(default_factory=lambda: {})
+
+
+def _item_score(item: Equipment) -> float:
+    dmg = item.damage
+    avg = (dmg.get('min', 0) + dmg.get('max', 0)) / 2 if isinstance(dmg, dict) else float(dmg or 0)
+    return avg + item.damage_bonus + item.defense_bonus + item.ac
+
+
+class Borg:
+    """A plain, cautious player: fights what it sees, heals when low, explores, then descends.
+
+    It never shops, prays or forges, and never goes back up. It equips a found piece when it
+    scores higher than what is worn. ``step`` plays one decision; ``run`` plays a whole run
+    (the harness).
+    """
+
+    def __init__(self, game: Game, knows_all: bool = False, forced_descent: bool = False,
+                 max_turns: int = 20000, turns_per_level: int = 2500) -> None:
+        self.game = game
+        self.knows_all = knows_all
+        self.forced_descent = forced_descent
+        self.max_turns = max_turns
+        self.turns_per_level = turns_per_level
+        self.result = BorgStats(game.player.player_class, 0)
+        self._tried_unknown: set[int] = set()
+        self._depth: Optional[int] = None
+        self._idle = 0
+        self._last: tuple[int, int, int, int, int] = (-1, -1, -1, -1, -1)
+        self._level_start = 0
+        self._skipped_items: set[int] = set()
+        self._disarm_tries: dict[int, int] = {}
+
+    # -- helpers -----------------------------------------------------------
+    @property
+    def player(self) -> Entity:
+        return self.game.player
+
+    def seen_enemies(self) -> list[Entity]:
+        g, p = self.game, self.game.player
+        return [e for e in g.enemies if enemy_seen(e, g.visible, (p.x, p.y))]
+
+    def _known(self, item: Item) -> bool:
+        return self.knows_all or self.game.identification.is_kind_known(item)
+
+    def _find(self, pred: Callable[[Item], bool]) -> Optional[Item]:
+        for item, _ in self.player.get_inventory_items():
+            if not isinstance(item, Equipment) and self._known(item) and pred(item):
+                return item
+        return None
+
+    def _use(self, item: Item) -> None:
+        self.game.use_item(item)
+        self.game.process_turn()
+        if self.game.identify_mode:  # a scroll of Identify: the first unknown item
+            self.game.handle_identify_input(ord('a'))
+            self.game.identify_mode = False
+
+    def try_unknown(self) -> bool:
+        """With no monster in view and health near full, use one unknown potion or scroll to
+        learn what it is (as a player identifies by use)."""
+        p = self.player
+        if self.knows_all or p.health < p.max_health * 0.9:
+            return False
+        for item, _ in p.get_inventory_items():
+            if (not isinstance(item, Equipment) and item.material_type in ('potion', 'scroll')
+                    and id(item) not in self._tried_unknown and not self._known(item)):
+                self._tried_unknown.add(id(item))
+                self._use(item)
+                return True
+        return False
+
+    def _spells(self, effects: Sequence[str]) -> list[Spell]:
+        p = self.player
+        return [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+                and s.effect in effects and s.mana_cost <= p.mana]
+
+    # -- decisions ---------------------------------------------------------
+    def heal_if_low(self, threshold: float) -> bool:
+        p = self.player
+        if p.health >= p.max_health * threshold:
+            return False
+        potion = self._find(lambda i: i.effect_type == 'heal')
+        if potion is not None:
+            self.result.potions += 1
+            self._use(potion)
+            return True
+        heals = [s for s in self._spells(('heal',)) if s.targeting == 'self']
+        if heals:
+            self.result.casts += 1
+            self.game.cast_spell(heals[0], (p.x, p.y))
+            return True
+        return False
+
+    def eat_if_hungry(self, states: frozenset[str] = HUNGRY_STATES) -> bool:
+        if self.player.hunger_state_name not in states:
+            return False
+        food = self._find(lambda i: i.effect_type == 'satiate')
+        if food is None:
+            return False
+        self.result.meals += 1
+        self._use(food)
+        return True
+
+    def cure_if_poisoned(self) -> bool:
+        if not self.player.status_comp.poisoned:
+            return False
+        cure = self._find(lambda i: i.effect_type == 'cure_poison')
+        if cure is None:
+            return False
+        self._use(cure)
+        return True
+
+    def fight(self, enemies: list[Entity]) -> None:
+        g, p = self.game, self.player
+        target = min(enemies, key=lambda e: chebyshev(p.x, p.y, e.x, e.y))
+        dist = chebyshev(p.x, p.y, target.x, target.y)
+        before = len(g.enemies)
+        if dist == 1:
+            g.player_move_or_attack(target.x - p.x, target.y - p.y)
+        elif self._try_ranged(target, dist):
+            pass
+        else:
+            path = g.find_path(p, target)
+            if path and len(path) >= 2:
+                nx, ny = path[1]
+                g.player_move_or_attack(nx - p.x, ny - p.y)
+            else:
+                g.process_turn()
+        self.result.kills += max(0, before - len(g.enemies))
+
+    def _try_ranged(self, target: Entity, dist: int) -> bool:
+        g = self.game
+        for spell in self._spells(('damage', 'poison')):
+            if spell.targeting == 'self' or dist > spell.range:
+                continue
+            if spell.targeting == 'ball' and dist <= spell.radius:
+                continue
+            self.result.casts += 1
+            g.cast_spell(spell, (target.x, target.y))
+            return True
+        launcher = g.missile_weapon()
+        if launcher is not None and g.quiver() is not None and dist <= max(1, launcher.range):
+            self.result.shots += 1
+            g._fire_at(target.x, target.y)  # pyright: ignore[reportPrivateUsage]
+            return True
+        return False
+
+    def pick_up_here(self) -> bool:
+        g, p = self.game, self.player
+        here = [i for i in g.items if (i.x, i.y) == (p.x, p.y)]
+        if not here:
+            return False
+        item = here[0]
+        g.pickup_item()
+        if item in g.items:  # could not take it
+            self._skipped_items.add(id(item))
+            return False
+        if isinstance(item, Equipment):
+            self.consider_equipping(item)
+        return True
+
+    def consider_equipping(self, item: Equipment) -> None:
+        p = self.player
+        if item.cursed and item.curse_known:
+            return
+        worn = [s['item'] for s in p.equipment.values()
+                if s['name'] == item.slot or (item.slot == 'ring' and s['name'].startswith('ring'))]
+        if not worn:
+            return
+        if any(w is None for w in worn) or min(_item_score(w) for w in worn if w is not None) < _item_score(item):
+            p.equip_item(item)
+
+    def nearby_item(self) -> Optional[tuple[Item, int, int]]:
+        """The closest visible item within 12 tiles that the bot has not given up on."""
+        g, p = self.game, self.player
+        spots = [(i, i.x, i.y) for i in g.items
+                 if i.x is not None and i.y is not None and id(i) not in self._skipped_items]
+        near = [(i, x, y) for i, x, y in spots if g.visible[y][x] and chebyshev(p.x, p.y, x, y) <= 12]
+        return min(near, key=lambda t: chebyshev(p.x, p.y, t[1], t[2])) if near else None
+
+    def needs_rest(self) -> bool:
+        """Rest below 70% health or half mana; when hungry with no food, only below 40% health
+        (resting burns food the bot does not have, so it goes looking instead)."""
+        p = self.player
+        if p.hunger_state_name in HUNGRY_STATES:
+            return p.health < p.max_health * 0.4
+        low_mana = p.max_mana > 0 and p.mana < p.max_mana * 0.5
+        return p.health < p.max_health * 0.7 or low_mana
+
+    def descend(self) -> bool:
+        """Walk to the known down stair and take it; False when there is none to take."""
+        g, p = self.game, self.player
+        if g.is_final_depth() or g.stairs_x is None or g.stairs_y is None:
+            return False
+        if not g.explored[g.stairs_y][g.stairs_x]:
+            return False
+        if (p.x, p.y) != (g.stairs_x, g.stairs_y):
+            g.walk_to(g.stairs_x, g.stairs_y)
+        if (p.x, p.y) == (g.stairs_x, g.stairs_y):
+            g.next_level()
+        return True
+
+    def _path_through_traps(self, target: tuple[int, int]) -> Optional[list[tuple[int, int]]]:
+        """Shortest walk to ``target`` that may cross found traps (BFS, the player's tile first)."""
+        g, p = self.game, self.player
+        start = (p.x, p.y)
+        prev: dict[tuple[int, int], Optional[tuple[int, int]]] = {start: None}
+        queue = deque([start])
+        while queue:
+            cur = queue.popleft()
+            if cur == target:
+                path: list[tuple[int, int]] = []
+                node: Optional[tuple[int, int]] = cur
+                while node is not None:
+                    path.append(node)
+                    node = prev[node]
+                return path[::-1]
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    nxt = (cur[0] + dx, cur[1] + dy)
+                    if nxt in prev:
+                        continue
+                    nx, ny = nxt
+                    if g.is_valid_move(nx, ny) or (
+                            0 <= nx < g.width and 0 <= ny < g.height
+                            and g.map[ny][nx] == '+' and nxt not in g.locked_doors):
+                        prev[nxt] = cur
+                        queue.append(nxt)
+        return None
+
+    def clear_trap_in_way(self) -> bool:
+        """Exploring is blocked only by found traps: walk up to the first one on the way, try to
+        disarm it (three tries), then step over it. False when no trap is in the way."""
+        g = self.game
+        target = g.find_nearest_unexplored(cross_traps=True)
+        if target is None:
+            return False
+        path = self._path_through_traps(target)
+        if path is None:
+            return False
+        for i, (x, y) in enumerate(path[1:], start=1):
+            trap = known_trap_at(g.traps, x, y)
+            if trap is None:
+                continue
+            before = path[i - 1]
+            if before != (self.player.x, self.player.y):
+                g.walk_to(*before)
+                return True
+            tries = self._disarm_tries.get(id(trap), 0)
+            if tries < 3:
+                self._disarm_tries[id(trap)] = tries + 1
+                g.disarm_trap(trap)
+            else:  # the second move steps onto it
+                dx, dy = x - before[0], y - before[1]
+                g.player_move_or_attack(dx, dy)
+                if not g.game_over and (self.player.x, self.player.y) == before:
+                    g.player_move_or_attack(dx, dy)
+            return True
+        return False
+
+    def force_descend(self) -> None:
+        """No stair found (or out of time on the level): go down from where the bot stands."""
+        self.result.forced_descents += 1
+        self.game.next_level()
+
+    def spend_skill_points(self) -> None:
+        """Put level-up points into the best skill the character already has (its class's)."""
+        p = self.player
+        while p.skills.points > 0:
+            owned = sorted((r, n) for n, r in p.skills.ranks.items() if r > 0)
+            for _, name in reversed(owned):
+                ok, _msg = skill_system.spend_points(p, name)
+                if ok:
+                    break
+            else:
+                return
+
+    # -- the loop ----------------------------------------------------------
+    def step(self) -> Optional[str]:
+        """Play one decision. Returns why the borg stops (it has nothing left to do), else None."""
+        g = self.game
+        enemies = self.seen_enemies()
+        if enemies:
+            if self.heal_if_low(0.35) or self.cure_if_poisoned() or self.eat_if_hungry(FAMISHED_STATES):
+                return
+            self.fight(enemies)
+            return None
+        if g.in_town:
+            return self.leave_town()
+        if self.eat_if_hungry() or self.cure_if_poisoned() or self.heal_if_low(0.3):
+            return None
+        if self.pick_up_here():
+            return None
+        if self.needs_rest():
+            before = g.turn_count
+            g.rest_until_healed()
+            if g.turn_count > before:
+                return None
+        if self.try_unknown():
+            return None
+        spot = self.nearby_item()
+        if spot is not None:
+            item, ix, iy = spot
+            before = (self.player.x, self.player.y, g.turn_count)
+            g.walk_to(ix, iy)
+            if (self.player.x, self.player.y, g.turn_count) == before:
+                self._skipped_items.add(id(item))
+            return None
+        over_time = g.turn_count - self._level_start > self.turns_per_level
+        target = None if over_time else g.find_nearest_unexplored()
+        if target is not None:
+            before = (self.player.x, self.player.y)
+            g.walk_to(*target)
+            if (self.player.x, self.player.y) == before:
+                g.explored[target[1]][target[0]] = True  # unreachable: stop aiming at it
+            return None
+        if not over_time and self.clear_trap_in_way():
+            return None
+        if g.is_final_depth():
+            return 'final level explored'
+        if self.descend():
+            return None
+        if not self.forced_descent:
+            return 'no way down found'
+        self.force_descend()
+        return None
+
+    def leave_town(self) -> Optional[str]:
+        """Walk to the town's stair down and take it."""
+        g, p = self.game, self.player
+        if g.stairs_x is None or g.stairs_y is None:
+            return 'no way down found'
+        if (p.x, p.y) != (g.stairs_x, g.stairs_y):
+            before = (p.x, p.y)
+            g.walk_to(g.stairs_x, g.stairs_y)
+            if (p.x, p.y) == before:
+                return 'no way down found'
+            return None
+        g.use_stairs('down')
+        return None
+
+    def play_turn(self) -> Optional[str]:
+        """One decision plus the bookkeeping around it: skill points, a new level, the boss, a
+        borg that makes no progress. Returns why the borg stops, else None."""
+        g = self.game
+        if self._depth is None:
+            self._depth, self._level_start = g.dungeon_level, g.turn_count
+        stop = self.step()
+        self.spend_skill_points()
+        if stop is not None:
+            return stop
+        if g.dungeon_level != self._depth:  # stairs, a forced descent or a pit
+            if not g.in_town:
+                self.result.turns_per_depth[self._depth] = g.turn_count - self._level_start
+                self.result.level_at_depth[self._depth] = self.player.level
+            self._level_start = g.turn_count
+            self._skipped_items.clear()
+            self._depth = g.dungeon_level
+        if g.is_final_depth() and any(m.final_boss and m.name in g.slain_uniques for m in all_monsters):
+            return 'boss slain'
+        now = (g.turn_count, g.dungeon_level, self.player.x, self.player.y, len(g.enemies))
+        self._idle = self._idle + 1 if now == self._last else 0
+        self._last = now
+        if self._idle >= 50:
+            g.process_turn()  # nothing the borg tries changes anything: let time pass
+        if self._idle >= 200:
+            return 'stuck'
+        return None
+
+    def run(self) -> BorgStats:
+        """Play from the dungeon entrance until death, the turn cap or nothing left to do."""
+        g = self.game
+        g.enter_dungeon()
+        while not g.game_over and not g.quit and g.turn_count < self.max_turns:
+            stop = self.play_turn()
+            if stop is not None:
+                self.result.end = stop
+                break
+        r = self.result
+        r.depth = max(g.dungeon_level, g.max_depth)
+        r.level = self.player.level
+        r.turns = g.turn_count
+        if g.game_over and not g.victory:
+            r.end = 'died'
+            r.killed_by = g.killed_by or 'something'
+        elif not r.end:
+            r.end = 'turn cap'
+        r.food_left = sum(c for i, c in self.player.get_inventory_items() if i.effect_type == 'satiate')
+        r.skill_ranks = {k: v for k, v in self.player.skills.ranks.items() if v > 0}
+        return r

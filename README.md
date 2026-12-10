@@ -55,6 +55,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | walk into `$` | Trade with a shopkeeper (opens the shop screen) |
 | `c` then a direction | Close a door |
 | `z` | Auto-explore the level |
+| `Ctrl+B` | The borg: the computer plays your character until you press a key (see below) |
 | `w` then `<` or `>` | Walk to the up or down staircase (once you have seen it) |
 | `r` | Rest until healed |
 | `x` | Look: move a cursor to inspect any tile |
@@ -109,11 +110,11 @@ Classes live in `data/classes.json`. An aptitude is that skill's cost multiplier
 
 | Class | Kit | Skills | Aptitudes | Spells | Bonus, gold |
 |-------|-----|--------|-----------|--------|-------------|
-| Warrior | Crude Arming Sword, Ring Mail, Buckler and Helm; 2 Health Potions | Swords 2, Shields 1, Axes 1 | Swords, Axes, Shields 0.7; Blunt Weapons, Polearms 0.8; magic schools 1.6 | — | +1 Str, +1 Con; 20 gold |
-| Ranger | Crude Hunting Bow and 40 Arrows, Short Sword, Padded Armor, Hooded Cloak; 2 Health Potions | Archery 2, Thrown Weapons 1, Stealth 1 | Archery 0.6, Thrown Weapons 0.7, First Aid 0.7, Stealth 0.8; magic schools 1.4 | — | +1 Dex, +1 Per; 15 gold |
-| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 2, Conjuration 1 | magic schools 0.6; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding 1.5 | Magic Missile, Blink | +2 Int, +1 Wil; 10 gold |
-| Rogue | Two Crude Daggers (one in the off hand), Quilted Chestpiece, Hooded Cloak; Antidote, Health Potion | Stealth 2, Backstab 2, Lockpicking 2, Daggers 1, Dual Wielding 1 | Stealth, Backstab, Lockpicking, Daggers 0.6; Dual Wielding, Thrown Weapons 0.8; magic schools 1.3, Shields 1.4 | — | +2 Dex; 40 gold |
-| Cleric | Crude Holy Mace, Ring Mail, Round Shield; 2 Cure Light Wounds scrolls, 1 Minor Mana Potion | Restoration 2, Blunt Weapons 1, Shields 1 | Restoration 0.6, First Aid 0.6, Blunt Weapons 0.7, Shields 0.8; Swords, Axes, Daggers 1.3, Evocation 1.4 | Minor Healing | +2 Wil; 25 gold |
+| Warrior | Crude Arming Sword, Ring Mail, Buckler and Helm; 2 Health Potions | Swords 2, Shields 1, Axes 1 | Swords, Axes, Shields 0.7; Blunt Weapons, Polearms 0.8; magic schools 1.6 | — | +1 Str, +1 Con; 60 gold |
+| Ranger | Crude Hunting Bow and 40 Arrows, Short Sword, Padded Armor, Hooded Cloak; 2 Health Potions | Archery 2, Thrown Weapons 1, Stealth 1 | Archery 0.6, Thrown Weapons 0.7, First Aid 0.7, Stealth 0.8; magic schools 1.4 | — | +1 Dex, +1 Per; 55 gold |
+| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 2, Conjuration 1 | magic schools 0.6; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding 1.5 | Magic Missile, Blink | +2 Int, +1 Wil; 50 gold |
+| Rogue | Two Crude Daggers (one in the off hand), Quilted Chestpiece, Hooded Cloak; Antidote, Health Potion | Stealth 2, Backstab 2, Lockpicking 2, Daggers 1, Dual Wielding 1 | Stealth, Backstab, Lockpicking, Daggers 0.6; Dual Wielding, Thrown Weapons 0.8; magic schools 1.3, Shields 1.4 | — | +2 Dex; 80 gold |
+| Cleric | Crude Holy Mace, Ring Mail, Round Shield; 2 Cure Light Wounds scrolls, 1 Minor Mana Potion | Restoration 2, Blunt Weapons 1, Shields 1 | Restoration 0.6, First Aid 0.6, Blunt Weapons 0.7, Shields 0.8; Swords, Axes, Daggers 1.3, Evocation 1.4 | Minor Healing | +2 Wil; 60 gold |
 
 ### Character Stats
 
@@ -157,7 +158,7 @@ Every 10 turns the player passively regenerates 1 HP (faster with First Aid). Re
 
 ### Skills
 
-Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every use adds progress, and going from rank r to r + 1 takes 12 × (r + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2; your class's aptitudes replace these). Each level gained also gives 2 skill points; buying the next rank costs ⌈(r + 1) × cost multiplier ÷ 2⌉ points. The skill screen (`S`) shows each skill's rank, practice toward the next rank (as a percentage) and point cost.
+Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every use adds progress, and going from rank r to r + 1 takes 35 × (r + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2; your class's aptitudes replace these). Each level gained also gives 2 skill points; buying the next rank costs ⌈(r + 1) × cost multiplier ÷ 2⌉ points. The skill screen (`S`) shows each skill's rank, practice toward the next rank (as a percentage) and point cost.
 
 | Skill | Effect per rank | Practised by |
 |-------|-----------------|--------------|
@@ -167,7 +168,7 @@ Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every
 | **Archery** | +1 accuracy and +0.3 damage with bows, crossbows and slings | Hits with a missile weapon |
 | **Thrown Weapons** | +1 accuracy and +0.3 damage on anything thrown (javelins and throwing axes also use it in melee) | Hits with a thrown item |
 | **Dual Wielding** | From rank 1 a light weapon (weight 3 or less) can go in the empty shield slot while you wield a light weapon; it swings after your main attack each turn at −6 accuracy (0.5 less per rank) for 40% damage (+4% per rank) | Off-hand hits |
-| **Shields** | +0.5 defense while a shield is worn | Being attacked in melee with a shield |
+| **Shields** | +0.5 defense while a shield is worn | Each melee attack that misses you while you wear a shield |
 | **Lockpicking** | +2 Dexterity when disarming traps; picks locked doors | Disarm attempts, lock attempts (more for a lock opened) |
 | **Conjuration**, **Evocation**, **Restoration** | Spellbooks of that school are 4% less likely to fail; spells of that school get +0.5 power (rounded down) | Casting a spell of that school |
 | **First Aid** | Natural healing every 10 turns, minus round(0.6 × rank), at least every 4 | Each point healed naturally |
@@ -176,7 +177,7 @@ Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every
 
 ### Hunger and Poison
 
-- **Hunger** rises over time and food lowers it. Weak and Fainting lower Strength and Dexterity, Fainting can make you lose a turn, and Starving deals 1 damage per turn until you eat. Food sometimes appears in the dungeon. Rates and thresholds live in `data/status.json`.
+- **Hunger** rises over time and food lowers it. Weak and Fainting lower Strength and Dexterity, Fainting can make you lose a turn, and Starving deals 1 damage per turn until you eat. A Food Ration keeps you fed for about 1,500 turns (Elven Waybread 2,500, Wild Berries 500), and a level holds one about three times in four. Rates and thresholds live in `data/status.json`.
 - **Poison** deals damage each turn until it wears off or an Antidote cures it.
 - **Resting** stops when you take poison or starvation damage, or when hunger worsens to Weak or beyond.
 
@@ -265,7 +266,7 @@ Fountains that have run dry, bare bushes, silent altars and cold forges stay tha
 
 ### Enemies and Monster AI
 
-Monsters are selected from a pool filtered by **challenge rating** relative to the current dungeon level: `min_cr = (dungeon_level - 1) × 0.5`, `max_cr = dungeon_level × 0.5 + 0.5`. Their HP, strength, and dexterity all scale with their challenge rating and the dungeon level.
+Monsters are selected from a pool filtered by **challenge rating** relative to the current dungeon level: `min_cr = (dungeon_level - 1) × 0.5`, `max_cr = dungeon_level × 0.5 + 0.5`. Their HP, strength, dexterity and constitution scale with their challenge rating alone (per point: about 35 HP, 4 strength-damage, 2.5 defence), so a level's monsters keep pace with a character a few levels above its depth; uniques and the final boss can have fixed stats.
 
 Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleeping monsters close enough for your Perception to tell are drawn in reverse video. They wake to nearby noise (your footsteps, doors, fighting). Idle monsters wander until they see you or hear something loud. Alert monsters shout, which can wake their neighbours, then chase you along a shared distance map of the level, open doors on the way and avoid walking through each other. Use look (`x`) to check a monster's state.
 
@@ -378,13 +379,14 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg.
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
 ### Auto-explore and Auto-walk
 
 - **Auto-explore (`z`)** — the game repeatedly pathfinds to the nearest unexplored tile using a Dijkstra scan of the walkable map, walks there with animation, and stops automatically when a monster enters your field of view or the entire level is explored.
+- **The borg (`Ctrl+B`)** — like Angband's Borg, the computer plays your character: it fights what it sees, shoots and casts, heals, eats, cures poison, picks up and wears better gear, spends skill points, deals with a found trap in its way (disarms it, or steps over it after three failed tries), explores and takes the stairs down, from town on. It only uses item kinds you have identified and tries an unknown potion or scroll when it is safe. It never shops, prays, forges or goes back up. Any key takes control back, and it stops by itself when it finds no way down or has explored the final level. The first press in a run asks you to press `Ctrl+B` again: a run the borg has played is marked in its morgue file and score row. `tools/simulate.py` uses the same borg for balance runs.
 - **Walk to stairs (`w`, then `<` or `>`)** — walks to the chosen staircase with animation, once you have seen it. Any keypress interrupts either auto-movement mode.
 
 ---
@@ -398,7 +400,8 @@ PRogue/
 ├── pytest.ini             # Test runner configuration
 ├── pyrightconfig.json     # Pyright strict type checking
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
-├── tests/                 # Unit tests (1112 tests), one file per module, e.g.
+├── tools/simulate.py      # Balance harness: borg runs per class, duels, levels, shops, altar, skills, spells
+├── tests/                 # Unit tests (1176 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py
@@ -436,6 +439,7 @@ PRogue/
 │   ├── skill_system.py    # Skills: data/skills.json, ranks from practice and points, every skill's effect
 │   ├── locks.py           # Locked doors on treasure rooms: placement that never cuts off the stairs
 │   ├── morgue.py          # End-of-run score, morgue files and high-score table
+│   ├── borg.py            # The borg (Ctrl+B): plays the character; also drives tools/simulate.py
 │   ├── game_config.py     # Loads run settings (final depth) from data/game.json
 │   ├── systems/           # ECS systems operating on entities each turn
 │   │   ├── turn_system.py    # Energy-based turn loop; passive regen; enemy spawning

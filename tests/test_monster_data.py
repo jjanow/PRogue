@@ -105,3 +105,19 @@ def test_generated_levels_spawn_from_the_roster() -> None:
     game.enter_dungeon()
     names = {m.name for m in MONSTERS}
     assert game.enemies and all(e.name in names for e in game.enemies)
+
+
+def test_monster_stats_scale_with_challenge_rating_not_depth(minimal_game: Game) -> None:
+    """Chunk 21: health 25-45 per CR + 5, strength 2 x (3-6 + 4 x CR), defence stats from 0-3 + 2.5 x CR."""
+    template = MonsterTemplate("Ogre", 100, 5, [], 4.0, "humanoid")
+    first: tuple[float, int, int] | None = None
+    for depth in (1, 20):
+        minimal_game.dungeon_level = depth
+        random.seed(3)
+        enemy = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
+        assert 25 * 4 + 5 <= enemy.max_health <= 45 * 4 + 5
+        assert 2 * (3 + 16) <= enemy.strength <= 2 * (6 + 16)
+        assert 3 * 10 <= enemy.dexterity <= 3 * (3 + 10)
+        stats = (enemy.max_health, enemy.strength, enemy.dexterity)
+        assert first is None or stats == first
+        first = stats

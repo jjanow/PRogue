@@ -22,6 +22,7 @@ _NAMED_KEYS: dict[str, int] = {
     "KEY_B2":    curses.KEY_B2,
     "CTRL_W":    23,
     "CTRL_P":    16,
+    "CTRL_B":    2,
     "ENTER":     10,
     "BACKSPACE": 8,
     "DEL":       127,
@@ -60,6 +61,7 @@ _DEFAULTS: dict[str, list[str]] = {
     "search":        ["s"],
     "disarm":        ["D"],
     "skills":        ["S"],
+    "borg":          ["CTRL_B"],
 }
 
 
@@ -101,6 +103,7 @@ class Keybindings:
     search: frozenset[int] = field(default_factory=_empty_frozenset)
     disarm: frozenset[int] = field(default_factory=_empty_frozenset)
     skills: frozenset[int] = field(default_factory=_empty_frozenset)
+    borg: frozenset[int] = field(default_factory=_empty_frozenset)
 
 
 def _parse_key(s: str) -> int:

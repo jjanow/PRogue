@@ -28,6 +28,7 @@ class RunRecord:
     score: int
     timestamp: str
     player_class: str = ""
+    borg_used: bool = False  # the borg (Ctrl+B) played the character at some point
     equipment: list[str] = field(default_factory=lambda: [])
     inventory: list[str] = field(default_factory=lambda: [])
     messages: list[str] = field(default_factory=lambda: [])
@@ -74,7 +75,7 @@ def format_morgue(record: RunRecord) -> str:
         f"XP:        {record.xp}",
         f"Turns:     {record.turns}",
         f"Gold:      {record.gold}",
-        f"Score:     {record.score}",
+        f"Score:     {record.score}" + (" (the borg played this character)" if record.borg_used else ""),
         f"Date:      {record.timestamp}",
         "",
         "Equipment:",
@@ -151,6 +152,7 @@ def record_score(
         "turns": record.turns,
         "gold": record.gold,
         "timestamp": record.timestamp,
+        "borg": record.borg_used,
     })
     scores.sort(key=_score_of, reverse=True)
     scores = scores[:max_entries]

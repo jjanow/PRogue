@@ -45,6 +45,9 @@ from classes.class_loader import (
 from classes.save_manager import SaveManager, SaveInfo
 from curses import KEY_NPAGE, KEY_PPAGE
 
+# How long the borg waits for a key between its decisions (milliseconds).
+BORG_FRAME_MS = 40
+
 
 def clear_screen() -> None:
     """Clear the terminal screen."""
@@ -360,7 +363,18 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
         if game.quit:
             break
 
-        key: int = stdscr.getch()
+        if game.borg is not None:
+            # The borg plays: any key takes back control, else it makes one decision a frame.
+            stdscr.timeout(BORG_FRAME_MS)
+            key: int = stdscr.getch()
+            stdscr.timeout(-1)
+            if key != -1:
+                game.stop_borg("You take back control.")
+            else:
+                game.borg_turn()
+            continue
+
+        key = stdscr.getch()
         if game.debug_mode and key == 27:
             game.debug_mode = False
         elif game.inventory_mode:

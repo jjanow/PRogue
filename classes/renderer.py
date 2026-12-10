@@ -240,7 +240,10 @@ class Renderer:
                       f"Mana: {int(p.mana)}/{int(p.max_mana)} | Location: {location}")
         stdscr.addstr(height - 5, 0, level_line[:width - 1])
 
-        if self.game.rest_mode:
+        if self.game.borg is not None:
+            stdscr.addstr(height - 4, 0, "The borg is playing (any key takes back control)"[:width - 1],
+                          curses.color_pair(6))
+        elif self.game.rest_mode:
             stdscr.addstr(height - 4, 0, "Resting..."[:width - 1], curses.color_pair(6))
 
         for i, message in enumerate(self.message_lines()):
@@ -932,6 +935,7 @@ class Renderer:
             "Drop item: d",
             "Character info: @",
             "Auto-explore: z",
+            "Borg (the computer plays; marks the run): Ctrl+B",
             "Cast a spell: Z (learn spells by reading spellbooks)",
             "Trade: walk into a shopkeeper ($); Tab switches buy/sell",
             "Look at a tile: x (Tab cycles monsters)",

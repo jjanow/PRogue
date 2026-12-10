@@ -30,5 +30,6 @@
   "cast":          ["Z"],
   "search":        ["s"],
   "disarm":        ["D"],
-  "skills":        ["S"]
+  "skills":        ["S"],
+  "borg":          ["CTRL_B"]
 }
