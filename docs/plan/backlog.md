@@ -39,18 +39,6 @@ Chunks 7, 8 and 9 are done (done.md).
 
 Chunk 10 is done (done.md).
 
-### Chunk 11 — Magic system
-- **Goal:** Mana has a purpose.
-- **Files:** new `classes/spell_system.py`, new `data/spells.json`, `classes/entity.py` (known spells), `classes/input_handler.py` (`Z` cast), `classes/renderer.py` (spell menu), `data/items/consumables.json` (spellbooks).
-- **Changes:**
-  - Spells are data: `school`, `mana_cost`, `range`, `targeting` (self/bolt/ball/beam), `effect`, `power_scaling`.
-  - Learn spells from spellbooks; there's a fail chance based on Int vs the spell's level.
-  - Int raises spell power and max mana; Wil raises mana regen.
-  - Starting kits per race or class may include a spell.
-  - Monster `spells` from Chunk 8 use the same system.
-- **Tests:** Cost deduction, fail chance, bolt/ball area resolution, a monster casting.
-- **Note (2026-12-10):** monsters already carry `spells` (ids) from chunk 8, unused so far; no monster data lists any yet.
-
 ### Chunk 12 — Shops and the gold economy
 - **Goal:** Gold buys things.
 - **Files:** new `classes/shop.py`, `classes/game.py`, `classes/renderer.py` (buy/sell screen), `data/maps/town.json` (shopkeeper tiles), `classes/map_generator.py` (stock for `RoomType.SHOP`), new `data/shops.json`.

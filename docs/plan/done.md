@@ -148,3 +148,17 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - **Tests:** The shuffle is deterministic per seed, the mapping survives save/load, using an item identifies it, and cursed items stick.
 - **Built:** da4ac57, bfbceb0, 5831a22, cdeaffa (2026-12-10; `SAVE_VERSION` 2.2, `migrate_identification`). Rings and amulets are identified by material (`ring:Mithril`); equipment no longer stacks; 18% of forged gear rolls +1..+3, 10% comes out cursed at -1..-3; enchantment shows after 50 turns worn; putting on a cursed item welds it. Old saves mark carried items as known. 39 tests in `tests/test_identification.py`. Play-tested (pty driver): unknown names, reading identifies, names survive save and load; the in-game Identify list and in-game Remove Curse were only unit-tested.
 - **Found:** debug menu `d` (amulet) and `i` (gauntlets) never fire, because `Game.handle_input` takes them as drop and inventory first. Saves from before 421276c show misc trophies as "+0 …" equipment.
+
+### Chunk 11 — Magic system
+- **Goal:** Mana has a purpose.
+- **Files:** new `classes/spell_system.py`, new `data/spells.json`, `classes/entity.py` (known spells), `classes/input_handler.py` (`Z` cast), `classes/renderer.py` (spell menu), `data/items/consumables.json` (spellbooks).
+- **Changes:**
+  - Spells are data: `school`, `mana_cost`, `range`, `targeting` (self/bolt/ball/beam), `effect`, `power_scaling`.
+  - Learn spells from spellbooks; there's a fail chance based on Int vs the spell's level.
+  - Int raises spell power and max mana; Wil raises mana regen.
+  - Starting kits per race or class may include a spell.
+  - Monster `spells` from Chunk 8 use the same system.
+- **Tests:** Cost deduction, fail chance, bolt/ball area resolution, a monster casting.
+- **Note (2026-12-10):** monsters already carry `spells` (ids) from chunk 8, unused so far; no monster data lists any yet.
+- **Built:** 8b32c39 (2026-12-10; `SAVE_VERSION` 2.4, `migrate_spells`). `classes/spell_system.py` + `data/spells.json`: 8 spells (Magic Missile, Minor Healing, Blink, Fire Bolt, Poison Cloud, Frost Ray, Healing, Fireball) with effects damage/heal/poison/teleport. Max mana = 5 + Int + 2 per level past 1 (set at creation and on level-up); regen 0.02 + 0.005 x Wil per turn in `TurnSystem` (rest's +1 mana per 10 turns removed); power = roll + Int x `power_scaling`. Learning fail = 25% - 5% per Int point above 2 x level + 6, clamped 5-95%; a failed study destroys the book, a known spell's book is kept. Ball spells stop at the aimed tile (or the first creature) and can hit the caster. Elves start with Magic Missile, Gnomes with Minor Healing (`races.json` `spells`). One spellbook per spell in `consumables.json` (`material_type` `book`, `?` icon, not hidden by identification). Eight monsters cast (35% per action when a spell is usable; no point-blank fireballs; heal below half health); casters get Int 8 + level. 47 tests in `tests/test_spell_system.py`. Play-tested (pty driver, Elf): `Z` menu, targeting, mana spent, kill credited, HUD mana, save in a scratch slot (2.4, spells kept), the user's 2.0 save loads with 30 mana (read only, not written).
+- **Not yet seen in play:** monster casting, spellbooks on the floor, ball and beam spells in the real game (unit-tested only). Spell casting never fails and there is no spell-failure from armor; balance (mana costs, monster cast rate) is untested past dungeon level 1.

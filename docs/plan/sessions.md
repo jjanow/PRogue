@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, fourth (from PLAN.md "Last session")
+
+2026-12-10 (fourth session): chunks 6 and 10 built by two agents in parallel worktrees, chunk 6 rebased on
+chunk 10 (save migrations chained), both merged to main and play-tested together in the real game (pty driver,
+scratch only). Found: debug menu `d`/`i` never fire (noted in chunk 10, done.md).
+
 ## Session 2026-12-10, third (from PLAN.md "Last session")
 
 2026-12-10 (third session): chunk 7 play-tested and fixed, chunks 8 and 9 built and checked in the running game
