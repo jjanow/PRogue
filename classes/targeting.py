@@ -221,5 +221,8 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
     trap = known_trap_at(game.traps, x, y)
     if trap is not None:
         lines.append(f"{where} {with_article(trap_type(trap.kind).name)} here.")
-    lines.append(f"{where} {tile_name(game.map[y][x], game.in_town)}.")
+    if (x, y) in game.locked_doors:
+        lines.append(f"{where} a locked door.")
+    else:
+        lines.append(f"{where} {tile_name(game.map[y][x], game.in_town)}.")
     return lines

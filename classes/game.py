@@ -41,6 +41,7 @@ from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.stat_effects import corridor_sight_radius, doorway_sight, effect_hint, senses_kind
 from classes import skill_system
+from classes.locks import place_locks
 from classes.spell_system import Spell, cast as resolve_cast, get_spell, learn_spell, max_mana_for
 from classes.shop import (
     SHOP_CONFIG,
@@ -886,6 +887,24 @@ class Game:
         self._maybe_spawn_unique()
         self.traps = []
         trap_system.scatter_traps(self, self.map_generator.trap_spots)
+        self.locked_doors = place_locks(
+            self.map, self.rooms, self.map_generator.room_types, self._lock_protected_points(),
+            avoid=[(t.x, t.y) for t in self.traps],
+        )
+        if self.locked_doors:
+            self.invalidate_flow_field()
+
+    def _lock_protected_points(self) -> list[tuple[int, int]]:
+        """Points a locked door must never cut off: the player (first), the stairs, the boss arena."""
+        points = [(self.player.x, self.player.y)]
+        for x, y in ((self.stairs_up_x, self.stairs_up_y), (self.stairs_x, self.stairs_y)):
+            if x is not None and y is not None:
+                points.append((x, y))
+        for idx, rtype in self.map_generator.room_types.items():
+            if rtype == RoomType.BOSS_ARENA and idx < len(self.rooms):
+                rx, ry, rw, rh = self.rooms[idx]
+                points.append((rx + rw // 2, ry + rh // 2))
+        return points
 
     def enter_dungeon(self) -> None:
         self._town_explored = copy.deepcopy(self.explored)
@@ -1289,7 +1308,7 @@ class Game:
             for dx, dy in directions:
                 nx, ny = x + dx, y + dy
                 if (nx, ny) not in dist and 0 <= nx < self.width and 0 <= ny < self.height:
-                    if self.map[ny][nx] in passable:
+                    if self.map[ny][nx] in passable and (nx, ny) not in self.locked_doors:
                         dist[(nx, ny)] = dist[(x, y)] + 1
                         prev[(nx, ny)] = (x, y)
                         queue.append((nx, ny))
@@ -1626,6 +1645,7 @@ class Game:
                 nx, ny = x + dx, y + dy
                 if (0 <= nx < self.width and 0 <= ny < self.height and
                         self.map[ny][nx] in ['.', '<', '>', '+', '/', '^', 'A', '~', 'f', 'b'] and
+                        (nx, ny) not in self.locked_doors and
                         known_trap_at(self.traps, nx, ny) is None and
                         (nx, ny) not in visited):
                     heapq.heappush(heap, (d + 1, (nx, ny)))
@@ -2020,7 +2040,7 @@ class Game:
             for i, j in neighbors:
                 neighbor: tuple[int, int] = (current[0] + i, current[1] + j)
                 if 0 <= neighbor[0] < self.width and 0 <= neighbor[1] < self.height:
-                    if self.map[neighbor[1]][neighbor[0]] in ['#', ' ']:
+                    if self.map[neighbor[1]][neighbor[0]] in ['#', ' '] or neighbor in self.locked_doors:
                         continue
                     if neighbor in close_set or neighbor in avoid:
                         continue
@@ -2270,6 +2290,8 @@ class Game:
             self.combat(self.player, enemy_at_position)
         elif (new_x, new_y) in self.shops:
             self.open_shop(self.shops[(new_x, new_y)])
+        elif (new_x, new_y) in self.locked_doors:
+            self.try_locked_door(new_x, new_y)
         elif self.map[new_y][new_x] == '+':
             from classes.systems.ai_system import DOOR_NOISE
             self.map[new_y][new_x] = '/'
@@ -2317,7 +2339,9 @@ class Game:
         if not (0 <= tx < self.width and 0 <= ty < self.height):
             self.messages.append("There is no door there.")
             return
-        if self.map[ty][tx] == '+':
+        if (tx, ty) in self.locked_doors:
+            self.try_locked_door(tx, ty)
+        elif self.map[ty][tx] == '+':
             from classes.systems.ai_system import DOOR_NOISE
             self.map[ty][tx] = '/'
             self.messages.append("You open the door.")
@@ -2329,6 +2353,41 @@ class Game:
             self.messages.append("The door is already open.")
         else:
             self.messages.append("There is no door there.")
+
+    def try_locked_door(self, x: int, y: int) -> None:
+        """Work at the locked door at (x, y); takes a turn.
+
+        With Lockpicking (rank 1+) the player picks the lock (Dex, rank and depth; a failure
+        makes a little noise); without it they try to bash the door open with Strength (loud,
+        always at least ``bash_min`` per try, so nobody is ever stuck).
+        """
+        locks = skill_system.SETTINGS.locks
+        p = self.player
+        if skill_system.rank(p, skill_system.LOCKPICKING) >= 1:
+            self.messages.append("The door is locked. You try to pick the lock...")
+            self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_attempt'))
+            if random.random() < skill_system.lockpick_chance(p, self.dungeon_level):
+                self.messages.append("The lock clicks open.")
+                self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_opened'))
+                self._unlock_door(x, y)
+            else:
+                self.messages.append("You fail to pick the lock.")
+                self.emit_noise(x, y, locks.pick_fail_noise)
+        else:
+            self.messages.append("The door is locked. You throw your weight against it...")
+            self.emit_noise(x, y, locks.bash_noise)
+            if random.random() < skill_system.bash_chance(p):
+                self.messages.append("The door bursts open!")
+                self._unlock_door(x, y)
+            else:
+                self.messages.append("The door holds.")
+        self.process_turn()
+
+    def _unlock_door(self, x: int, y: int) -> None:
+        self.locked_doors.discard((x, y))
+        self.map[y][x] = '/'
+        self.invalidate_flow_field()
+        self.update_fov()
 
     def close_door(self, dx: int, dy: int) -> None:
         tx, ty = self.player.x + dx, self.player.y + dy

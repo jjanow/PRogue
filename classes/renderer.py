@@ -148,7 +148,8 @@ class Renderer:
                 if cell == '#':
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(5) | attr)
                 elif cell in ('+',):
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | attr)
+                    locked = (mx, my) in self.game.locked_doors
+                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4 if locked else 6) | attr)
                 elif cell == '/':
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | attr)
                 elif cell == 'T':

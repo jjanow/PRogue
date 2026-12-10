@@ -498,7 +498,7 @@ def safe_path(game: Game, target: tuple[int, int]) -> list[tuple[int, int]] | No
                 continue
             if not (0 <= nx < game.width and 0 <= ny < game.height):
                 continue
-            if game.is_valid_move(nx, ny) or game.map[ny][nx] == '+':
+            if game.is_valid_move(nx, ny) or (game.map[ny][nx] == '+' and nxt not in game.locked_doors):
                 prev[nxt] = cur
                 queue.append(nxt)
     return None
