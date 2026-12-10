@@ -6,12 +6,13 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.item import Item
+    from classes.shop import Shop
 
 # Monsters heal 1 HP per this many turns the player spent away (the player's own rate).
 RETURN_HEAL_TURNS_PER_HP = 10
@@ -35,6 +36,8 @@ class LevelState:
     stairs_up_x: int | None
     stairs_up_y: int | None
     left_turn: int
+    # Shopkeepers on the level (a rare dungeon shop keeps its stock while the player is away).
+    shops: list[Shop] = field(default_factory=lambda: [])
 
 
 def return_spawn_rolls(elapsed: int) -> int:

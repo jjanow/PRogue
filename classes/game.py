@@ -40,6 +40,14 @@ from classes.targeting import TargetingState, describe_tile, enemy_seen, visible
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.spell_system import Spell, cast as resolve_cast, get_spell, learn_spell, max_mana_for
+from classes.shop import (
+    SHOP_CONFIG,
+    SHOPKEEPER_TILE,
+    TOWN_SHOP_TAG_PREFIX,
+    Shop,
+    make_shop,
+    shopkeeper_spot,
+)
 from classes import morgue
 from classes.monster_loader import (
     MonsterTemplate,
@@ -103,6 +111,9 @@ class Game:
         self._town_items: list[Item] = []
         self.allow_enemy_spawning: bool = True
         self.final_depth: int = load_game_config().final_depth
+        self.max_depth: int = 0
+        # Shopkeepers on the current map by position (town shops, or a dungeon shop).
+        self.shops: dict[tuple[int, int], Shop] = {}
         self.generate_level()
         self.inventory_page = 0
         self.inventory_mode: bool = False
@@ -116,6 +127,10 @@ class Game:
         self.throw_mode: bool = False
         self.identify_mode: bool = False
         self.spell_mode: bool = False
+        self.shop_mode: bool = False
+        self.active_shop: Shop | None = None
+        self.shop_selling: bool = False
+        self.shop_page: int = 0
         self.input_handler = InputHandler(self)
         self.renderer = Renderer(self)
         self.combat_system = CombatSystem()
@@ -129,7 +144,6 @@ class Game:
         self.game_over: bool = False
         self.killed_by: str = ""
         self.victory: bool = False
-        self.max_depth: int = 0
         # Names of uniques the player has killed this run; they never appear again.
         self.slain_uniques: set[str] = set()
         self.level_cache: dict[int, LevelState] = {}
@@ -230,6 +244,11 @@ class Game:
         game.throw_mode = False
         game.identify_mode = False
         game.spell_mode = False
+        game.shop_mode = False
+        game.active_shop = None
+        game.shop_selling = False
+        game.shop_page = 0
+        game.shops = {}
         game.time = 0
         game.selected_slot = None
         game.debug_mode = False
@@ -647,7 +666,7 @@ class Game:
         self.process_turn()
 
     def handle_input(self, key: int) -> bool:
-        if self.targeting_mode or self.message_log_mode:
+        if self.targeting_mode or self.message_log_mode or self.shop_mode:
             self.input_handler.handle_input(key)
             return False
         if self.inventory_mode:
@@ -783,6 +802,7 @@ class Game:
 
         self.stairs_up_x = None
         self.stairs_up_y = None
+        self._setup_town_shops(spawns)
 
         self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
         self.explored = [[False for _ in range(self.width)] for _ in range(self.height)]
@@ -804,6 +824,7 @@ class Game:
         ``arrive_on_down_stair``; spawns keep clear of that arrival point either way.
         """
         self.allow_enemy_spawning = True
+        self.shops = {}
         final_level = self.is_final_depth()
         self.map, self.rooms, self.stairs_up_x, self.stairs_up_y, self.stairs_x, self.stairs_y = \
             self.map_generator.generate_level(self.player, self.dungeon_level, final_level=final_level)
@@ -1011,11 +1032,58 @@ class Game:
                 self._spawn_treasure(room)
             elif rtype == RoomType.BOSS_ARENA:
                 self._spawn_boss(room)
+            elif rtype == RoomType.SHOP:
+                self._spawn_shop(room)
             elif rtype == RoomType.TENSION:
                 self._spawn_tension(room)
                 if not tension_warned:
                     self.messages.append("You sense a certain tension.")
                     tension_warned = True
+
+    def _spawn_shop(self, room: tuple[int, int, int, int]) -> None:
+        """A rare dungeon shop: with ``dungeon_shop.chance`` a keeper of a random kind in the room."""
+        if not SHOP_CONFIG.dungeon_kinds or random.random() >= SHOP_CONFIG.dungeon_chance:
+            return
+        spot = shopkeeper_spot(room, self.map)
+        if spot is None or spot == (self.player.x, self.player.y):
+            return
+        x, y = spot
+        self.map[y][x] = SHOPKEEPER_TILE
+        kind_id = random.choice(SHOP_CONFIG.dungeon_kinds)
+        self.shops[spot] = make_shop(kind_id, x, y, self.dungeon_level, SHOP_CONFIG.dungeon_markup)
+        self.messages.append("You hear the clink of coins somewhere on this level.")
+
+    def _setup_town_shops(self, spawns: dict[str, tuple[int, int]]) -> None:
+        """Stock every town shop (``shop:<id>`` spawn tags) afresh for the deepest level reached."""
+        depth = max(1, self.max_depth)
+        self.shops = {}
+        for tag, (x, y) in spawns.items():
+            if not tag.startswith(TOWN_SHOP_TAG_PREFIX):
+                continue
+            kind_id = tag[len(TOWN_SHOP_TAG_PREFIX):]
+            if kind_id not in SHOP_CONFIG.kinds:
+                continue
+            if (x, y) != (self.player.x, self.player.y):
+                self.map[y][x] = SHOPKEEPER_TILE
+                self.shops[(x, y)] = make_shop(kind_id, x, y, depth)
+
+    def add_town_shops(self) -> None:
+        """Shopkeepers for a town map saved before shops existed (stamped in, freshly stocked)."""
+        _map, _rooms, spawns, _meta = StaticMapLoader().load(_TOWN_MAP_PATH)
+        self._setup_town_shops(spawns)
+        self.invalidate_flow_field()
+
+    def open_shop(self, shop: Shop) -> None:
+        """Walking into a shopkeeper opens their buy (or temple service) screen."""
+        self.active_shop = shop
+        self.shop_mode = True
+        self.shop_selling = False
+        self.shop_page = 0
+        self.messages.append(f"{shop.kind.keeper} welcomes you to the {shop.name}.")
+
+    def close_shop(self) -> None:
+        self.shop_mode = False
+        self.active_shop = None
 
     def _spawn_den(self, room: tuple[int, int, int, int]) -> None:
         template = self.get_monster_template()
@@ -1731,6 +1799,7 @@ class Game:
             stairs_up_x=self.stairs_up_x,
             stairs_up_y=self.stairs_up_y,
             left_turn=self.turn_count,
+            shops=list(self.shops.values()),
         )
 
     def _restore_cached_level(self, via: str) -> bool:
@@ -1744,6 +1813,7 @@ class Game:
         self.explored = state.explored
         self.items = state.items
         self.enemies = state.enemies
+        self.shops = {(shop.x, shop.y): shop for shop in state.shops}
         self.stairs_x, self.stairs_y = state.stairs_x, state.stairs_y
         self.stairs_up_x, self.stairs_up_y = state.stairs_up_x, state.stairs_up_y
         self.height = len(self.map)
@@ -2082,6 +2152,8 @@ class Game:
             from classes.systems.ai_system import COMBAT_NOISE
             self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE)
             self.combat(self.player, enemy_at_position)
+        elif (new_x, new_y) in self.shops:
+            self.open_shop(self.shops[(new_x, new_y)])
         elif self.map[new_y][new_x] == '+':
             from classes.systems.ai_system import DOOR_NOISE
             self.map[new_y][new_x] = '/'

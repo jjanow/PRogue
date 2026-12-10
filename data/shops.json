@@ -1,0 +1,85 @@
+{
+  "pricing": {
+    "buy_markup": 1.0,
+    "sell_fraction": 0.5,
+    "unidentified_sell_factor": 0.5,
+    "charisma_base": 10,
+    "charisma_step": 0.03,
+    "min_charisma_factor": 0.7,
+    "max_charisma_factor": 1.3,
+    "enchantment_value": 0.25
+  },
+  "stock_value_cap": {"base": 150, "per_depth": 40},
+  "ammo_bundle": 10,
+  "dungeon_shop": {
+    "chance": 0.35,
+    "markup": 1.5,
+    "kinds": ["general_store", "armorer", "weaponsmith", "alchemist", "magic_shop"]
+  },
+  "shops": [
+    {
+      "id": "general_store",
+      "name": "General Store",
+      "keeper": "Old Tobin",
+      "stock_size": [8, 12],
+      "stock": [
+        {"kind": "consumable", "material_types": ["food", "drink"], "weight": 3},
+        {"kind": "ammo", "weight": 3},
+        {"kind": "consumable", "effects": ["light", "identify", "heal"], "material_types": ["scroll", "potion"], "weight": 2},
+        {"kind": "equipment", "slots": ["cloak", "boots", "girdle"], "weight": 1}
+      ]
+    },
+    {
+      "id": "armorer",
+      "name": "Armorer",
+      "keeper": "Bertha Ironside",
+      "stock_size": [6, 10],
+      "stock": [
+        {"kind": "equipment", "slots": ["armor", "shield"], "weight": 3},
+        {"kind": "equipment", "slots": ["helmet", "gauntlets", "bracers", "boots", "girdle", "cloak"], "weight": 3}
+      ]
+    },
+    {
+      "id": "weaponsmith",
+      "name": "Weaponsmith",
+      "keeper": "Garrick the Smith",
+      "stock_size": [6, 10],
+      "stock": [
+        {"kind": "equipment", "slots": ["weapon"], "weight": 4},
+        {"kind": "equipment", "slots": ["missile weapon"], "weight": 2},
+        {"kind": "ammo", "weight": 2}
+      ]
+    },
+    {
+      "id": "alchemist",
+      "name": "Alchemist",
+      "keeper": "Mirela",
+      "stock_size": [8, 12],
+      "stock": [
+        {"kind": "consumable", "material_types": ["potion"], "weight": 3},
+        {"kind": "consumable", "material_types": ["scroll"], "weight": 2}
+      ]
+    },
+    {
+      "id": "magic_shop",
+      "name": "Magic Shop",
+      "keeper": "Ysolde the Wise",
+      "stock_size": [6, 10],
+      "stock": [
+        {"kind": "consumable", "material_types": ["book"], "weight": 3},
+        {"kind": "equipment", "slots": ["ring", "amulet"], "weight": 3},
+        {"kind": "consumable", "effects": ["identify", "detect_magic", "remove_curse", "restore_mana"], "weight": 2}
+      ]
+    },
+    {
+      "id": "temple",
+      "name": "Temple of the Dawn",
+      "keeper": "Brother Aldous",
+      "services": [
+        {"id": "heal", "name": "Healing (restore all health)", "effect": "heal", "price": 40},
+        {"id": "cure_poison", "name": "Cure poison", "effect": "cure_poison", "price": 30},
+        {"id": "remove_curse", "name": "Remove curse (worn items)", "effect": "remove_curse", "price": 150}
+      ]
+    }
+  ]
+}

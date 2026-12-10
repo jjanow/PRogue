@@ -13,18 +13,21 @@ from classes.identification import Identification
 from classes.item import Item, Equipment
 from classes.level_state import LevelState
 from classes.map_generator import MapGenerator
+from classes.shop import Shop
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.4'
+SAVE_VERSION = '2.5'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
 LEVEL_CACHE_SAVE_VERSION = '2.3'
 # The first version that stores known spells (chunk 11).
 SPELLS_SAVE_VERSION = '2.4'
+# The first version that stores shops (chunk 12).
+SHOPS_SAVE_VERSION = '2.5'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -75,6 +78,15 @@ def migrate_spells(save_data: dict[str, Any]) -> None:
     new_max = max(float(player['max_mana']), max_mana_for(int(player['intelligence']), int(player['level'])))
     player['mana'] = float(player['mana']) + new_max - float(player['max_mana'])
     player['max_mana'] = new_max
+
+
+def migrate_shops(save_data: dict[str, Any]) -> None:
+    """A save from before ``SHOPS_SAVE_VERSION`` has no shops: ``shops`` becomes ``None``, and
+    ``load_game`` stamps freshly stocked shopkeepers into a town map saved without them.
+    Cached dungeon levels load with no shop (their entries have no ``shops``)."""
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    if version < _version_tuple(SHOPS_SAVE_VERSION) or 'shops' not in save_data:
+        save_data['shops'] = None
 
 
 class SaveManager:
@@ -235,6 +247,7 @@ class SaveManager:
                 'time': getattr(game, 'time', 0),
             },
             'level_cache': self._serialize_level_cache(game.level_cache),
+            'shops': [shop.to_dict() for shop in game.shops.values()],
         }
 
         save_file = self.save_dir / f"save_{slot}.json"
@@ -255,9 +268,10 @@ class SaveManager:
 
         version: str = save_data.get('version', '1.0')
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
-        # then the level cache (< 2.3), then spells (< 2.4).
+        # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
+        migrate_shops(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -353,6 +367,10 @@ class SaveManager:
             game._town_explored = None
         game._town_items = self._deserialize_items(game_state.get('town_items', []))
         game.level_cache = self._deserialize_level_cache(save_data['level_cache'])
+        game.shops = {}
+        raw_shops: list[dict[str, Any]] | None = save_data['shops']
+        if raw_shops is not None:
+            game.shops = {(shop.x, shop.y): shop for shop in (Shop.from_dict(raw) for raw in raw_shops)}
 
         game.height = len(game.map)
         game.width = len(game.map[0]) if game.map else 0
@@ -363,6 +381,8 @@ class SaveManager:
             game.map_generator.height = game.height
             game.map_generator.width = game.width
 
+        if save_data['shops'] is None and game.in_town:
+            game.add_town_shops()
         game.update_fov()
         return True
 
@@ -381,6 +401,7 @@ class SaveManager:
                 'stairs_up_x': state.stairs_up_x,
                 'stairs_up_y': state.stairs_up_y,
                 'left_turn': state.left_turn,
+                'shops': [shop.to_dict() for shop in state.shops],
             }
             for depth, state in sorted(cache.items())
         ]
@@ -402,6 +423,7 @@ class SaveManager:
                 stairs_up_x=entry['stairs_up_x'],
                 stairs_up_y=entry['stairs_up_y'],
                 left_turn=int(entry.get('left_turn', 0)),
+                shops=[Shop.from_dict(raw) for raw in entry.get('shops', [])],
             )
         return cache
 
