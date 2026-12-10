@@ -143,6 +143,17 @@ class InputHandler:
         return False  # Don't exit the game
 
     def handle_main_game_input(self, key: int) -> None:
+        if self.game.disarm_mode:
+            self.game.disarm_mode = False
+            if key == 27:  # ESC cancels
+                return
+            step = (0, 0) if key in self.kb.wait else self.direction_keys().get(key)
+            if step is None:
+                self.game.messages.append("Disarm cancelled.")
+            else:
+                self.game.disarm_in_direction(*step)
+            return
+
         if self.game.open_mode or self.game.close_mode:
             closing = self.game.close_mode
             self.game.open_mode = False
@@ -227,6 +238,14 @@ class InputHandler:
 
         if key in self.kb.cast:
             self.game.start_cast()
+            return
+
+        if key in self.kb.search:
+            self.game.search_for_traps()
+            return
+
+        if key in self.kb.disarm:
+            self.game.start_disarm()
             return
 
         if key in self.kb.auto_explore:

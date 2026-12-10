@@ -11,6 +11,7 @@ from classes.entity import Entity
 from classes.game import Game
 from classes.save_manager import SaveManager
 from classes.systems.ai_system import AISystem
+from classes.traps import Trap
 
 
 def _use_temp_saves(game: Game, tmp_path: Path) -> SaveManager:
@@ -223,7 +224,7 @@ class TestKilledBy:
 
     def test_trap_kill(self, minimal_game: Game) -> None:
         px, py = minimal_game.player.x, minimal_game.player.y
-        minimal_game.map[py][px + 1] = '^'
+        minimal_game.traps = [Trap(px + 1, py, 'dart')]
         minimal_game.player.health = 1
         with patch('random.randint', return_value=6):
             minimal_game.player_move_or_attack(1, 0)
@@ -232,7 +233,7 @@ class TestKilledBy:
 
     def test_trap_survived_does_not_end_run(self, minimal_game: Game) -> None:
         px, py = minimal_game.player.x, minimal_game.player.y
-        minimal_game.map[py][px + 1] = '^'
+        minimal_game.traps = [Trap(px + 1, py, 'dart')]
         minimal_game.player.health = 50
         with patch('random.randint', return_value=1):
             minimal_game.player_move_or_attack(1, 0)

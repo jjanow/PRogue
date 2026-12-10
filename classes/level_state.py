@@ -6,12 +6,13 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.item import Item
+    from classes.traps import Trap
 
 # Monsters heal 1 HP per this many turns the player spent away (the player's own rate).
 RETURN_HEAL_TURNS_PER_HP = 10
@@ -20,6 +21,10 @@ RETURN_HEAL_TURNS_PER_HP = 10
 RETURN_SPAWN_INTERVAL = 100
 RETURN_SPAWN_CHANCE = 0.40
 MAX_RETURN_SPAWNS = 3
+
+
+def _no_traps() -> list[Trap]:
+    return []
 
 
 @dataclass
@@ -35,6 +40,7 @@ class LevelState:
     stairs_up_x: int | None
     stairs_up_y: int | None
     left_turn: int
+    traps: list[Trap] = field(default_factory=_no_traps)
 
 
 def return_spawn_rolls(elapsed: int) -> int:

@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from classes.traps import lift_trap_tiles
+
 if TYPE_CHECKING:
     from classes.entity import Entity
 
@@ -84,6 +86,9 @@ class MapGenerator:
         self.has_tension_room: bool = False
         # Index of the boss arena room on the final level, else None
         self.boss_room_idx: int | None = None
+        # Trap-cluster positions of the last generate_level(); the traps themselves are
+        # Game.traps (classes/traps.py), never tiles in the map.
+        self.trap_spots: list[tuple[int, int]] = []
 
     # ------------------------------------------------------------------
     # Public API
@@ -112,6 +117,7 @@ class MapGenerator:
         coordinates are its centre (the boss spawn point).
         """
         self.boss_room_idx = None
+        self.trap_spots = []
         for _ in range(_MAX_ATTEMPTS):
             result = self._attempt_level(player, dungeon_level, final_level)
             if result is not None:
@@ -223,7 +229,9 @@ class MapGenerator:
 
         self._place_doors(grid, rooms)
         self._place_special_features(grid, rooms)
-        self._place_ambient_traps(grid, rooms)
+        # Trap clusters are placed as '^' like the other features, then lifted out of
+        # the grid into trap_spots: Game turns them into hidden traps.
+        self.trap_spots = lift_trap_tiles(grid)
 
         player.x, player.y = up_x, up_y
         self.map = grid
@@ -572,30 +580,6 @@ class MapGenerator:
                 cx, cy = rx + rw // 2, ry + rh // 2
                 if grid[cy][cx] == '.':
                     grid[cy][cx] = tile
-
-    # ------------------------------------------------------------------
-    # Ambient trap placement (1 per 40 traversable tiles, on corridors)
-    # ------------------------------------------------------------------
-
-    def _place_ambient_traps(
-        self,
-        grid: list[list[str]],
-        rooms: list[tuple[int, int, int, int]],
-    ) -> None:
-        total = sum(
-            1 for y in range(_MAP_H) for x in range(_MAP_W)
-            if grid[y][x] in ('.', '+')
-        )
-        count = total // 40
-        corridor_tiles = [
-            (x, y)
-            for y in range(1, _MAP_H - 1)
-            for x in range(1, _MAP_W - 1)
-            if grid[y][x] == '.' and not _in_room(x, y, rooms)
-        ]
-        random.shuffle(corridor_tiles)
-        for x, y in corridor_tiles[:count]:
-            grid[y][x] = '^'
 
     # ------------------------------------------------------------------
     # Connectivity validation

@@ -27,5 +27,7 @@
   "message_log":   ["CTRL_P", "M"],
   "fire":          ["f"],
   "throw":         ["t"],
-  "cast":          ["Z"]
+  "cast":          ["Z"],
+  "search":        ["s"],
+  "disarm":        ["D"]
 }

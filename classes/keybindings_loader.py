@@ -57,6 +57,8 @@ _DEFAULTS: dict[str, list[str]] = {
     "fire":          ["f"],
     "throw":         ["t"],
     "cast":          ["Z"],
+    "search":        ["s"],
+    "disarm":        ["D"],
 }
 
 
@@ -95,6 +97,8 @@ class Keybindings:
     fire: frozenset[int] = field(default_factory=_empty_frozenset)
     throw: frozenset[int] = field(default_factory=_empty_frozenset)
     cast: frozenset[int] = field(default_factory=_empty_frozenset)
+    search: frozenset[int] = field(default_factory=_empty_frozenset)
+    disarm: frozenset[int] = field(default_factory=_empty_frozenset)
 
 
 def _parse_key(s: str) -> int:

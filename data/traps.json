@@ -1,0 +1,73 @@
+{
+  "detection": {
+    "passive_radius": 3,
+    "passive_base": 0.05,
+    "search_radius": 2,
+    "search_base": 0.45,
+    "per_point": 0.03,
+    "distance_penalty": 0.03,
+    "min_chance": 0.01,
+    "max_chance": 0.95
+  },
+  "disarm": {
+    "base": 0.55,
+    "per_point": 0.04,
+    "min_chance": 0.05,
+    "max_chance": 0.95,
+    "fail_trigger_chance": 0.5
+  },
+  "ambient": {
+    "base": 2,
+    "per_depth": 0.4,
+    "max": 10
+  },
+  "default_type": "dart",
+  "traps": [
+    {
+      "id": "dart",
+      "name": "dart trap",
+      "effect": "dart",
+      "min_depth": 1,
+      "weight": 10,
+      "difficulty": 8,
+      "damage": {"min": 1, "max": 4},
+      "poison_damage": 1,
+      "poison_turns": 6
+    },
+    {
+      "id": "pit",
+      "name": "trap door",
+      "effect": "pit",
+      "min_depth": 2,
+      "weight": 5,
+      "difficulty": 10,
+      "damage": {"min": 2, "max": 6}
+    },
+    {
+      "id": "teleport",
+      "name": "teleport trap",
+      "effect": "teleport",
+      "min_depth": 3,
+      "weight": 4,
+      "difficulty": 12
+    },
+    {
+      "id": "alarm",
+      "name": "alarm trap",
+      "effect": "alarm",
+      "min_depth": 1,
+      "weight": 6,
+      "difficulty": 9,
+      "noise": 250
+    },
+    {
+      "id": "summon",
+      "name": "summoning trap",
+      "effect": "summon",
+      "min_depth": 4,
+      "weight": 3,
+      "difficulty": 14,
+      "summon": {"min": 2, "max": 3}
+    }
+  ]
+}
