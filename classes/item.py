@@ -40,6 +40,10 @@ class Item:
         return self.ammo_type is not None
 
     def __eq__(self, other: object) -> bool:
+        # Plain items of the same name stack; each piece of equipment is its own
+        # object (its enchantment and curse can differ from another of the same name).
+        if isinstance(other, Equipment) or isinstance(self, Equipment):
+            return self is other
         if isinstance(other, Item):
             return self.name == other.name
         return False
@@ -112,20 +116,39 @@ class Equipment(Item):
         self.damage: dict[str, int] | int | None = damage
         self.ac: int = ac if ac is not None else 0
         self.stat_boost = stat_boost
-
-        # Separate bonuses allow items to affect different stats
-        if slot in ['weapon', 'missile weapon']:
-            self.damage_bonus: float = stat_boost
-            self.defense_bonus: float = 0
-        else:
-            self.damage_bonus = 0
-            self.defense_bonus = stat_boost
+        # Enchantment adds to the item's bonus; a cursed item can't be taken off.
+        # The player learns them when the item is identified or worn long enough
+        # (see classes/identification.py); starting and old-save items are known.
+        self.enchantment: int = 0
+        self.cursed: bool = False
+        self.enchant_known: bool = True
+        self.curse_known: bool = True
+        self.worn_turns: int = 0
 
         self.accuracy_bonus = accuracy_bonus
         self.material_type = material_type
         # Missile weapons: the ammo they shoot and their range in tiles.
         self.launches: Optional[str] = None
         self.range: int = 0
+
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+    def __hash__(self) -> int:
+        return id(self)
+
+    @property
+    def is_weapon(self) -> bool:
+        return self.slot in ('weapon', 'missile weapon')
+
+    # Separate bonuses allow items to affect different stats
+    @property
+    def damage_bonus(self) -> float:
+        return self.stat_boost + self.enchantment if self.is_weapon else 0
+
+    @property
+    def defense_bonus(self) -> float:
+        return 0 if self.is_weapon else self.stat_boost + self.enchantment
 
     def to_dict(self) -> dict[str, Any]:
         base_dict = super().to_dict()
@@ -140,6 +163,11 @@ class Equipment(Item):
             'accuracy_bonus': self.accuracy_bonus,
             'launches': self.launches,
             'range': self.range,
+            'enchantment': self.enchantment,
+            'cursed': self.cursed,
+            'enchant_known': self.enchant_known,
+            'curse_known': self.curse_known,
+            'worn_turns': self.worn_turns,
         })
         return base_dict
 
@@ -163,4 +191,10 @@ class Equipment(Item):
         equipment.seen = data.get('seen', False)
         equipment.launches = data.get('launches')
         equipment.range = data.get('range', 0)
+        equipment.enchantment = int(data.get('enchantment', 0))
+        equipment.cursed = bool(data.get('cursed', False))
+        # Saves from before identification hold only plain +0 items: known.
+        equipment.enchant_known = bool(data.get('enchant_known', True))
+        equipment.curse_known = bool(data.get('curse_known', True))
+        equipment.worn_turns = int(data.get('worn_turns', 0))
         return equipment

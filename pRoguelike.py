@@ -225,7 +225,7 @@ def draw(stdscr: curses.window, game: Game) -> None:
     )
     stdscr.addstr(height - 2, 0, f"Level: {game.player.level} | XP: {game.player.xp}/{game.player.xp_to_next_level} | Dungeon Level: {game.dungeon_level}")
 
-    inv_str = ", ".join(item.name for item in game.player.inventory)
+    inv_str = ", ".join(game.item_name(item) for item in game.player.inventory)
     stdscr.addstr(height - 1, 0, f"Inventory: {inv_str[:width-12]}")
 
     for i, message in enumerate(game.messages[-3:]):
@@ -255,6 +255,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
             game.renderer.draw_drop_interface(stdscr)
         elif game.throw_mode:
             game.renderer.draw_drop_interface(stdscr, "Throw which item?")
+        elif game.identify_mode:
+            game.renderer.draw_drop_interface(stdscr, "Identify which item?", game.identify_candidates())
         elif game.options_mode:
             game.renderer.draw_options_menu(stdscr)
         elif game.save_load_menu_mode:

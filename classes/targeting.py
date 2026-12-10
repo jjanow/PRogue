@@ -185,7 +185,7 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
                 lines.append(f"You see {enemy.name} ({state}, {hurt}).")
                 break
     items = [
-        item.name for item in game.items
+        game.item_name(item) for item in game.items
         if (item.x, item.y) == (x, y) and (visible or item.seen)
     ]
     if items:

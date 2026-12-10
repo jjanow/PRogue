@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from classes.entity import Entity
+from classes.identification import Identification, true_name
 from classes.item import Item, Equipment
 from classes.map_generator import MapGenerator, RoomType
 from classes.static_map_loader import StaticMapLoader
@@ -105,6 +106,7 @@ class Game:
         self.backpack_page: int = 0
         self.drop_mode: bool = False
         self.throw_mode: bool = False
+        self.identify_mode: bool = False
         self.input_handler = InputHandler(self)
         self.renderer = Renderer(self)
         self.combat_system = CombatSystem()
@@ -158,6 +160,17 @@ class Game:
     def messages(self, value: Iterable[str]) -> None:
         self._messages = value if isinstance(value, MessageLog) else MessageLog(value)
 
+    @property
+    def identification(self) -> Identification:
+        """The player's item knowledge and this game's appearance table."""
+        if self.player.identification is None:
+            self.player.identification = Identification.generate()
+        return self.player.identification
+
+    def item_name(self, item: Item) -> str:
+        """``item``'s name as the player knows it ("murky potion" until identified)."""
+        return self.player.item_name(item)
+
     @classmethod
     def create_minimal(cls, height: int, width: int, stdscr: curses.window | None) -> Game:
         """Create a minimal game instance for loading saves without generating content."""
@@ -205,6 +218,7 @@ class Game:
         game.backpack_page = 0
         game.drop_mode = False
         game.throw_mode = False
+        game.identify_mode = False
         game.time = 0
         game.selected_slot = None
         game.debug_mode = False
@@ -270,7 +284,7 @@ class Game:
     def spawn_item_in_inventory(self) -> None:
         item = self.create_random_item()
         self.player.add_item(item)
-        self.messages.append(f"Spawned {item.name} in your inventory.")
+        self.messages.append(f"Spawned {true_name(item)} in your inventory.")
 
     def spawn_items(self, num_items: int | None = None) -> None:
         if num_items is None:
@@ -389,7 +403,7 @@ class Game:
             dropped_items = self.combat_system.player_attack_enemy(attacker, defender, self.messages)
         for item in dropped_items:
             self.items.append(item)
-            self.messages.append(f"{defender.name} dropped {with_article(item.name)}!")
+            self.messages.append(f"{defender.name} dropped {with_article(self.item_name(item))}!")
 
     # ------------------------------------------------------------------
     # Ranged combat and throwing
@@ -417,11 +431,11 @@ class Game:
             return
         stack = self.quiver()
         if stack is None:
-            self.messages.append(f"You have no {launcher.launches}s for your {launcher.name}.")
+            self.messages.append(f"You have no {launcher.launches}s for your {self.item_name(launcher)}.")
             return
         ammo, count = stack
         self.start_targeting(
-            f"Fire {ammo.name} ({count} left): Tab for monsters, Enter to fire, Esc to cancel.",
+            f"Fire {self.item_name(ammo)} ({count} left): Tab for monsters, Enter to fire, Esc to cancel.",
             self._fire_at,
         )
 
@@ -469,10 +483,10 @@ class Game:
             return
         item, _ = items[index]
         if is_artifact(item):
-            self.messages.append(f"You won't risk throwing the {item.name}.")
+            self.messages.append(f"You won't risk throwing the {self.item_name(item)}.")
             return
         self.start_targeting(
-            f"Throw {item.name}: Tab for monsters, Enter to throw, Esc to cancel.",
+            f"Throw {self.item_name(item)}: Tab for monsters, Enter to throw, Esc to cancel.",
             lambda tx, ty: self._throw_at(item, tx, ty),
         )
 
@@ -508,7 +522,8 @@ class Game:
         from classes.targeting import chebyshev
         origin = (self.player.x, self.player.y)
         flight = trace_flight(self.map, origin, aim, self.enemies, max_range)
-        name = item.name.lower()
+        name = self.item_name(item)
+        name = name if name != item.name else name.lower()
         verb = "fire" if fired else "throw"
         self.messages.append(f"You {verb} the {name}.")
         self.emit_noise(origin[0], origin[1], COMBAT_NOISE * (0.6 if fired else 0.4))
@@ -564,6 +579,8 @@ class Game:
             self.handle_drop_input(key)
         elif self.throw_mode:
             self.handle_throw_input(key)
+        elif self.identify_mode:
+            self.handle_identify_input(key)
         elif self.character_screen_mode:
             self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
@@ -1108,7 +1125,7 @@ class Game:
             if item.x == self.player.x and item.y == self.player.y:
                 self.player.add_item(item)
                 self.items.remove(item)
-                self.messages.append(f"You picked up {item.name}.")
+                self.messages.append(f"You picked up {self.item_name(item)}.")
 
     def next_level(self) -> None:
         if self.is_final_depth():
@@ -1146,9 +1163,9 @@ class Game:
                 self.player.add_item(item, count)
                 self.items.remove(item)
                 if count > 1:
-                    self.messages.append(f"You picked up {count} {plural(item.name, count)}.")
+                    self.messages.append(f"You picked up {count} {plural(self.item_name(item), count)}.")
                 else:
-                    self.messages.append(f"You picked up {with_article(item.name)}.")
+                    self.messages.append(f"You picked up {with_article(self.item_name(item))}.")
                 return
         self.messages.append("There's nothing here to pick up.")
 
@@ -1173,11 +1190,11 @@ class Game:
                 # A stack of ammo drops whole, as a fresh floor item holding the full count.
                 del self.player.inventory[item]
                 self.place_on_floor(create_ammo(item, count), self.player.x, self.player.y)
-                self.messages.append(f"You dropped {count} {plural(item.name, count)}.")
+                self.messages.append(f"You dropped {count} {plural(self.item_name(item), count)}.")
             else:
                 self.player.remove_item(item)
                 self.place_on_floor(copy.copy(item), self.player.x, self.player.y)
-                self.messages.append(f"You dropped {item.name}.")
+                self.messages.append(f"You dropped {self.item_name(item)}.")
             self.drop_mode = False
         else:
             self.messages.append("Invalid item.")
@@ -1539,11 +1556,11 @@ class Game:
             score=self.final_score,
             timestamp=datetime.now().isoformat(timespec="microseconds"),
             equipment=[
-                f"{slot['name']}: {slot['item'].name}"
+                f"{slot['name']}: {true_name(slot['item'])}"
                 for slot in player.equipment.values() if slot['item'] is not None
             ],
             inventory=[
-                f"{item.name} x{count}" if count > 1 else item.name
+                f"{true_name(item)} x{count}" if count > 1 else true_name(item)
                 for item, count in player.get_inventory_items()
             ],
             messages=[str(m) for m in self.messages[-10:]],
@@ -1575,6 +1592,17 @@ class Game:
         self.items.clear()
         self._generate_random_level()
         self.player.x, self.player.y = self.stairs_x, self.stairs_y  # type: ignore[assignment]
+
+    def debug_reveal_items(self) -> None:
+        """Debug helper: know every item kind and everything the player carries."""
+        ident = self.identification
+        ident.reveal_all()
+        for item in self.player.inventory:
+            ident.identify_fully(item)
+        for slot in self.player.equipment.values():
+            if slot['item'] is not None:
+                ident.identify_fully(slot['item'])
+        self.messages.append("You know every item.")
 
     def debug_descend_to_final_depth(self) -> None:
         """Debug helper: jump straight to the final dungeon level."""
@@ -1776,7 +1804,7 @@ class Game:
                 return
             raw_item, _ = inventory_items[index]
             if not isinstance(raw_item, Equipment):
-                self.messages.append(f"{raw_item.name} is not equippable.")
+                self.messages.append(f"{self.item_name(raw_item)} is not equippable.")
                 return
             eq_item = raw_item
         else:
@@ -1793,11 +1821,58 @@ class Game:
         if item in self.player.inventory and is_artifact(item):
             self.messages.append(f"You hold the {item.name} aloft. It must be returned to Millhaven.")
         elif item in self.player.inventory:
+            name_before = self.item_name(item)
+            if item.effect_type == 'identify':
+                self.player.remove_item(item)
+                self.messages.append(f"You read the {name_before}.")
+                self._learn_kind(item, name_before)
+                self.start_identify()
+                return
             effect_result = item.effect(self.player) if item.effect is not None else None
             self.player.remove_item(item)
-            self.messages.append(f"You used {item.name}. {effect_result}")
+            self.messages.append(f"You used {name_before}. {effect_result}")
+            self._learn_kind(item, name_before)
         else:
-            self.messages.append(f"You don't have {item.name}")
+            self.messages.append(f"You don't have {self.item_name(item)}")
+
+    def _learn_kind(self, item: Item, name_before: str) -> None:
+        """Using ``item`` identifies its kind; say so when that is news."""
+        if self.identification.identify(item):
+            self.messages.append(f"The {name_before} was {with_article(self.item_name(item))}.")
+
+    def identify_candidates(self) -> list[tuple[Item, int]]:
+        """Inventory entries the player does not fully know yet."""
+        ident = self.identification
+        return [(i, n) for i, n in self.player.get_inventory_items() if not ident.is_fully_known(i)]
+
+    def start_identify(self) -> None:
+        """Open the "Identify which item?" menu (after reading a scroll of Identify)."""
+        if not self.identify_candidates():
+            self.messages.append("You have nothing left to identify.")
+            return
+        self.identify_mode = True
+        self.backpack_page = 0
+
+    def handle_identify_input(self, key: int) -> None:
+        items = self.identify_candidates()
+        if key == 27:
+            self.identify_mode = False
+            self.messages.append("The scroll's magic fades unused.")
+            return
+        if key in (ord('+'), ord('='), KEY_NPAGE):
+            self.backpack_page = min(self.backpack_page + 1, max(0, (len(items) - 1) // self.items_per_page))
+            return
+        if key in (ord('-'), KEY_PPAGE):
+            self.backpack_page = max(0, self.backpack_page - 1)
+            return
+        if not 97 <= key <= 122:
+            return
+        index = key - 97 + self.backpack_page * self.items_per_page
+        if not 0 <= index < len(items):
+            return
+        item, _ = items[index]
+        self.identify_mode = False
+        self.messages.append(self.player.identify_item(item))
 
     def player_move_or_attack(self, dx: int, dy: int) -> None:
         new_x, new_y = self.player.x + dx, self.player.y + dy

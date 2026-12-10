@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 from classes.ecs import abilities_from_dict, abilities_to_dict
+from classes.identification import Identification
 from classes.item import Item, Equipment
 from classes.map_generator import MapGenerator
 
@@ -16,7 +17,35 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.0'
+SAVE_VERSION = '2.2'
+# The first version that stores the identification table (chunk 10).
+IDENTIFICATION_SAVE_VERSION = '2.2'
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    try:
+        return tuple(int(part) for part in version.split('.'))
+    except ValueError:
+        return (0,)
+
+
+def migrate_identification(player: Entity) -> Identification:
+    """Identification for a save from before ``IDENTIFICATION_SAVE_VERSION``.
+
+    Such a save has no appearance table, so a fresh one is generated. Everything
+    the player carries or wears is treated as identified: the player has already
+    seen those items under their real names, and hiding them now would be odd.
+    Their equipment loads with ``enchant_known``/``curse_known`` true, which is
+    accurate (older games generated only plain +0, uncursed equipment). Items
+    still lying on the floor are not identified and show their appearances.
+    """
+    ident = Identification.generate()
+    for item in player.inventory:
+        ident.identify_fully(item)
+    for slot in player.equipment.values():
+        if slot['item'] is not None:
+            ident.identify_fully(slot['item'])
+    return ident
 
 SaveInfo = dict[str, str | int | bool | float]
 
@@ -107,6 +136,7 @@ class SaveManager:
             'slain_uniques': sorted(game.slain_uniques),
             'in_town': game.in_town,
             'allow_enemy_spawning': game.allow_enemy_spawning,
+            'identification': self._serialize_identification(game.player),
             'timestamp': datetime.now().isoformat(),
             'playtime': time.time() - getattr(game, 'start_time', time.time()),
             'map_dimensions': {
@@ -233,6 +263,7 @@ class SaveManager:
 
         game.player.inventory = self._deserialize_inventory(player_data['inventory'])
         game.player.equipment = self._deserialize_equipment(player_data['equipment'])
+        game.player.identification = self._deserialize_identification(save_data, game.player)
 
         status_data: dict[str, Any] = player_data.get('status', {})
         status = game.player.status_comp
@@ -244,7 +275,7 @@ class SaveManager:
 
         game_state: dict[str, Any] = save_data['game_state']
 
-        if version == SAVE_VERSION:
+        if _version_tuple(version) >= (2, 0):
             game.map = self._deserialize_map(game_state['map'])
             game.rooms = game._deserialize_rooms(game_state['rooms'])
             game.items = self._deserialize_items(game_state['items'])
@@ -308,6 +339,17 @@ class SaveManager:
             save_file.unlink()
             return True
         return False
+
+    def _serialize_identification(self, player: Entity) -> dict[str, Any] | None:
+        ident = player.identification
+        return ident.to_dict() if ident is not None else None
+
+    def _deserialize_identification(self, save_data: dict[str, Any], player: Entity) -> Identification:
+        """The saved table, or for an older save (or one without a table) a migrated one."""
+        raw: dict[str, Any] | None = save_data.get('identification')
+        if raw is None:
+            return migrate_identification(player)
+        return Identification.from_dict(raw)
 
     def _serialize_inventory(self, inventory: Counter[Item]) -> list[dict[str, Any]]:
         serialized: list[dict[str, Any]] = []

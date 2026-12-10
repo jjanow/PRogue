@@ -334,6 +334,16 @@
     "gold": 25
   },
   {
+    "name": "Remove Curse",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "remove_curse",
+    "value": 1,
+    "material_type": "scroll",
+    "weight": 1,
+    "gold": 120
+  },
+  {
     "name": "Food Ration",
     "type": "consumable",
     "body_part": "inventory",

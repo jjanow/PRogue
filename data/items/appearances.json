@@ -1,0 +1,38 @@
+{
+  "potion": {
+    "format": "{desc} potion",
+    "descriptions": [
+      "murky", "bubbling", "smoky", "fizzy", "cloudy", "milky", "oily", "viscous",
+      "glowing", "sparkling", "swirling", "effervescent", "ruby", "emerald", "amber",
+      "violet", "indigo", "golden", "silver", "black", "pink", "orange", "brown",
+      "turquoise", "puce", "dark green", "sky blue", "blood red", "pearly", "inky"
+    ]
+  },
+  "scroll": {
+    "format": "scroll labelled {desc}",
+    "descriptions": [
+      "XOTH", "ZELGO MER", "FOOBIE BLETCH", "ELBIB YLOH", "PRATYAVAYAH", "DAIYEN FOOELS",
+      "VERR YED HORRE", "JUYED AWK YACC", "NR 9", "KIRJE", "THARR", "YUM YUM",
+      "VENZAR BORGAVVE", "GARVEN DEH", "READ ME", "ANDOVA BEGARIN", "HACKEM MUCHE",
+      "ETAOIN SHRDLU", "LEP GEX VEN ZEA", "TEMOV"
+    ]
+  },
+  "ring": {
+    "format": "{desc} {noun}",
+    "descriptions": [
+      "opal", "agate", "jade", "garnet", "ruby", "sapphire", "topaz", "onyx", "coral",
+      "pearl", "moonstone", "tiger eye", "jasper", "obsidian", "quartz", "amethyst",
+      "emerald", "diamond", "granite", "ivory", "black onyx", "wooden", "twisted",
+      "engraved", "shiny", "clay"
+    ]
+  },
+  "amulet": {
+    "format": "{desc} {noun}",
+    "descriptions": [
+      "circular", "spherical", "oval", "triangular", "square", "pyramidal", "hexagonal",
+      "concave", "star-shaped", "crescent", "spiral", "beaded", "knotted", "rune-carved",
+      "tarnished", "gleaming", "pitted", "braided", "jagged", "lacquered", "etched",
+      "scaled", "hollow", "chipped"
+    ]
+  }
+}

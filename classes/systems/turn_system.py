@@ -29,6 +29,7 @@ class _GameLike(Protocol):
     def spawn_enemies(self, num_enemies: int) -> None: ...
     def update_fov(self, radius: int | None = None) -> None: ...
     def enemy_died(self, enemy: Entity) -> None: ...
+    def item_name(self, item: Item) -> str: ...
 
 
 _SPAWN_CHECK_INTERVAL = 100
@@ -90,9 +91,10 @@ class TurnSystem:
 
         for item in game.items:
             if item.x == game.player.x and item.y == game.player.y:
-                game.messages.append(f"Floor: {item.name}")
+                game.messages.append(f"Floor: {game.item_name(item)}")
 
         game.noise_events.clear()
+        game.messages.extend(game.player.tick_worn_equipment())
         health_before = game.player.health
         result = self.status_system.update(game.player, game.messages)
         if result.damage > 0 and health_before > 0 and game.player.health <= 0:

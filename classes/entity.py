@@ -3,6 +3,7 @@ import random
 from collections import Counter
 from typing import Any, Optional
 from classes.item import Equipment, Item
+from classes.identification import ENCHANT_REVEAL_TURNS, Identification, kind_of
 from classes.item_loader import (
     all_consumables,
     all_equipment,
@@ -75,6 +76,14 @@ class Entity:
         self.status_comp = StatusEffectsComponent()
         self.ai_state = AIStateComponent()
         self.abilities = AbilitiesComponent()
+        # What this entity knows about item kinds (the player only; None for monsters).
+        self.identification: Optional[Identification] = None
+
+    def item_name(self, item: Item) -> str:
+        """``item``'s name as this entity knows it (its real name without identification)."""
+        if self.identification is None:
+            return item.name
+        return self.identification.display_name(item)
 
     def has_flag(self, flag: str) -> bool:
         """True if this entity's abilities carry ``flag`` (e.g. "pack", "invisible")."""
@@ -383,9 +392,9 @@ class Entity:
                     avg: float = (w_min + w_max) / 2
                 else:
                     avg = float(weapon.damage)
-                components.append((f"{weapon.name} base", avg))
+                components.append((f"{self.item_name(weapon)} base", avg))
             if weapon.damage_bonus:
-                components.append((f"{weapon.name} bonus", weapon.damage_bonus))
+                components.append((f"{self.item_name(weapon)} bonus", weapon.damage_bonus))
         strength = self.get_stat("strength")
         components.append((f"Strength {strength}", strength * 0.5))
         components.append((f"Level {self.level}", self.level * 0.5))
@@ -397,9 +406,9 @@ class Entity:
             item: Optional[Equipment] = slot.get("item")
             if item:
                 if item.defense_bonus:
-                    components.append((item.name, item.defense_bonus))
+                    components.append((self.item_name(item), item.defense_bonus))
                 if getattr(item, 'ac', 0):
-                    components.append((f"{item.name} AC", item.ac))
+                    components.append((f"{self.item_name(item)} AC", item.ac))
         dexterity = self.get_stat("dexterity")
         constitution = self.get_stat("constitution")
         components.append((f"Dexterity {dexterity}", dexterity * 0.3))
@@ -415,13 +424,44 @@ class Entity:
         slot = self.equipment[slot_key]
         if item.slot == slot['name']:
             old_item: Optional[Equipment] = slot['item']
+            if old_item is not None and old_item.cursed:
+                return self._stuck_message(old_item)
             slot['item'] = item
             if old_item:
                 self.add_item(old_item)
             if item in self.inventory:
                 self.remove_item(item)
-            return f"Equipped {item.name} in {slot['name']} slot"
-        return f"Cannot equip {item.name} in {slot['name']} slot"
+            return self._put_on(item, f"Equipped {{name}} in {slot['name']} slot")
+        return f"Cannot equip {self.item_name(item)} in {slot['name']} slot"
+
+    def _stuck_message(self, item: Equipment) -> str:
+        item.curse_known = True
+        return f"You can't remove your {self.item_name(item)}. It is cursed!"
+
+    def _put_on(self, item: Equipment, template: str) -> str:
+        """Learn what wearing ``item`` reveals; ``template`` gets the item's name as ``{name}``."""
+        if self.identification is not None and kind_of(item) is not None:
+            # Rings and amulets make their power felt at once.
+            self.identification.identify(item)
+        message = template.format(name=self.item_name(item))
+        if item.cursed and not item.curse_known:
+            item.curse_known = True
+            message += f" The {self.item_name(item)} welds itself to you. It is cursed!"
+        return message
+
+    def tick_worn_equipment(self) -> list[str]:
+        """One turn of wearing: equipment worn ``ENCHANT_REVEAL_TURNS`` turns shows its enchantment."""
+        messages: list[str] = []
+        for slot in self.equipment.values():
+            item: Optional[Equipment] = slot['item']
+            if item is None or (item.enchant_known and item.curse_known):
+                continue
+            item.worn_turns += 1
+            if item.worn_turns >= ENCHANT_REVEAL_TURNS:
+                item.enchant_known = True
+                item.curse_known = True
+                messages.append(f"You are now familiar with your {self.item_name(item)}.")
+        return messages
 
     def use_item(self, item: Item) -> str:
         if item in self.inventory:
@@ -432,21 +472,23 @@ class Entity:
                 return f"No suitable slot found for {item.name}"
             else:
                 if item.effect is None:
-                    return f"Cannot use {item.name}: no effect."
+                    return f"Cannot use {self.item_name(item)}: no effect."
                 effect_result: str = item.effect(self)
                 self.remove_item(item)
+                if self.identification is not None:
+                    self.identification.identify(item)
                 return effect_result
-        return f"You don't have {item.name}"
+        return f"You don't have {self.item_name(item)}"
 
     def add_item(self, item: Item, count: int = 1) -> None:
-        existing_item = next((i for i in self.inventory if i.name == item.name), None)
+        existing_item = next((i for i in self.inventory if i == item), None)
         if existing_item:
             self.inventory[existing_item] += count
         else:
             self.inventory[item] = count
 
     def remove_item(self, item: Item) -> bool:
-        existing_item = next((i for i in self.inventory if i.name == item.name), None)
+        existing_item = next((i for i in self.inventory if i == item), None)
         if existing_item and self.inventory[existing_item] > 0:
             self.inventory[existing_item] -= 1
             if self.inventory[existing_item] == 0:
@@ -468,16 +510,22 @@ class Entity:
     def equip_item(self, item: Equipment) -> str:
         slots = self._slots_for(item)
         if not slots:
-            return f"No suitable slot found for {item.name}."
-        slot = slots[0]
+            return f"No suitable slot found for {self.item_name(item)}."
+        free = [slot for slot in slots if slot['item'] is None or not slot['item'].cursed]
+        if not free:
+            stuck: Equipment = slots[0]['item']  # type: ignore[assignment]
+            return self._stuck_message(stuck)
+        slot = free[0]
         if slot['item']:
             self.add_item(slot['item'])
         slot['item'] = item
         self.remove_item(item)
-        return f"Equipped {item.name} in {slot['name']} slot."
+        return self._put_on(item, f"Equipped {{name}} in {slot['name']} slot.")
 
     def unequip_item(self, slot_key: str) -> str:
         slot = self.equipment.get(slot_key)
+        if slot and slot['item'] and slot['item'].cursed:
+            return self._stuck_message(slot['item'])
         if slot and slot['item']:
             self.add_item(slot['item'])
             slot['item'] = None
@@ -585,8 +633,29 @@ class Entity:
         self.status_comp.hunger = max(0, self.status_comp.hunger - int(amount))
         return f"You feel less hungry. (-{amount} hunger)"
 
-    def identify_item(self) -> str:
-        return "You identify an item in your inventory."
+    def identify_item(self, item: Optional[Item] = None) -> str:
+        """Fully identify ``item`` (kind, enchantment, curse) for this entity."""
+        if item is None:
+            return "You have nothing in mind to identify."
+        if self.identification is None:
+            return f"You learn nothing about the {item.name}."
+        before = self.item_name(item)
+        if not self.identification.identify_fully(item):
+            return f"You already know all about the {before}."
+        return f"The {before} is {self.item_name(item)}."
+
+    def remove_curse(self) -> str:
+        """Lift the curse from every item this entity is wearing."""
+        lifted = False
+        for slot in self.equipment.values():
+            item: Optional[Equipment] = slot['item']
+            if item is not None and item.cursed:
+                item.cursed = False
+                item.curse_known = True
+                lifted = True
+        if lifted:
+            return "You feel as if someone is helping you."
+        return "You feel as if you need some help."
 
     def detect_magic(self) -> str:
         return "You sense magical auras in the area."
@@ -598,7 +667,9 @@ class Entity:
     # Player initialisation
     # ------------------------------------------------------------------
 
-    def initialize_player(self) -> None:
+    def initialize_player(self, seed: Optional[int] = None) -> None:
+        """Starting kit, and a new appearance table (shuffled by ``seed``, random when omitted)."""
+        self.identification = Identification.generate(seed)
         health_potion = next((item for item in all_consumables if item.name == "Health Potion"), None)
         if health_potion:
             self.add_item(health_potion)
@@ -642,3 +713,7 @@ class Entity:
                 gold_value=robe_base.gold_value * starter_mat.value_multiplier,
             )
             self.equip(robe, 'f')
+
+        # The starting kit is familiar: its kinds are known from the start.
+        for item in list(self.inventory):
+            self.identification.identify(item)

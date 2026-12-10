@@ -4,12 +4,15 @@ import random
 import os
 from typing import Any, Callable, Optional, TYPE_CHECKING
 from classes.item import Item, Equipment
+from classes.identification import roll_enchantment
 
 if TYPE_CHECKING:
     from classes.entity import Entity
 
 
 ARTIFACTS_FILENAME = 'artifacts.json'
+# Not item lists: the identification appearance table (classes/identification.py).
+APPEARANCES_FILENAME = 'appearances.json'
 _ARTIFACTS_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'items', ARTIFACTS_FILENAME
 )
@@ -65,7 +68,7 @@ def load_items() -> tuple[
     equipment: list[Equipment] = []
     misc_items: list[Item] = []
     for fname in os.listdir(items_dir):
-        if not fname.endswith('.json') or fname in ('consumables.json', ARTIFACTS_FILENAME):
+        if not fname.endswith('.json') or fname in ('consumables.json', ARTIFACTS_FILENAME, APPEARANCES_FILENAME):
             continue
         path = os.path.join(items_dir, fname)
         with open(path, 'r') as file:
@@ -181,6 +184,8 @@ def create_effect(
         fn = lambda e: e.satiate(value)
     elif effect_type == 'identify':
         fn = lambda e: e.identify_item()
+    elif effect_type == 'remove_curse':
+        fn = lambda e: e.remove_curse()
     elif effect_type == 'detect_magic':
         fn = lambda e: e.detect_magic()
     elif effect_type == 'light':
@@ -214,10 +219,19 @@ def create_ammo(template: Item, quantity: int = 1) -> Item:
     return ammo
 
 
-def forge_equipment(template: Equipment, material: Optional[Material] = None) -> Equipment:
-    """A new piece of equipment from ``template`` in ``material`` (random when omitted)."""
+def forge_equipment(
+    template: Equipment,
+    material: Optional[Material] = None,
+    rng: Optional[random.Random] = None,
+    enchant: bool = True,
+) -> Equipment:
+    """A new piece of equipment from ``template`` in ``material`` (random when omitted).
+
+    With ``enchant`` (the default) it gets a random enchantment, sometimes negative
+    and cursed (``roll_enchantment``), which the player does not know yet.
+    """
     if material is None:
-        material = random.choice(all_materials)
+        material = rng.choice(all_materials) if rng is not None else random.choice(all_materials)
     equipment = Equipment(
         f"{material.name} {template.name}",
         template.slot,
@@ -232,4 +246,8 @@ def forge_equipment(template: Equipment, material: Optional[Material] = None) ->
     )
     equipment.launches = template.launches
     equipment.range = template.range
+    if enchant:
+        equipment.enchantment, equipment.cursed = roll_enchantment(rng)
+        equipment.enchant_known = False
+        equipment.curse_known = False
     return equipment

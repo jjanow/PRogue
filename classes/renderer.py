@@ -78,11 +78,15 @@ class Renderer:
                     info.append(f"ACC {equipped.accuracy_bonus}->{item.accuracy_bonus}")
                 else:
                     info.append(f"ACC {item.accuracy_bonus}")
-            if item.stat_boost:
+            if item.stat_boost and not self.game.identification.is_kind_known(item):
+                info.append("STAT ?")
+            elif item.stat_boost:
                 if equipped and equipped.stat_boost:
                     info.append(f"STAT {equipped.stat_boost}->{item.stat_boost}")
                 else:
                     info.append(f"STAT {item.stat_boost}")
+            info.append(f"WT {item.weight}")
+        elif not self.game.identification.is_kind_known(item):
             info.append(f"WT {item.weight}")
         else:
             if getattr(item, 'effect_type', None) == 'heal':
@@ -275,7 +279,7 @@ class Renderer:
         for i, (item, count) in enumerate(inventory_items[start_index:end_index], start=0):
             key = chr(97 + i)  # a-z
             info = self._format_item_stats(item)
-            name_part = f"{key}) {item.name} [{count}] "
+            name_part = f"{key}) {self.game.item_name(item)} [{count}] "
             stdscr.addstr(i + 2, 0, name_part[:width-1], curses.color_pair(4))
             start_col = len(name_part)
             if start_col < width - 1:
@@ -371,7 +375,7 @@ class Renderer:
 
         for i, (item, count) in enumerate(backpack_items[start_index:end_index], start=0):
             key = chr(97 + i)  # a-z
-            item_str = f"{key}) {item.name} [{count}]"
+            item_str = f"{key}) {self.game.item_name(item)} [{count}]"
             stdscr.addstr(i + 2, 0, item_str[:width-1], curses.color_pair(4))
 
         total_pages = (len(backpack_items) - 1) // items_per_page + 1
@@ -380,21 +384,26 @@ class Renderer:
 
         stdscr.refresh()
 
-    def draw_drop_interface(self, stdscr: curses.window, title: str = "Drop Items") -> None:
+    def draw_drop_interface(
+        self,
+        stdscr: curses.window,
+        title: str = "Drop Items",
+        items: list[tuple[Item, int]] | None = None,
+    ) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
         header = f"{title} (press '+' for next page, '-' for previous page, escape to exit)"
         stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
 
-        backpack_items = self.game.player.get_inventory_items()
+        backpack_items = items if items is not None else self.game.player.get_inventory_items()
         items_per_page = self.game.items_per_page
         start_index = self.game.backpack_page * items_per_page
         end_index = start_index + items_per_page
 
         for i, (item, count) in enumerate(backpack_items[start_index:end_index], start=0):
             key = chr(97 + i)  # a-z
-            item_str = f"{key}) {item.name} [{count}]"
+            item_str = f"{key}) {self.game.item_name(item)} [{count}]"
             stdscr.addstr(i + 2, 0, item_str[:width-1], curses.color_pair(4))
 
         total_pages = (len(backpack_items) - 1) // items_per_page + 1
@@ -411,13 +420,13 @@ class Renderer:
         stdscr.addstr(0, 0, "Equipment:", curses.color_pair(7))
         for i, (key, slot) in enumerate(self.game.player.equipment.items()):
             item = slot['item']
-            item_name = item.name if item else "Empty"
+            item_name = self.game.item_name(item) if item else "Empty"
             stdscr.addstr(i + 2, 0, f"{key}: {slot['name']}: {item_name}")
 
             # Display equippable items for each slot
             equippable_items: list[Equipment] = [item for item in self.game.player.inventory if isinstance(item, Equipment) and item.slot == slot['name']]
             if equippable_items:
-                stdscr.addstr(i + 2, 40, f"Equippable: {', '.join(item.name for item in equippable_items)}")
+                stdscr.addstr(i + 2, 40, f"Equippable: {', '.join(self.game.item_name(item) for item in equippable_items)}")
 
         stdscr.addstr(height - 1, 0, "Press the letter of a slot to equip an item, or 'q' to exit", curses.color_pair(7))
         stdscr.refresh()
@@ -456,7 +465,7 @@ class Renderer:
 
         # Equipment Data
         equipment_lines: list[str] = [
-            f"{slot['name'].title()}: {slot['item'].name if slot['item'] else 'Empty'}"
+            f"{slot['name'].title()}: {self.game.item_name(slot['item']) if slot['item'] else 'Empty'}"
             for slot in self.game.player.equipment.values()
         ]
 
@@ -503,6 +512,7 @@ class Renderer:
             "n) Map current level",
             "o) Level up player",
             "s) Spawn random item",
+            "r) Reveal all items",
             "x) Descend to final depth",
             "",
             "Debug Functions:",
