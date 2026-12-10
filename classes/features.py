@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from classes.item import Equipment, Item
 from classes.item_loader import all_consumables, create_effect, is_artifact
 from classes.message_log import with_article
+from classes.stat_effects import resists_drain
 
 if TYPE_CHECKING:
     from classes.game import Game
@@ -425,6 +426,8 @@ def apply_outcome(game: Game, outcome: Outcome, rng: Optional[random.Random] = N
         result = "You know everything you carry."
     elif effect == 'drain':
         stat = outcome.stat
+        if resists_drain(player.get_stat('willpower'), rng):
+            return ' '.join(part for part in (outcome.message, "You resist the drain.") if part)
         before = int(getattr(player, stat))
         setattr(player, stat, max(1, before - max(1, int(outcome.value))))
         result = f"(-{before - int(getattr(player, stat))} {stat.capitalize()})"

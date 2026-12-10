@@ -278,6 +278,23 @@ def test_on_hit_drain_lowers_a_stat(minimal_game: Game) -> None:
     assert minimal_game.player.strength == 8
 
 
+def test_willpower_can_resist_drain(minimal_game: Game) -> None:
+    wight = _monster(6, 4, name="wight")
+    wight.abilities.on_hit = [OnHitEffect("drain", amount=2, stat="strength")]
+    minimal_game.enemies = [wight]
+    minimal_game.player.strength = 10
+    minimal_game.player.willpower = 20  # 40 % to resist
+    with patch.object(minimal_game.combat_system, 'combat', side_effect=_hit_for(1)), \
+         patch('random.random', side_effect=[0.0, 0.39]):
+        AISystem().run_action(wight, minimal_game)  # type: ignore[arg-type]
+    assert minimal_game.player.strength == 10
+    assert "You resist the wight's draining touch." in minimal_game.messages
+    with patch.object(minimal_game.combat_system, 'combat', side_effect=_hit_for(1)), \
+         patch('random.random', side_effect=[0.0, 0.41]):
+        AISystem().run_action(wight, minimal_game)  # type: ignore[arg-type]
+    assert minimal_game.player.strength == 8
+
+
 def test_on_hit_steal_gold_then_flee(minimal_game: Game) -> None:
     thief = _monster(6, 4, name="cutpurse")
     thief.abilities.on_hit = [OnHitEffect("steal_gold", amount=50)]

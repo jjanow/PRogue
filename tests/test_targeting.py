@@ -7,13 +7,16 @@ from classes.entity import Entity
 from classes.game import Game
 from classes.item import Item
 from classes.targeting import (
+    SLEEP_UNKNOWN_TEXT,
     TargetingState,
     bresenham,
     cycle_target,
     describe_tile,
+    enemy_state_text,
     health_description,
     move_cursor,
     project_path,
+    shows_asleep,
     tile_name,
     visible_targets,
 )
@@ -144,6 +147,33 @@ class TestDescriptions:
         lines = describe_tile(minimal_game, 7, 4)
         assert lines[0] == "You see Goblin (asleep, badly wounded)."
         assert lines[-1] == "You see the floor."
+
+    def test_far_sleeper_state_unclear_to_average_perception(self, minimal_game: Game) -> None:
+        _see_all(minimal_game)
+        minimal_game.player.x, minimal_game.player.y = 2, 2
+        minimal_game.player.perception = 10
+        goblin = _enemy(9, 4)  # 7 tiles away, beyond the range of 6
+        goblin.ai_state.state = "asleep"
+        minimal_game.enemies = [goblin]
+        assert describe_tile(minimal_game, 9, 4)[0] == f"You see Goblin ({SLEEP_UNKNOWN_TEXT}, unhurt)."
+        assert not shows_asleep(goblin, minimal_game.player)
+
+    def test_keen_perception_tells_a_far_sleeper(self, minimal_game: Game) -> None:
+        _see_all(minimal_game)
+        minimal_game.player.x, minimal_game.player.y = 2, 2
+        minimal_game.player.perception = 12
+        goblin = _enemy(9, 4)
+        goblin.ai_state.state = "asleep"
+        minimal_game.enemies = [goblin]
+        assert describe_tile(minimal_game, 9, 4)[0] == "You see Goblin (asleep, unhurt)."
+        assert shows_asleep(goblin, minimal_game.player)
+
+    def test_awake_monsters_show_their_state_at_any_range(self, minimal_game: Game) -> None:
+        minimal_game.player.x, minimal_game.player.y = 2, 2
+        minimal_game.player.perception = 3
+        goblin = _enemy(11, 6)
+        assert enemy_state_text(goblin, minimal_game.player) == "awake, wandering"
+        assert not shows_asleep(goblin, minimal_game.player)
 
     def test_items_on_tile(self, minimal_game: Game) -> None:
         _see_all(minimal_game)

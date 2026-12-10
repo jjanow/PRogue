@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from classes.message_log import with_article
+from classes.stat_effects import notices_sleep
 from classes.traps import known_trap_at, trap_type
 
 if TYPE_CHECKING:
@@ -35,12 +36,32 @@ _TILE_NAMES: dict[str, str] = {
     '^': "a trap",
 }
 
+SLEEP_UNKNOWN_TEXT = "too far to tell if it sleeps"
+
 _AI_STATE_TEXT: dict[str, str] = {
     "asleep": "asleep",
     "idle": "awake, wandering",
     "alert": "awake, hunting you",
     "fleeing": "fleeing from you",
 }
+
+
+def shows_asleep(enemy: Entity, viewer: Entity) -> bool:
+    """True if ``viewer`` can tell that ``enemy`` is asleep: it is, and lies within the
+    viewer's Perception-based ``sleep_notice_range``."""
+    if enemy.ai_state.state != "asleep":
+        return False
+    distance = max(abs(enemy.x - viewer.x), abs(enemy.y - viewer.y))
+    return notices_sleep(viewer.get_stat('perception'), distance)
+
+
+def enemy_state_text(enemy: Entity, viewer: Entity) -> str:
+    """How a seen monster looks to ``viewer``: a sleeper too far off for its Perception is
+    described as ``SLEEP_UNKNOWN_TEXT``."""
+    state = enemy.ai_state.state
+    if state == "asleep" and not shows_asleep(enemy, viewer):
+        return SLEEP_UNKNOWN_TEXT
+    return _AI_STATE_TEXT.get(state, state)
 
 
 def enemy_seen(enemy: Entity, visible: Sequence[Sequence[bool]], origin: tuple[int, int]) -> bool:
@@ -184,7 +205,7 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
         origin = (game.player.x, game.player.y)
         for enemy in game.enemies:
             if (enemy.x, enemy.y) == (x, y) and enemy_seen(enemy, game.visible, origin):
-                state = _AI_STATE_TEXT.get(enemy.ai_state.state, enemy.ai_state.state)
+                state = enemy_state_text(enemy, game.player)
                 hurt = health_description(enemy.health, enemy.max_health)
                 lines.append(f"You see {enemy.name} ({state}, {hurt}).")
                 break

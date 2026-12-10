@@ -7,6 +7,10 @@
     "charisma_step": 0.03,
     "min_charisma_factor": 0.7,
     "max_charisma_factor": 1.3,
+    "appearance_base": 10,
+    "appearance_step": 0.01,
+    "min_appearance_factor": 0.95,
+    "max_appearance_factor": 1.05,
     "enchantment_value": 0.25
   },
   "stock_value_cap": {"base": 150, "per_depth": 40},

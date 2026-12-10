@@ -187,7 +187,7 @@ def _clamp(value: float, low: float, high: float) -> float:
 
 
 def detection_chance(
-    perception: int, difficulty: int, distance: int, active: bool,
+    perception: float, difficulty: int, distance: int, active: bool,
     config: DetectionConfig = TRAP_CONFIG.detection,
 ) -> float:
     """Chance to find one hidden trap this turn: a base (higher when searching), plus
@@ -287,7 +287,7 @@ def passive_detect(game: Game, config: TrapConfig = TRAP_CONFIG) -> list[Trap]:
         dist = _chebyshev(px, py, trap.x, trap.y)
         if dist > config.detection.passive_radius:
             continue
-        chance = detection_chance(game.player.perception, trap_type(trap.kind, config).difficulty,
+        chance = detection_chance(game.player.get_stat('perception'), trap_type(trap.kind, config).difficulty,
                                   dist, active=False, config=config.detection)
         if random.random() < chance:
             _reveal(game, trap, "notice")
@@ -307,7 +307,7 @@ def search(game: Game, config: TrapConfig = TRAP_CONFIG) -> list[Trap]:
             continue
         if dist > 0 and not _visible(game.visible, trap.x, trap.y):
             continue
-        chance = detection_chance(game.player.perception, trap_type(trap.kind, config).difficulty,
+        chance = detection_chance(game.player.get_stat('perception'), trap_type(trap.kind, config).difficulty,
                                   dist, active=True, config=config.detection)
         if random.random() < chance:
             _reveal(game, trap, "find")

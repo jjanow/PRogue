@@ -302,6 +302,19 @@ class TestApplyOutcome:
         apply_outcome(minimal_game, Outcome('drain', 1, value=2, stat='strength'))
         assert p.strength == 1
 
+    def test_willpower_can_resist_drain(self, minimal_game: Game) -> None:
+        p = minimal_game.player
+        p.strength = 10
+        p.willpower = 25  # 60 % to resist
+        rng = MagicMock()
+        rng.random.return_value = 0.59
+        message = apply_outcome(minimal_game, Outcome('drain', 1, value=2, stat='strength'), rng)
+        assert p.strength == 10
+        assert "resist" in message
+        rng.random.return_value = 0.61
+        apply_outcome(minimal_game, Outcome('drain', 1, value=2, stat='strength'), rng)
+        assert p.strength == 8
+
     def test_summon_puts_awake_monster_next_to_player(self, minimal_game: Game) -> None:
         minimal_game.enemies = []
         msg = apply_outcome(minimal_game, Outcome('summon', 1, value=1))

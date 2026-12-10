@@ -307,6 +307,68 @@ class TestPickupItem:
         assert item in minimal_game.items
 
 
+    def _unknown_potion(self, game: Game) -> Item:
+        potion = next(c for c in all_consumables if c.material_type == 'potion' and c.effect_type == 'heal')
+        assert not game.identification.is_kind_known(potion)
+        potion.x, potion.y = game.player.x, game.player.y
+        game.items.append(potion)
+        return potion
+
+    def test_intelligence_senses_an_unknown_potion(self, minimal_game: Game) -> None:
+        self._unknown_potion(minimal_game)
+        minimal_game.player.intelligence = 18
+        with patch('classes.game.senses_kind', return_value=True) as sense:
+            minimal_game.pickup_item()
+        assert sense.call_args.args[0] == 18
+        assert minimal_game.messages[-1].endswith("holds healing.")
+        assert minimal_game.messages[-1].startswith("You sense that the ")
+
+    def test_no_hint_at_average_intelligence(self, minimal_game: Game) -> None:
+        self._unknown_potion(minimal_game)
+        minimal_game.player.intelligence = 10
+        minimal_game.pickup_item()
+        assert not any("sense" in m for m in minimal_game.messages)
+
+    def test_no_hint_for_a_known_kind(self, minimal_game: Game) -> None:
+        potion = self._unknown_potion(minimal_game)
+        minimal_game.identification.identify(potion)
+        with patch('classes.game.senses_kind', return_value=True):
+            minimal_game.pickup_item()
+        assert not any("sense" in m for m in minimal_game.messages)
+
+
+# ---------------------------------------------------------------------------
+# update_fov: Perception sets corridor sight
+# ---------------------------------------------------------------------------
+
+class TestCorridorSight:
+    def _corridor(self, game: Game) -> None:
+        for x in range(game.width):
+            game.map[8][x] = '.'
+        game.player.x, game.player.y = 1, 8
+
+    def test_average_perception_sees_three_tiles(self, minimal_game: Game) -> None:
+        self._corridor(minimal_game)
+        minimal_game.player.perception = 10
+        minimal_game.update_fov()
+        assert minimal_game.visible[8][4]
+        assert not minimal_game.visible[8][5]
+
+    def test_keen_perception_sees_further(self, minimal_game: Game) -> None:
+        self._corridor(minimal_game)
+        minimal_game.player.perception = 18
+        minimal_game.update_fov()
+        assert minimal_game.visible[8][6]
+        assert not minimal_game.visible[8][7]
+
+    def test_poor_perception_sees_less(self, minimal_game: Game) -> None:
+        self._corridor(minimal_game)
+        minimal_game.player.perception = 6
+        minimal_game.update_fov()
+        assert minimal_game.visible[8][3]
+        assert not minimal_game.visible[8][4]
+
+
 # ---------------------------------------------------------------------------
 # drop_backpack_item
 # ---------------------------------------------------------------------------

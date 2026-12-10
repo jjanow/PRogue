@@ -27,7 +27,9 @@ from classes.shop import (
     buy,
     buy_price,
     buy_service,
+    appearance_factor,
     charisma_factor,
+    price_factor,
     clone_item,
     generate_stock,
     item_value,
@@ -94,6 +96,27 @@ class TestPrices(unittest.TestCase):
                     max(1, buy_price(value, charisma, pricing=PRICING)),
                     (charisma, value),
                 )
+
+    def test_appearance_gives_a_small_discount(self) -> None:
+        self.assertEqual(appearance_factor(10, PRICING), 1.0)
+        self.assertEqual(buy_price(100, 10, pricing=PRICING, appearance=15), 95)
+        self.assertEqual(buy_price(100, 10, pricing=PRICING, appearance=5), 105)
+        self.assertEqual(appearance_factor(100, PRICING), PRICING.min_appearance_factor)
+        self.assertEqual(appearance_factor(-100, PRICING), PRICING.max_appearance_factor)
+        self.assertAlmostEqual(price_factor(15, 15, PRICING), 0.85 * 0.95)
+        self.assertEqual(price_factor(12, None, PRICING), charisma_factor(12, PRICING))
+
+    def test_appearance_raises_sell_price_but_never_past_buying(self) -> None:
+        self.assertGreater(sell_price(100, 10, True, PRICING, appearance=20),
+                           sell_price(100, 10, True, PRICING))
+        for charisma in (-5, 10, 40):
+            for appearance in (-20, 3, 10, 18, 60):
+                for value in (0, 1, 2, 7, 50, 333, 1000):
+                    self.assertLess(
+                        sell_price(value, charisma, True, PRICING, appearance),
+                        max(1, buy_price(value, charisma, pricing=PRICING, appearance=appearance)),
+                        (charisma, appearance, value),
+                    )
 
     def test_worthless_goods_sell_for_nothing(self) -> None:
         self.assertEqual(sell_price(0, 18, True, PRICING), 0)
@@ -237,6 +260,13 @@ class TestTransactions(unittest.TestCase):
         self.player.charisma = 18
         buy(self.shop, 0, self.player)
         self.assertEqual(self.player.money, 500 - buy_price(50, 18))
+
+    def test_buying_uses_appearance(self) -> None:
+        self.player.appearance = 15
+        self.assertEqual(self.shop.price_of(self.shop.stock[0], 10, 15), buy_price(50, 10, appearance=15))
+        buy(self.shop, 0, self.player)
+        self.assertEqual(self.player.money, 500 - buy_price(50, 10, appearance=15))
+        self.assertLess(buy_price(50, 10, appearance=15), buy_price(50, 10))
 
     def test_cannot_buy_without_gold(self) -> None:
         self.player.money = 10

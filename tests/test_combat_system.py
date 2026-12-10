@@ -291,8 +291,10 @@ class TestLauncherIsNotAMeleeWeapon:
         defender = make_entity(health=500)
         msgs: list[str] = []
         # Always hit, damage roll jitter 0: unarmed is 1d3, never the bow's 20.
+        def roll(a: int, b: int) -> int:
+            return b if (a, b) == (1, 3) else 0
         with patch('classes.combat_system.random.random', return_value=0.0), \
-             patch('classes.combat_system.random.randint', side_effect=lambda a, b: b if (a, b) == (1, 3) else 0):
+             patch('classes.combat_system.random.randint', side_effect=roll):
             CombatSystem.combat(attacker, defender, msgs)
         # 3 (fist) + 5 (strength) + 0.5 (level) = 8
         assert defender.health == 500 - 8

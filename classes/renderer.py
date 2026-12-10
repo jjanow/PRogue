@@ -9,7 +9,7 @@ from classes.message_log import log_window, plural
 from classes.save_manager import SaveInfo
 from classes.shop import SHOP_PAGE_SIZE, SHOPKEEPER_TILE, sell_offer
 from classes.spell_system import get_spell
-from classes.targeting import describe_tile, enemy_seen, project_path
+from classes.targeting import describe_tile, enemy_seen, project_path, shows_asleep
 
 if TYPE_CHECKING:
     from classes.game import Game
@@ -195,7 +195,7 @@ class Renderer:
                 and enemy_seen(enemy, self.game.visible, origin)
             ):
                 attr = curses.color_pair(3)
-                if enemy.ai_state.state == "asleep":
+                if shows_asleep(enemy, self.game.player):
                     attr |= curses.A_REVERSE
                 stdscr.addch(sy + off_y, sx + off_x, enemy.char, attr)
 
@@ -447,13 +447,14 @@ class Renderer:
             return "", [], ""
         player = game.player
         charisma = player.get_stat('charisma')
+        appearance = player.get_stat('appearance')
         keeper = shop.kind.keeper
         lines: list[str] = []
         start = game.shop_page * SHOP_PAGE_SIZE
         if shop.kind.is_temple:
             header = f"{shop.name} ({keeper})  Gold: {player.money}"
             for i, service in enumerate(shop.kind.services[:SHOP_PAGE_SIZE]):
-                lines.append(f"{chr(97 + i)}) {service.name:<40} {shop.service_price(service, charisma):>6} gold")
+                lines.append(f"{chr(97 + i)}) {service.name:<40} {shop.service_price(service, charisma, appearance):>6} gold")
             return header, lines, "a-z: pay for a service   Esc: leave"
         if game.shop_selling:
             header = f"{shop.name} ({keeper}) - Sell  Gold: {player.money}"
@@ -475,7 +476,7 @@ class Renderer:
             label = f"{unit} {plural(name, unit)}" if unit > 1 else name
             if entry.count > unit:
                 label = f"{label} [{entry.count} left]"
-            lines.append(f"{chr(97 + i)}) {label:<40} {shop.price_of(entry, charisma):>6} gold")
+            lines.append(f"{chr(97 + i)}) {label:<40} {shop.price_of(entry, charisma, appearance):>6} gold")
         if not lines:
             lines.append("The shelves are bare.")
         return header, lines, "a-z: buy   Tab: sell   +/-: page   Esc: leave"

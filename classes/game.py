@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from classes.entity import Entity
-from classes.identification import Identification, true_name
+from classes.identification import Identification, kind_of, true_name
 from classes.item import Item, Equipment
 from classes.map_generator import MapGenerator, RoomType
 from classes.static_map_loader import StaticMapLoader
@@ -39,6 +39,7 @@ from classes.message_log import MessageLog, plural, with_article
 from classes.targeting import TargetingState, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
+from classes.stat_effects import corridor_sight_radius, doorway_sight, effect_hint, senses_kind
 from classes.spell_system import Spell, cast as resolve_cast, get_spell, learn_spell, max_mana_for
 from classes.shop import (
     SHOP_CONFIG,
@@ -1378,10 +1379,21 @@ class Game:
                     self.messages.append(f"You picked up {count} {plural(self.item_name(item), count)}.")
                 else:
                     self.messages.append(f"You picked up {with_article(self.item_name(item))}.")
+                self._sense_item(item)
                 return
         if room_features.use_feature(self):
             return
         self.messages.append("There's nothing here to pick up.")
+
+    def _sense_item(self, item: Item) -> None:
+        """Intelligence: maybe sense what a potion or scroll of an unknown kind does."""
+        ident = self.identification
+        kind = kind_of(item)
+        hint = effect_hint(item.effect_type)
+        if kind is None or hint is None or isinstance(item, Equipment) or ident.is_kind_known(item):
+            return
+        if senses_kind(self.player.get_stat('intelligence'), ident.seed or 0, kind[1]):
+            self.messages.append(f"You sense that the {self.item_name(item)} holds {hint}.")
 
     def use_backpack_item(self, item_key: str) -> None:
         inventory_items = self.player.get_inventory_items()
@@ -2088,11 +2100,14 @@ class Game:
         player_room = self.get_room(px, py)
         player_in_room = player_room is not None
 
+        perception = self.player.get_stat('perception')
+        corridor_radius = corridor_sight_radius(perception)
+        doorway_reach = doorway_sight(perception)
         if radius is None:
-            radius = 3 if not player_in_room else max(self.width, self.height)
+            radius = corridor_radius if not player_in_room else max(self.width, self.height)
         else:
             if not player_in_room:
-                radius = min(radius, 3)
+                radius = min(radius, corridor_radius)
 
         self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
 
@@ -2108,7 +2123,7 @@ class Game:
 
                 if player_in_room:
                     if target_room is None:
-                        if self.corridor_distance(px, py, x, y) > 2:
+                        if self.corridor_distance(px, py, x, y) > doorway_reach:
                             continue
                     elif target_room != player_room:
                         continue

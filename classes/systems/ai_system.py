@@ -4,6 +4,7 @@ import random
 from typing import TYPE_CHECKING, Protocol
 
 from classes.message_log import with_article
+from classes.stat_effects import resists_drain
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -121,6 +122,9 @@ class AISystem:
                 player.apply_poison(effect.amount, max(1, effect.duration))
                 game.messages.append(f"The {enemy.name}'s attack poisons you!")
             elif effect.kind == 'drain':
+                if resists_drain(player.get_stat('willpower')):
+                    game.messages.append(f"You resist the {enemy.name}'s draining touch.")
+                    continue
                 current = getattr(player.stats, effect.stat)
                 lowered = max(1, current - max(1, int(effect.amount)))
                 if lowered < current:

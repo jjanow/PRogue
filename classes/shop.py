@@ -4,8 +4,8 @@ Shop kinds, pricing and the stock rules live in ``data/shops.json``. A ``Shop`` 
 shopkeeper on the current map (the ``SHOPKEEPER_TILE``, opened by walking into it): town
 shops are stocked from ``Game.max_depth`` and restocked each time the town map loads, a
 rare dungeon shop is stocked from its level's depth and sells at a markup. Prices are not
-stored: they come from an item's value, the shop's markup and the player's Charisma each
-time they are shown, so a Charisma boost shows at once.
+stored: they come from an item's value, the shop's markup and the player's Charisma (and,
+a little, Appearance) each time they are shown, so a Charisma boost shows at once.
 """
 from __future__ import annotations
 
@@ -51,6 +51,10 @@ class Pricing:
     charisma_step: float = 0.03
     min_charisma_factor: float = 0.7
     max_charisma_factor: float = 1.3
+    appearance_base: int = 10
+    appearance_step: float = 0.01
+    min_appearance_factor: float = 0.95
+    max_appearance_factor: float = 1.05
     enchantment_value: float = 0.25
 
 
@@ -121,6 +125,10 @@ def load_shop_config(path: str | Path = SHOPS_PATH) -> ShopConfig:
         charisma_step=float(pricing_raw.get('charisma_step', defaults.charisma_step)),
         min_charisma_factor=float(pricing_raw.get('min_charisma_factor', defaults.min_charisma_factor)),
         max_charisma_factor=float(pricing_raw.get('max_charisma_factor', defaults.max_charisma_factor)),
+        appearance_base=int(pricing_raw.get('appearance_base', defaults.appearance_base)),
+        appearance_step=float(pricing_raw.get('appearance_step', defaults.appearance_step)),
+        min_appearance_factor=float(pricing_raw.get('min_appearance_factor', defaults.min_appearance_factor)),
+        max_appearance_factor=float(pricing_raw.get('max_appearance_factor', defaults.max_appearance_factor)),
         enchantment_value=float(pricing_raw.get('enchantment_value', defaults.enchantment_value)),
     )
     kinds: dict[str, ShopKind] = {}
@@ -184,6 +192,19 @@ def charisma_factor(charisma: float, pricing: Pricing = SHOP_CONFIG.pricing) -> 
     return max(pricing.min_charisma_factor, min(pricing.max_charisma_factor, factor))
 
 
+def appearance_factor(appearance: float, pricing: Pricing = SHOP_CONFIG.pricing) -> float:
+    """A smaller multiplier on buy prices from looks: shopkeepers favour a handsome customer (clamped)."""
+    factor = 1.0 - (appearance - pricing.appearance_base) * pricing.appearance_step
+    return max(pricing.min_appearance_factor, min(pricing.max_appearance_factor, factor))
+
+
+def price_factor(charisma: float, appearance: float | None = None,
+                 pricing: Pricing = SHOP_CONFIG.pricing) -> float:
+    """The combined Charisma and Appearance multiplier (``None`` Appearance counts as neutral)."""
+    looks = pricing.appearance_base if appearance is None else appearance
+    return charisma_factor(charisma, pricing) * appearance_factor(looks, pricing)
+
+
 def item_value(item: Item, count: int = 1, pricing: Pricing = SHOP_CONFIG.pricing) -> float:
     """What ``count`` of ``item`` are worth: its gold value, more for a known positive enchantment."""
     value = float(item.gold_value)
@@ -193,24 +214,25 @@ def item_value(item: Item, count: int = 1, pricing: Pricing = SHOP_CONFIG.pricin
 
 
 def buy_price(value: float, charisma: float, markup: float = 1.0,
-              pricing: Pricing = SHOP_CONFIG.pricing) -> int:
+              pricing: Pricing = SHOP_CONFIG.pricing, appearance: float | None = None) -> int:
     """Gold the player pays for goods worth ``value`` (at least 1)."""
-    return max(1, math.ceil(value * pricing.buy_markup * markup * charisma_factor(charisma, pricing) - 1e-9))
+    factor = price_factor(charisma, appearance, pricing)
+    return max(1, math.ceil(value * pricing.buy_markup * markup * factor - 1e-9))
 
 
 def sell_price(value: float, charisma: float, identified: bool,
-               pricing: Pricing = SHOP_CONFIG.pricing) -> int:
+               pricing: Pricing = SHOP_CONFIG.pricing, appearance: float | None = None) -> int:
     """Gold the player gets for goods worth ``value``: a fraction of it, less when unidentified.
 
-    Charisma helps here too, but the result never exceeds what the shop would charge for the
-    same goods, so buying and selling back can't make money.
+    Charisma and Appearance help here too, but the result never exceeds what the shop would
+    charge for the same goods, so buying and selling back can't make money.
     """
-    factor = charisma_factor(charisma, pricing)
+    factor = price_factor(charisma, appearance, pricing)
     fraction = pricing.sell_fraction * (1.0 if identified else pricing.unidentified_sell_factor)
     price = math.floor(value * fraction * (2.0 - factor))
     if value <= 0:
         return 0
-    return max(0, min(price, buy_price(value, charisma, 1.0, pricing) - 1))
+    return max(0, min(price, buy_price(value, charisma, 1.0, pricing, appearance) - 1))
 
 
 def stock_value_cap(depth: int, config: ShopConfig = SHOP_CONFIG) -> float:
@@ -339,12 +361,13 @@ class Shop:
             return min(entry.count, SHOP_CONFIG.ammo_bundle)
         return 1
 
-    def price_of(self, entry: StockEntry, charisma: float) -> int:
+    def price_of(self, entry: StockEntry, charisma: float, appearance: float | None = None) -> int:
         """Price of one purchase of ``entry``."""
-        return buy_price(item_value(entry.item, self.unit_count(entry)), charisma, self.markup)
+        return buy_price(item_value(entry.item, self.unit_count(entry)), charisma, self.markup,
+                         appearance=appearance)
 
-    def service_price(self, service: Service, charisma: float) -> int:
-        return buy_price(service.price, charisma, self.markup)
+    def service_price(self, service: Service, charisma: float, appearance: float | None = None) -> int:
+        return buy_price(service.price, charisma, self.markup, appearance=appearance)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -406,12 +429,16 @@ def _charisma(player: Entity) -> float:
     return player.get_stat('charisma')
 
 
+def _appearance(player: Entity) -> float:
+    return player.get_stat('appearance')
+
+
 def buy(shop: Shop, index: int, player: Entity) -> str:
     """The player buys one purchase of stock entry ``index`` (a bundle of ammo, else one item)."""
     if not 0 <= index < len(shop.stock):
         return "There is nothing like that for sale."
     entry = shop.stock[index]
-    price = shop.price_of(entry, _charisma(player))
+    price = shop.price_of(entry, _charisma(player), _appearance(player))
     name = player.item_name(entry.item)
     if player.money < price:
         return f"You can't afford the {name} ({price} gold; you have {player.money})."
@@ -434,7 +461,7 @@ def buy(shop: Shop, index: int, player: Entity) -> str:
 def sell_offer(item: Item, count: int, player: Entity) -> int:
     """What a shopkeeper pays for ``count`` of ``item`` (full rate only once it is fully identified)."""
     identified = player.identification is None or player.identification.is_fully_known(item)
-    return sell_price(item_value(item, count), _charisma(player), identified)
+    return sell_price(item_value(item, count), _charisma(player), identified, appearance=_appearance(player))
 
 
 def sell(shop: Shop, item: Item, player: Entity) -> str:
@@ -471,7 +498,7 @@ def buy_service(shop: Shop, index: int, player: Entity) -> str:
     if not 0 <= index < len(services):
         return "There is no such service."
     service = services[index]
-    price = shop.service_price(service, _charisma(player))
+    price = shop.service_price(service, _charisma(player), _appearance(player))
     worn = [slot['item'] for slot in player.equipment.values() if slot['item'] is not None]
     if service.effect == 'heal' and player.health >= player.max_health:
         return "You are not hurt."
