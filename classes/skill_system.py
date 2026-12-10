@@ -138,9 +138,10 @@ def _build_settings(raw: dict[str, Any]) -> SkillSettings:
             lock_unknown = set(value) - lock_known
             if lock_unknown:
                 raise ValueError(f"skills.json: unknown lock settings {sorted(lock_unknown)}")
-            kwargs['locks'] = LockSettings(**{
-                k: (int(v) if k == 'max_entries' else float(v)) for k, v in dict(value).items()
-            })
+            lock_kwargs: dict[str, Any] = {
+                str(k): (int(v) if k == 'max_entries' else float(v)) for k, v in dict(value).items()
+            }
+            kwargs['locks'] = LockSettings(**lock_kwargs)
         elif f.name in ('max_rank', 'points_per_level', 'starting_picks', 'starting_rank', 'sneak_radius',
                         'offhand_max_weight', 'regen_interval', 'first_aid_min_interval'):
             kwargs[f.name] = int(value)

@@ -51,7 +51,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `5` / numpad centre | Wait one turn |
 | `,` | Pick up the item you are standing on; with nothing to pick up, use the altar, fountain, forge or herb bush you stand on |
 | `>` / `<` | Go down / up a staircase (in town, `>` on the dungeon entrance enters the dungeon) |
-| `o` then a direction | Open a door (walking into a closed door also opens it) |
+| `o` then a direction | Open a door (walking into a closed door also opens it; a locked door is picked or bashed, see Skills) |
 | walk into `$` | Trade with a shopkeeper (opens the shop screen) |
 | `c` then a direction | Close a door |
 | `z` | Auto-explore the level |
@@ -64,6 +64,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `Z` | Cast a spell (opens your spell list) |
 | `s` | Search for hidden traps around you (takes a turn) |
 | `D` | Disarm a trap you have found next to you (asks for a direction if there are several) |
+| `S` | Skills: ranks, practice and skill points; press a skill's letter to spend points on it |
 | `i` | Inventory: press an item's letter to equip or use it |
 | `d` | Drop an item |
 | `@` | Character sheet |
@@ -97,6 +98,7 @@ Before entering the dungeon, you create a character through a series of pre-game
 3. **Stat generation** — choose between:
    - **Random roll** — each of the eight stats is rolled 1–20, then racial bonuses are applied. You can reroll as many times as you want.
    - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Racial bonuses are applied after you accept.
+4. **Starting skills** — pick three skills (a letter toggles one, Enter accepts); each starts at rank 1. The quick-start character gets three at random.
 
 Your character starts with a Crude Dagger equipped in the weapon slot, a Crude Robe in the armor slot, and two Health Potions and two Food Rations in their inventory.
 
@@ -121,7 +123,7 @@ The status bar at the bottom of the screen shows your current HP, total damage, 
 
 Combat is turn-based and uses a probabilistic hit system:
 
-1. **Hit chance** — the game computes an attack score (your total damage + weapon accuracy bonus; a bow or other missile weapon does not count in melee, so without a melee weapon you fight bare-handed for 1–3 base damage, and shooting or throwing does not count your melee weapon's bonus; shooting adds the missile weapon's) and a defense score (target's total defense). The difference is fed into a logistic function to produce a hit probability, so a well-matched fight has roughly a 50% hit rate and a large advantage skews it sharply.
+1. **Hit chance** — the game computes an attack score (your total damage + weapon accuracy bonus + your weapon skill; a bow or other missile weapon does not count in melee, so without a melee weapon you fight bare-handed for 1–3 base damage, and shooting or throwing does not count your melee weapon's bonus; shooting adds the missile weapon's) and a defense score (target's total defense). The difference is fed into a logistic function to produce a hit probability, so a well-matched fight has roughly a 50% hit rate and a large advantage skews it sharply.
 2. **Damage roll** — if the attack hits, raw damage is rolled from the weapon's min/max range, then strength and level bonuses are added, plus a ±2 random variance. Armor Class (AC) from equipped pieces is subtracted last; the minimum dealt is 1.
 3. **Defeat** — a defeated enemy drops XP, gold (added instantly), and may drop loot items on the ground (5% chance per loot entry, or a 5% chance of a random item if the monster has no predefined loot).
 
@@ -136,8 +138,28 @@ Defeating enemies awards XP equal to the monster's XP value. When accumulated XP
 - Max HP increases by 10 and health is fully restored.
 - All eight stats each increase by 1 or 2 (random).
 - Speed increases by 1 or 2 (random).
+- You gain 2 skill points (spend them on the skill screen, `S`).
 
-Every 10 turns the player passively regenerates 1 HP. Resting (`r`) repeats turns until you are fully healed; it stops if a monster comes into view or you press a key.
+Every 10 turns the player passively regenerates 1 HP (faster with First Aid). Resting (`r`) repeats turns until you are fully healed; it stops if a monster comes into view or you press a key.
+
+### Skills
+
+Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every use adds progress, and going from rank r to r + 1 takes 12 × (r + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2). Each level gained also gives 2 skill points; buying the next rank costs ⌈(r + 1) × cost multiplier ÷ 2⌉ points. The skill screen (`S`) shows each skill's rank, practice toward the next rank (as a percentage) and point cost.
+
+| Skill | Effect per rank | Practised by |
+|-------|-----------------|--------------|
+| **Stealth** | Footsteps 7% quieter (down to 30% of the noise at rank 10) | Each step with a sleeping monster in view within 6 tiles that stays asleep |
+| **Backstab** | +25% melee damage against a sleeping or wandering (unaware) monster | Hitting an unaware monster |
+| **Daggers**, **Swords**, **Axes**, **Blunt Weapons**, **Polearms** | +1 accuracy and +0.25 damage with a weapon of that kind (each weapon names its skill) | Melee hits with such a weapon |
+| **Archery** | +1 accuracy and +0.3 damage with bows, crossbows and slings | Hits with a missile weapon |
+| **Thrown Weapons** | +1 accuracy and +0.3 damage on anything thrown (javelins and throwing axes also use it in melee) | Hits with a thrown item |
+| **Dual Wielding** | From rank 1 a light weapon (weight 3 or less) can go in the empty shield slot while you wield a light weapon; it swings after your main attack each turn at −6 accuracy (0.5 less per rank) for 40% damage (+4% per rank) | Off-hand hits |
+| **Shields** | +0.5 defense while a shield is worn | Being attacked in melee with a shield |
+| **Lockpicking** | +2 Dexterity when disarming traps; picks locked doors | Disarm attempts, lock attempts (more for a lock opened) |
+| **Conjuration**, **Evocation**, **Restoration** | Spellbooks of that school are 4% less likely to fail; spells of that school get +0.5 power (rounded down) | Casting a spell of that school |
+| **First Aid** | Natural healing every 10 turns, minus round(0.6 × rank), at least every 4 | Each point healed naturally |
+
+**Locked doors.** Some treasure rooms have their doors locked (drawn as a yellow `+`; look says "a locked door"). A locked door never stands between the stairs or blocks any other part of the level. Walk into it (or `o`) to work on it; it takes a turn. With Lockpicking (rank 1 or more) you pick the lock: 30% + 3% per point of Dexterity over 10 + 8% per rank − 1% per dungeon level (5% to 95%); a failure makes a little noise. Without Lockpicking you bash it: 15% + 3% per point of Strength over 10 (5% to 60%), and every try is loud. Monsters can't open locked doors, and auto-explore and auto-walk go around them.
 
 ### Hunger and Poison
 
@@ -322,7 +344,7 @@ Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a
 
 ### Magic
 
-Spells cost mana, which refills a little every turn (faster with higher Willpower). Learn spells by reading spellbooks (shown as `?` on the floor, found like other loot): the chance to fail rises with the spell's level and falls with Intelligence, and a failed study destroys the book. A book for a spell you already know is kept. Elves start knowing Magic Missile and Gnomes Minor Healing.
+Spells cost mana, which refills a little every turn (faster with higher Willpower). Learn spells by reading spellbooks (shown as `?` on the floor, found like other loot): the chance to fail rises with the spell's level and falls with Intelligence and your rank in the spell's school (Conjuration, Evocation, Restoration), and a failed study destroys the book. A book for a spell you already know is kept. Elves start knowing Magic Missile and Gnomes Minor Healing.
 
 Press `Z` to see your spells and pick one by letter. Self spells (healing, Blink) take effect at once; the others open the targeting cursor like firing. A **bolt** hits the first creature on its line, a **beam** hits every creature along the line up to a wall, and a **ball** flies to the aimed tile (or the first creature in the way) and bursts there, hitting everything within its radius that it can reach, you included. Spell damage counts against monster resistances (fire, cold, poison, magic). Casting takes a turn and makes noise. Spells: Magic Missile, Minor Healing, Blink, Fire Bolt, Poison Cloud, Frost Ray, Healing and Fireball (`data/spells.json`).
 
@@ -343,7 +365,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps on each level (found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors.
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -363,7 +385,7 @@ PRogue/
 ├── pytest.ini             # Test runner configuration
 ├── pyrightconfig.json     # Pyright strict type checking
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
-├── tests/                 # Unit tests (783 tests), one file per module, e.g.
+├── tests/                 # Unit tests (1106 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py
@@ -372,6 +394,7 @@ PRogue/
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
+│       test_stat_effects.py  test_skill_system.py  test_locks.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
@@ -396,6 +419,8 @@ PRogue/
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
 │   ├── shop.py            # Shops: data/shops.json, prices (Charisma, Appearance), stock by depth, buying, selling, temple
 │   ├── stat_effects.py    # Perception, Intelligence and Willpower rules: corridor sight, telling sleepers, item hints, drain resistance
+│   ├── skill_system.py    # Skills: data/skills.json, ranks from practice and points, every skill's effect
+│   ├── locks.py           # Locked doors on treasure rooms: placement that never cuts off the stairs
 │   ├── morgue.py          # End-of-run score, morgue files and high-score table
 │   ├── game_config.py     # Loads run settings (final depth) from data/game.json
 │   ├── systems/           # ECS systems operating on entities each turn
@@ -409,7 +434,7 @@ PRogue/
     ├── spells.json         # Spells: school, mana cost, range, targeting, effect, power
     ├── shops.json          # Shop kinds, keepers, stock rules, pricing, temple services, dungeon shops
     ├── features.json       # Room features: altar, fountain, forge and herb bush tables, uses and costs
-    ├── skills.json         # Skill definitions (stealth, magic schools, weapon types, etc.; not used yet)
+    ├── skills.json         # Skills, their cost multipliers and every skill and lock tuning number
     ├── game.json           # Run settings (final_depth)
     ├── status.json         # Hunger states and rates, poison defaults
     ├── traps.json          # Trap kinds, detection and disarm tuning, traps per level
@@ -419,7 +444,7 @@ PRogue/
     │   └── materials.json       # The 20 material tiers (Crude → Ethereal) used for all equipment
     ├── items/              # Equipment and consumable templates
     │   ├── consumables.json     # Potions, scrolls, food, drinks, herbs and their effects/values
-    │   ├── weapons.json         # Melee weapon templates (damage ranges, accuracy)
+    │   ├── weapons.json         # Melee weapon templates (damage ranges, accuracy, skill)
     │   ├── missile_weapons.json # Ranged weapon templates
     │   ├── armor.json           # Body armor templates
     │   ├── helmets.json         # Helmet templates
@@ -457,7 +482,8 @@ Because all game data lives in JSON files under `data/`, new content can be adde
   - `flags`: any of `regenerates`, `pack`, `invisible`, `never_sleeps`
 
   An unknown flag or effect stops the game at load with an error naming the monster.
-- **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields).
+- **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields). A weapon or missile weapon also names its `skill` (a skill from `data/skills.json`, e.g. `"Swords"`, `"Archery"`).
+- **New skill**: add an entry to `skills` in `data/skills.json` with `name`, `cost_multiplier` and `description` (a magic skill also names its spell `school`). A skill does something only once code reads its rank; weapon skills need nothing more than weapons naming them.
 - **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
 - **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
