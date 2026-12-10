@@ -288,3 +288,11 @@ class TestClassSaves:
         assert "Class:     Mage" in morgue.format_morgue(record)
         rows = morgue.record_score(record, tmp_path / "scores.json")
         assert rows[0]["class"] == "Mage"
+
+    def test_end_run_records_class(self, minimal_game: Game) -> None:
+        minimal_game.player.player_class = "Cleric"
+        minimal_game.end_run(victory=False)
+        assert minimal_game.morgue_path
+        assert "Class:     Cleric" in Path(minimal_game.morgue_path).read_text(encoding="utf-8")
+        rows = json.loads(Path(morgue.SCORES_PATH).read_text(encoding="utf-8"))
+        assert rows[0]["class"] == "Cleric"

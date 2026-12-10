@@ -234,8 +234,9 @@ class Renderer:
             col += len(text)
         location = "Millhaven (Town)" if self.game.in_town else f"Dungeon Level {self.game.dungeon_level}"
         p = self.game.player
-        class_part = f"{p.player_class} | " if p.player_class else ""
-        level_line = (f"{class_part}Level: {p.level} | XP: {p.xp}/{p.xp_to_next_level} | "
+        # With a class, "Warrior Lv 12" keeps the line inside 80 columns.
+        level_part = f"{p.player_class} Lv {p.level}" if p.player_class else f"Level: {p.level}"
+        level_line = (f"{level_part} | XP: {p.xp}/{p.xp_to_next_level} | "
                       f"Mana: {int(p.mana)}/{int(p.max_mana)} | Location: {location}")
         stdscr.addstr(height - 5, 0, level_line[:width - 1])
 
