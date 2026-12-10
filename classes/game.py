@@ -2160,7 +2160,7 @@ class Game:
             if known is not None and self.trap_step_confirm != (new_x, new_y):
                 self.trap_step_confirm = (new_x, new_y)
                 self.messages.append(
-                    f"There is a {trap_type(known.kind).name} there. Move again to step on it, or D to disarm it.")
+                    f"There is {with_article(trap_type(known.kind).name)} there. Move again to step on it, or D to disarm it.")
                 return
             self.trap_step_confirm = None
             self.player.x, self.player.y = new_x, new_y

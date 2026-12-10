@@ -20,6 +20,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from classes.message_log import with_article
+
 if TYPE_CHECKING:
     from classes.game import Game
 
@@ -270,7 +272,7 @@ def _visible(visible: Sequence[Sequence[bool]], x: int, y: int) -> bool:
 def _reveal(game: Game, trap: Trap, verb: str) -> None:
     trap.hidden = False
     game.trap_events += 1
-    game.messages.append(f"You {verb} a {trap_type(trap.kind).name}!")
+    game.messages.append(f"You {verb} {with_article(trap_type(trap.kind).name)}!")
 
 
 def passive_detect(game: Game, config: TrapConfig = TRAP_CONFIG) -> list[Trap]:
@@ -360,13 +362,14 @@ def trigger_trap(game: Game, trap: Trap, config: TrapConfig = TRAP_CONFIG) -> No
         _summon(game, ttype)
 
 
-def _hurt(game: Game, ttype: TrapType) -> bool:
-    """Roll the trap's damage on the player. Returns False if the player died."""
+def _hurt(game: Game, ttype: TrapType, text: str) -> bool:
+    """Say ``text`` and roll the trap's damage on the player. Returns False if the player died."""
     if ttype.damage_max <= 0:
+        game.messages.append(text)
         return True
     dmg = random.randint(ttype.damage_min, ttype.damage_max)
     game.player.health -= dmg
-    game.messages.append(f"-{dmg} HP")
+    game.messages.append(f"{text} (-{dmg} HP)")
     if game.player.health <= 0:
         game.killed_by = "a trap"
         game.handle_player_death()
@@ -375,8 +378,7 @@ def _hurt(game: Game, ttype: TrapType) -> bool:
 
 
 def _dart(game: Game, ttype: TrapType) -> None:
-    game.messages.append("A poisoned dart shoots out at you!")
-    if not _hurt(game, ttype):
+    if not _hurt(game, ttype, "A poisoned dart hits you!"):
         return
     if ttype.poison_turns > 0:
         game.messages.append(game.player.apply_poison(ttype.poison_damage, ttype.poison_turns))
@@ -384,11 +386,9 @@ def _dart(game: Game, ttype: TrapType) -> None:
 
 def _pit(game: Game, ttype: TrapType) -> None:
     if game.is_final_depth() or game.in_town:
-        game.messages.append("The floor gives way into a shallow pit.")
-        _hurt(game, ttype)
+        _hurt(game, ttype, "The floor gives way into a shallow pit.")
         return
-    game.messages.append("The floor gives way and you fall through!")
-    if not _hurt(game, ttype):
+    if not _hurt(game, ttype, "The floor gives way and you fall through!"):
         return
     game.next_level()
 
