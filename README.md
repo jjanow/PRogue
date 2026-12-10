@@ -274,7 +274,7 @@ Items on the ground are displayed with ASCII icons:
 
 Weapons contribute a damage bonus and an accuracy bonus. All other armor slots contribute a defense bonus and an Armor Class (AC) value that absorbs flat damage per hit.
 
-**Consumables** include potions (healing, mana, attribute elixirs, antidotes, speed potions), scrolls (Cure Wounds tiers, Restore Mana, Identify, Remove Curse, Detect Magic, Light), food (Food Ration, Elven Waybread), and drinks (Dwarven Ale, Wine). Attribute elixirs grant a temporary boost that wears off after a set number of turns.
+**Consumables** include potions (healing, mana, attribute elixirs, antidotes, speed potions), scrolls (Cure Wounds tiers, Restore Mana, Identify, Remove Curse, Detect Magic, Light), food (Food Ration, Elven Waybread), drinks (Dwarven Ale, Wine), and herbs gathered from herb bushes (Kingsfoil, Bitterroot, Mageleaf, Trollmoss, Wild Berries). Attribute elixirs grant a temporary boost that wears off after a set number of turns.
 
 ### Materials System
 

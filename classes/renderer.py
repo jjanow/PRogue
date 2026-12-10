@@ -814,7 +814,7 @@ class Renderer:
             "Help (press escape to exit):",
             "Movement: hjkl or arrow keys; diagonals yubn",
             "Wait: 5",
-            "Pick up item: ','",
+            "Pick up item / use feature: ','",
             "Open door: o (or walk into it)",
             "Close door: c",
             "Open inventory: i",
