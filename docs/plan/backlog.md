@@ -89,7 +89,7 @@ Chunks 15, 16 and 17 are done (done.md).
   - Record depth reached, cause of death and turns per level across N seeded runs.
   - Tune XP curve, monster scaling (`_make_enemy`), item drop rates, hunger rate and shop prices until a median bot reaches mid-depth and dies there.
 - **Tests:** The simulator runs a short seeded game to completion without exceptions.
-- **Found (2026-12-10):** the CR formula in `_make_enemy_from_template` explodes deep down: a CR 10 monster on level 20 has about 1300 HP and strength about 540 (hits for ~270), against a final boss with fixed 600 HP and strength 80. Levels 12-20 only spawn such monsters since chunk 9.
+- **Found (2026-12-10; fixed in part 2):** the CR formula in `_make_enemy_from_template` explodes deep down: a CR 10 monster on level 20 has about 1300 HP and strength about 540 (hits for ~270), against a final boss with fixed 600 HP and strength 80. Levels 12-20 only spawn such monsters since chunk 9.
 - **Part 1 done (2026-12-10, 31ad0ca, 07f9310):** `tools/simulate.py` (probes `runs`, `duel`, `levels`, `shops`,
   `altar`, `skills`, `spells`; `python tools/simulate.py all`); 08ed01a made `update_fov` scan only the player's room
   and doorway reach (85% of bot time; same result, tested). Bot: explores, fights, rests, eats, quaffs, casts, shoots,
@@ -110,6 +110,18 @@ Chunks 15, 16 and 17 are done (done.md).
     per level, a dungeon shop on about 1 level in 10.
   - Cleric: all 6 runs hit the 20k-turn cap at depth 10-12 (not looked into; self-heal stalemates?). Bots leave
     1.5-3 levels per run without finding the stair within 2500 turns (not looked into).
+- **Part 2 first pass (2026-12-10, 8c50cfb):** monster stats from CR alone, food x3 and on 75% of levels,
+  35 practice per rank step, Shields only on a block, starting gold 50-80, the bot clears found traps in its way
+  (the "no stair" levels and the Cleric turn caps were the bot stopping at a found trap). Final sweep (50 runs,
+  10 per class, seeds 1-10): median depth 14 (Mage) to 19.5 (Cleric), boss slain 9 of 50, starvation 5,
+  Shields 3-7.5 (Cleric 10), clvl 15-16 at the end. Duels with the starting kit: 100% to depth 3, 45-100% at 8,
+  0-30% at 12. Details and the formula reasons: `docs/decisions-log.md` (s9).
+- **Still open (part 3):** too easy past depth 12 (target: median bot dies around depth 10-12); the Cleric never
+  died (Shields 10, self-heal); 1-2 depth-1 deaths per class remain; food left at the end 3-7 (fine). Rerun
+  `python tools/simulate.py runs --classes X` per class in parallel (10 runs each, ~15 min).
+- **The borg (2026-12-10, 8c50cfb):** the bot is now `classes/borg.py`, played in the game with Ctrl+B
+  (Angband-style; run record marked `borg_used`, save 2.10). Later ideas: the borg shopping, praying, using
+  Identify on purpose, a speed option.
 
 ### Chunk 22 — Seeds and reproducibility
 - **Goal:** Runs can be shared and bugs reproduced.

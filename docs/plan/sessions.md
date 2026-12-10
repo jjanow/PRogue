@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, eighth (from PLAN.md "Last session")
+
+2026-12-10 (eighth session): replaced the hand play-test with a simulation harness (chunk 21 part 1):
+`tools/simulate.py`, a bot and six probes; two 30-run sweeps (the second after fixing the bot's eating); FOV
+bounded to the player's room (bot 5x faster, same result). Commits 08ed01a, 31ad0ca, 07f9310.
+
 ## Session 2026-12-10, seventh (from PLAN.md "Last session")
 
 2026-12-10 (seventh session): chunks 15, 16 and 17 built one after another by three agents on branches in the

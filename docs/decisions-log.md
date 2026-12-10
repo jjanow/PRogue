@@ -1,0 +1,29 @@
+# Decisions log
+
+The full record of design decisions, newest first; grep by chunk number or session. Older decisions sit in their
+chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
+digest of standing rules (`docs/decisions.md`) starts once this file passes ~8 KB.
+
+## Session 9 (2026-12-10): chunk 21 part 2, the borg
+
+- **Monster stats from challenge rating alone** (chunk 21). The old formula multiplied CR by a depth term, so
+  stats grew with depth squared (CR 10 on level 20: about 1300 HP, strength 540) while the player grows
+  linearly (+10 HP, about +1.25 attack and defence per level). A level's pool already tracks depth (CR
+  `(L-1)/2` to `L/2 + 0.5`), so now: HP `rand(25,45) × CR + 5`, strength `2 × (rand(3,6) + 4 × CR)`, defence
+  stats from `rand(0,3) + 2.5 × CR`. Depth 1 stays close to the old numbers (median HP 26, was 21). JSON stat
+  overrides (uniques, the final boss) are unchanged.
+- **Food** (chunk 21): Food Ration 150 hunger (1,500 turns), Waybread 250, Berries 50; `food_spawn_chance` 0.75.
+  0.8 left bots with 7-8 rations at the end; 0.65 brought starvation back.
+- **Skill gain** (chunk 21): `progress_per_rank` 35 (was 12). Shields trains only when an attack misses the
+  shield bearer (it trained on every attack), `shield_block` 0.3, `first_aid_heal` 0.2.
+- **Starting gold** (chunk 21): 50-80 per class (was 10-40), enough for one potion or a cheap armour piece.
+- **XP curve kept at ×1.5**: with the new monsters bots reach clvl 15-17 by depth 15-20.
+- **The borg is part of the game** (user, s9: "keep this bot functionality in the game and accessible to players
+  like Angband does with its Borg"). `classes/borg.py`; `Ctrl+B`, first press per run warns; any key stops it.
+  In the game it reads only identified kinds (`knows_all=False`) and never descends without a stair
+  (`forced_descent=False`); the harness sets both. A borg-played run is marked (`borg_used` in the save, morgue
+  file and score row), like Angband marks borg characters; it is not removed from the score table.
+- **Found traps stay a hard stop for auto-explore** (the player decides); the borg alone crosses them through
+  `find_nearest_unexplored(cross_traps=True)` (disarm three times, then step over).
+- **Wrap procedure** (user, s9): "wrap it" follows goldbox-remaster and grimoire-mods; the steps are in the local
+  AGENTS.md.
