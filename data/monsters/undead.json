@@ -124,6 +124,19 @@
     "mana": 20
   },
   {
+    "name": "Sepulchre Warden",
+    "xp": 310,
+    "gold": 96,
+    "items": ["Ancient Wrappings"],
+    "challenge_rating": 5.5,
+    "archetype": "undead",
+    "char": "Y",
+    "speed": 80,
+    "on_hit": [{"effect": "drain", "stat": "dexterity", "amount": 1, "chance": 0.3}],
+    "resistances": {"physical": 0.4, "poison": 1.0, "fire": -0.25},
+    "flags": ["never_sleeps"]
+  },
+  {
     "name": "Death Knight",
     "xp": 390,
     "gold": 110,
