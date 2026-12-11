@@ -16,7 +16,47 @@ from classes.spell_system import get_spell
 from classes.targeting import describe_tile, enemy_seen, project_path, shows_asleep
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from classes.game import Game
+
+# Below this size (rows, columns) the game shows a "terminal too small" notice instead.
+MIN_TERMINAL_ROWS = 10
+MIN_TERMINAL_COLS = 40
+
+
+def terminal_too_small(stdscr: curses.window) -> bool:
+    height, width = stdscr.getmaxyx()
+    return height < MIN_TERMINAL_ROWS or width < MIN_TERMINAL_COLS
+
+
+def draw_too_small(stdscr: curses.window) -> None:
+    """Ask for a bigger terminal, as far as the screen allows (never raises ``curses.error``)."""
+    height, width = stdscr.getmaxyx()
+    lines = ["Terminal too small.",
+             f"Need {MIN_TERMINAL_COLS}x{MIN_TERMINAL_ROWS}, have {width}x{height}."]
+    try:
+        stdscr.erase()
+        for row, text in enumerate(lines[:max(0, height)]):
+            stdscr.addstr(row, 0, text[:max(0, width - 1)])
+        stdscr.refresh()
+    except curses.error:
+        pass
+
+
+def draw_safely(stdscr: curses.window, draw: Callable[[curses.window], None]) -> None:
+    """Run one screen's ``draw``: on a terminal below the minimum show the notice instead, and
+    treat a ``curses.error`` (text past the edge of a shrunken screen) as a clipped frame."""
+    if terminal_too_small(stdscr):
+        draw_too_small(stdscr)
+        return
+    try:
+        draw(stdscr)
+    except curses.error:
+        try:
+            stdscr.refresh()
+        except curses.error:
+            pass
 
 
 ITEM_ICONS = {
@@ -117,6 +157,10 @@ class Renderer:
         return ' '.join(info)
 
     def draw(self, stdscr: curses.window) -> None:
+        """The map screen with the HUD; safe on any terminal size (see ``draw_safely``)."""
+        draw_safely(stdscr, self._draw_map_screen)
+
+    def _draw_map_screen(self, stdscr: curses.window) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 

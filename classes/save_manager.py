@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
+from classes.atomic_io import write_json_atomic
 from classes.ecs import abilities_from_dict, abilities_to_dict
 from classes.features import feature_states_from_list, feature_states_to_list
 from classes.identification import Identification
@@ -50,6 +51,10 @@ THEMES_SAVE_VERSION = '2.11'
 ECOLOGY_SAVE_VERSION = '2.12'
 # The flags migrate_ecology fills in from the monster templates.
 ECOLOGY_FLAGS = frozenset({'opens_doors', 'uses_items'})
+# The crash handler's emergency save: slot -1, a file of its own so it never overwrites a
+# player's slot. The main menu's load screen offers it; the in-game save menu does not.
+EMERGENCY_SLOT = -1
+EMERGENCY_SAVE_NAME = 'crash_save.json'
 # The first version with town life: NPCs, the bank and the quest log (chunk 20).
 TOWN_SAVE_VERSION = '2.13'
 # The first version that stores the run seed and the run RNG's state (chunk 22).
@@ -253,8 +258,17 @@ class SaveManager:
         self.save_dir.mkdir(exist_ok=True)
         self.max_slots = 10
 
+    def slot_path(self, slot: int) -> Path:
+        """The file for ``slot``: ``save_<slot>.json`` for 1..max_slots, the crash save for
+        ``EMERGENCY_SLOT``; any other slot raises ``ValueError``."""
+        if slot == EMERGENCY_SLOT:
+            return self.save_dir / EMERGENCY_SAVE_NAME
+        if slot < 1 or slot > self.max_slots:
+            raise ValueError(f"Invalid save slot: {slot}. Must be between 1 and {self.max_slots}")
+        return self.save_dir / f"save_{slot}.json"
+
     def get_save_info(self, slot: int) -> SaveInfo:
-        save_file = self.save_dir / f"save_{slot}.json"
+        save_file = self.slot_path(slot)
         if save_file.exists():
             try:
                 with open(save_file, 'r') as f:
@@ -321,8 +335,7 @@ class SaveManager:
         return result[:height]
 
     def save_game(self, game: Any, slot: int) -> bool:
-        if slot < 1 or slot > self.max_slots:
-            raise ValueError(f"Invalid save slot: {slot}. Must be between 1 and {self.max_slots}")
+        save_file = self.slot_path(slot)
 
         save_data: dict[str, Any] = {
             'version': SAVE_VERSION,
@@ -419,16 +432,11 @@ class SaveManager:
             'rng_state': rng.state_to_json(),
         }
 
-        save_file = self.save_dir / f"save_{slot}.json"
-        with open(save_file, 'w') as f:
-            json.dump(save_data, f, indent=2)
+        write_json_atomic(save_file, save_data)
         return True
 
     def load_game(self, game: Any, slot: int) -> bool:
-        if slot < 1 or slot > self.max_slots:
-            raise ValueError(f"Invalid save slot: {slot}. Must be between 1 and {self.max_slots}")
-
-        save_file = self.save_dir / f"save_{slot}.json"
+        save_file = self.slot_path(slot)
         if not save_file.exists():
             raise FileNotFoundError(f"Save slot {slot} does not exist")
 
@@ -643,9 +651,7 @@ class SaveManager:
         return cache
 
     def delete_save(self, slot: int) -> bool:
-        if slot < 1 or slot > self.max_slots:
-            raise ValueError(f"Invalid save slot: {slot}. Must be between 1 and {self.max_slots}")
-        save_file = self.save_dir / f"save_{slot}.json"
+        save_file = self.slot_path(slot)
         if save_file.exists():
             save_file.unlink()
             return True

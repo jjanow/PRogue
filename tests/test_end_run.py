@@ -272,6 +272,7 @@ class TestMainLoopReturnsToMenu:
         import pRoguelike
         minimal_game.end_run()
         screen = MagicMock()
+        screen.getmaxyx.return_value = (24, 80)
         screen.getch.return_value = 10
         with patch.object(minimal_game.renderer, 'draw'), \
                 patch.object(minimal_game.renderer, 'draw_end_screen') as end_screen:
@@ -283,6 +284,7 @@ class TestMainLoopReturnsToMenu:
         import pRoguelike
         minimal_game.quit = True
         screen = MagicMock()
+        screen.getmaxyx.return_value = (24, 80)
         with patch.object(minimal_game.renderer, 'draw'), \
                 patch.object(minimal_game.renderer, 'draw_end_screen') as end_screen:
             result = pRoguelike._run_main_loop(screen, minimal_game)  # pyright: ignore[reportPrivateUsage]
