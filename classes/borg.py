@@ -100,6 +100,7 @@ class Borg:
         self._disarm_tries: dict[int, tuple[object, int]] = {}
         self._log_version = game.messages.version
         self._under_fire_until = -1
+        self._last_seen_target: tuple[int, int] | None = None
 
     # -- helpers -----------------------------------------------------------
     @property
@@ -268,7 +269,10 @@ class Borg:
             path = g.find_path(p, target)
             if path and len(path) >= 2:
                 nx, ny = path[1]
+                aim = (target.x, target.y)
                 g.player_move_or_attack(nx - p.x, ny - p.y)
+                if (p.x, p.y) == (nx, ny):
+                    self._last_seen_target = aim
             else:
                 g.process_turn()
         self.result.kills += max(0, before - len(g.enemies))
@@ -465,6 +469,8 @@ class Borg:
         g = self.game
         self.note_fire()
         enemies = self.seen_enemies()
+        last_seen = self._last_seen_target
+        self._last_seen_target = None
         if enemies:
             if (self.heal_if_low(0.35) or self.blink_away(enemies, 0.35) or self.cure_if_poisoned()
                     or self.eat_if_hungry(FAMISHED_STATES) or self.restore_mana_if_dry()):
@@ -485,6 +491,14 @@ class Borg:
             if not g.in_overworld or (self.player.x, self.player.y) != before or g.enemies:
                 return None
             return 'no route to the dungeon'
+        if last_seen is not None:
+            # Finish the pursuit to the last visible tile so a corner can't send us
+            # straight back to exploring the way we came.
+            before = (self.player.x, self.player.y)
+            if before != last_seen:
+                g.walk_to(*last_seen)
+                if (self.player.x, self.player.y) != before or self.seen_enemies():
+                    return None
         if self.pick_up_here():
             return None
         under_fire = self.under_fire()
@@ -556,6 +570,7 @@ class Borg:
                 self.result.level_at_depth[self._depth] = self.player.level
             self._level_start = g.turn_count
             self._skipped_items.clear()
+            self._last_seen_target = None
             self._depth = g.dungeon_level
         if g.is_final_depth() and any(m.final_boss and m.name in g.slain_uniques for m in all_monsters):
             return 'boss slain'

@@ -4,7 +4,8 @@ from __future__ import annotations
 from classes import rng as run_rng
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
+from unittest import TestCase
+from unittest.mock import MagicMock, patch
 
 from classes import morgue
 from classes.borg import UNDER_FIRE_TURNS, Borg, chebyshev
@@ -13,6 +14,7 @@ from classes.item import Item
 from classes.item_loader import all_consumables
 from classes.keybindings_loader import load_keybindings
 from classes.save_manager import BORG_SAVE_VERSION, SaveManager, migrate_borg
+from classes.shop import SHOPKEEPER_TILE
 from classes.traps import Trap
 from tools import simulate
 
@@ -201,6 +203,44 @@ class TestTraps:
             assert borg.descend()
             assert game.turn_count > turn or game.dungeon_level != depth
         assert game.dungeon_level == depth + 1
+
+
+class TestPursuit(TestCase):
+    def test_shopkeeper_can_be_a_destination_but_blocks_through_traffic(self) -> None:
+        game = Game.create_minimal(24, 80, None)
+        game.map = [
+            list('######'),
+            list(f'#..{SHOPKEEPER_TILE}.#'),
+            list('######'),
+        ]
+        game.height, game.width = 3, 6
+        self.assertIsNone(game.find_path((1, 1), (4, 1)))
+        self.assertEqual(game.find_path((1, 1), (3, 1)), [(1, 1), (2, 1), (3, 1)])
+
+    def test_follows_last_seen_position_when_pursuit_leaves_view(self) -> None:
+        game = _game()
+        game.enter_dungeon()
+        game.map = [['#'] * game.width for _ in range(game.height)]
+        for x in range(1, 9):
+            game.map[4][x] = '.'
+        game.player.x, game.player.y = 2, 4
+        game.items = []
+        game.traps = []
+        game.locked_doors = set()
+        game.invalidate_flow_field()
+        foe = game._make_enemy_from_template(game.get_monster_template(), 7, 4)  # pyright: ignore[reportPrivateUsage]
+        game.enemies = [foe]
+        game.visible = [[False] * game.width for _ in range(game.height)]
+        game.visible[4][7] = True
+        bot = Borg(game)
+
+        with patch.object(game, 'process_turn'), patch.object(game, 'find_nearest_unexplored', return_value=(2, 4)):
+            bot.play_turn()
+            self.assertEqual((game.player.x, game.player.y), (3, 4))
+            game.visible[4][7] = False
+            foe.x = 8
+            bot.play_turn()
+            self.assertEqual((game.player.x, game.player.y), (7, 4))
 
 
 class TestFighting:

@@ -2666,7 +2666,8 @@ class Game:
     ) -> list[tuple[int, int]] | None:
         start_pos: tuple[int, int] = (start.x, start.y) if hasattr(start, "x") else start
         goal_pos: tuple[int, int] = (goal.x, goal.y) if hasattr(goal, "x") else goal
-        town_routes = town_life.WALKABLE_TILES | {'+'}
+        passable = self._walkable_terrain() | {'+'}
+        destinations = (SHOPKEEPER_TILE, BOARD_TILE, BANK_TILE) if self.in_town else (SHOPKEEPER_TILE,)
         distance_estimate = chebyshev if self.in_overworld else self.heuristic
 
         avoid: set[tuple[int, int]] = set()
@@ -2704,12 +2705,10 @@ class Game:
                 neighbor: tuple[int, int] = (current[0] + i, current[1] + j)
                 if 0 <= neighbor[0] < self.width and 0 <= neighbor[1] < self.height:
                     tile = self.map[neighbor[1]][neighbor[0]]
-                    if tile in ('#', ' ') or neighbor in self.locked_doors:
+                    if (neighbor in self.locked_doors
+                            or (self.in_overworld and tile not in WORLD_WALKABLE)):
                         continue
-                    if self.in_overworld and tile not in WORLD_WALKABLE:
-                        continue
-                    if (self.in_town and tile not in town_routes and
-                            not (neighbor == goal_pos and tile in (SHOPKEEPER_TILE, BOARD_TILE, BANK_TILE))):
+                    if tile not in passable and not (neighbor == goal_pos and tile in destinations):
                         continue
                     if neighbor in close_set or neighbor in avoid:
                         continue
