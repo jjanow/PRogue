@@ -50,6 +50,8 @@ Each line: 120 runs (seeds 100-111 and 200-211, 12 per class per block). Command
 | nocaves811 | d8-11 crypts only (was crypts 3 : caves 1) | 8.5/8.5/6/6.5/10 | 7 | 7.25 | 20 |
 | stairsleep | stair arrivals roll the normal 40% sleep (were always idle) | 7.5/8/6/7/9 | 7 | 7.03 | 20 |
 | uniqc08 | `UNIQUE_SPAWN_CHANCE` 0.15 -> 0.08 | 9/8/6/6.5/10 | 8 | 7.42 | 20 |
+| crypts2 | crypts undead weight 4 -> 2 | 8/8/6/6.5/10 | 7 | 7.18 | 19/116 |
+| uniq15 | `UNIQUE_MAX_OUT_OF_DEPTH` 2.5 -> 1.5 | 9.5/8.5/6/7.5/10 | 9 | 7.83 | 11/116 |
 
 Base: seed blocks 100 / 200 mean 6.82 / 7.25, so a mean shift under ~0.4 is noise. Base deaths by band:
 d1-3 20 (Silkweave 5, starvation 4, poison 4), d4-7 41 (Arcane Sentinel 10, Dark Elf 9, Sir Corvin 8),
@@ -60,3 +62,7 @@ Lich and Sir Corvin at 8-11 are a wall whatever happens above them.
 
 stairsleep: no effect (stair arrivals were already idle, never alert; the s11 note "awake" meant idle).
 uniqc08: Sir Corvin deaths 24 -> 9, mean +0.4, but the Lich takes over (23 -> 29). nocaves811: within noise.
+crypts2: Lich deaths 23 -> 16 but Warforged Scout 3 -> 9 (constructs share the crypts' pool); noise overall.
+uniq15 is the strongest single lever: Old Mother Silkweave (CR 4) can no longer appear before depth 4 (was
+depth 2) and Sir Corvin (CR 6.5) before depth 9 (was 7). d1-3 deaths 20 -> 11, mean +0.8, both seed blocks
+up (7.71 / 7.93 against 6.82 / 7.25).
