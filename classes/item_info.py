@@ -1,0 +1,137 @@
+"""Item descriptions for the examine command (``I``): what the player knows about an item.
+
+Nothing here reveals more than the item's displayed name does: an unidentified potion or
+scroll says only that its effect is unknown, an unknown enchantment or curse stays unknown.
+"""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from classes.item import Equipment, Item
+from classes.item_loader import is_artifact, spellbook_spells
+from classes.spell_system import get_spell
+
+if TYPE_CHECKING:
+    from classes.entity import Entity
+
+# What a consumable's effect does; {value} and {duration} come from the item.
+EFFECT_TEXT: dict[str, str] = {
+    'heal': "Restores {value} health.",
+    'restore_mana': "Restores {value} mana.",
+    'boost_strength': "Raises Strength by {value} for {duration} turns.",
+    'boost_dexterity': "Raises Dexterity by {value} for {duration} turns.",
+    'boost_constitution': "Raises Constitution by {value} for {duration} turns.",
+    'boost_intelligence': "Raises Intelligence by {value} for {duration} turns.",
+    'boost_speed': "Raises Speed by {value} for {duration} turns.",
+    'boost_charisma': "Raises Charisma by {value} for {duration} turns.",
+    'cure_poison': "Cures poison.",
+    'inflict_poison': "Poisonous: {value} damage a turn for {duration} turns. Better thrown than drunk.",
+    'satiate': "Eases hunger by {value}.",
+    'identify': "Identifies one item in your pack.",
+    'remove_curse': "Lifts the curse from your worn items.",
+    'detect_magic': "Reveals magic nearby.",
+    'light': "Lights up the area.",
+    'poison': "Harmful: deals {value} damage.",
+    'damage': "Harmful: deals {value} damage.",
+}
+
+CATEGORY_TEXT: dict[str, str] = {
+    'potion': "A potion: drink it from the inventory, or throw it at a monster.",
+    'drink': "A drink: use it from the inventory.",
+    'scroll': "A scroll: read it from the inventory.",
+    'food': "Food: eat it from the inventory.",
+    'herb': "A herb: eat it from the inventory.",
+    'book': "A spellbook: read it to try to learn its spell.",
+}
+
+
+def _number(value: float | None) -> str:
+    if value is None:
+        return "?"
+    return str(int(value)) if float(value).is_integer() else f"{value:g}"
+
+
+def effect_text(item: Item) -> str | None:
+    """The sentence for ``item``'s effect, or None when it has none worth saying."""
+    template = EFFECT_TEXT.get(item.effect_type or '')
+    if template is None:
+        return None
+    return template.format(value=_number(item.value), duration=_number(item.duration))
+
+
+def _damage_text(damage: dict[str, int] | int | None) -> str | None:
+    if isinstance(damage, dict):
+        return f"{damage.get('min', 0)}-{damage.get('max', 0)}"
+    if isinstance(damage, int) and damage:
+        return str(damage)
+    return None
+
+
+def _equipment_lines(item: Equipment) -> list[str]:
+    lines: list[str] = []
+    slot = item.slot.replace(' (right)', '').replace(' (left)', '')
+    lines.append(f"Worn as: {slot}.")
+    damage = _damage_text(item.damage)
+    if damage is not None:
+        lines.append(f"Damage {damage}" + (f", {item.skill} skill." if item.skill else "."))
+    if item.launches:
+        lines.append(f"Shoots {item.launches}s, range {item.range}.")
+    if item.ac:
+        lines.append(f"Armour class {item.ac}.")
+    if item.accuracy_bonus:
+        lines.append(f"Accuracy {item.accuracy_bonus:+g}.")
+    if item.is_weapon:
+        if item.enchant_known:
+            lines.append(f"Damage bonus {item.damage_bonus:+g}.")
+    elif item.enchant_known:
+        lines.append(f"Defense {item.defense_bonus:+g}.")
+    if not item.enchant_known:
+        lines.append("Its enchantment is unknown; wear it a while or identify it.")
+    if item.curse_known:
+        if item.cursed:
+            lines.append("It is cursed: once worn, it can't be taken off until the curse is lifted.")
+    else:
+        lines.append("You don't know whether it is cursed.")
+    return lines
+
+
+def describe_item(viewer: Entity, item: Item, count: int = 1) -> list[str]:
+    """What ``viewer`` (the player) knows about ``item``: its name, what it does, weight and value."""
+    from classes.identification import Identification
+    ident: Identification | None = viewer.identification
+    name = viewer.item_name(item)
+    lines = [name if count <= 1 else f"{name} (x{count})"]
+    known = ident is None or ident.is_kind_known(item)
+    if is_artifact(item):
+        lines.append("An artifact: there is only one of these.")
+    if isinstance(item, Equipment):
+        if item.slot.startswith('ring') or item.slot == 'amulet':
+            if known and item.stat_boost:
+                lines.append(f"Grants {item.stat_boost:+g} to its stat while worn.")
+            elif not known:
+                lines.append("You don't know what it does; put it on to find out.")
+        lines.extend(_equipment_lines(item))
+    elif item.is_ammo:
+        damage = _damage_text(item.ammo_damage)
+        lines.append(f"Ammunition for {item.ammo_type} launchers"
+                     + (f", damage {damage}." if damage else "."))
+        lines.append("It can break when fired; arrows that land can be picked up again.")
+    else:
+        category = CATEGORY_TEXT.get(item.material_type or '')
+        if category is not None:
+            lines.append(category)
+        if not known:
+            lines.append("You don't know what it does. Using it will tell you.")
+        elif item.effect_type == 'learn_spell':
+            spell = get_spell(spellbook_spells.get(item.name, ''))
+            if spell is not None:
+                lines.append(f"Teaches {spell.name}: {spell.school} level {spell.level}, "
+                             f"{spell.mana_cost} mana, {spell.targeting}.")
+                if spell.description:
+                    lines.append(spell.description)
+        else:
+            text = effect_text(item)
+            if text is not None:
+                lines.append(text)
+    lines.append(f"Weight {item.weight}, worth about {_number(item.gold_value)} gold.")
+    return lines

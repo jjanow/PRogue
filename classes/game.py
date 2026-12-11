@@ -36,7 +36,8 @@ from classes.level_state import (
 )
 from curses import KEY_NPAGE, KEY_PPAGE
 from classes.input_handler import InputHandler
-from classes.message_log import MessageLog, plural, with_article
+from classes.message_log import MessageLog, more_pages, plural, unread_lines, with_article
+from classes.options import Options, auto_pickup_wanted, is_gold, load_options
 from classes.targeting import TargetingState, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
@@ -44,7 +45,7 @@ from classes.borg import Borg
 from classes.stat_effects import corridor_sight_radius, doorway_sight, effect_hint, senses_kind
 from classes import skill_system
 from classes.locks import place_locks
-from classes.spell_system import Spell, cast as resolve_cast, get_spell, learn_spell, max_mana_for
+from classes.spell_system import Spell, ball_hits, cast as resolve_cast, get_spell, learn_spell, max_mana_for
 from classes.shop import (
     SHOP_CONFIG,
     SHOPKEEPER_TILE,
@@ -82,6 +83,18 @@ UNIQUE_MAX_OUT_OF_DEPTH = 2.5
 # A vault (dungeon_themes.json vault level): at most this many guards, and this many items.
 VAULT_MAX_GUARDS = 5
 VAULT_ITEMS = (5, 8)
+
+# Hunger states in which going down the stairs asks first.
+DANGEROUS_HUNGER = frozenset({'Weak', 'Fainting', 'Starving'})
+
+
+class ConfirmPrompt:
+    """A yes/no question waiting for a key; ``on_yes`` runs on y."""
+
+    def __init__(self, question: str, on_yes: Callable[[], None]) -> None:
+        self.question = question
+        self.on_yes = on_yes
+
 
 # Type alias for the flow field: (distance_map, predecessor_map)
 _FlowField = tuple[
@@ -217,6 +230,18 @@ class Game:
         self.targeting: TargetingState | None = None
         self.message_log_mode: bool = False
         self.message_log_offset: int = 0
+        self._init_ux_state()
+
+    def _init_ux_state(self) -> None:
+        """Options, the yes/no prompt and the examine screen (shared by ``__init__`` and
+        ``create_minimal``)."""
+        # Player options (options.json beside saves/, not part of a save).
+        self.options: Options = load_options()
+        # A yes/no question waiting for a key (dangerous actions); see ask_confirm.
+        self.confirm_prompt: ConfirmPrompt | None = None
+        # Examine (I): picking an item in the inventory, then the item shown.
+        self.examine_mode: bool = False
+        self.examined_item: Item | None = None
 
     @property
     def messages(self) -> MessageLog:
@@ -226,6 +251,153 @@ class Game:
     @messages.setter
     def messages(self, value: Iterable[str]) -> None:
         self._messages = value if isinstance(value, MessageLog) else MessageLog(value)
+        # A new log (a loaded game) counts as read.
+        self.message_read_mark: int = self._messages.lines_added
+
+    # ------------------------------------------------------------------
+    # The "more" prompt
+    # ------------------------------------------------------------------
+    def take_more_pages(self) -> list[list[str]]:
+        """The "more" pages for the messages logged since the player last read them (none
+        when they fit under the HUD or the option is off); marks them all read."""
+        lines = unread_lines(self.messages, self.message_read_mark)
+        self.mark_messages_read()
+        if not self.options.more_prompt or self.borg is not None:
+            return []
+        return more_pages(lines)
+
+    def on_map_screen(self) -> bool:
+        """True when the main loop draws the plain map (no menu, screen or targeting cursor)."""
+        return not (
+            self.message_log_mode or self.character_stats_mode or self.combat_stats_mode
+            or self.examined_item is not None or self.inventory_mode or self.backpack_mode
+            or self.drop_mode or self.throw_mode or self.shop_mode or self.spell_mode
+            or self.skills_mode or self.identify_mode or self.feature_menu is not None
+            or self.town_menu is not None or self.options_mode or self.save_load_menu_mode
+            or self.help_mode or self.debug_mode or self.save_mode or self.load_mode
+            or self.delete_mode or self.targeting_mode
+        )
+
+    def mark_messages_read(self) -> None:
+        self.message_read_mark = self.messages.lines_added
+
+    # ------------------------------------------------------------------
+    # Yes/no prompts for dangerous actions
+    # ------------------------------------------------------------------
+    def ask_confirm(self, question: str, on_yes: Callable[[], None]) -> None:
+        """Ask ``question`` (y/n); ``on_yes`` runs if the player presses y. Any other key
+        cancels. Only key handlers ask: the borg calls the game methods directly."""
+        self.confirm_prompt = ConfirmPrompt(question, on_yes)
+        self.messages.append(f"{question} (y/n)")
+
+    def handle_confirm_key(self, key: int) -> None:
+        prompt = self.confirm_prompt
+        self.confirm_prompt = None
+        if prompt is None:
+            return
+        if key in (ord('y'), ord('Y')):
+            prompt.on_yes()
+        else:
+            self.messages.append("Never mind.")
+
+    def descent_warning(self) -> str | None:
+        """The question to ask before going down while Weak or worse with hunger, else None."""
+        state = self.player.hunger_state_name
+        if state in DANGEROUS_HUNGER:
+            return f"You are {state.lower()} with hunger. Go down anyway?"
+        return None
+
+    def fountain_warning(self) -> str | None:
+        """The question to ask before drinking from a fountain the player has not drunk from
+        on this level (no state for it yet), else None."""
+        here = room_features.feature_here(self)
+        if here is None or here[2] != 'fountain' or (here[0], here[1]) in self.features:
+            return None
+        return "You don't know what this fountain holds. Drink from it?"
+
+    def ball_blast_warning(self, spell: Spell, aim: tuple[int, int]) -> str | None:
+        """The question to ask when a harmful ball spell aimed at ``aim`` would burst over
+        the caster (the same burst ``cast`` resolves), else None."""
+        if spell.targeting != 'ball' or spell.effect not in ('damage', 'poison'):
+            return None
+        _center, hits = ball_hits(self.map, (self.player.x, self.player.y), aim,
+                                  [self.player, *self.enemies], spell.range, spell.radius)
+        if self.player in hits:
+            return f"You are inside the {spell.name}'s blast. Cast it anyway?"
+        return None
+
+    def descend_by_key(self) -> None:
+        """The go-down key: asks first when starving, else takes the stairs and a turn."""
+        def go() -> None:
+            self.use_stairs('down')
+            self.process_turn()
+        on_stairs = (self.stairs_x, self.stairs_y) == (self.player.x, self.player.y)
+        question = self.descent_warning() if on_stairs and not self.is_final_depth() else None
+        if question is not None:
+            self.ask_confirm(question, go)
+        else:
+            go()
+
+    def pickup_by_key(self) -> None:
+        """The pick-up key: asks before drinking from an unknown fountain, then a turn passes."""
+        def go() -> None:
+            self.pickup_item()
+            self.process_turn()
+        on_item = any((i.x, i.y) == (self.player.x, self.player.y) for i in self.items)
+        question = None if on_item else self.fountain_warning()
+        if question is not None:
+            self.ask_confirm(question, go)
+        else:
+            go()
+
+    # ------------------------------------------------------------------
+    # Examine (I)
+    # ------------------------------------------------------------------
+    def start_examine(self) -> None:
+        """The examine key: from the map it opens the inventory to pick an item; in the
+        inventory it toggles picking."""
+        if not self.player.inventory:
+            self.messages.append("You are carrying nothing.")
+            return
+        if not self.inventory_mode:
+            self.inventory_mode = True
+            self.inventory_page = 0
+            self.examine_mode = True
+            return
+        self.examine_mode = not self.examine_mode
+
+    def examine_inventory_letter(self, key: int) -> None:
+        """A letter while picking an item to examine: show it."""
+        items = self.player.get_inventory_items()
+        index = key - ord('a') + self.inventory_page * self.items_per_page
+        if 0 <= index < len(items):
+            self.examined_item = items[index][0]
+        else:
+            self.messages.append("Invalid item.")
+
+    # ------------------------------------------------------------------
+    # Auto-pickup
+    # ------------------------------------------------------------------
+    def auto_pickup(self) -> None:
+        """Pick up what the options say to (ammo, gold) on the player's tile; no turn."""
+        for item in [i for i in self.items if (i.x, i.y) == (self.player.x, self.player.y)]:
+            if auto_pickup_wanted(item, self.options):
+                self._take_from_floor(item)
+
+    def _take_from_floor(self, item: Item) -> None:
+        self.items.remove(item)
+        if is_gold(item):
+            amount = int(item.value or item.gold_value or 0) * max(1, item.quantity)
+            self.player.money += amount
+            self.messages.append(f"You pick up {amount} gold.")
+            return
+        count = item.quantity if item.is_ammo else 1
+        self.player.add_item(item, count)
+        if count > 1:
+            self.messages.append(f"You picked up {count} {plural(self.item_name(item), count)}.")
+        else:
+            self.messages.append(f"You picked up {with_article(self.item_name(item))}.")
+        self._sense_item(item)
 
     @property
     def identification(self) -> Identification:
@@ -346,6 +518,7 @@ class Game:
         game.targeting = None
         game.message_log_mode = False
         game.message_log_offset = 0
+        game._init_ux_state()
 
         game.map_generator = MapGenerator(game.screen_height, game.screen_width)
         game.input_handler = InputHandler(game)
@@ -529,6 +702,9 @@ class Game:
             self.messages.append(f"You have no {launcher.launches}s for your {self.item_name(launcher)}.")
             return
         ammo, count = stack
+        if not visible_targets(self.enemies, self.visible, (self.player.x, self.player.y)):
+            self.messages.append("No target in sight.")
+            return
         self.start_targeting(
             f"Fire {self.item_name(ammo)} ({count} left): Tab for monsters, Enter to fire, Esc to cancel.",
             self._fire_at,
@@ -728,6 +904,10 @@ class Game:
         if (x, y) == (self.player.x, self.player.y):
             self.messages.append("You need to aim the spell away from yourself.")
             return
+        question = self.ball_blast_warning(spell, (x, y))
+        if question is not None:
+            self.ask_confirm(question, lambda: self.cast_spell(spell, (x, y)))
+            return
         self.cast_spell(spell, (x, y))
 
     def cast_spell(self, spell: Spell, aim: tuple[int, int]) -> None:
@@ -758,10 +938,16 @@ class Game:
         self.process_turn()
 
     def handle_input(self, key: int) -> bool:
+        kb = self.input_handler.kb
+        if self.confirm_prompt is not None:
+            self.handle_confirm_key(key)
+            return False
         if self.targeting_mode or self.message_log_mode or self.shop_mode:
             self.input_handler.handle_input(key)
             return False
-        if self.inventory_mode:
+        if self.examined_item is not None:
+            self.examined_item = None  # any key closes the examine screen
+        elif self.inventory_mode:
             self.input_handler.handle_inventory_input(key)
         elif self.backpack_mode:
             self.handle_backpack_input(key)
@@ -783,15 +969,15 @@ class Game:
             self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
             self.input_handler.handle_character_stats_input(key)
-        elif key == ord('i'):
+        elif key in kb.inventory:
             self.inventory_mode = True
             self.inventory_page = 0
-        elif key == ord('d'):
+        elif key in kb.drop:
             self.drop_mode = True
             self.backpack_page = 0
-        elif key == ord('@'):
+        elif key in kb.character_stats:
             self.open_character_stats_screen()
-        elif key == ord('Q'):
+        elif key in kb.quit:
             return self.input_handler.handle_quit()
         else:
             self.input_handler.handle_input(key)
@@ -1555,14 +1741,7 @@ class Game:
     def pickup_item(self) -> None:
         for item in self.items:
             if item.x == self.player.x and item.y == self.player.y:
-                count = item.quantity if item.is_ammo else 1
-                self.player.add_item(item, count)
-                self.items.remove(item)
-                if count > 1:
-                    self.messages.append(f"You picked up {count} {plural(self.item_name(item), count)}.")
-                else:
-                    self.messages.append(f"You picked up {with_article(self.item_name(item))}.")
-                self._sense_item(item)
+                self._take_from_floor(item)
                 return
         if room_features.use_feature(self):
             return
@@ -1830,6 +2009,7 @@ class Game:
         if self.shop_mode:  # walked into a shopkeeper on the way
             self.close_shop()
         self.town_menu = None  # or the quest board or bank
+        self.confirm_prompt = None
         stop = self.borg.play_turn()
         if stop is not None and not self.game_over:
             self.stop_borg(f"The borg stops: {stop}.")
@@ -2527,6 +2707,7 @@ class Game:
                 trap_system.trigger_trap(self, trap)
                 if self.game_over:
                     return
+            self.auto_pickup()
             room_features.announce_feature(self)
             self.process_turn()
             if any(e.ai_state.state == 'asleep' and e.health > 0 for e in sleepers):

@@ -28,6 +28,7 @@ os.environ.setdefault("ESCDELAY", "25")
 sys.path.append(os.path.dirname(os.path.realpath(__file__)))
 
 from classes.game import Game
+from classes.hints import check_hints
 from classes.item import Equipment
 from classes.race_loader import Race, all_races
 from classes.spell_system import apply_starting_magic
@@ -312,6 +313,20 @@ def draw(stdscr: curses.window, game: Game) -> None:
     stdscr.refresh()
 
 
+def _show_more(stdscr: curses.window, game: Game) -> None:
+    """Page through messages that did not fit under the HUD, a "-- more --" page at a
+    time (any key for the next page, Esc skips the rest)."""
+    pages = game.take_more_pages()
+    try:
+        for page in pages:
+            game.renderer.more_page = page
+            game.renderer.draw(stdscr)
+            if stdscr.getch() == 27:
+                break
+    finally:
+        game.renderer.more_page = None
+
+
 def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
     """Run the main game loop.
 
@@ -319,12 +334,16 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
     return to the main menu, ``False`` when the player quit.
     """
     while True:
+        if game.on_map_screen():
+            _show_more(stdscr, game)
         if game.message_log_mode:
             game.renderer.draw_message_log(stdscr)
         elif game.character_stats_mode:
             game.renderer.draw_character_stats_screen(stdscr)
         elif game.combat_stats_mode:
             game.renderer.draw_combat_stats_screen(stdscr)
+        elif game.examined_item is not None:
+            game.renderer.draw_examine(stdscr)
         elif game.inventory_mode:
             game.renderer.draw_inventory(stdscr)
         elif game.backpack_mode:
@@ -394,6 +413,7 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
 
         if game.quit:
             break
+        check_hints(game)
 
     if game.game_over:
         stdscr.nodelay(False)
@@ -405,7 +425,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
     return game.game_over
 
 
-def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
+def init_colours() -> None:
+    """Start colour and set up the colour pairs the renderer uses (1-9)."""
     curses.start_color()
     if hasattr(curses, "set_escdelay"):
         curses.set_escdelay(25)
@@ -418,6 +439,10 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     curses.init_pair(7, curses.COLOR_MAGENTA, curses.COLOR_BLACK)
     curses.init_pair(8, curses.COLOR_GREEN, curses.COLOR_BLACK)
     curses.init_pair(9, curses.COLOR_CYAN, curses.COLOR_BLACK)
+
+
+def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
+    init_colours()
 
     height, width = stdscr.getmaxyx()
     game = Game(height - 3, width, stdscr)
@@ -642,16 +667,7 @@ if __name__ == "__main__":
     def load_existing_game(slot: int) -> None:
         """Load an existing game from a save slot."""
         def run_loaded_game(stdscr: curses.window) -> None:
-            curses.start_color()
-            if hasattr(curses, "set_escdelay"):
-                curses.set_escdelay(25)
-            curses.init_pair(1, curses.COLOR_WHITE, curses.COLOR_BLACK)
-            curses.init_pair(2, curses.COLOR_RED, curses.COLOR_BLACK)
-            curses.init_pair(3, curses.COLOR_GREEN, curses.COLOR_BLACK)
-            curses.init_pair(4, curses.COLOR_YELLOW, curses.COLOR_BLACK)
-            curses.init_pair(5, curses.COLOR_BLUE, curses.COLOR_BLACK)
-            curses.init_pair(6, curses.COLOR_CYAN, curses.COLOR_BLACK)
-            curses.init_pair(7, curses.COLOR_MAGENTA, curses.COLOR_BLACK)
+            init_colours()
 
             height, width = stdscr.getmaxyx()
             game = Game.create_minimal(height - 3, width, stdscr)

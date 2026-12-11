@@ -368,6 +368,8 @@ def test_own_fireball_can_kill_the_player(mage: Game) -> None:
     mage.player.health = 1
     with patch.object(mage, 'handle_player_death') as death:
         mage._cast_at(SPELLS['fireball'], mage.player.x + 1, mage.player.y)  # pyright: ignore[reportPrivateUsage]
+        assert mage.confirm_prompt is not None  # the caster is inside the blast: asked first
+        mage.handle_confirm_key(ord('y'))
     assert death.called and mage.killed_by == "their own Fireball"
 
 
