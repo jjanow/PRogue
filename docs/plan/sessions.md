@@ -2,6 +2,14 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10/11, twelfth (from PLAN.md "Last session")
+
+2026-12-10/11 (twelfth session): Phase 7 in parallel, four agents in worktrees (22 seeds, 23 UX, 24 release, 21
+part 4 balance), merged 22 → 24 → 23 → 21. Found and fixed bot runs depending on memory layout (`id()` reuse);
+the s11 "Phase 6 drop" was mostly that noise. User asked for faster balance testing than hours of sweeps: depth
+slices plus `simulate.py check` (paired seeds, McNemar sign test, ~1 min, validated on neutral and real changes)
+and an FOV cache (bot ~1.5x faster). Ranged-hit question answered: keep the launcher bonus.
+
 ## Session 2026-12-10, eleventh (from PLAN.md "Last session")
 
 2026-12-10 (eleventh session): Phase 6 in parallel, one agent per chunk in its own worktree (18 themes, 19

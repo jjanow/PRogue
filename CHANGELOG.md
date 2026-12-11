@@ -17,7 +17,10 @@ listed under the development phases it arrived in, newest first.
 - **Confirmations** before drinking from a fountain you haven't tried on this level, going
   down the stairs while Weak or worse, and casting a ball spell whose blast would hit you.
 - **Options (`=`):** auto-pickup of ammo (on) and gold, tutorial hints for a first run, and a
-  `-- more --` prompt when a turn has more messages than fit. Saved in `options.json`.
+  `-- more --` prompt when a turn has more messages than fit. Saved in `options.json` in a per-user
+  folder (`~/.config/progue/` on Linux, `~/Library/Application Support/PRogue` on macOS,
+  `%APPDATA%\PRogue` on Windows), so they follow you whichever folder you start from. An
+  `options.json` in the game folder from an earlier build is read until you change an option.
 - **Monster letters show their health:** green, yellow, red, bold red when nearly dead.
 - The help screen lists your own keys from `keybindings.json`; `d` (drop) and `I` can be
   rebound like every other key.
@@ -47,8 +50,7 @@ listed under the development phases it arrived in, newest first.
 - **Resizing the terminal works.** The screen redraws at the new size and the map view
   re-centres. Below 40x10 the game shows "Terminal too small" until the window is big enough
   again, instead of crashing; keys do nothing while it shows.
-- `CHANGELOG.md` (this file) and a manual test checklist for Windows and macOS
-  (`docs/smoke-test.md`).
+- `CHANGELOG.md` (this file) and a manual test checklist (`docs/smoke-test.md`).
 
 ## Phase 6: a living world
 - **Dungeon themes by depth:** caves, mazes, crypts and other level styles with their own

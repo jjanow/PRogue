@@ -4,6 +4,16 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 13 (2026-12-11)
+
+- **No manual Windows or macOS testing** (user, s13): those goals are dropped from the plan. The only testing on
+  those platforms is what a GitHub CI build can do. `docs/smoke-test.md` covers Linux only.
+- **Options in a per-user folder** (user, s13): `options.json` moves to `options.user_config_dir()`
+  (`%APPDATA%\PRogue`, `~/Library/Application Support/PRogue`, `$XDG_CONFIG_HOME/progue` or `~/.config/progue`),
+  no new dependency (no `platformdirs`). An old `options.json` in the working directory is read while the per-user
+  file is missing and left in place; the next write goes to the per-user file. Saves, morgues and `scores.json`
+  stay in the working folder for now (the open question narrows to those).
+
 ## Session 12 (2026-12-10): Phase 7, chunks 22-24 and chunk 21 part 4 (four parallel agents)
 
 - **Ranged hit chance** (chunk 15, user): keep it. Shots use the launcher's bonus, not the wielded melee

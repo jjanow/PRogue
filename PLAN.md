@@ -24,13 +24,13 @@ Phases 1-7 done apart from the open items below; the "fully playable" milestone 
 runs (22, save 2.14), UX polish (23), release hardening (24: atomic saves, crash save, resize, `pip install .` →
 `progue`, CHANGELOG), balance part 4 (bot median death depth 9). Balance is now measured with
 `python tools/simulate.py check` (about a minute, a sign test against `tools/balance_baseline.json`); full sweeps
-only at milestones. 1484 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18
+only at milestones. 1487 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18
 errors already on 911506d.
 
 ## Next, in order
 
-1. **Chunk 24 rest:** the Windows and macOS runs of `docs/smoke-test.md` (needs those machines), then a first
-   tagged release with notes.
+1. **Chunk 24 rest:** a first tagged release with notes. Windows and macOS get no manual testing; at most what a
+   GitHub CI build can check (install and test suite).
 2. **Chunk 21 open:** the Lich wall at depths 8-11, the Mage lag (try 3 starting Health Potions with `slices`).
    Measure with `check`/`slices`, not full sweeps.
 3. Loose ends in backlog.md (floor gold for auto-pickup, auto-explore default key, the dead `draw()`).
@@ -41,13 +41,11 @@ Nothing.
 
 ## Open questions for the user
 
-- Saves, morgues and `options.json` live in the folder the game starts from, also for the installed `progue`
-  command. Keep that, or move them to a per-user data folder?
+- Options now live in a per-user folder (s13). Saves, morgues and `scores.json` still go in the folder the game
+  starts from, also for the installed `progue` command. Move those too?
 
 ## Last session
 
-2026-12-10/11 (twelfth session): Phase 7 in parallel, four agents in worktrees (22 seeds, 23 UX, 24 release, 21
-part 4 balance), merged 22 → 24 → 23 → 21. Found and fixed bot runs depending on memory layout (`id()` reuse);
-the s11 "Phase 6 drop" was mostly that noise. User asked for faster balance testing than hours of sweeps: depth
-slices plus `simulate.py check` (paired seeds, McNemar sign test, ~1 min, validated on neutral and real changes)
-and an FOV cache (bot ~1.5x faster). Ranged-hit question answered: keep the launcher bonus.
+2026-12-11 (thirteenth session): user dropped every manual Windows/macOS testing goal (only what a GitHub CI
+build can check; `docs/smoke-test.md` is Linux only). `options.json` moved to a per-user config folder
+(`options.user_config_dir`, old working-folder file read as a fallback). 1487 tests pass; pyright unchanged (18).

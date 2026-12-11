@@ -1,7 +1,7 @@
-# Manual smoke test (Windows, macOS, Linux)
+# Manual smoke test (Linux)
 
-Run this on each platform before a release. There is no CI; Linux is checked by hand (a
-pseudo-terminal script can drive it), Windows and macOS need a person at a real terminal.
+Run this before a release, by hand or from a pseudo-terminal script. Windows and macOS are not
+tested by hand; only what a GitHub CI build can check runs there.
 
 Use a fresh folder each time and a Python 3.10 or newer.
 
@@ -11,21 +11,17 @@ Use a fresh folder each time and a Python 3.10 or newer.
 git clone https://github.com/jjanow/PRogue.git progue-test
 cd progue-test
 python -m venv .venv
-# Linux/macOS:
 . .venv/bin/activate
-# Windows (PowerShell):
-.venv\Scripts\Activate.ps1
 pip install .
 ```
 
-- [ ] `pip install .` finishes without errors. On Windows it also installs `windows-curses`
-      (`pip show windows-curses`); on Linux and macOS it does not.
+- [ ] `pip install .` finishes without errors and does not install `windows-curses`.
 - [ ] `pip install pytest` then `python -m pytest tests/ -q` passes (run from the clone).
 
 ## 2. Start the installed game
 
 Change to an empty folder outside the clone (saves, morgues and `scores.json` are written to
-the folder you start the game from), then run `progue`.
+the folder you start the game from; options go to `~/.config/progue/`), then run `progue`.
 
 - [ ] The main menu shows ("=== PRogue - A Python Roguelike ===").
 - [ ] `5` (Quick Start) opens Millhaven: map, `@`, the Health and Level lines under it.
@@ -33,6 +29,8 @@ the folder you start the game from), then run `progue`.
       `1` `3`) and the number pad (with Num Lock on and off). Open the inventory (`i`) and the
       help (`?`), close them with Esc. Esc closes menus promptly (no long delay).
 - [ ] Colours show (walls, shopkeepers `$`, the player in red).
+- [ ] Change an option (`=`): it is written to `~/.config/progue/options.json`, not the
+      start folder.
 
 ## 3. Resize
 
@@ -74,12 +72,3 @@ press `5`, then `z`.
       shows, Enter returns to the main menu, a morgue file appears in `morgues/` and a row in
       `scores.json`.
 
-## Notes per platform
-
-- **Windows:** test in Windows Terminal and in the classic console (`conhost`). Check that the
-  arrow keys, the number pad and Esc work. Resizing is the least certain part: windows-curses
-  (PDCurses) has not been tried, the game calls `resize_term(0, 0)` there on a resize. Check
-  that resizing Windows Terminal redraws at the new size and that the classic console, whose
-  buffer can be larger than its window, does not draw off-screen.
-- **macOS:** test in Terminal.app and iTerm2 with the system Python or a python.org/Homebrew
-  Python. Check Esc delay and that the Option key does not leave stray characters.

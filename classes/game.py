@@ -241,7 +241,7 @@ class Game:
     def _init_ux_state(self) -> None:
         """Options, the yes/no prompt and the examine screen (shared by ``__init__`` and
         ``create_minimal``)."""
-        # Player options (options.json beside saves/, not part of a save).
+        # Player options (options.json in the per-user config folder, not part of a save).
         self.options: Options = load_options()
         # A yes/no question waiting for a key (dangerous actions); see ask_confirm.
         self.confirm_prompt: ConfirmPrompt | None = None

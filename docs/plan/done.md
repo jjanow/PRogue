@@ -396,10 +396,10 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   harness plays with fixed options; scrolls and books share `?` (books cyan).
 - **Built:** 35e8a44..6f93705, merged 5418418. `classes/options.py`, `classes/item_info.py`, `classes/hints.py`.
 
-### Chunk 24 — Release hardening (all but the Windows and macOS runs)
+### Chunk 24 — Release hardening (all but the release)
 - **Goal:** It runs everywhere and doesn't lose saves.
 - **Changes:** atomic save writes, a crash handler with an emergency save and traceback log, terminal resize,
-  `pyproject.toml` entry point, CHANGELOG; the Windows `windows-curses` smoke test is still open (backlog).
+  `pyproject.toml` entry point, CHANGELOG; the tagged release is still open (backlog).
 - **Decisions (2026-12-10, s12):** `docs/decisions-log.md` (s12). The crash save is its own file (slot -1); version
   `0.1.0.dev0`; saves stay relative to the working folder; minimum terminal 40x10.
 - **Built:** 61402de..93c4c17, merged 56e658e. Checked on Linux: fresh clone, `pip install .`, `progue` in a pty

@@ -18,6 +18,7 @@ def _isolate_run_records(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(morgue, "SCORES_PATH", str(tmp_path / "scores.json"))
     # Player options too: tests never read or write an options.json in the working directory.
     monkeypatch.setattr(options, "OPTIONS_PATH", str(tmp_path / "options.json"))
+    monkeypatch.setattr(options, "LEGACY_OPTIONS_PATH", str(tmp_path / "legacy" / "options.json"))
 
 
 @pytest.fixture

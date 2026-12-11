@@ -67,12 +67,14 @@ Chunks 15, 16 and 17 are done (done.md).
 
 ### Chunk 24 — Release hardening (what is left)
 - Built in s12 (done.md chunk 24): atomic saves, crash handler, resize, `pyproject.toml`, CHANGELOG.
-- **Open:** the Windows (`windows-curses`) and macOS runs of `docs/smoke-test.md` (the `resize_term(0, 0)` call
-  has never run on Windows); no CI, so by hand on those machines.
+- **Open:** a first tagged release with notes. Windows and macOS are not tested by hand (user, s13); the only
+  check there is what a GitHub CI build can do (`pip install .` and the test suite), if one is added. The
+  `resize_term(0, 0)` call has never run on Windows.
 - Smaller: Manage Saves can't delete the crash save; the quit Y/N prompt isn't redrawn after a resize; on Python
-  3.10 `test_features.py::test_roll_forge_failures` fails (its `Rolls(random.Random)` helper; 3.11+ fine); a
-  per-user data folder for saves instead of the working folder (open question).
-- **Done when:** a fresh clone installs and runs on Linux, macOS and Windows.
+  3.10 `test_features.py::test_roll_forge_failures` fails (its `Rolls(random.Random)` helper; 3.11+ fine); saves,
+  morgues and `scores.json` still go in the working folder (options moved to a per-user folder in s13; open
+  question for the rest).
+- **Done when:** a fresh clone installs and runs on Linux, and a release is tagged with notes.
 
 ### Loose ends (from chunk 23, s12)
 - Gold auto-pickup waits for gold on the floor (kills and quests pay directly).
@@ -94,7 +96,7 @@ Chunks 15, 16 and 17 are done (done.md).
 17 needs 16
 18, 19, 20 after Phase 4 (done)
 21 after everything gameplay-related; 22 before 21 for reproducible sims (done)
-23, 24 last (23 done, 24 open: Windows and macOS)
+23, 24 last (23 done, 24 open: the release)
 ```
 
 **Minimum "fully playable" milestone (reached 2026-12-10, with chunk 17):** Chunks 0–4, 7, 10, 11, 12, 15 and 17. Reaching it means the game has a win and a loss, a survival clock, ranged and magic options, identification risk, a gold sink and every stat mattering. Everything after that adds depth and replayability.

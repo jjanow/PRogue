@@ -27,7 +27,7 @@ pip install .
 progue
 ```
 
-Saves, morgue files, `scores.json` and `options.json` go in the folder you start the game from.
+Saves, morgue files and `scores.json` go in the folder you start the game from. Your options (`options.json`) live in a per-user folder: `~/.config/progue/` on Linux (or `$XDG_CONFIG_HOME/progue`), `~/Library/Application Support/PRogue` on macOS, `%APPDATA%\PRogue` on Windows. An `options.json` left in the game folder by an older version is still read until you change an option.
 
 Run the game in a terminal that supports `curses` and is at least 80 columns wide. Resizing the window while playing is fine; below 40×10 the game shows "Terminal too small" and waits until the window is bigger.
 
@@ -86,7 +86,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `d` | Drop an item (rebindable like every key) |
 | `@` | Character sheet |
 | `Ctrl+W` | Combat stats (damage and defense breakdown) |
-| `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt (saved in `options.json`); walking animation speed |
+| `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt (saved in your per-user `options.json`); walking animation speed |
 | `?` | In-game help (built from `data/keybindings.json`, so it shows your own keys) |
 | `Esc` | Save/load menu |
 | `Q` | Quit (asks for confirmation) |
@@ -463,7 +463,7 @@ PRogue/
 ├── pyrightconfig.json     # Pyright strict type checking
 ├── pyproject.toml         # Packaging: `pip install .` installs the `progue` command
 ├── CHANGELOG.md           # What changed, release by release
-├── docs/smoke-test.md     # Manual install-and-play checklist for Windows, macOS and Linux
+├── docs/smoke-test.md     # Manual install-and-play checklist (Linux)
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
 ├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, duels, levels, shops, altar, skills, spells
 ├── tools/balance_baseline.json # The `check` baseline: every slice's outcome on the fixed seeds
@@ -497,7 +497,7 @@ PRogue/
 │   ├── message_log.py     # Message history: collapses repeats, keeps the last 500 lines, `-- more --` pages
 │   ├── rng.py             # The run's seeded random-number generator (all game randomness goes through it)
 │   ├── atomic_io.py       # Atomic file writes (temp file + rename) for saves, scores, morgues and options
-│   ├── options.py         # Player options (auto-pickup, hints, more prompt) in options.json
+│   ├── options.py         # Player options (auto-pickup, hints, more prompt) in the per-user options.json
 │   ├── item_info.py       # Item descriptions for the examine screen
 │   ├── hints.py           # One-time tutorial hints
 │   ├── item.py            # Item and Equipment data classes; serialization to/from dict
