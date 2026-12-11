@@ -53,6 +53,8 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `>` / `<` | Go down / up a staircase (in town, `>` on the dungeon entrance enters the dungeon) |
 | `o` then a direction | Open a door (walking into a closed door also opens it; a locked door is picked or bashed, see Skills) |
 | walk into `$` | Trade with a shopkeeper (opens the shop screen) |
+| walk into a townsperson (`t`, `p`) | Hear a rumour; walk into them again at once to trade places |
+| walk into `%` / `_` | In Millhaven: the quest board / the bank |
 | `c` then a direction | Close a door |
 | `z` | Auto-explore the level |
 | `Ctrl+B` | The borg: the computer plays your character until you press a key (see below) |
@@ -229,6 +231,12 @@ Gold buys things. Millhaven has a **General Store** (food, drink, ammo, healing 
 
 Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 
+### Town Life
+
+- **Townsfolk** (`t`, `p`, cyan) wander Millhaven. Walk into one to hear a rumour: where a living unique is hunted, which traps lurk from which depth, what the room features do, how the shops work. Talking takes no time. Walking into the same person again straight away trades places with them, so nobody blocks your way. They can't be attacked or hurt. Names, topics and rumour lines are in `data/npcs.json`.
+- **The quest board** (`%`, by the stair down). Walk into it to see your quests and the notices. A letter `a`-`z` takes a notice, `A`-`Z` gives up one of your quests, `Esc` leaves. You can hold 2 quests at once; the notices change every time you come back to town. Quests are **slay** (kill a named unique; it is sure to appear on the first new level you enter at or below the quest's depth) or **fetch** (bring an item back from a given depth; it lies somewhere on that level, and if you have already been there it is put on the level you left). Walking into the board with a finished quest pays its reward: gold, and for some quests a known +1 or +2 piece of equipment. Your quests and their status are also on the character screen (`@`). Rewards and quest items are in `data/quests.json`.
+- **The bank** (`_`, in the building bottom right) keeps gold and items safe while you are in the dungeon, for the rest of the run. The bank screen lists what is stored; a letter takes that stack out. `Tab` switches to depositing from your pack (a letter puts a whole stack in), `$` moves all your gold in the direction shown, `+`/`-` page, `Esc` leaves. Banking takes no time.
+
 ### Map Generation
 
 Each dungeon level is a fixed 80×23 map built by binary space partitioning (BSP):
@@ -379,7 +387,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk.
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -410,7 +418,7 @@ PRogue/
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
-│       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py
+│       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py  test_town.py  test_quests.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
@@ -435,6 +443,8 @@ PRogue/
 │   ├── class_loader.py    # Character classes from data/classes.json: kit, skills, aptitudes, spells; applied at creation
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
 │   ├── shop.py            # Shops: data/shops.json, prices (Charisma, Appearance), stock by depth, buying, selling, temple
+│   ├── town.py            # Town life: townsfolk and rumours (data/npcs.json), the bank, the board and bank screens
+│   ├── quests.py          # The quest board: slay and fetch quests (data/quests.json), completion, rewards
 │   ├── stat_effects.py    # Perception, Intelligence and Willpower rules: corridor sight, telling sleepers, item hints, drain resistance
 │   ├── skill_system.py    # Skills: data/skills.json, ranks from practice and points, every skill's effect
 │   ├── locks.py           # Locked doors on treasure rooms: placement that never cuts off the stairs
@@ -452,13 +462,15 @@ PRogue/
     ├── classes.json        # Character classes: kit, skills, aptitudes, spells, bonuses, gold; free skill picks
     ├── spells.json         # Spells: school, mana cost, range, targeting, effect, power
     ├── shops.json          # Shop kinds, keepers, stock rules, pricing, temple services, dungeon shops
+    ├── npcs.json           # Millhaven's townsfolk, what they talk about, and the rumour lines
+    ├── quests.json         # Quest board: notices, active limit, rewards, fetch quest items
     ├── features.json       # Room features: altar, fountain, forge and herb bush tables, uses and costs
     ├── skills.json         # Skills, their cost multipliers and every skill and lock tuning number
     ├── game.json           # Run settings (final_depth)
     ├── status.json         # Hunger states and rates, poison defaults
     ├── traps.json          # Trap kinds, detection and disarm tuning, traps per level
     ├── maps/
-    │   └── town.json            # Millhaven: tiles, legend and spawn tags (player start, dungeon entrance, shopkeepers)
+    │   └── town.json            # Millhaven: tiles, legend and spawn tags (player start, dungeon entrance, shopkeepers, quest board, bank)
     ├── materials/
     │   └── materials.json       # The 20 material tiers (Crude → Ethereal) used for all equipment
     ├── items/              # Equipment and consumable templates
@@ -509,4 +521,6 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
 - **New trap**: add an entry to `traps` in `data/traps.json` with `id`, `name`, `effect` (`dart`, `pit`, `teleport`, `alarm` or `summon`), `min_depth`, `weight` and `difficulty`, plus what its effect uses: `damage` (`{"min", "max"}`), `poison_damage` and `poison_turns` (dart), `noise` (alarm), `summon` (`{"min", "max"}`).
 - **Rebinding a key**: change the action's list in `data/keybindings.json`.
+- **Townsperson or rumour**: add to `npcs` in `data/npcs.json` (`name`, `char`, `topics` from `unique`, `trap`, `feature`, `shop`, `general`), or a line under a topic in `rumours` (`{unique}` and `{depth}`, `{trap}` and `{depth}`, `{shop}` are filled in).
+- **Fetch quest**: add `{"name", "giver"}` to `fetch.items` in `data/quests.json`; slay quests come from the uniques in `data/monsters/uniques.json`.
 - **Room feature tuning**: edit `data/features.json`. Altar `blessings`/`curses`, fountain `effects` and forge `failures` are weighted tables of `{"effect", "weight", "value", "duration", "stat", "message"}`. Effects: any consumable effect (`heal`, `restore_mana`, `boost_<stat>`, `cure_poison`, `inflict_poison`, `satiate`, `remove_curse`) or `nothing`, `gold`, `lose_gold`, `enchant_worn`, `curse_worn`, `identify_all`, `drain` (needs `stat`), `summon`; forge failures are `nothing`, `lower` or `curse`. Herb bushes list consumable names with weights. An unknown effect stops the game at load.
