@@ -47,7 +47,9 @@ Each line: 120 runs (seeds 100-111 and 200-211, 12 per class per block). Command
 | pre6 (ref) | 2d80666, old RNG, 112 runs | 9/8/7/7/9.5 | 8 | 7.59 | 21/112 |
 | base | merged main | 8/8/6/6.5/9 | 7 | 7.03 | 20 |
 | caves11 | d4-7 caves 1 : halls 1 (was 3:1) | 8.5/8/7/8/9.5 | 8 | 7.45 | 20 |
-| nocaves811 | d8-11 crypts only (was crypts 3 : caves 1) | 9/8.5/6/6.5/10 | 7 | 7.38 | 16/103 (partial) |
+| nocaves811 | d8-11 crypts only (was crypts 3 : caves 1) | 8.5/8.5/6/6.5/10 | 7 | 7.25 | 20 |
+| stairsleep | stair arrivals roll the normal 40% sleep (were always idle) | 7.5/8/6/7/9 | 7 | 7.03 | 20 |
+| uniqc08 | `UNIQUE_SPAWN_CHANCE` 0.15 -> 0.08 | 9/8/6/6.5/10 | 8 | 7.42 | 20 |
 
 Base: seed blocks 100 / 200 mean 6.82 / 7.25, so a mean shift under ~0.4 is noise. Base deaths by band:
 d1-3 20 (Silkweave 5, starvation 4, poison 4), d4-7 41 (Arcane Sentinel 10, Dark Elf 9, Sir Corvin 8),
@@ -55,3 +57,6 @@ d8-11 53 (Lich 23, Sir Corvin 16), d12+ 6. Death level theme: caves 54, crypts 3
 
 caves11 halves the d4-7 deaths (41 -> 24) but the runs then die at d8-11 instead (53 -> 71; Lich 31): the
 Lich and Sir Corvin at 8-11 are a wall whatever happens above them.
+
+stairsleep: no effect (stair arrivals were already idle, never alert; the s11 note "awake" meant idle).
+uniqc08: Sir Corvin deaths 24 -> 9, mean +0.4, but the Lich takes over (23 -> 29). nocaves811: within noise.
