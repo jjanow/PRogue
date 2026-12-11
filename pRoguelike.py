@@ -306,7 +306,9 @@ def _show_more(stdscr: curses.window, game: Game) -> None:
 
 def _draw_screen(stdscr: curses.window, game: Game) -> None:
     """Draw the screen for the current mode (the map unless a menu or screen is open)."""
-    if game.message_log_mode:
+    if game.player.stats.pending_stat_levels and game.borg is None:
+        game.renderer.draw_level_stats(stdscr)
+    elif game.message_log_mode:
         game.renderer.draw_message_log(stdscr)
     elif game.character_stats_mode:
         game.renderer.draw_character_stats_screen(stdscr)
@@ -334,6 +336,8 @@ def _draw_screen(stdscr: curses.window, game: Game) -> None:
         game.renderer.draw_feature_menu(stdscr)
     elif game.town_menu is not None:
         game.renderer.draw_town_menu(stdscr)
+    elif game.overworld_travel_mode:
+        game.renderer.draw_travel_menu(stdscr)
     elif game.options_mode:
         game.renderer.draw_options_menu(stdscr)
     elif game.save_load_menu_mode:
@@ -460,7 +464,9 @@ def _play(stdscr: curses.window, game: Game) -> bool:
             continue
         if terminal_too_small(stdscr):
             continue  # the game is hidden behind the notice: no blind moves
-        if game.debug_mode and key == 27:
+        if game.player.stats.pending_stat_levels:
+            game.handle_input(key)
+        elif game.debug_mode and key == 27:
             game.debug_mode = False
         elif game.inventory_mode and game.examined_item is None:
             if key in (ord('+'), ord('.'), KEY_NPAGE):
@@ -639,13 +645,13 @@ def main_menu(notes: list[str] | None = None) -> None:
             for save in saves:
                 if save['exists']:
                     available_saves.append(save)
-                    print(f"  {save['slot']}) {save['character_name']} - Level {save['player_level']} (Dungeon {save['level']})")
+                    print(f"  {save['slot']}) {save['character_name']} - Level {save['player_level']} ({save['location']})")
                     print(f"      Last played: {save['timestamp']}")
                     print()
 
             if crash_save['exists']:
                 print(f"  c) Crash recovery save: {crash_save['character_name']} - "
-                      f"Level {crash_save['player_level']} (Dungeon {crash_save['level']})")
+                      f"Level {crash_save['player_level']} ({crash_save['location']})")
                 print(f"      Saved: {crash_save['timestamp']}")
                 print()
 
@@ -688,7 +694,7 @@ def main_menu(notes: list[str] | None = None) -> None:
 
             for save in saves:
                 if save['exists']:
-                    print(f"  {save['slot']}) {save['character_name']} - Level {save['player_level']} (Dungeon {save['level']})")
+                    print(f"  {save['slot']}) {save['character_name']} - Level {save['player_level']} ({save['location']})")
                     print(f"      Last played: {save['timestamp']}")
                     print(f"      Playtime: {save['playtime']} seconds")
                     print()
@@ -699,7 +705,7 @@ def main_menu(notes: list[str] | None = None) -> None:
             crash_save = save_manager.get_save_info(EMERGENCY_SLOT)
             if crash_save['exists']:
                 print(f"  c) Crash recovery save: {crash_save['character_name']} - "
-                      f"Level {crash_save['player_level']} (Dungeon {crash_save['level']})")
+                      f"Level {crash_save['player_level']} ({crash_save['location']})")
                 print(f"      Saved: {crash_save['timestamp']}")
                 print()
 

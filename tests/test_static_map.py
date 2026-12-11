@@ -26,7 +26,7 @@ def _make_town_game(mock_stdscr: MagicMock) -> Game:
     import curses as real_curses
     real_curses.start_color = lambda: None  # type: ignore[assignment]
     real_curses.init_pair = lambda *a: None  # type: ignore[assignment]
-    return Game(21, 80, mock_stdscr)
+    return Game(21, 80, mock_stdscr, start_in_town=True)
 
 
 def _apply_dungeon_map(game: Game) -> None:
@@ -213,14 +213,15 @@ class TestTownMapFile:
         _grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
         assert "player_start" in spawns
 
-    def test_dungeon_entrance_spawn_exists(self) -> None:
+    def test_town_has_no_dungeon_entrance(self) -> None:
         _grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
-        assert "dungeon_entrance" in spawns
+        assert "dungeon_entrance" not in spawns
 
-    def test_dungeon_entrance_tile_is_stair_down(self) -> None:
+    def test_gate_is_at_the_town_boundary(self) -> None:
         grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
-        ex, ey = spawns["dungeon_entrance"]
-        assert grid[ey][ex] == '>'
+        gate_x, gate_y = spawns["town_gate"]
+        assert gate_y == len(grid) - 1
+        assert grid[gate_y][gate_x] == '<'
 
     def test_player_start_tile_is_floor(self) -> None:
         grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
@@ -256,11 +257,13 @@ class TestGameStartsInTown:
 
     def test_player_at_player_start(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert (game.player.x, game.player.y) == (24, 7)
+        _grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
+        assert (game.player.x, game.player.y) == spawns['player_start']
 
-    def test_stairs_x_y_is_dungeon_entrance(self, mock_stdscr: MagicMock) -> None:
+    def test_no_down_stairs_in_town(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert (game.stairs_x, game.stairs_y) == (46, 12)
+        assert game.stairs_x is None
+        assert game.stairs_y is None
 
     def test_no_up_stairs_in_town(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
@@ -287,10 +290,10 @@ class TestGameStartsInTown:
                     assert game.is_valid_move(x, y) is False
                     return  # found at least one
 
-    def test_dungeon_entrance_tile_is_valid_move(self, mock_stdscr: MagicMock) -> None:
+    def test_gate_is_valid_move(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        assert game.is_valid_move(game.stairs_x, game.stairs_y) is True
+        assert game.town_gate is not None
+        assert game.is_valid_move(*game.town_gate)
 
     def test_allow_enemy_spawning_false_in_town(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
@@ -301,39 +304,39 @@ class TestGameStartsInTown:
 # use_stairs — town behaviour
 # ---------------------------------------------------------------------------
 
-class TestUseStairsTown:
-    def test_down_at_entrance_calls_enter_dungeon(self, mock_stdscr: MagicMock) -> None:
+class TestTownTravel:
+    def test_walking_through_the_gate_leaves_for_overworld(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
-        game.use_stairs('down')
-        assert game.in_town is False
-        assert game.dungeon_level == 1
+        assert game.town_gate is not None
+        x, y = game.town_gate
+        game.player.x, game.player.y = x, y - 1
+        game.player_move_or_attack(0, 1)
+        assert game.in_overworld
+        assert not game.in_town
 
-    def test_down_not_at_entrance_does_nothing(self, mock_stdscr: MagicMock) -> None:
+    def test_down_in_town_does_nothing(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        game.player.x, game.player.y = 5, 5  # somewhere else
         game.use_stairs('down')
-        assert game.in_town is True  # no change
+        assert game.in_town
 
-    def test_up_in_town_appends_message(self, mock_stdscr: MagicMock) -> None:
+    def test_up_in_town_explains_how_to_leave(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         game.use_stairs('up')
-        assert any('no stairs' in m.lower() for m in game.messages)
+        assert any('town gate' in m.lower() for m in game.messages)
 
 
 # ---------------------------------------------------------------------------
-# use_stairs — dungeon → town return (level 1 up-stairs)
+# use_stairs — dungeon → overworld return (level 1 up-stairs)
 # ---------------------------------------------------------------------------
 
 class TestUseStairsDungeonReturn:
-    def test_up_from_level_1_returns_to_town(self, minimal_game: Game) -> None:
+    def test_up_from_level_1_returns_to_overworld(self, minimal_game: Game) -> None:
         _apply_dungeon_map(minimal_game)
         assert minimal_game.stairs_up_x is not None and minimal_game.stairs_up_y is not None
         minimal_game.player.x = minimal_game.stairs_up_x
         minimal_game.player.y = minimal_game.stairs_up_y
         minimal_game.use_stairs('up')
-        assert minimal_game.in_town is True
+        assert minimal_game.in_overworld
 
     def test_up_from_level_1_resets_dungeon_level_to_zero(self, minimal_game: Game) -> None:
         _apply_dungeon_map(minimal_game)
@@ -343,7 +346,7 @@ class TestUseStairsDungeonReturn:
         minimal_game.use_stairs('up')
         assert minimal_game.dungeon_level == 0
 
-    def test_up_from_level_2_goes_to_level_1_not_town(self, minimal_game: Game) -> None:
+    def test_up_from_level_2_stays_in_the_dungeon(self, minimal_game: Game) -> None:
         _apply_dungeon_map(minimal_game)
         minimal_game.dungeon_level = 2
         assert minimal_game.stairs_up_x is not None and minimal_game.stairs_up_y is not None
@@ -351,6 +354,7 @@ class TestUseStairsDungeonReturn:
         minimal_game.player.y = minimal_game.stairs_up_y
         minimal_game.use_stairs('up')
         assert minimal_game.in_town is False
+        assert minimal_game.in_overworld is False
         assert minimal_game.dungeon_level == 1
 
 
@@ -364,16 +368,12 @@ class TestTownExploredCache:
         # Mark some tiles explored so there is non-trivial state to cache.
         game.explored[7][24] = True
         game.explored[5][5] = True
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         assert game._town_explored is not None  # type: ignore[reportPrivateUsage]
 
     def test_cached_explored_is_deep_copy(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         game.explored[3][3] = True
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         # Mutate the dungeon explored; the cache must not change.
         game.explored[3][3] = False
@@ -385,8 +385,6 @@ class TestTownExploredCache:
         # Explore several tiles, then go to dungeon and back.
         game.explored[7][24] = True
         game.explored[5][10] = True
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         game.return_to_town()
         assert game.explored[7][24] is True
@@ -395,8 +393,6 @@ class TestTownExploredCache:
     def test_town_explored_cache_cleared_after_restore(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         game.explored[2][2] = True
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         game.return_to_town()
         assert game._town_explored is None  # type: ignore[reportPrivateUsage]
@@ -418,8 +414,6 @@ class TestTownItemCache:
         sword = Item('Town Sword', fn)
         sword.x, sword.y = 5, 5
         game.items.append(sword)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         assert any(i.name == 'Town Sword' for i in game._town_items)  # type: ignore[reportPrivateUsage]
 
@@ -429,8 +423,6 @@ class TestTownItemCache:
         sword = Item('Town Sword', fn)
         sword.x, sword.y = 5, 5
         game.items.append(sword)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         assert not any(i.name == 'Town Sword' for i in game.items)
 
@@ -440,8 +432,6 @@ class TestTownItemCache:
         gem = Item('Town Gem', fn)
         gem.x, gem.y = 8, 8
         game.items.append(gem)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         game.return_to_town()
         assert any(i.name == 'Town Gem' for i in game.items)
@@ -452,16 +442,12 @@ class TestTownItemCache:
         gem = Item('Gem', fn)
         gem.x, gem.y = 3, 3
         game.items.append(gem)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         game.return_to_town()
         assert game._town_items == []  # type: ignore[reportPrivateUsage]
 
     def test_dungeon_items_do_not_appear_in_town_on_return(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         # Add a dungeon item directly (simulating a drop/spawn)
         fn: Callable[[Entity], Any] = lambda e: None
@@ -479,8 +465,6 @@ class TestTownItemCache:
 class TestTransitionMessages:
     def test_enter_dungeon_appends_message(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         assert any('dungeon' in m.lower() for m in game.messages)
 
@@ -490,20 +474,16 @@ class TestTransitionMessages:
         assert any('town' in m.lower() or 'millhaven' in m.lower()
                    for m in minimal_game.messages)
 
-    def test_player_placed_at_entrance_on_return(self, mock_stdscr: MagicMock) -> None:
+    def test_player_placed_inside_gate_on_return(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        entrance_x, entrance_y = game.stairs_x, game.stairs_y
-        game.player.x, game.player.y = entrance_x, entrance_y
+        arrival = game.player.x, game.player.y
         game.enter_dungeon()
         game.return_to_town()
-        assert (game.player.x, game.player.y) == (entrance_x, entrance_y)
+        assert (game.player.x, game.player.y) == arrival
 
     def test_enter_dungeon_clears_enemies(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         game.enemies.append(Entity(5, 5, 'E', 'Ghost', 10, 0, 0))
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         # Dungeon generates new enemies; but the ghost we added must be gone
         assert not any(e.name == 'Ghost' for e in game.enemies)
@@ -524,8 +504,6 @@ class TestSaveLoadTownState:
 
     def test_in_town_false_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         sm = SaveManager(save_dir=str(tmp_path))
         sm.save_game(game, 1)
@@ -538,8 +516,6 @@ class TestSaveLoadTownState:
         game = _make_town_game(mock_stdscr)
         # Explore a specific tile, then enter dungeon (caches it).
         game.explored[7][24] = True
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         sm = SaveManager(save_dir=str(tmp_path))
         sm.save_game(game, 1)
@@ -554,8 +530,6 @@ class TestSaveLoadTownState:
         gem = Item('Persisted Gem', fn)
         gem.x, gem.y = 3, 3
         game.items.append(gem)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         sm = SaveManager(save_dir=str(tmp_path))
         sm.save_game(game, 1)
@@ -574,8 +548,6 @@ class TestSaveLoadTownState:
 
     def test_allow_enemy_spawning_true_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        assert game.stairs_x is not None and game.stairs_y is not None
-        game.player.x, game.player.y = game.stairs_x, game.stairs_y
         game.enter_dungeon()
         assert game.allow_enemy_spawning is True
         sm = SaveManager(save_dir=str(tmp_path))

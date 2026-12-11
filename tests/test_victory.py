@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from classes import rng as run_rng
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -301,10 +302,14 @@ class TestVictory:
         assert minimal_game.victory is False
         assert minimal_game.in_town
 
-    def test_climbing_out_via_stairs_with_artifact_wins(self, minimal_game: Game) -> None:
+    def test_climbing_out_and_returning_to_millhaven_with_artifact_wins(self, minimal_game: Game) -> None:
+        minimal_game.world = replace(minimal_game.world, encounter_chances={})
         minimal_game.player.add_item(_quest_artifact())
         minimal_game.player.x, minimal_game.player.y = minimal_game.stairs_up_x, minimal_game.stairs_up_y  # type: ignore[assignment]
         minimal_game.use_stairs('up')
+        assert minimal_game.in_overworld
+        assert not minimal_game.victory
+        minimal_game.walk_to(*minimal_game.world.town.position)
         assert minimal_game.victory is True
 
     def test_player_has_quest_artifact(self, minimal_game: Game) -> None:

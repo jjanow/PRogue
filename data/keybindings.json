@@ -14,6 +14,7 @@
   "stairs_up":     ["<"],
   "walk_mode":     ["w"],
   "auto_explore":  ["z"],
+  "fast_travel":   ["J"],
   "options":       ["="],
   "help":          ["?"],
   "character_stats": ["@"],

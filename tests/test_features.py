@@ -340,7 +340,7 @@ class TestFountain:
         minimal_game.features[(x, y)] = FeatureState('fountain', 2)
         minimal_game.pickup_item()
         assert minimal_game.features[(x, y)].uses_left == 1
-        assert minimal_game.messages[-1].startswith("You drink from the fountain.")
+        assert any(line.startswith("You drink from the fountain.") for line in minimal_game.messages)
         minimal_game.pickup_item()
         assert minimal_game.map[y][x] == FEATURES.fountain.spent_tile
         assert (x, y) not in minimal_game.features
@@ -556,7 +556,7 @@ class TestPersistence:
         game.features[(5, 5)] = FeatureState('fountain', 1)
         game.next_level()
         assert game.features == {}
-        assert game.level_cache[1].features == {(5, 5): FeatureState('fountain', 1)}
+        assert game.level_cache[(game.dungeon_id, 1)].features == {(5, 5): FeatureState('fountain', 1)}
         game.previous_level()
         assert game.features == {(5, 5): FeatureState('fountain', 1)}
 
@@ -577,7 +577,7 @@ class TestPersistence:
         game.features[(9, 2)] = FeatureState('fountain', 2)
         game.piety = 4
         current = copy.deepcopy(game.features)
-        cached = copy.deepcopy(game.level_cache[1].features)
+        cached = copy.deepcopy(game.level_cache[(game.dungeon_id, 1)].features)
         game.save_manager.save_game(game, 1)
         data = json.loads((tmp_path / "save_1.json").read_text())
         assert data['version'] == SAVE_VERSION
@@ -586,7 +586,7 @@ class TestPersistence:
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         SaveManager(str(tmp_path)).load_game(loaded, 1)
         assert loaded.features == current
-        assert loaded.level_cache[1].features == cached
+        assert loaded.level_cache[(loaded.dungeon_id, 1)].features == cached
         assert loaded.piety == 4
         assert loaded.feature_menu is None
 
@@ -612,7 +612,7 @@ class TestPersistence:
         SaveManager(str(tmp_path)).load_game(loaded, 1)
         assert loaded.features == {}
         assert loaded.piety == 0
-        assert loaded.level_cache[1].features == {}
+        assert loaded.level_cache[(loaded.dungeon_id, 1)].features == {}
         assert loaded.map == game.map
 
 

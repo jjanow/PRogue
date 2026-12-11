@@ -1,8 +1,9 @@
 from __future__ import annotations
 import copy
-from classes import rng as random
 from collections import Counter
+from fractions import Fraction
 from typing import Any, Optional
+from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.identification import ENCHANT_REVEAL_TURNS, Identification, kind_of
 from classes.item_loader import (
@@ -20,6 +21,7 @@ from classes.ecs import (
     RenderableComponent,
     HealthComponent,
     EnergyComponent,
+    STAT_NAMES,
     StatsComponent,
     CombatStatsComponent,
     InventoryComponent,
@@ -664,25 +666,49 @@ class Entity:
     # Progression
     # ------------------------------------------------------------------
 
-    def gain_xp(self, amount: int) -> None:
+    def gain_xp(self, amount: int, *, source_level: int | None = None) -> int:
+        """Award XP and return whole points credited, scaling monster XP by relative level."""
+        if source_level is not None:
+            total = self.stats.xp_remainder + Fraction(amount * source_level, self.level)
+            amount = int(total)
+            self.stats.xp_remainder = total - amount
         self.xp += amount
         while self.xp >= self.xp_to_next_level:
             self.level_up()
+        return amount
 
     def level_up(self) -> None:
         grant_level_points(self)
         self.level += 1
         self.xp -= self.xp_to_next_level
-        self.xp_to_next_level = int(self.xp_to_next_level * 1.5)
-        self.max_health += 10
-        self.health = self.max_health
-        stat_names = [
-            'strength', 'dexterity', 'constitution', 'intelligence',
-            'willpower', 'charisma', 'appearance', 'perception',
-        ]
-        for stat in stat_names:
-            setattr(self, stat, getattr(self, stat) + random.randint(1, 2))
-        self.speed += random.randint(1, 2)
+        self.xp_to_next_level = GAME_CONFIG.xp.needed(self.level)
+        rules = GAME_CONFIG.level_up
+        hp_gain = rules.base_hp + self.constitution // rules.constitution_per_hp
+        self.max_health += hp_gain
+        if self.health > 0:
+            self.health = min(self.max_health, self.health + hp_gain)
+        if rules.speed_interval and self.level % rules.speed_interval == 0:
+            self.speed += 1
+        if self.skills.learns:
+            self.stats.pending_stat_levels += 1
+        self._update_level_mana()
+
+    def choose_level_stat(self, stat: str) -> bool:
+        """Raise a stat by one, allowing two different stats for each pending level."""
+        if self.stats.pending_stat_levels == 0 or stat not in STAT_NAMES or stat == self.stats.first_stat_pick:
+            return False
+        setattr(self, stat, getattr(self, stat) + 1)
+        if self.stats.first_stat_pick is None:
+            self.stats.first_stat_pick = stat
+        else:
+            self.stats.pending_stat_levels -= 1
+            self.stats.first_stat_pick = None
+        if stat == 'intelligence':
+            self._update_level_mana()
+        return True
+
+    def _update_level_mana(self) -> None:
+        """Apply increased mana capacity while carrying the character's existing mana deficit."""
         from classes.spell_system import max_mana_for
         new_max = max(self.max_mana, max_mana_for(self.intelligence, self.level))
         self.mana += new_max - self.max_mana

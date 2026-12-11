@@ -44,6 +44,7 @@ _DEFAULTS: dict[str, list[str]] = {
     "stairs_up":     ["<"],
     "walk_mode":     ["w"],
     "auto_explore":  ["z"],
+    "fast_travel":   ["J"],
     "options":       ["="],
     "help":          ["?"],
     "character_stats": ["@"],
@@ -88,6 +89,7 @@ class Keybindings:
     stairs_up: frozenset[int] = field(default_factory=_empty_frozenset)
     walk_mode: frozenset[int] = field(default_factory=_empty_frozenset)
     auto_explore: frozenset[int] = field(default_factory=_empty_frozenset)
+    fast_travel: frozenset[int] = field(default_factory=_empty_frozenset)
     options: frozenset[int] = field(default_factory=_empty_frozenset)
     help: frozenset[int] = field(default_factory=_empty_frozenset)
     character_stats: frozenset[int] = field(default_factory=_empty_frozenset)
@@ -203,6 +205,7 @@ ACTION_LABELS: dict[str, str] = {
     "stairs_up": "Go up stairs",
     "walk_mode": "Walk to stairs (then < or >)",
     "auto_explore": "Auto-explore",
+    "fast_travel": "Fast travel (overworld)",
     "rest": "Rest until healed",
     "character_stats": "Character info",
     "combat_stats": "Combat stats",

@@ -1,0 +1,86 @@
+{
+  "name": "Millhaven Valley",
+  "fov_mode": "dungeon",
+  "enemy_spawning": false,
+  "primary_dungeon": "crypt",
+  "legend": {
+    "@": {
+      "tile": ":",
+      "tag": "player_start"
+    },
+    "M": {
+      "tile": "M",
+      "tag": "location:millhaven"
+    },
+    "O": {
+      "tile": "O",
+      "tag": "location:crypt"
+    }
+  },
+  "locations": {
+    "millhaven": {
+      "name": "Millhaven",
+      "kind": "town",
+      "map": "town.json"
+    },
+    "crypt": {
+      "name": "The Hollow King's Crypt",
+      "kind": "dungeon"
+    }
+  },
+  "encounters": {
+    "chances": {
+      ".": 0.006,
+      ":": 0.003,
+      "F": 0.025,
+      "n": 0.02
+    },
+    "monsters": [
+      "Giant Rat",
+      "Kobold",
+      "Wolf"
+    ]
+  },
+  "tiles": [
+    "############################################################################################################################################",
+    "#.........................n.nnnnnnnnnnnn.n.n.nnnn...WWWWW.....nnnnnnnnnnnn.n.n.nnnnnnnnnnnFFFTFFFFFFTFFFFFFTFFFF.....nnnnnnnn.n.n.nnnnnnnnn#",
+    "#.........FTFFFFFFT........nnnn.n.n.nnnnnnnnnnnn:n..WWWWW.....nnn.n.n.nnnnnnnnnnnn.n.n.nn..FFTFFFFTFFFFFFTFFFFT......n.n.nnnnnnnnnnnn.n.n.n#",
+    "#.FFFTTTTTFFFFFFFFFFF......nnnn.nnnn.nnnn.nnnnnn:n...WWWW.....nnn.nnnn.nnnn.nnnnnn.nnnn.....TTTTTFFFFFFFFFFFFF.....n.nnnn.nnnn.nnnnnn.nnnn.#",
+    "#.TFTFTFFFFFFFFFFFFFFFFFFFFnnnnnnnnnn.nn.nn.nnnn:nn..WWWW.....nnnnnnnnn.nn.nn.nnnnnnnnnn....FTFFFFFFFFFFFFFFFF....nnnnnnnn.nn.nn.nnnnnnnnnn#",
+    "#.FFTTFFFFFFFFFFFFTTTFFFFFFFnnnn.nnnnnn.nn.nnnnn:.nn.WWWW.....nnnn.nnnnnn.nn.nnnnnn.nnn......FFFFFFFFFFFFTTTF......nn.nnnnnn.nn.nnnnnn.nnnn#",
+    "#.FFFFFFFTFFFFFFFTFFFFTFFTFFnnnnn.nnn.nnn.nnnnnn:n.nWWWWW......nnnn.nnn.nnn.nnnnnnnn.nnn......FFTFFFFFFFTFFFFT......nn.nnn.nnn.nnnnnnnn.nnn#",
+    "#.FFFTFFFFFTFFFFFTFFFFTFFFFFTnnnnn.nnnnn.nnnn.nn:nnWWWWW.......nnnnn.nnnnn.nnnn.nnnnn.nnnn...FFFFFTFFFFFTFFFFTFF.....nn.nnnnn.nnnn.nnnnn.nn#",
+    "#.FTFFFTFFFFFFTFFFFFFTFFFTFFFFFnnnnn..nnnnnnn.n:nnnWWWW........nnnnnnn..nnnnnnn.nnnnnnn..nnnFFTFFFFFFTFFFFFFTFFFT....nnnn..nnnnnnn.nnnnnnn.#",
+    "#.FFFTFFFTFFFFFFTFFFFFFTFFFTFFFFFFnnnnnnnnn...n:nnWWWW.........nnnnnnnnnnnnnn...nnnnnnnnnnnFTFFFTFFFFFFTFFFFFFTFFFT.nnnnnnnnnnnn...nnnnnnnn#",
+    "#.TFFFFFTFFFFTFFFFFTFFFFFTFFFFFTFFFFnnnnnnnnnn:nnnWWWW...............nnnnnnnnnnnnnnnnnnnnnFFFFFTFFFFTFFFFFTFFFFFTFF.nnnnnnnnnnnnnnnnnnnnnnn#",
+    "#.FFFTFFTFFFFTFFFFFFFTFFFFFFFTFFFFT.nnnnnnnn::n....WWWW....................nnnnnn...nnnnnFFFTFFTFFFFTFFFFFFFTFFFFF....nnnnnnnnnnnnnn...nnnn#",
+    "#.FFFFFFFFTTTFFFFFFFFFFFFTTFFFFFF...nn..::::nnn....WWWWW...................nnnnnn.nnnnnnnFFFFFFFFTTTFFFFFFFFFFFF.....nnnnnn..nnnnnnn.nnnnnn#",
+    "#.FTFFFFFFFFFFFFFFFFFFFFTFTFTFT.....nn::n.nnnnn.....WWWWW...................nnnnn.nnnn.OnFTFFFFFFFFFFFFFFFFFFF.........n.nnnnn.nnnnn.nnnn.n#",
+    "#..FFFFFFFFFFFFFFFFFFTTTTT..........n:.nnn.nnn......WWWWWW...................nnnnnnnn.:nn.FFFFFFFFFFFF...FFFT...........nnn.nnn.nnnnnnnn.nn#",
+    "#....FFTFFFFTFFFFFFTF..............::...nnn.n........WWWWW..................n.nnn:::::n...FFFFTFFFFTF.....................nnn....nnnnnn.nn.#",
+    "#.......FFTFFFFFFTF...............:..................WWWW...............FFF..nn::nn.nn....TFFFFFFTFF.............................nnnnn.nn.n#",
+    "#............FTFFF..............::..................WWWWW...........FTFFTFFF.::nnnnnn......FFFFFFFT.........................FFFT..nnnnnn.nn#",
+    "#.............................::....................WWWWW.........T::::::::::....nnn.......TFFF...............:::::::::::FFFTFFFTFF....nnnn#",
+    "#...........................::......................WWWW.....:::::::FFFFTFFFFF.......::::::::::::::......:::::.......FFFT:::FTFFFFTFFF.....#",
+    "#..........................:.................::::::::::::::::....TFF::::::TFF......::..............::::::..........FFFFFTFFT:::FFTFFT:::::.#",
+    "#..........................:...............::......WWWW..........FFFFFTTFF:::...:::....WWWWWW.....................FFFFTTFFFFFFF::::::FFFFFT#",
+    "#.......::::::............:..............::.......WWWW...........FFTFTFFFFFF.:::....WWWWWWWWWWWWWWW..............FFFTFFFFFFFFTFTFFFFFFTFTFF#",
+    "#.............::::::M@::::..........:::::........WWWW..FFFFFFFF.FFFFFFFFFFFFF....WWWWWWWWWWWWWWWWWWWWW...........FFFFFFFFFFFFFFFFFFFFFFFFFF#",
+    "#TFFFFFFFFTFT.............::::::::::............TWWWWFFFFFFTFFFFFFFFTFTFFFFFFT..WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWFFFFTFFFFFFFFTFTFFFFFFTFTF#",
+    "#FFFFFFFTFFFFFF..................:...........FTTFFWWWWFFTTFFFFFFFFTFFFFFFFFTTFFWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWTTFFFFFFFFTFFFFFFFFTTFFFF#",
+    "#FFFFFFFFFFFFFTFFT................:...........TFFTFWWWWTFFFFFFFFFFFFFFFFTFFTFFWWWWWWWWWWWWWWWWWWWWFFFWWWWWWWWWWWWWWFFFFFFFFFFFFFFFTFFTFFTFF#",
+    "#FTFFFFTFFFFFFFFTFF...............:............FFFWWWWFTFFFFTFFFFTFFFFFFFFTFFWWWWWWWWWWWWWWWWWWWWFFFFFFTWWWWWWWWWWW...TFFFFTFFFFFFFFTFFFFTF#",
+    "#FFFFFFFFFTFFFTFFFT.......nnnnn....:...........TFWWWWFFTFFFFFFFFFFFFTFFFTFF.WWWWWWWWWWWWWWWWWWWWWWFFFTFWWWWWWWWWWW......FFFFFFTFFFTFFFTFFFT#",
+    "#FFTFFTFFFFFFFFFTF....nnnnnnnnFnn...:...........WWWWFFFFFFTFFTFFTFFFFFFFF...WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.......FFTFFFFFFFFFTFFTFFF#",
+    "#FFFFFTFFFFFFTFFFF.....nnnnFnnnnnnn..:nnnn.....WWWWFFFFFTTFFFFFFTFFFFFFTFF...WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW......:::::::::::TFFFFFFTFF#",
+    "#TFFFFTFFFFTFFFFFFT.....FnnnnnnnnFnnnn:nnnF...WWWWFFTFFFFFFTFF::::FFFTFFFFF...WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.........:FFFFTFFFFTF::::FTFFFF#",
+    "#FFFFTTTTTFFFFFFFFFFFF...nnnnnFnnnnnnnn:nnnnn.WWWWFFFFFFF:::::FTTT::FFFFFFF......WWWWnn.nnWWWWWWWWWWWWWW.nnnnnn....::FFFFTTTTTFFFFFFF::FF..#",
+    "#FTFTFTFFFFFFFFFFFFFFFFFF.nFnnnnnnnnFnnn:nnnnFWWWW.FFFFF:FTFTFTFTFFF::FFFFF.....nnn.nn.nn.nnnnnnWWWWWnn.nn.nnnnnnn:.TFTFTFTFFFFFFFFFFF.....#",
+    "#FFFTTFFFFFFFFFFFFTTTFFFFFnnnnnnnFnnnnnn:nFnnnWWWW..FFF:FFFFFFTTFFFFFF:::FF.nn.nnnnnn.nnnn.nnnn.nnnnnn.nnnn.nnnn::nnFFFFTTFFFFFFFFFF.......#",
+    "#TFFFFFFFTFFFFFFFTFFFFTFFTFnnnFnnnnnnnnF:nnnnnWWWW...F:FFFFTFFFFFFFTFFFFF::::n.nnnnnnnnnnnn.n.n.nnnnnnnnnnnn.:::.nnnFTFFFFFFFTFFFFF........#",
+    "#FFFFTFFFFFTFFFFFTFFFFTFFFFFnnnnnnnnFnnn:nnnn.WWWW...:FFFTFFFFFTFFFFFTFFFFnnn::::::::::::::::::nnnn.n.n::::::nnnnnnnFFFFFTFFFFFTFF.........#",
+    "#FFTFFFTFFFFFFTFFFFFFTFFFTFF.nnnnFnnnnnn:::nnWWWW::::..FFFFFFTFFFTFFFFFFTF..nnnnnn.nnnn.nnnn.nn::::::::n.nnnn.nnnnnn.FFTFFFTFFFFF..........#",
+    "#FFFFTFFFTFFFFFFTFFFFFFTFFFT..FnnnnnnnnFnnn::::::.......TFFFFFFTFFFTFFFFFF.nn.nnnnnnnnnn.nn.nn.nnnnnnnnnn.nn.nn.nnnnnFFFFT.................#",
+    "############################################################################################################################################"
+  ]
+}

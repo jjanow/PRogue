@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from collections import Counter, deque
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -31,10 +32,12 @@ from classes.dungeon_themes import (
 )
 from classes.entity import Entity
 from classes.game import Game
-from classes.game_config import load_game_config
+from classes.game_config import DarkRooms, load_game_config
 from classes.map_generator import MapGenerator, RoomType, SpecialFeature
 from classes.monster_loader import all_monsters
-from classes.save_manager import THEMES_SAVE_VERSION, SaveManager, migrate_themes
+from classes.save_manager import (
+    DARK_ROOMS_SAVE_VERSION, THEMES_SAVE_VERSION, SaveManager, migrate_dark_rooms, migrate_themes,
+)
 from tools import simulate
 
 FINAL_DEPTH = load_game_config().final_depth
@@ -370,7 +373,7 @@ class TestGameThemes(unittest.TestCase):
         with patch('classes.game.choose_theme', return_value=THEME_CONFIG.themes['maze']):
             game.next_level()
         self.assertEqual(game.level_theme, 'maze')
-        self.assertEqual(game.level_cache[1].theme, 'caves')
+        self.assertEqual(game.level_cache[(game.dungeon_id, 1)].theme, 'caves')
         game.previous_level()
         self.assertEqual(game.level_theme, 'caves')
         self.assertEqual(game.map, caves_map)
@@ -429,6 +432,66 @@ class TestGameThemes(unittest.TestCase):
             self.assertEqual(game.dungeon_level, 2, f"{theme_id}: borg stopped ({stop})")
 
 
+class TestDarkRooms(unittest.TestCase):
+    def setUp(self) -> None:
+        self.game = Game.create_minimal(10, 20, None)
+        self.room = (2, 2, 10, 5)
+        self.game.rooms = [self.room]
+        self.game.map = [['#'] * 20 for _ in range(10)]
+        self.game.explored = [[False] * 20 for _ in range(10)]
+        for y in range(2, 7):
+            self.game.map[y][2:12] = ['.'] * 10
+        self.game.player.x, self.game.player.y = 2, 4
+        self.game.player.perception = 10
+
+    def test_dark_room_sight_uses_corridor_radius_and_remembers_previously_seen_floor(self) -> None:
+        game = self.game
+        game.update_fov()
+        self.assertTrue(game.visible[4][11])
+        game.dark_rooms.add(self.room)
+        game.update_fov()
+        self.assertTrue(game.visible[4][5])
+        self.assertFalse(game.visible[4][6])
+        self.assertTrue(game.explored[4][11])
+        game.player.x = 7
+        game.update_fov()
+        self.assertTrue(game.visible[4][10])
+        self.assertFalse(game.visible[4][11])
+
+    def test_auto_explore_reveals_unseen_floor_inside_a_dark_room(self) -> None:
+        game = self.game
+        game.explored = [[tile == '#' for tile in row] for row in game.map]
+        game.dark_rooms.add(self.room)
+        game.update_fov()
+        self.assertFalse(game.explored[4][11])
+        game.auto_explore()
+        self.assertTrue(all(game.explored[y][x] for y in range(2, 7) for x in range(2, 12)))
+
+    def test_open_layout_ignores_dark_room_sight(self) -> None:
+        game = self.game
+        game.level_theme = 'caves'
+        game.update_fov()
+        visible = game.visible
+        self.assertTrue(visible[4][7])
+        game.dark_rooms.add(self.room)
+        game.update_fov()
+        self.assertEqual(game.visible, visible)
+
+    def test_dark_room_chance_starts_at_the_configured_depth_and_caps(self) -> None:
+        self.assertGreater(load_game_config().dark_rooms.chance_at(5), 0)
+        rules = DarkRooms(from_depth=5, chance_per_depth=0.25)
+        self.assertEqual([rules.chance_at(d) for d in (4, 5, 7, 10)], [0.0, 0.25, 0.75, 1.0])
+
+    def test_only_generated_rooms_on_eligible_depths_are_selected(self) -> None:
+        game = self.game
+        game.game_config = replace(game.game_config, dark_rooms=DarkRooms(5, 1.0))
+        for depth, theme, dark in ((4, '', False), (5, '', True), (5, 'caves', False)):
+            with self.subTest(depth=depth, theme=theme):
+                game.dungeon_level, game.level_theme = depth, theme
+                game._choose_dark_rooms()  # pyright: ignore[reportPrivateUsage]
+                self.assertEqual(game.dark_rooms, {self.room} if dark else set())
+
+
 class TestThemeSaves(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix='progue-themes-'))
@@ -450,7 +513,7 @@ class TestThemeSaves(unittest.TestCase):
         loaded = Game.create_minimal(24, 80, None)
         SaveManager(str(self.tmp)).load_game(loaded, 1)
         self.assertEqual(loaded.level_theme, 'crypts')
-        self.assertEqual(loaded.level_cache[1].theme, 'caves')
+        self.assertEqual(loaded.level_cache[(loaded.dungeon_id, 1)].theme, 'caves')
         loaded.previous_level()
         self.assertEqual(loaded.level_theme, 'caves')
 
@@ -466,7 +529,7 @@ class TestThemeSaves(unittest.TestCase):
         loaded = Game.create_minimal(24, 80, None)
         SaveManager(str(self.tmp)).load_game(loaded, 1)
         self.assertEqual(loaded.level_theme, '')
-        self.assertEqual(loaded.level_cache[1].theme, '')
+        self.assertEqual(loaded.level_cache[(loaded.dungeon_id, 1)].theme, '')
         self.assertEqual(get_theme(loaded.level_theme).id, THEME_CONFIG.default)
 
     def test_migrate_themes(self) -> None:
@@ -479,6 +542,34 @@ class TestThemeSaves(unittest.TestCase):
         }
         migrate_themes(current)
         self.assertEqual(current['game_state']['theme'], 'abyss')
+
+    def test_dark_rooms_survive_save_and_revisit(self) -> None:
+        game = simulate.make_game('Warrior', 2)
+        game.game_config = replace(game.game_config, dark_rooms=DarkRooms(1, 1.0))
+        with patch('classes.game.choose_theme', return_value=THEME_CONFIG.themes['crypts']):
+            game.enter_dungeon()
+            first = game.dark_rooms.copy()
+            game.next_level()
+        second = game.dark_rooms.copy()
+        self.assertTrue(first and second)
+        manager = SaveManager(str(self.tmp))
+        manager.save_game(game, 1)
+        loaded = Game.create_minimal(24, 80, None)
+        manager.load_game(loaded, 1)
+        self.assertEqual(loaded.dark_rooms, second)
+        loaded.previous_level()
+        self.assertEqual(loaded.dark_rooms, first)
+
+    def test_migrate_dark_rooms(self) -> None:
+        old: dict[str, Any] = {'version': '2.15', 'game_state': {}, 'level_cache': [{'depth': 1}]}
+        migrate_dark_rooms(old)
+        self.assertEqual(old['game_state']['dark_rooms'], [])
+        self.assertEqual(old['level_cache'][0]['dark_rooms'], [])
+        current: dict[str, Any] = {
+            'version': DARK_ROOMS_SAVE_VERSION, 'game_state': {'dark_rooms': [[1, 1, 5, 3]]},
+        }
+        migrate_dark_rooms(current)
+        self.assertEqual(current['game_state']['dark_rooms'], [[1, 1, 5, 3]])
 
 
 if __name__ == '__main__':

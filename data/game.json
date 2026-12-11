@@ -5,11 +5,25 @@
     "per_cr": 0.12
   },
   "monster_skill_per_cr": 0.5,
+  "monster_cr_growth": 0.55,
+  "xp": {
+    "first_level": 460,
+    "per_level": 500
+  },
+  "level_up": {
+    "base_hp": 6,
+    "constitution_per_hp": 3,
+    "speed_interval": 4
+  },
   "floor_gold": {
     "piles_min": 1,
     "piles_max": 3,
     "per_depth_min": 5,
     "per_depth_max": 15
+  },
+  "dark_rooms": {
+    "from_depth": 5,
+    "chance_per_depth": 0.12
   },
   "loot_materials": {
     "power_per_depth": 1.0,

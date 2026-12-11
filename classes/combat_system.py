@@ -148,9 +148,12 @@ class CombatSystem:
         """Handle rewards when the player defeats an enemy."""
         messages.append(f"You defeated {enemy.name}!")
 
-        xp: int = getattr(enemy, 'xp_reward', 20 + enemy.level * 5)
-        player.gain_xp(xp)
-        messages.append(f"You gain {xp} XP.")
+        previous_level = player.level
+        xp = player.gain_xp(enemy.xp_reward, source_level=enemy.level)
+        if xp:
+            messages.append(f"You gain {xp} XP.")
+        if player.level > previous_level:
+            messages.append(f"You reach level {player.level}!")
 
         gold: int = getattr(enemy, 'gold_reward', 0)
         if gold:

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from collections.abc import Callable
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -12,8 +13,9 @@ import pytest
 
 from classes.entity import Entity
 from classes.game import Game
+from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
-from classes.save_manager import SaveManager
+from classes.save_manager import SaveManager, migrate_xp
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +177,30 @@ class TestLoadGame:
         def mutate(g: Game) -> None: g.player.name = 'Percival'
         _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
         assert loaded.player.name == 'Percival'
+
+    def test_xp_remainder_and_pending_stat_pick_resume_after_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
+        def mutate(g: Game) -> None:
+            p = g.player
+            p.gain_xp(p.xp_to_next_level)
+            assert p.choose_level_stat('strength')
+            assert p.gain_xp(1, source_level=1) == 0
+
+        _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
+        p = loaded.player
+        assert p.stats.xp_remainder == Fraction(1, 2)
+        assert p.gain_xp(1, source_level=1) == 1
+        assert p.stats.pending_stat_levels == 1
+        assert not p.choose_level_stat('strength')
+        assert p.choose_level_stat('dexterity')
+        assert p.stats.pending_stat_levels == 0
+
+    def test_old_xp_progress_maps_to_new_curve(self) -> None:
+        player: dict[str, Any] = {'level': 3, 'xp': 37, 'xp_to_next_level': 225}
+        save = {'version': '2.14', 'player': player}
+        migrate_xp(save)
+        new_threshold = GAME_CONFIG.xp.needed(3)
+        assert player['xp_to_next_level'] == new_threshold
+        assert player['xp'] + Fraction(*player['xp_remainder']) == Fraction(37 * new_threshold, 225)
 
     def test_player_stats_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         def mutate(g: Game) -> None:

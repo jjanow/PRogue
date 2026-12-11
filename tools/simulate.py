@@ -83,7 +83,7 @@ def make_stats(class_name: str, race_name: str = 'Human') -> dict[str, int]:
 
 def make_game(class_name: str, seed: int, race_name: str = 'Human') -> Game:
     """A new headless game with a player of ``class_name``, set up as ``pRoguelike.main`` does."""
-    game = Game(30, 100, None, seed=seed)
+    game = Game(30, 100, None, seed=seed, start_in_town=True)
     # Fixed options, not the player's options.json: no auto-pickup (the borg picks up what it
     # wants itself), no hints or "more" pages.
     game.options = Options(auto_pickup_gold=False, auto_pickup_ammo=False, tutorial_hints=False,
@@ -227,6 +227,7 @@ def _levelled_player(class_name: str, level: int, seed: int) -> Entity:
     p = game.player
     while p.level < level:
         p.gain_xp(p.xp_to_next_level - p.xp)
+        Borg.spend_stat_picks(p)
     p.health = p.max_health
     return p
 
@@ -458,17 +459,16 @@ def probe_spells(depths: Sequence[int], trials: int, seed: int) -> str:
 # ---------------------------------------------------------------------------
 
 def default_level_for_depth(depth: int) -> int:
-    """Character level on reaching ``depth``, roughly as bot runs show it (level 5 after depth 1)."""
-    return depth + 3
+    """Target character level after clearing ``depth``."""
+    return depth + 1
 
 
 # ---------------------------------------------------------------------------
 # Depth slices and the quick balance check
 # ---------------------------------------------------------------------------
 
-# A slice character matches what full bot runs carry on reaching a depth (session 12, 60 runs):
-# level ~depth+4 flattening to 8 + depth/2, every slot filled from depth 3-5 with about +1 per piece
-# by depth 5-9, class skills at 5-6 (Evocation 8-10), about 3 healing potions.
+# A slice character represents a full bot run arriving on the depth: about one level gained per
+# floor, every slot filled from depth 3-5, trained class skills, and about three healing potions.
 SLICE_POTIONS = ('Health Potion', 3)
 SLICE_SKILL_CAP = {'Evocation': 10}
 SLICE_SKILL_DEFAULT_CAP = 6
@@ -476,7 +476,7 @@ SLICE_SKILL_DEFAULT_CAP = 6
 
 def slice_level_for_depth(depth: int) -> int:
     """Character level of a full bot run arriving on ``depth``."""
-    return 1 if depth <= 1 else min(depth + 4, 8 + depth // 2)
+    return max(1, depth)
 
 
 def slice_enchantment(depth: int) -> int:
@@ -541,6 +541,7 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
         p = game.player
         while p.level < slice_level_for_depth(depth):
             p.gain_xp(p.xp_to_next_level - p.xp)
+            Borg.spend_stat_picks(p)
         _slice_gear(game, depth)
         p.health = p.max_health
         game.enter_dungeon()
@@ -704,7 +705,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--max-turns', type=int, default=20000, help='turn cap per bot run')
     ap.add_argument('--trials', type=int, default=20, help='duels per cell, levels per depth, casts per depth')
     ap.add_argument('--depths', default='1,3,5,8,10,12,15,18,20')
-    ap.add_argument('--level', type=int, default=0, help='player level in duels (default depth + 3, as bot runs reach)')
+    ap.add_argument('--level', type=int, default=0, help='player level in duels (default depth + 1)')
     ap.add_argument('--jobs', type=int, default=0, help='processes for slices/check (default: CPUs - 2, at most 12)')
     ap.add_argument('--update-baseline', action='store_true', help='check: write the results as the new baseline')
     args = ap.parse_args(argv)

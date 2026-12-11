@@ -269,7 +269,7 @@ class TestTrapEffects:
         trigger_trap(game, trap)
         assert game.dungeon_level == 2
         assert not trap.hidden
-        assert trap in game.level_cache[1].traps
+        assert trap in game.level_cache[(game.dungeon_id, 1)].traps
 
     def test_pit_on_final_depth_does_not_drop(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)
@@ -574,11 +574,11 @@ class TestTrapSaves:
         game.next_level()
         game.traps.append(Trap(1, 1, 'teleport', hidden=False))
         current = [t.to_dict() for t in game.traps]
-        cached = [t.to_dict() for t in game.level_cache[1].traps]
+        cached = [t.to_dict() for t in game.level_cache[(game.dungeon_id, 1)].traps]
         self._save(game, tmp_path)
         loaded = self._load(mock_stdscr, tmp_path)
         assert [t.to_dict() for t in loaded.traps] == current
-        assert [t.to_dict() for t in loaded.level_cache[1].traps] == cached
+        assert [t.to_dict() for t in loaded.level_cache[(loaded.dungeon_id, 1)].traps] == cached
 
     def test_old_save_trap_tiles_become_found_traps(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         game = _dungeon_game(mock_stdscr)
@@ -604,7 +604,7 @@ class TestTrapSaves:
         loaded = self._load(mock_stdscr, tmp_path)
         assert loaded.map[y][x] == '.'
         assert [t.to_dict() for t in loaded.traps] == [Trap(x, y, TRAP_CONFIG.default_type, hidden=False).to_dict()]
-        cached = loaded.level_cache[1]
+        cached = loaded.level_cache[(loaded.dungeon_id, 1)]
         assert cached.map[cy][cx] == '.'
         assert [(t.x, t.y, t.hidden) for t in cached.traps] == [(cx, cy, False)]
         assert not any('^' in row for row in loaded.map)

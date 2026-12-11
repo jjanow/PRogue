@@ -34,6 +34,10 @@ TOWN_MAP_PATH = Path(__file__).parent.parent / "data" / "maps" / "town.json"
 
 BOARD_TILE = '%'
 BANK_TILE = '_'
+BRIDGE_TILE = '-'
+COUNTER_TILE = '='
+INDOOR_FLOOR = ','
+WALKABLE_TILES = frozenset({'.', INDOOR_FLOOR, BRIDGE_TILE, '<', '>', '/'})
 RUMOUR_TOPICS = frozenset({'unique', 'trap', 'feature', 'shop', 'general'})
 
 _TAB = 9
@@ -169,14 +173,14 @@ def npc_at(game: Game, x: int, y: int) -> Optional[Npc]:
 
 
 def _free_for_npc(game: Game, x: int, y: int) -> bool:
-    """Plain floor ('.') only: never stairs, shopkeepers, the board, the bank or trees."""
+    """Streets and squares are marked with '.', while indoor floors use ','."""
     return (0 <= y < len(game.map) and 0 <= x < len(game.map[y]) and game.map[y][x] == '.'
             and (x, y) != (game.player.x, game.player.y)
             and not any((n.x, n.y) == (x, y) for n in game.town.npcs))
 
 
 def place_npcs(game: Game, rng: Optional[random.Random] = None, config: NpcConfig = NPC_CONFIG) -> None:
-    """Scatter the town's NPCs over free floor, away from the player and the stair down."""
+    """Scatter townsfolk outside, away from the player and the dungeon entrance."""
     r = rng or random
     game.town.npcs = []
     keep_clear = [(game.player.x, game.player.y)]

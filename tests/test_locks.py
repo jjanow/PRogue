@@ -169,7 +169,7 @@ class TestLockedDoorPlay:
         game._generate_random_level()  # pyright: ignore[reportPrivateUsage]
         game.locked_doors = {(1, 1)}
         game.next_level()
-        assert game.level_cache[1].locked_doors == {(1, 1)}
+        assert game.level_cache[(game.dungeon_id, 1)].locked_doors == {(1, 1)}
         game.locked_doors = {(2, 3)}
         SaveManager(save_dir=str(tmp_path)).save_game(game, 1)
         data = json.loads((tmp_path / "save_1.json").read_text())
@@ -177,6 +177,6 @@ class TestLockedDoorPlay:
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         SaveManager(save_dir=str(tmp_path)).load_game(loaded, 1)
         assert loaded.locked_doors == {(2, 3)}
-        assert loaded.level_cache[1].locked_doors == {(1, 1)}
+        assert loaded.level_cache[(loaded.dungeon_id, 1)].locked_doors == {(1, 1)}
         loaded.previous_level()
         assert loaded.locked_doors == {(1, 1)}

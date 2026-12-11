@@ -26,6 +26,8 @@ class StaticMapLoader:
       'T'  tree (impassable, rendered green)
       '~'  water (impassable, rendered blue)
 
+    Millhaven also uses ',' for indoor floor, '-' for bridges and '=' for counters.
+
     Any char in the legend with a "tag" becomes a named spawn point returned
     in the spawns dict.  Common tags:
       "player_start"      — where the player appears on map load

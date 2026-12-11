@@ -11,12 +11,14 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
+from classes.ecs import STAT_NAMES
 from classes.entity import Entity
 from classes.identification import Identification, kind_of, true_name
 from classes.item import Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
+from classes.overworld import WORLD_WALKABLE, Location, Overworld, load_overworld
 from classes.item_loader import (
     all_ammo,
     all_consumables,
@@ -38,7 +40,7 @@ from curses import KEY_NPAGE, KEY_PPAGE
 from classes.input_handler import InputHandler
 from classes.message_log import MessageLog, more_pages, plural, unread_lines, with_article
 from classes.options import Options, auto_pickup_wanted, is_gold, load_options
-from classes.targeting import TargetingState, describe_tile, enemy_seen, visible_targets
+from classes.targeting import TargetingState, chebyshev, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.borg import Borg
@@ -61,6 +63,7 @@ from classes.monster_loader import (
     MonsterTemplate,
     all_monsters,
     find_final_boss,
+    find_template,
     spawnable_monsters,
 )
 from classes.save_manager import SaveManager, SaveInfo
@@ -70,7 +73,7 @@ from classes import quests
 from classes import town as town_life
 from classes.town import BANK_TILE, BOARD_TILE, TownMenu, TownState
 from classes.systems.ai_system import AISystem
-from classes.systems.status_system import STATUS_CONFIG, StatusSystem, StatusTickResult
+from classes.systems.status_system import STATUS_CONFIG, StatusSystem, StatusTickResult, hunger_state
 from classes.systems.turn_system import TurnSystem
 
 _TOWN_MAP_PATH = Path(__file__).parent.parent / "data" / "maps" / "town.json"
@@ -86,6 +89,7 @@ VAULT_ITEMS = (5, 8)
 
 # Hunger states in which going down the stairs asks first.
 DANGEROUS_HUNGER = frozenset({'Weak', 'Fainting', 'Starving'})
+DUNGEON_WALKABLE_TILES = frozenset({'.', '<', '>', '/', '^', 'A', '~', 'f', 'b'})
 
 
 class ConfirmPrompt:
@@ -104,7 +108,8 @@ _FlowField = tuple[
 
 
 class Game:
-    def __init__(self, height: int, width: int, stdscr: curses.window | None, seed: int | None = None) -> None:
+    def __init__(self, height: int, width: int, stdscr: curses.window | None, seed: int | None = None,
+                 *, start_in_town: bool = False) -> None:
         # The run seed: given, the run RNG is seeded with it first, so everything below (the
         # identification table included) follows from it; None leaves the RNG as it is.
         if seed is not None:
@@ -133,7 +138,8 @@ class Game:
         self.messages = MessageLog()
         self.turn_count: int = 0
         self.last_spawn_turn: int = 0
-        self.in_town: bool = True
+        self.in_town: bool = start_in_town
+        self.in_overworld: bool = not start_in_town
         self.dungeon_level: int = 0
         self.stairs_x: int | None = None
         self.stairs_y: int | None = None
@@ -145,7 +151,7 @@ class Game:
         self._town_items: list[Item] = []
         self.allow_enemy_spawning: bool = True
         self.game_config: GameConfig = load_game_config()
-        self.final_depth: int = self.game_config.final_depth
+        self._init_world_state()
         self.max_depth: int = 0
         # Shopkeepers on the current map by position (town shops, or a dungeon shop).
         self.shops: dict[tuple[int, int], Shop] = {}
@@ -155,6 +161,7 @@ class Game:
         self.locked_doors: set[tuple[int, int]] = set()
         # Theme id of the current dungeon level (classes/dungeon_themes.py; '' in town; saved).
         self.level_theme: str = ''
+        self.dark_rooms: set[tuple[int, int, int, int]] = set()
         # Bumped whenever a trap is found, triggered or disarmed (auto-walk stops on it).
         self.trap_events: int = 0
         self.trap_step_confirm: tuple[int, int] | None = None
@@ -164,7 +171,6 @@ class Game:
         # Millhaven's NPCs, bank and quest log (saved), and the open board or bank screen.
         self.town: TownState = TownState()
         self.town_menu: TownMenu | None = None
-        self.generate_level()
         self.inventory_page = 0
         self.inventory_mode: bool = False
         self.character_screen_mode: bool = False
@@ -196,7 +202,7 @@ class Game:
         self.game_over: bool = False
         self.killed_by: str = ""
         self.victory: bool = False
-        self.level_cache: dict[int, LevelState] = {}
+        self.level_cache: dict[tuple[str, int], LevelState] = {}
         # Room features used on the current level (position -> state; saved), the
         # player's piety (raised by altar sacrifices) and the open altar/forge menu.
         self.features: dict[tuple[int, int], FeatureState] = {}
@@ -240,6 +246,33 @@ class Game:
         self.message_log_mode: bool = False
         self.message_log_offset: int = 0
         self._init_ux_state()
+        self.generate_level()
+
+    def _init_world_state(self) -> None:
+        self.world: Overworld = load_overworld()
+        self._overworld_explored: list[list[bool]] | None = None
+        self._overworld_items: list[Item] = []
+        self._overworld_enemies: list[Entity] = []
+        self.overworld_travel_mode: bool = False
+        self.town_gate: tuple[int, int] | None = None
+        self.select_dungeon(self.world.primary_dungeon)
+
+    def select_dungeon(self, location_id: str) -> None:
+        site = self.world.locations[location_id]
+        if site.kind != 'dungeon':
+            raise ValueError(f'{site.name} is not a dungeon')
+        self.dungeon_id: str = site.id
+        self.final_depth: int = site.final_depth or self.game_config.final_depth
+
+    @property
+    def location_name(self) -> str:
+        if self.in_overworld:
+            return self.world.name
+        if self.in_town:
+            return self.world.town.name
+        if self.dungeon_id == self.world.primary_dungeon:
+            return f'Dungeon Level {self.dungeon_level}'
+        return f'{self.world.locations[self.dungeon_id].name}, depth {self.dungeon_level}'
 
     def _init_ux_state(self) -> None:
         """Options, the yes/no prompt and the examine screen (shared by ``__init__`` and
@@ -278,11 +311,13 @@ class Game:
     def on_map_screen(self) -> bool:
         """True when the main loop draws the plain map (no menu, screen or targeting cursor)."""
         return not (
-            self.message_log_mode or self.character_stats_mode or self.combat_stats_mode
+            self.player.stats.pending_stat_levels or self.message_log_mode
+            or self.character_stats_mode or self.combat_stats_mode
             or self.examined_item is not None or self.inventory_mode or self.backpack_mode
             or self.drop_mode or self.throw_mode or self.shop_mode or self.spell_mode
             or self.skills_mode or self.identify_mode or self.feature_menu is not None
-            or self.town_menu is not None or self.options_mode or self.save_load_menu_mode
+            or self.town_menu is not None or self.overworld_travel_mode
+            or self.options_mode or self.save_load_menu_mode
             or self.help_mode or self.debug_mode or self.save_mode or self.load_mode
             or self.delete_mode or self.targeting_mode
         )
@@ -452,13 +487,15 @@ class Game:
         game.turn_count = 0
         game.last_spawn_turn = 0
         game.in_town = False
+        game.in_overworld = False
         game.dungeon_level = 1
         game._town_explored = None
         game._town_items = []
         game.allow_enemy_spawning = True
         game.game_config = load_game_config()
-        game.final_depth = game.game_config.final_depth
+        game._init_world_state()
         game.level_theme = ''
+        game.dark_rooms = set()
         game.traps = []
         game.locked_doors = set()
         game.trap_events = 0
@@ -959,6 +996,13 @@ class Game:
 
     def handle_input(self, key: int) -> bool:
         kb = self.input_handler.kb
+        if self.player.stats.pending_stat_levels:
+            index = key - ord('a')
+            if 0 <= index < len(STAT_NAMES):
+                stat = STAT_NAMES[index]
+                if self.player.choose_level_stat(stat) and stat == 'perception':
+                    self.update_fov()
+            return False
         if self.confirm_prompt is not None:
             self.handle_confirm_key(key)
             return False
@@ -985,6 +1029,8 @@ class Game:
             room_features.handle_feature_menu_key(self, key)
         elif self.town_menu is not None:
             town_life.handle_town_menu_key(self, key)
+        elif self.overworld_travel_mode:
+            self.handle_travel_key(key)
         elif self.character_screen_mode:
             self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
@@ -1085,13 +1131,17 @@ class Game:
     def generate_level(self) -> None:
         if self.in_town:
             self._load_town_map()
+        elif self.in_overworld:
+            self._load_overworld()
         else:
             self._generate_random_level()
 
     def _load_town_map(self) -> None:
         loader = StaticMapLoader()
-        self.map, self.rooms, spawns, meta = loader.load(_TOWN_MAP_PATH)
+        self.map, self.rooms, spawns, meta = loader.load(self.world.town.map_path or _TOWN_MAP_PATH)
+        self.town_gate = spawns.get('town_gate')
         self.level_theme = ''
+        self.dark_rooms = set()
         self.traps = []
         self.locked_doors = set()
         self.height = len(self.map)
@@ -1120,7 +1170,7 @@ class Game:
             self.spawn_enemies(len(self.rooms))
 
     def is_final_depth(self) -> bool:
-        return not self.in_town and self.dungeon_level >= self.final_depth
+        return not (self.in_town or self.in_overworld) and self.dungeon_level >= self.final_depth
 
     def player_has_quest_artifact(self) -> bool:
         return any(item.name in quest_artifact_names for item in self.player.inventory)
@@ -1148,7 +1198,6 @@ class Game:
         self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
         self.explored = [[False for _ in range(self.width)] for _ in range(self.height)]
         self.invalidate_flow_field()
-        self.update_fov()
         self._spawn_by_content_types()
         self._spawn_ambient()
         self._maybe_spawn_unique()
@@ -1162,11 +1211,20 @@ class Game:
         if self.locked_doors:
             self.invalidate_flow_field()
         self._scatter_floor_gold()
+        self._choose_dark_rooms()
+        self.update_fov()
+
+    def _choose_dark_rooms(self) -> None:
+        """Roll for darkness after placing the level's monsters, items, and traps."""
+        chance = self.game_config.dark_rooms.chance_at(self.dungeon_level)
+        if not chance or get_theme(self.level_theme).sight_radius:
+            self.dark_rooms = set()
+        else:
+            self.dark_rooms = {room for room in self.rooms if random.random() < chance}
 
     def _scatter_floor_gold(self) -> None:
         """Leave ``floor_gold`` piles on plain floor of a new level, away from the arrival point,
-        the stairs, traps and other items. Runs last in level generation, so it shifts no
-        earlier draw."""
+        the stairs, traps and other items."""
         cfg = self.game_config.floor_gold
         if cfg.piles_max <= 0 or cfg.per_depth_max <= 0:
             return
@@ -1195,33 +1253,179 @@ class Game:
                 points.append((rx + rw // 2, ry + rh // 2))
         return points
 
-    def enter_dungeon(self) -> None:
+    def _load_overworld(self, position: tuple[int, int] | None = None) -> None:
+        self.in_town = False
+        self.in_overworld = True
+        self.dungeon_level = 0
+        self.map = [list(row) for row in self.world.tiles]
+        self.rooms = list(self.world.rooms)
+        self.height = len(self.map)
+        self.width = len(self.map[0])
+        self.player.x, self.player.y = position if position is not None else self.world.start
+        self.enemies, self._overworld_enemies = self._overworld_enemies, []
+        self.items, self._overworld_items = self._overworld_items, []
+        self.shops = {}
+        self.traps = []
+        self.locked_doors = set()
+        self.dark_rooms = set()
+        self.level_theme = ''
+        self.features = {}
+        self.noise_events = []
+        self.allow_enemy_spawning = False
+        self.stairs_x = self.stairs_y = self.stairs_up_x = self.stairs_up_y = None
+        self.explored = self._overworld_explored or [
+            [False] * self.width for _ in range(self.height)
+        ]
+        self._overworld_explored = None
+        self.invalidate_flow_field()
+        self.update_fov()
+
+    def _remember_overworld(self) -> None:
+        self._overworld_explored = self.explored
+        self._overworld_items = self.items
+        self._overworld_enemies = self.enemies
+
+    def known_destinations(self) -> list[Location]:
+        if not self.in_overworld:
+            return []
+        return [site for site in self.world.locations.values()
+                if self.explored[site.position[1]][site.position[0]]]
+
+    def start_fast_travel(self) -> None:
+        if not self.in_overworld:
+            self.messages.append('Fast travel is available on the overworld.')
+        elif any(enemy.health > 0 for enemy in self.enemies):
+            self.messages.append('Deal with the encounter before fast traveling.')
+        elif not self.known_destinations():
+            self.messages.append('You have found no destinations yet.')
+        else:
+            self.overworld_travel_mode = True
+
+    def handle_travel_key(self, key: int) -> None:
+        if key == 27:
+            self.overworld_travel_mode = False
+        elif ord('a') <= key <= ord('z'):
+            sites = self.known_destinations()
+            index = key - ord('a')
+            if index < len(sites):
+                self.overworld_travel_mode = False
+                self.fast_travel(sites[index])
+
+    def fast_travel(self, site: Location) -> None:
+        if site not in self.known_destinations() or any(e.health > 0 for e in self.enemies):
+            return
+        if (self.player.x, self.player.y) == site.position:
+            self._enter_location(site)
+        else:
+            self.walk_to(*site.position, animate=True, fast_travel=True)
+
+    def _enter_location(self, site: Location) -> None:
+        if site.kind == 'town':
+            self.return_to_town()
+        else:
+            self.enter_dungeon(site.id)
+
+    def _roll_overworld_encounter(self) -> None:
+        """Roll for one encounter on a travel step and place it within sight."""
+        if self.enemies or not self.world.encounter_monsters:
+            return
+        px, py = self.player.x, self.player.y
+        chance = self.world.encounter_chances.get(self.map[py][px], 0)
+        if not chance or random.random() >= chance:
+            return
+        distance, _ = self.get_flow_field()
+        radius = self.world.sight_radius
+        spots = [(x, y) for (x, y), steps in distance.items()
+                 if 3 <= steps <= radius and self.world.at((x, y)) is None
+                 and self.has_line_of_sight(px, py, x, y)]
+        if not spots:
+            return
+        template = find_template(random.choice(self.world.encounter_monsters))
+        if template is None:
+            return
+        enemy = self._make_enemy_from_template(template, *random.choice(spots))
+        enemy.ai_state.state = 'alert'
+        self.enemies.append(enemy)
+        self.messages.append(f'You encounter {with_article(enemy.name)}.')
+
+    def _remember_town(self) -> None:
         self._town_explored = copy.deepcopy(self.explored)
         self._town_items = list(self.items)
+
+    def leave_location(self) -> None:
+        if self.in_overworld:
+            return
+        if self.in_town:
+            self._remember_town()
+            site = self.world.town
+            self.messages.append(f"You leave {site.name} through the gate.")
+        else:
+            self._cache_current_level()
+            site = self.world.locations[self.dungeon_id]
+            self.messages.append(f"You climb out of {site.name}.")
+        self._load_overworld(site.position)
+
+    def enter_dungeon(self, location_id: str | None = None) -> None:
+        if self.in_town:
+            self._remember_town()
+        elif self.in_overworld:
+            self._remember_overworld()
+        else:
+            self._cache_current_level()
+        self.select_dungeon(location_id or self.world.primary_dungeon)
         self.in_town = False
+        self.in_overworld = False
         self.dungeon_level = 1
         self.messages.append("You descend into the depths of the dungeon...")
         self._enter_depth('down')
 
     def return_to_town(self) -> None:
-        self._cache_current_level()
-        self.messages.append("You climb out of the dungeon and return to Millhaven.")
+        if self.in_overworld:
+            self._remember_overworld()
+        elif self.in_town:
+            self._remember_town()
+        else:
+            self._cache_current_level()
+        self.messages.append(f"You enter {self.world.town.name}.")
         self.in_town = True
+        self.in_overworld = False
         self.dungeon_level = 0
         self.enemies = []
         self.items = []
+        self.features = {}
+        self.noise_events = []
         self.generate_level()
         if self._town_explored is not None:
             self.explored = self._town_explored
             self._town_explored = None
-            self.update_fov()
         self.items = list(self._town_items)
         self._town_items = []
-        if self.stairs_x is not None:
-            self.player.x, self.player.y = self.stairs_x, self.stairs_y  # type: ignore[assignment]
+        self._place_town_items()
+        self.update_fov()
         if self.player_has_quest_artifact():
             self.messages.append("You return the artifact to Millhaven. You are victorious!")
             self.end_run(victory=True)
+
+    def _place_town_items(self) -> None:
+        for item in self.items:
+            if item.x is None or item.y is None or not self.is_valid_move(item.x, item.y):
+                item.x, item.y = self.player.x, self.player.y
+
+    def restore_legacy_town(self) -> None:
+        """Move a pre-overworld town save onto the redrawn map, keeping its town state."""
+        old_shops = {shop.kind_id: shop for shop in self.shops.values()}
+        old_offers = self.town.quests.offers
+        old_items, self.items = self.items, []
+        self._load_town_map()
+        for position, shop in list(self.shops.items()):
+            if shop.kind_id in old_shops:
+                saved = old_shops[shop.kind_id]
+                saved.x, saved.y = position
+                self.shops[position] = saved
+        if old_offers:
+            self.town.quests.offers = old_offers
+        self.items = old_items
+        self._place_town_items()
 
     def get_monster_template(self) -> MonsterTemplate:
         pool = spawnable_monsters(all_monsters)
@@ -1308,19 +1512,18 @@ class Game:
         return self._make_enemy_from_template(self.get_monster_template(), x, y)
 
     def _make_enemy_from_template(self, template: MonsterTemplate, x: int, y: int) -> Entity:
-        # Stats grow linearly with the challenge rating alone (a level's pool already tracks its
-        # depth), keeping pace with the player's level gains: about 35 HP, 4 strength-damage and
-        # 2.5 defence per CR point. Past ``deep_scaling.from_cr`` (data/game.json) health and damage
-        # grow faster, so the deep levels outpace a levelled character.
+        # Combat stats grow more gradually beyond CR 1 to match the player's slower advancement.
+        # The deep-level health and damage multiplier still uses the template's CR.
         cr = template.challenge_rating
+        combat_cr = min(1.0, cr) + max(0.0, cr - 1.0) * self.game_config.monster_cr_growth
         power = self.game_config.monster_power_factor(cr)
-        health = max(3, int((random.randint(25, 45) * cr + 5) * power))
+        health = max(3, int((random.randint(25, 45) * combat_cr + 5) * power))
         enemy = Entity(x, y, template.char, template.name, health, 0, 0)
-        raw_dmg = max(1, int((random.randint(3, 6) + 4 * cr) * power))
-        raw_def = int(random.randint(0, 3) + 2.5 * cr)
+        raw_dmg = max(1, int((random.randint(3, 6) + 4 * combat_cr) * power))
+        raw_def = int(random.randint(0, 3) + 2.5 * combat_cr)
         enemy.strength = raw_dmg * 2
         # Fighting skill keeps monster attack scores in reach of a geared player's defense.
-        enemy.base_damage = round(self.game_config.monster_skill_per_cr * cr, 1)
+        enemy.base_damage = round(self.game_config.monster_skill_per_cr * combat_cr, 1)
         enemy.dexterity = max(1, raw_def * 3)
         enemy.constitution = max(1, raw_def * 2)
         enemy.level = max(1, round(template.challenge_rating * 2))
@@ -1648,8 +1851,13 @@ class Game:
                 return x, y
         return None
 
+    def _walkable_terrain(self) -> frozenset[str]:
+        if self.in_overworld:
+            return WORLD_WALKABLE
+        return town_life.WALKABLE_TILES if self.in_town else DUNGEON_WALKABLE_TILES
+
     def is_valid_move(self, x: int, y: int) -> bool:
-        return 0 <= x < self.width and 0 <= y < self.height and self.map[y][x] in ['.', '>', '<', '/', '^', 'A', '~', 'f', 'b']
+        return 0 <= x < self.width and 0 <= y < self.height and self.map[y][x] in self._walkable_terrain()
 
     def invalidate_flow_field(self) -> None:
         self._flow_field = None
@@ -1669,7 +1877,9 @@ class Game:
         """BFS from the player outward: (distance, predecessor) per tile. With ``doors`` false,
         closed doors are walls (the field for monsters that cannot open them)."""
         px, py = self.player.x, self.player.y
-        passable = {'.', '<', '>', '+', '/', '^', 'A', '~', 'f', 'b'} if doors else {'.', '<', '>', '/', '^', 'A', '~', 'f', 'b'}
+        passable = self._walkable_terrain()
+        if doors:
+            passable = passable | {'+'}
         dist: dict[tuple[int, int], int] = {(px, py): 0}
         prev: dict[tuple[int, int], tuple[int, int] | None] = {(px, py): None}
         queue: deque[tuple[int, int]] = deque([(px, py)])
@@ -1858,12 +2068,20 @@ class Game:
         self.character_screen_mode = True
 
     def use_stairs(self, direction: str) -> None:
-        if self.in_town:
+        if self.in_overworld:
+            if direction == 'down' and (site := self.world.at((self.player.x, self.player.y))) is not None:
+                self._enter_location(site)
+            else:
+                self.messages.append('Walk onto a location to enter it.')
+        elif self.in_town:
             if direction == 'down' and self.stairs_x is not None and \
                     self.player.x == self.stairs_x and self.player.y == self.stairs_y:
                 self.enter_dungeon()
             elif direction == 'up':
-                self.messages.append("There are no stairs leading up here.")
+                if self.town_gate == (self.player.x, self.player.y):
+                    self.leave_location()
+                else:
+                    self.messages.append('Walk through the town gate to leave.')
         else:
             if direction == 'down' and self.is_final_depth():
                 self.messages.append("This is the deepest level. There are no stairs leading down.")
@@ -1873,20 +2091,19 @@ class Game:
                 if self.dungeon_level > 1:
                     self.previous_level()
                 else:
-                    self.return_to_town()
+                    self.leave_location()
 
-    def walk_to(self, x: int, y: int, animate: bool = False) -> bool:
+    def walk_to(self, x: int, y: int, animate: bool = False, *, fast_travel: bool = False) -> bool:
         """Automatically walk the player to the given coordinates using pathfinding.
 
         Returns True if the walk was interrupted by user input."""
         target_pos = (x, y)
         player_pos = (self.player.x, self.player.y)
-        dist, prev = self.get_flow_field()
-
         path: list[tuple[int, int]]
+        dist, prev = ({}, {}) if self.in_overworld else self.get_flow_field()
         if target_pos not in dist:
             target = type('Target', (object,), {'x': x, 'y': y})()
-            raw_path = self.find_path(self.player, target)
+            raw_path = self.find_path(self.player, target, avoid_other_locations=self.in_overworld)
             if not raw_path or len(raw_path) < 2:
                 self.messages.append("No path to destination.")
                 return False
@@ -1920,7 +2137,7 @@ class Game:
             path = safe
 
         interrupted = False
-        draw_steps = animate and self.stdscr is not None and self.walk_speed > 0
+        draw_steps = animate and not fast_travel and self.stdscr is not None and self.walk_speed > 0
         check_keys = animate and self.stdscr is not None
 
         if check_keys and self.stdscr is not None:
@@ -1939,17 +2156,26 @@ class Game:
                 dy = step[1] - self.player.y
                 prev_x, prev_y = self.player.x, self.player.y
                 trap_events, depth = self.trap_events, self.dungeon_level
+                was_overworld = self.in_overworld
+                previous_hunger = hunger_state(self.player.status_comp.hunger) if fast_travel else None
                 self.player_move_or_attack(dx, dy)
 
-                if self.quit:
+                if self.quit or self.player.stats.pending_stat_levels:
                     interrupted = True
                     break
 
                 if (self.trap_events != trap_events or self.dungeon_level != depth
+                        or self.in_overworld != was_overworld
                         or (self.player.x, self.player.y) not in (step, (prev_x, prev_y))):
-                    # A trap was found or went off (maybe moving the player): stop here.
                     interrupted = True
                     break
+
+                if fast_travel:
+                    hunger = hunger_state(self.player.status_comp.hunger)
+                    if self.enemies or (hunger != previous_hunger and hunger.name in DANGEROUS_HUNGER):
+                        self.messages.append('Fast travel interrupted.')
+                        interrupted = True
+                        break
 
                 if self.any_enemy_seen():
                     self.messages.append("Monster spotted!")
@@ -1990,6 +2216,7 @@ class Game:
 
         Found traps stop the search unless ``cross_traps`` (the bot then deals with the trap)."""
         start = (self.player.x, self.player.y)
+        passable = self._walkable_terrain() | {'+'}
         heap: list[tuple[int, tuple[int, int]]] = [(0, start)]
         visited: set[tuple[int, int]] = set()
 
@@ -2016,7 +2243,7 @@ class Game:
                            (-1, -1), (1, -1), (-1, 1), (1, 1)]:
                 nx, ny = x + dx, y + dy
                 if (0 <= nx < self.width and 0 <= ny < self.height and
-                        self.map[ny][nx] in ['.', '<', '>', '+', '/', '^', 'A', '~', 'f', 'b'] and
+                        self.map[ny][nx] in passable and
                         (nx, ny) not in self.locked_doors and
                         (cross_traps or known_trap_at(self.traps, nx, ny) is None) and
                         (nx, ny) not in visited):
@@ -2139,7 +2366,7 @@ class Game:
 
                 status = self.process_turn()
 
-                if self.quit:
+                if self.quit or p.stats.pending_stat_levels:
                     break
 
                 if p.health < health_before or status.interrupts_rest:
@@ -2286,7 +2513,7 @@ class Game:
 
     def debug_descend_to_final_depth(self) -> None:
         """Debug helper: jump straight to the final dungeon level."""
-        if self.in_town:
+        if self.in_town or self.in_overworld:
             self.enter_dungeon()
         if self.is_final_depth():
             self.messages.append("The dungeon goes no deeper.")
@@ -2329,7 +2556,8 @@ class Game:
             self._generate_random_level(arrive_on_down_stair=arrive_on_down_stair)
             return
         state = random.getstate()
-        random.seed(f"{self.seed}:level:{self.dungeon_level}")
+        dungeon = '' if self.dungeon_id == self.world.primary_dungeon else f'{self.dungeon_id}:'
+        random.seed(f"{self.seed}:level:{dungeon}{self.dungeon_level}")
         try:
             self._generate_random_level(arrive_on_down_stair=arrive_on_down_stair)
         finally:
@@ -2339,7 +2567,7 @@ class Game:
         """Store the current dungeon level in ``level_cache`` (the town is kept separately)."""
         if self.in_town or self.dungeon_level < 1 or not self.map:
             return
-        self.level_cache[self.dungeon_level] = LevelState(
+        self.level_cache[(self.dungeon_id, self.dungeon_level)] = LevelState(
             map=self.map,
             rooms=list(self.rooms),
             explored=self.explored,
@@ -2355,12 +2583,13 @@ class Game:
             traps=self.traps,
             locked_doors=self.locked_doors,
             theme=self.level_theme,
+            dark_rooms=self.dark_rooms,
         )
         self.features = {}
 
     def _restore_cached_level(self, via: str) -> bool:
         """Load ``dungeon_level`` from the cache, if it is there, and catch it up on elapsed turns."""
-        state = self.level_cache.pop(self.dungeon_level, None)
+        state = self.level_cache.pop((self.dungeon_id, self.dungeon_level), None)
         if state is None:
             return False
         self.allow_enemy_spawning = True
@@ -2374,6 +2603,7 @@ class Game:
         self.traps = state.traps
         self.locked_doors = state.locked_doors
         self.level_theme = state.theme
+        self.dark_rooms = state.dark_rooms
         self.stairs_x, self.stairs_y = state.stairs_x, state.stairs_y
         self.stairs_up_x, self.stairs_up_y = state.stairs_up_x, state.stairs_up_y
         self.height = len(self.map)
@@ -2431,9 +2661,13 @@ class Game:
         start: Any,
         goal: Any,
         consider_enemies: bool = False,
+        *,
+        avoid_other_locations: bool = False,
     ) -> list[tuple[int, int]] | None:
         start_pos: tuple[int, int] = (start.x, start.y) if hasattr(start, "x") else start
         goal_pos: tuple[int, int] = (goal.x, goal.y) if hasattr(goal, "x") else goal
+        town_routes = town_life.WALKABLE_TILES | {'+'}
+        distance_estimate = chebyshev if self.in_overworld else self.heuristic
 
         avoid: set[tuple[int, int]] = set()
         if consider_enemies:
@@ -2442,12 +2676,14 @@ class Game:
                 for e in self.enemies
                 if (e.x, e.y) != start_pos and (e.x, e.y) != goal_pos and e.health > 0
             }
+        if avoid_other_locations:
+            avoid.update(site.position for site in self.world.locations.values() if site.position != goal_pos)
 
         neighbors = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]
         close_set: set[tuple[int, int]] = set()
         came_from: dict[tuple[int, int], tuple[int, int]] = {}
         gscore: dict[tuple[int, int], float] = {start_pos: 0}
-        fscore: dict[tuple[int, int], float] = {start_pos: self.heuristic(start_pos, goal_pos)}
+        fscore: dict[tuple[int, int], float] = {start_pos: distance_estimate(start_pos, goal_pos)}
         open_heap: list[tuple[float, tuple[int, int]]] = []
         heapq.heappush(open_heap, (fscore[start_pos], start_pos))
 
@@ -2467,7 +2703,13 @@ class Game:
             for i, j in neighbors:
                 neighbor: tuple[int, int] = (current[0] + i, current[1] + j)
                 if 0 <= neighbor[0] < self.width and 0 <= neighbor[1] < self.height:
-                    if self.map[neighbor[1]][neighbor[0]] in ['#', ' '] or neighbor in self.locked_doors:
+                    tile = self.map[neighbor[1]][neighbor[0]]
+                    if tile in ('#', ' ') or neighbor in self.locked_doors:
+                        continue
+                    if self.in_overworld and tile not in WORLD_WALKABLE:
+                        continue
+                    if (self.in_town and tile not in town_routes and
+                            not (neighbor == goal_pos and tile in (SHOPKEEPER_TILE, BOARD_TILE, BANK_TILE))):
                         continue
                     if neighbor in close_set or neighbor in avoid:
                         continue
@@ -2477,7 +2719,7 @@ class Game:
                     if tentative_g_score < gscore.get(neighbor, float('inf')):
                         came_from[neighbor] = current
                         gscore[neighbor] = tentative_g_score
-                        fscore[neighbor] = tentative_g_score + self.heuristic(neighbor, goal_pos)
+                        fscore[neighbor] = tentative_g_score + distance_estimate(neighbor, goal_pos)
                         heapq.heappush(open_heap, (fscore[neighbor], neighbor))
 
         return None
@@ -2566,22 +2808,22 @@ class Game:
         player_room = self.get_room(px, py)
         perception = self.player.get_stat('perception')
         corridor_radius = corridor_sight_radius(perception)
-        open_sight = 0 if self.in_town else get_theme(self.level_theme).sight_radius
+        open_sight = (self.world.sight_radius if self.in_overworld else
+                      0 if self.in_town else get_theme(self.level_theme).sight_radius)
         if open_sight:
             # An open layout (caves): plain line of sight to this radius, chambers or not.
             player_room = None
             corridor_radius = max(corridor_radius, open_sight)
-        player_in_room = player_room is not None
+        limited_sight = player_room is None or player_room in self.dark_rooms
         doorway_reach = doorway_sight(perception)
         if radius is None:
-            radius = corridor_radius if not player_in_room else max(self.width, self.height)
-        else:
-            if not player_in_room:
-                radius = min(radius, corridor_radius)
+            radius = corridor_radius if limited_sight else max(self.width, self.height)
+        elif limited_sight:
+            radius = min(radius, corridor_radius)
 
         # The visible set depends only on these inputs, so the last one is reused when nothing
         # changed (resting, fighting in place): same result, a fraction of the cost.
-        key = (px, py, radius, perception, open_sight, doorway_reach, tuple(self.rooms),
+        key = (px, py, radius, perception, open_sight, doorway_reach, limited_sight, tuple(self.rooms),
                ''.join(map(''.join, self.map)))
         if self._fov_cache is not None and self._fov_cache[0] == key:
             seen = self._fov_cache[1]
@@ -2785,7 +3027,16 @@ class Game:
                     return
             self.auto_pickup()
             room_features.announce_feature(self)
+            site = self.world.at((new_x, new_y)) if self.in_overworld else None
+            if self.in_overworld and site is None:
+                self._roll_overworld_encounter()
             self.process_turn()
+            if self.game_over:
+                return
+            if site is not None:
+                self._enter_location(site)
+            elif self.in_town and self.town_gate == (new_x, new_y):
+                self.leave_location()
             if any(e.ai_state.state == 'asleep' and e.health > 0 for e in sleepers):
                 # Sneaking past a sleeper that stays asleep trains Stealth.
                 self.messages.extend(skill_system.practice(self.player, skill_system.STEALTH, 'sneak_step'))

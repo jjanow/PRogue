@@ -6,7 +6,7 @@ from classes import rng as run_rng
 import copy
 from collections.abc import Callable
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from classes.entity import Entity
 from classes.game import Game
@@ -19,6 +19,36 @@ class _Pos:
     def __init__(self, x: int, y: int) -> None:
         self.x = x
         self.y = y
+
+
+def test_stat_choices_take_priority_over_inventory_keys(minimal_game: Game) -> None:
+    game = minimal_game
+    player = game.player
+    before = player.strength, player.dexterity, game.turn_count
+    player.gain_xp(player.xp_to_next_level)
+    assert not game.on_map_screen()
+    game.handle_input(ord('i'))
+    assert not game.inventory_mode
+    game.handle_input(ord('a'))
+    game.handle_input(ord('a'))
+    assert player.stats.pending_stat_levels == 1
+    game.handle_input(ord('b'))
+    assert game.on_map_screen()
+    assert (player.strength, player.dexterity, game.turn_count) == (before[0] + 1, before[1] + 1, before[2])
+
+
+def test_level_stat_screen_draws_all_picks_at_minimum_size(minimal_game: Game) -> None:
+    player = minimal_game.player
+    player.gain_xp(player.xp_to_next_level)
+    assert player.choose_level_stat('strength')
+    screen = MagicMock()
+    screen.getmaxyx.return_value = (10, 40)
+    with patch('curses.color_pair', return_value=0):
+        minimal_game.renderer.draw_level_stats(screen)
+    lines: list[str] = [call.args[2] for call in screen.addstr.call_args_list]
+    assert "Raise one more stat" in lines[0]
+    assert "(chosen)" in lines[1]
+    assert lines[-1].startswith("h) Perception")
 
 
 # ---------------------------------------------------------------------------
@@ -415,7 +445,7 @@ def _full_scan_fov(game: Game) -> list[list[bool]]:
     open_sight = get_theme(game.level_theme).sight_radius
     if open_sight:
         room, corridor = None, max(corridor, open_sight)
-    radius = corridor if room is None else max(game.width, game.height)
+    radius = corridor if room is None or room in game.dark_rooms else max(game.width, game.height)
     seen = [[False] * game.width for _ in range(game.height)]
     for y in range(game.height):
         for x in range(game.width):
@@ -435,7 +465,7 @@ def _full_scan_fov(game: Game) -> list[list[bool]]:
 class TestFovBoundingBox:
     def test_matches_a_full_scan_on_generated_levels(self) -> None:
         game = Game(30, 100, None)
-        game.in_town = False
+        game.enter_dungeon()
         for seed in range(6):
             run_rng.seed(seed)
             game.dungeon_level = 1 + seed * 3

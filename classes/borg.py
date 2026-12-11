@@ -30,6 +30,10 @@ FAMISHED_STATES = frozenset({'Weak', 'Fainting', 'Starving'})  # eat even with m
 # After a monster shoots or casts (seen or not), the bot does not rest or try unknown items for
 # this many turns while no monster is in view: the shooter may be in the dark beyond its sight.
 UNDER_FIRE_TURNS = 15
+LEVEL_STAT_PRIORITIES = {
+    'Mage': ('intelligence', 'constitution'),
+    'Ranger': ('dexterity', 'strength'),
+}
 
 
 def chebyshev(ax: int, ay: int, bx: int, by: int) -> int:
@@ -446,6 +450,15 @@ class Borg:
             else:
                 return
 
+    @staticmethod
+    def spend_stat_picks(player: Entity) -> None:
+        """Finish any pending stat choices, favoring the class's attack and staying power."""
+        priorities = LEVEL_STAT_PRIORITIES.get(player.player_class, ('strength', 'constitution'))
+        while player.stats.pending_stat_levels:
+            for stat in priorities:
+                if player.choose_level_stat(stat):
+                    break
+
     # -- the loop ----------------------------------------------------------
     def step(self) -> Optional[str]:
         """Play one decision. Returns why the borg stops (it has nothing left to do), else None."""
@@ -462,6 +475,16 @@ class Borg:
             return self.leave_town()
         if self.eat_if_hungry() or self.cure_if_poisoned() or self.heal_if_low(0.3):
             return None
+        if g.in_overworld:
+            site = g.world.locations[g.world.primary_dungeon]
+            before = (self.player.x, self.player.y)
+            if before == site.position:
+                g.use_stairs('down')
+            else:
+                g.walk_to(*site.position)
+            if not g.in_overworld or (self.player.x, self.player.y) != before or g.enemies:
+                return None
+            return 'no route to the dungeon'
         if self.pick_up_here():
             return None
         under_fire = self.under_fire()
@@ -502,17 +525,17 @@ class Borg:
         return None
 
     def leave_town(self) -> Optional[str]:
-        """Walk to the town's stair down and take it."""
+        """Walk to the town gate and leave."""
         g, p = self.game, self.player
-        if g.stairs_x is None or g.stairs_y is None:
-            return 'no way down found'
-        if (p.x, p.y) != (g.stairs_x, g.stairs_y):
-            before = (p.x, p.y)
-            g.walk_to(g.stairs_x, g.stairs_y)
-            if (p.x, p.y) == before:
-                return 'no way down found'
-            return None
-        g.use_stairs('down')
+        if g.town_gate is None:
+            return 'no town gate found'
+        before = (p.x, p.y)
+        if before == g.town_gate:
+            g.use_stairs('up')
+        else:
+            g.walk_to(*g.town_gate)
+            if g.in_town and (p.x, p.y) == before:
+                return 'no route to the town gate'
         return None
 
     def play_turn(self) -> Optional[str]:
@@ -521,12 +544,14 @@ class Borg:
         g = self.game
         if self._depth is None:
             self._depth, self._level_start = g.dungeon_level, g.turn_count
+        self.spend_stat_picks(self.player)
         stop = self.step()
+        self.spend_stat_picks(self.player)
         self.spend_skill_points()
         if stop is not None:
             return stop
         if g.dungeon_level != self._depth:  # stairs, a forced descent or a pit
-            if not g.in_town:
+            if self._depth > 0:
                 self.result.turns_per_depth[self._depth] = g.turn_count - self._level_start
                 self.result.level_at_depth[self._depth] = self.player.level
             self._level_start = g.turn_count

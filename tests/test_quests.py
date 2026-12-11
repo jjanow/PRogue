@@ -58,7 +58,7 @@ class TestRules(unittest.TestCase):
 
 class TestOffers(unittest.TestCase):
     def setUp(self) -> None:
-        self.game = Game(23, 80, _stdscr())
+        self.game = Game(23, 80, _stdscr(), start_in_town=True)
 
     def test_offers_are_distinct_and_valid(self) -> None:
         rng = random.Random(5)
@@ -102,7 +102,7 @@ class TestOffers(unittest.TestCase):
 
 class TestCompletion(unittest.TestCase):
     def setUp(self) -> None:
-        self.game = Game(23, 80, _stdscr())
+        self.game = Game(23, 80, _stdscr(), start_in_town=True)
         self.log = self.game.town.quests
 
     def test_slay_completes_when_unique_dies(self) -> None:
@@ -162,7 +162,7 @@ class TestCompletion(unittest.TestCase):
 
 class TestDungeonHooks(unittest.TestCase):
     def setUp(self) -> None:
-        self.game = Game(23, 80, _stdscr())
+        self.game = Game(23, 80, _stdscr(), start_in_town=True)
         self.log = self.game.town.quests
 
     def test_fetch_item_placed_on_its_depth(self) -> None:
@@ -180,7 +180,17 @@ class TestDungeonHooks(unittest.TestCase):
         accept(self.game, 0)
         quest = self.log.active[0]
         self.assertTrue(quest.placed)
-        self.assertTrue(any(i.name == quest.target for i in self.game.level_cache[1].items))
+        cached = self.game.level_cache[(self.game.world.primary_dungeon, 1)]
+        self.assertTrue(any(i.name == quest.target for i in cached.items))
+
+    def test_millhaven_fetch_item_stays_in_the_primary_dungeon(self) -> None:
+        quest = Quest('fetch', "Pell's Lost Toolkit", 1, 50)
+        self.game.enter_dungeon()
+        self.log.active = [quest]
+        self.game.dungeon_id = 'another_dungeon'
+        on_new_level(self.game)
+        self.assertFalse(quest.placed)
+        self.assertFalse(any(item.name == quest.target for item in self.game.items))
 
     def test_hunted_unique_appears_at_its_depth(self) -> None:
         name = _first_unique()

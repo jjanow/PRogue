@@ -432,7 +432,7 @@ class TestShopkeeperSpot(unittest.TestCase):
 
 @pytest.fixture
 def town_game(mock_stdscr: MagicMock) -> Game:
-    return Game(23, 80, mock_stdscr)
+    return Game(23, 80, mock_stdscr, start_in_town=True)
 
 
 def _town_shop(game: Game, kind_id: str) -> Shop:
@@ -468,11 +468,11 @@ def test_town_restocks_on_return(town_game: Game) -> None:
 
 def test_walking_into_a_shopkeeper_opens_the_shop(town_game: Game) -> None:
     shop = _town_shop(town_game, 'general_store')
-    town_game.player.x, town_game.player.y = shop.x + 1, shop.y
+    town_game.player.x, town_game.player.y = shop.x, shop.y + 1
     turn = town_game.turn_count
-    town_game.player_move_or_attack(-1, 0)
+    town_game.player_move_or_attack(0, -1)
     assert town_game.shop_mode and town_game.active_shop is shop
-    assert (town_game.player.x, town_game.player.y) == (shop.x + 1, shop.y)
+    assert (town_game.player.x, town_game.player.y) == (shop.x, shop.y + 1)
     assert town_game.turn_count == turn
 
 
@@ -600,7 +600,7 @@ def test_cached_dungeon_shop_round_trips(minimal_game: Game, tmp_path: Path, moc
     loaded = Game.create_minimal(24, 80, mock_stdscr)
     sm.load_game(loaded, 1)
     assert loaded.shops == {}
-    assert [s.to_dict() for s in loaded.level_cache[2].shops] == [shop.to_dict()]
+    assert [s.to_dict() for s in loaded.level_cache[(loaded.dungeon_id, 2)].shops] == [shop.to_dict()]
 
 
 def test_migrate_shops_marks_old_saves() -> None:
@@ -644,4 +644,4 @@ def test_old_dungeon_save_loads_without_shops(minimal_game: Game, tmp_path: Path
     loaded = Game.create_minimal(24, 80, mock_stdscr)
     sm.load_game(loaded, 1)
     assert loaded.shops == {}
-    assert loaded.level_cache[2].shops == []
+    assert loaded.level_cache[(loaded.dungeon_id, 2)].shops == []

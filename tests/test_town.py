@@ -15,10 +15,14 @@ from classes.item import Item
 from classes.item_loader import all_consumables, all_equipment, forge_equipment
 from classes.monster_loader import all_monsters
 from classes.save_manager import TOWN_SAVE_VERSION, SaveManager, migrate_town
+from classes.static_map_loader import StaticMapLoader
 from classes.town import (
     BANK_TILE,
     BOARD_TILE,
+    BRIDGE_TILE,
+    COUNTER_TILE,
     NPC_CONFIG,
+    TOWN_MAP_PATH,
     Npc,
     TownMenu,
     make_rumour,
@@ -34,7 +38,7 @@ def _stdscr() -> MagicMock:
 
 
 def _town_game() -> Game:
-    return Game(23, 80, _stdscr())
+    return Game(23, 80, _stdscr(), start_in_town=True)
 
 
 def _potion() -> Item:
@@ -63,6 +67,49 @@ class TestTownSetup(unittest.TestCase):
         for tile in (BOARD_TILE, BANK_TILE):
             x, y = _tile_pos(game, tile)
             self.assertFalse(game.is_valid_move(x, y))
+
+    def test_shops_and_bank_are_reachable_through_doors(self) -> None:
+        game = _town_game()
+        _, _, spawns, _ = StaticMapLoader().load(TOWN_MAP_PATH)
+        for tag, point in spawns.items():
+            if not tag.startswith('shop:') and tag != 'bank':
+                continue
+            with self.subTest(service=tag):
+                path = game.find_path(game.player, point)
+                self.assertIsNotNone(path)
+                assert path is not None
+                self.assertIn('+', [game.map[y][x] for x, y in path])
+                x, y = point
+                self.assertIn(COUNTER_TILE, (game.map[y][x - 1], game.map[y][x + 1]))
+
+    def test_board_and_gate_are_reachable_from_the_street(self) -> None:
+        game = _town_game()
+        _, _, spawns, _ = StaticMapLoader().load(TOWN_MAP_PATH)
+        for tag in ('quest_board', 'town_gate'):
+            with self.subTest(place=tag):
+                path = game.find_path(game.player, spawns[tag])
+                self.assertIsNotNone(path)
+                assert path is not None
+                self.assertNotIn('+', [game.map[y][x] for x, y in path])
+
+    def test_stream_blocks_movement_and_bridge_is_in_flow_field(self) -> None:
+        game = _town_game()
+        water = _tile_pos(game, '~')
+        bridge = _tile_pos(game, BRIDGE_TILE)
+        distances, _ = game.get_flow_field()
+        self.assertFalse(game.is_valid_move(*water))
+        self.assertNotIn(water, distances)
+        self.assertIsNone(game.find_path(game.player, water))
+        self.assertTrue(game.is_valid_move(*bridge))
+        self.assertIn(bridge, distances)
+
+    def test_closed_shop_door_hides_keeper(self) -> None:
+        game = _town_game()
+        game.player.x, game.player.y = 10, 8
+        game.update_fov()
+        self.assertFalse(game.visible[4][10])
+        game.open_door(0, -1)
+        self.assertTrue(game.visible[4][10])
 
 
 class TestNpcWandering(unittest.TestCase):
@@ -200,9 +247,9 @@ class TestBank(unittest.TestCase):
 
     def test_bump_opens_bank_and_keys_work(self) -> None:
         x, y = _tile_pos(self.game, BANK_TILE)
-        self.game.player.x, self.game.player.y = x - 1, y
+        self.game.player.x, self.game.player.y = x, y - 1
         self.game.town.npcs = []
-        self.game.player_move_or_attack(1, 0)
+        self.game.player_move_or_attack(0, 1)
         self.assertEqual(self.game.town_menu, TownMenu('bank'))
         self.game.player.money = 40
         self.game.handle_input(9)          # Tab: deposit

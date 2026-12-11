@@ -81,6 +81,25 @@ class TestDeepScaling:
             assert cfg.deep_scaling_per_cr == GameConfig().deep_scaling_per_cr
 
 
+class TestProgression:
+    def test_xp_curve_from_shipped_data(self) -> None:
+        rules = load_game_config().xp
+        assert rules.needed(1) == rules.first_level
+        assert rules.needed(3) == rules.first_level + 2 * rules.per_level
+
+    def test_progression_values_can_be_overridden(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        path.write_text(json.dumps({
+            "xp": {"first_level": 120, "per_level": 20},
+            "level_up": {"base_hp": 3, "constitution_per_hp": 2, "speed_interval": 0},
+        }))
+        cfg = load_game_config(path)
+        assert cfg.xp.needed(4) == 180
+        assert cfg.level_up.base_hp == 3
+        assert cfg.level_up.constitution_per_hp == 2
+        assert cfg.level_up.speed_interval == 0
+
+
 class TestMonsterSkillAndArmour:
     def test_shipped_values(self) -> None:
         cfg = load_game_config()

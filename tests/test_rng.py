@@ -208,7 +208,7 @@ class TestSeededGames:
 class TestSeedSaves:
     def test_version(self) -> None:
         assert SEED_SAVE_VERSION == '2.14'
-        assert SAVE_VERSION == '2.14'
+        assert SAVE_VERSION == '2.17'
 
     def test_reload_continues_the_same_stream(self, tmp_path: Path) -> None:
         game = _seeded_game(41)

@@ -1,8 +1,8 @@
 """Persistent dungeon levels: the state kept for a level the player has left.
 
-``Game.level_cache`` maps depth to a ``LevelState``. The level the player is on lives in the
-``Game`` fields; leaving it stores them here, and coming back restores them and applies
-``settle_enemies`` plus a few ambient spawns for the turns that passed meanwhile.
+``Game.level_cache`` maps a dungeon ID and depth to a ``LevelState``. The current level lives
+in the ``Game`` fields. Leaving it stores those fields here, and coming back restores them
+and applies ``settle_enemies`` plus a few ambient spawns for the turns that passed meanwhile.
 """
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ class LevelState:
     locked_doors: set[tuple[int, int]] = field(default_factory=lambda: set[tuple[int, int]]())
     # Theme id (classes/dungeon_themes.py); '' is the default theme.
     theme: str = ''
+    dark_rooms: set[tuple[int, int, int, int]] = field(default_factory=lambda: set[tuple[int, int, int, int]]())
 
 
 def return_spawn_rolls(elapsed: int) -> int:

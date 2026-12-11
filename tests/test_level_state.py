@@ -132,7 +132,7 @@ class TestStairsReturnToCachedLevel:
         before = _snapshot(game)
         game.next_level()
         assert game.dungeon_level == 2
-        assert 1 in game.level_cache
+        assert (game.dungeon_id, 1) in game.level_cache
         game.previous_level()
         assert game.dungeon_level == 1
         assert _snapshot(game) == before
@@ -140,7 +140,7 @@ class TestStairsReturnToCachedLevel:
             game.explored[y][x]
             for y, row in enumerate(explored_before) for x, cell in enumerate(row) if cell
         )
-        assert 1 not in game.level_cache and 2 in game.level_cache
+        assert (game.dungeon_id, 1) not in game.level_cache and (game.dungeon_id, 2) in game.level_cache
 
     def test_ascend_places_player_on_down_stair(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)
@@ -197,7 +197,7 @@ class TestStairsReturnToCachedLevel:
         game.previous_level()
         assert game.dungeon_level == 3
         assert (game.player.x, game.player.y) == (game.stairs_x, game.stairs_y)
-        assert 4 in game.level_cache
+        assert (game.dungeon_id, 4) in game.level_cache
 
     def test_town_round_trip_keeps_level_one(self, mock_stdscr: MagicMock) -> None:
         run_rng.seed(99)
@@ -208,7 +208,7 @@ class TestStairsReturnToCachedLevel:
         game.enter_dungeon()
         before = _snapshot(game)
         game.return_to_town()
-        assert game.in_town and 1 in game.level_cache
+        assert game.in_town and (game.dungeon_id, 1) in game.level_cache
         game.enter_dungeon()
         assert _snapshot(game) == before
         assert (game.player.x, game.player.y) == (game.stairs_up_x, game.stairs_up_y)
@@ -241,8 +241,8 @@ class TestStairsReturnToCachedLevel:
         level_one = _snapshot(game)
         game.debug_descend_to_final_depth()
         assert game.dungeon_level == game.final_depth
-        assert set(game.level_cache) == {1}
-        assert game.level_cache[1].map == level_one[0]
+        assert set(game.level_cache) == {(game.dungeon_id, 1)}
+        assert game.level_cache[(game.dungeon_id, 1)].map == level_one[0]
 
     def test_unique_alive_on_cached_level_is_not_spawned_again(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)
@@ -264,7 +264,7 @@ class TestLevelCacheSave:
 
     def test_round_trips_multiple_cached_levels(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         game = self._game_with_cache(mock_stdscr, tmp_path)
-        assert set(game.level_cache) == {1, 2}
+        assert set(game.level_cache) == {(game.dungeon_id, 1), (game.dungeon_id, 2)}
         expected = {
             depth: (
                 state.map, state.rooms, state.explored,
@@ -290,11 +290,11 @@ class TestLevelCacheSave:
             for depth, state in loaded.level_cache.items()
         }
         assert got == expected
-        assert loaded.level_cache[2].left_turn == 7
+        assert loaded.level_cache[(loaded.dungeon_id, 2)].left_turn == 7
 
     def test_loaded_cache_is_used_by_stairs(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         game = self._game_with_cache(mock_stdscr, tmp_path)
-        level_two_map = [row[:] for row in game.level_cache[2].map]
+        level_two_map = [row[:] for row in game.level_cache[(game.dungeon_id, 2)].map]
         game.save_manager.save_game(game, 1)
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         SaveManager(str(tmp_path)).load_game(loaded, 1)
@@ -356,7 +356,8 @@ class TestLevelCacheSave:
 
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         SaveManager(str(tmp_path)).load_game(loaded, 1)
-        assert expected in [_ident_fields(i) for i in loaded.level_cache[1].items if isinstance(i, Equipment)]
+        cached = loaded.level_cache[(loaded.dungeon_id, 1)]
+        assert expected in [_ident_fields(i) for i in cached.items if isinstance(i, Equipment)]
         loaded.previous_level()
         loaded.previous_level()
         assert expected in [_ident_fields(i) for i in loaded.items if isinstance(i, Equipment)]

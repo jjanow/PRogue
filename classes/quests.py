@@ -211,7 +211,9 @@ def generate_offers(game: Game, rng: Optional[random.Random] = None,
                           giver="the watch")
         else:
             item = r.choice(fetch_pool)
-            top = max(1, min(reach, game.final_depth - 1))
+            primary = game.world.locations[game.world.primary_dungeon]
+            final_depth = primary.final_depth or game.game_config.final_depth
+            top = max(1, min(reach, final_depth - 1))
             low = max(1, min(top, game.max_depth - 1))
             depth = r.randint(low, top)
             gold = config.fetch_base_gold + config.fetch_gold_per_depth * depth
@@ -324,7 +326,7 @@ def _free_floor(game: Game, map_grid: list[list[str]], taken: set[tuple[int, int
 
 def _place_in_cached_level(game: Game, quest: Quest, rng: Optional[random.Random] = None) -> None:
     """A fetch quest for a depth the player has already visited: the item goes on that level."""
-    state = game.level_cache.get(quest.depth)
+    state = game.level_cache.get((game.world.primary_dungeon, quest.depth))
     if state is None or quest.placed:
         return
     taken = {(e.x, e.y) for e in state.enemies}
@@ -343,6 +345,8 @@ def _place_in_cached_level(game: Game, quest: Quest, rng: Optional[random.Random
 def on_new_level(game: Game, rng: Optional[random.Random] = None) -> None:
     """A freshly generated dungeon level: place fetch items for this depth, and bring a hunted
     unique onto the first new level at or below its quest depth (unless it lives elsewhere)."""
+    if game.dungeon_id != game.world.primary_dungeon:
+        return
     r = rng or random
     present = {e.name for e in game.enemies}
     present |= {e.name for state in game.level_cache.values() for e in state.enemies}

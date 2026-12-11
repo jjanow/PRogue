@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from classes.message_log import with_article
+from classes.overworld import FOREST_TILE, HILL_TILE, ROAD_TILE, WATER_TILE
 from classes.stat_effects import notices_sleep
 from classes.traps import known_trap_at, trap_type
 
@@ -19,11 +20,13 @@ if TYPE_CHECKING:
     from classes.game import Game
 
 # Tiles a projected path cannot pass through ('$' is a shopkeeper).
-BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T', '$', '%', '_'})
+BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T', '$', '%', '_', '=', WATER_TILE})
 
 _TILE_NAMES: dict[str, str] = {
     '#': "a wall",
     '.': "the floor",
+    '-': "a bridge",
+    '=': "a counter",
     '+': "a closed door",
     '/': "an open door",
     '<': "a staircase leading up",
@@ -36,6 +39,10 @@ _TILE_NAMES: dict[str, str] = {
     'f': "a forge",
     'b': "a herb bush",
     '^': "a trap",
+    FOREST_TILE: 'woodland',
+    HILL_TILE: 'a hill',
+    ROAD_TILE: 'a road',
+    WATER_TILE: 'water',
 }
 
 SLEEP_UNKNOWN_TEXT = "too far to tell if it sleeps"
@@ -209,6 +216,10 @@ def tile_name(tile: str, in_town: bool) -> str:
         return "water" if in_town else "a fountain"
     if tile == '>' and in_town:
         return "the dungeon entrance"
+    if tile == '<' and in_town:
+        return "the town gate"
+    if tile == ',' and in_town:
+        return 'the floor'
     return _TILE_NAMES.get(tile, f"'{tile}'")
 
 
@@ -246,6 +257,10 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
         lines.append(f"{where} {with_article(trap_type(trap.kind).name)} here.")
     if (x, y) in game.locked_doors:
         lines.append(f"{where} a locked door.")
+    elif game.in_overworld and (site := game.world.at((x, y))) is not None:
+        lines.append(f'{where} {site.name}. Walk onto it to enter.')
+    elif game.in_overworld and game.map[y][x] == '.':
+        lines.append(f'{where} grassland.')
     else:
         lines.append(f"{where} {tile_name(game.map[y][x], game.in_town)}.")
     return lines

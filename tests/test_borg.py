@@ -48,6 +48,27 @@ class TestToggle:
 
 
 class TestPlay:
+    def test_borg_reaches_dungeon_from_overworld_start(self) -> None:
+        game = Game(24, 80, None, seed=6)
+        assert game.in_overworld
+        bot = Borg(game)
+        for _ in range(50):
+            assert bot.play_turn() is None
+            if game.dungeon_level == 1:
+                break
+        assert game.dungeon_level == 1
+        assert not game.in_overworld
+
+    def test_borg_finishes_level_stat_choices(self) -> None:
+        game = _game('Mage')
+        player = game.player
+        before = player.intelligence
+        player.gain_xp(player.xp_to_next_level)
+        assert player.choose_level_stat('constitution')
+        Borg.spend_stat_picks(player)
+        assert player.stats.pending_stat_levels == 0
+        assert player.intelligence == before + 1
+
     def test_borg_leaves_town_and_plays_without_errors(self) -> None:
         game = _game('Mage', seed=6)
         assert game.in_town

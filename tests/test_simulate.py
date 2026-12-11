@@ -75,7 +75,7 @@ class TestSlices(unittest.TestCase):
         self.assertTrue(all(w.enchantment == simulate.slice_enchantment(7) and not w.cursed for w in worn))
         self.assertEqual(game.player.skills.ranks['Swords'], 6)
         self.assertEqual(simulate.slice_level_for_depth(1), 1)
-        self.assertEqual(simulate.slice_level_for_depth(9), 12)
+        self.assertEqual(simulate.slice_level_for_depth(9), 9)
 
     def test_slice_is_reproducible(self) -> None:
         a = simulate.play_slice('Rogue', 3, 2, max_turns=600)

@@ -71,7 +71,10 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `y` `u` `b` `n` / numpad `7` `9` `1` `3` / Home, PgUp, End, PgDn | Move diagonally (north-west, north-east, south-west, south-east) |
 | `5` / numpad centre | Wait one turn |
 | `,` | Pick up the item you are standing on; with nothing to pick up, use the altar, fountain, forge or herb bush you stand on |
-| `>` / `<` | Go down / up a staircase (in town, `>` on the dungeon entrance enters the dungeon) |
+| `>` / `<` | Go down / up a dungeon staircase. `<` on depth 1 returns you to the overworld |
+| Walk onto `M` / `O` | Enter Millhaven / the crypt from the overworld |
+| Walk through Millhaven's south gate (`<`) | Return to the overworld |
+| `J` | Fast travel to a discovered overworld location |
 | `o` then a direction | Open a door (walking into a closed door also opens it; a locked door is picked or bashed, see Skills) |
 | walk into `$` | Trade with a shopkeeper (opens the shop screen) |
 | walk into a townsperson (`t`, `p`) | Hear a rumour; walk into them again at once to trade places |
@@ -166,7 +169,7 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Appearance** | Shopkeepers favour good looks: each point above 10 takes 1% off shop prices and adds to what you are paid (at most 5% either way), on top of Charisma |
 | **Perception** | Sight outside lit rooms (3 tiles at 10, one more per 4 points, 2 to 5; from a room you see one tile less down a corridor), finding traps, and telling whether a monster is asleep: you can tell it is asleep within 6 tiles at Perception 10, one more per 2 points (at least 2); farther off, look says "too far to tell if it sleeps" for a sleeping or wandering monster, and a sleeper is not highlighted |
 
-The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, mana and dungeon level, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and "Poisoned" when poisoned.
+The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, mana and location, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and "Poisoned" when poisoned.
 
 ### Combat
 
@@ -180,14 +183,11 @@ Monsters act on an energy system: each turn you take, every monster gains energy
 
 ### Leveling Up
 
-Defeating enemies awards XP equal to the monster's XP value. When accumulated XP reaches the threshold:
+Defeating a monster awards its base XP multiplied by its level and divided by your level. Fractional XP carries into the next kill. It takes 460 XP to reach level 2, and each subsequent level costs 500 more than the previous one.
 
-- Character level increases by 1.
-- XP threshold scales by ×1.5 each level.
-- Max HP increases by 10 and health is fully restored.
-- All eight stats each increase by 1 or 2 (random).
-- Speed increases by 1 or 2 (random).
-- You gain 2 skill points (spend them on the skill screen, `S`).
+- The level-up screen opens when you gain a level. Press the letters for two different stats to raise each by 1.
+- You gain 6 maximum HP plus 1 for every 3 points of Constitution. You recover that many HP and carry any remaining damage forward.
+- You gain 1 speed on every fourth character level and 2 skill points every level. Spend skill points on the skill screen (`S`).
 
 Every 10 turns the player passively regenerates 1 HP (faster with First Aid). Resting (`r`) repeats turns until you are fully healed; it stops if a monster comes into view or you press a key.
 
@@ -239,18 +239,18 @@ Every dungeon level is kept when you leave it. Taking the stairs back brings you
 
 The game uses Bresenham line-of-sight tracing. Vision rules differ by location:
 
-- **Inside a room** — you see the entire room and up to 2 tiles into connected corridors.
-- **In a corridor** — sight is restricted to a 3-tile radius.
+- **Inside a lit room** — you see the room and, at Perception 10, up to 2 tiles into connected corridors.
+- **In a corridor or dark room** — you see tiles within your Perception-based sight radius, 3 tiles at Perception 10. Dark rooms begin at depth 5 and become more common as you descend.
 
 Tiles you have seen before are shown in a dimmed color even when out of sight. Items on the ground are revealed when they enter your field of view and remain visible on explored tiles thereafter.
 
-### Millhaven and the Dungeon
+### Millhaven Valley
 
-Every run starts in **Millhaven**, a hand-made town map (`data/maps/town.json`, loaded by `classes/static_map_loader.py`). The town is fully lit like one big room, no monsters spawn there, trees (`T`) and water (`~`) block movement, and shopkeepers (`$`) stand inside its buildings (see Shops below). The dungeon entrance is the `>` in the middle of town: stand on it and press `>`.
+Every run starts beside Millhaven on a hand-drawn 140×40 overworld that scrolls as you move. Walk onto `M` to enter town or follow the road to `O`, the entrance to the Hollow King's Crypt. Walk through Millhaven's south gate to leave town. Climb `<` on dungeon depth 1 to return to the crypt entrance. Bringing the quest artifact into Millhaven wins the run.
 
-- Going down `>` creates a new level one deeper. Going up `<` creates a new level one shallower; levels are not kept, so a level you return to is a fresh one.
-- Climbing `<` on dungeon level 1 returns you to Millhaven, with the town map you explored and the items you left there restored.
-- Going down you arrive on the new level's up staircase; going up, on its down staircase.
+Every travel step takes a turn. Hunger advances and monsters can appear, especially in woods and hills. Press `J` to fast travel to a discovered location. Fast travel walks the route in game time and stops for an encounter or worsening hunger at Weak or below.
+
+Millhaven has enclosed shops, a temple, a tavern, a bank, and a market square with the quest board. Bridges cross the stream. Open a building's door to reach the keeper (`$`) inside. Town exploration and dropped items are restored when you return.
 
 ### Shops and Gold
 
@@ -267,7 +267,7 @@ Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 ### Town Life
 
 - **Townsfolk** (`t`, `p`, cyan) wander Millhaven. Walk into one to hear a rumour: where a living unique is hunted, which traps lurk from which depth, what the room features do, how the shops work. Talking takes no time. Walking into the same person again straight away trades places with them, so nobody blocks your way. They can't be attacked or hurt. Names, topics and rumour lines are in `data/npcs.json`.
-- **The quest board** (`%`, by the stair down). Walk into it to see your quests and the notices. A letter `a`-`z` takes a notice, `A`-`Z` gives up one of your quests, `Esc` leaves. You can hold 2 quests at once; the notices change every time you come back to town. Quests are **slay** (kill a named unique; it is sure to appear on the first new level you enter at or below the quest's depth) or **fetch** (bring an item back from a given depth; it lies somewhere on that level, and if you have already been there it is put on the level you left). Walking into the board with a finished quest pays its reward: gold, and for some quests a known +1 or +2 piece of equipment. Your quests and their status are also on the character screen (`@`). Rewards and quest items are in `data/quests.json`.
+- **The quest board** (`%`, in the market square). Walk into it to see your quests and the notices. A letter `a`-`z` takes a notice, `A`-`Z` gives up one of your quests, `Esc` leaves. You can hold 2 quests at once; the notices change every time you come back to town. Quests are **slay** (kill a named unique; it is sure to appear on the first new level you enter at or below the quest's depth) or **fetch** (bring an item back from a given depth; it lies somewhere on that level, and if you have already been there it is put on the level you left). Walking into the board with a finished quest pays its reward: gold, and for some quests a known +1 or +2 piece of equipment. Your quests and their status are also on the character screen (`@`). Rewards and quest items are in `data/quests.json`.
 - **The bank** (`_`, in the building bottom right) keeps gold and items safe while you are in the dungeon, for the rest of the run. The bank screen lists what is stored; a letter takes that stack out. `Tab` switches to depositing from your pack (a letter puts a whole stack in), `$` moves all your gold in the direction shown, `+`/`-` page, `Esc` leaves. Banking takes no time.
 
 ### Map Generation
@@ -329,7 +329,7 @@ Fountains that have run dry, bare bushes, silent altars and cold forges stay tha
 
 ### Enemies and Monster AI
 
-Monsters are selected from a pool filtered by **challenge rating** relative to the current dungeon level: `min_cr = (dungeon_level - 1) × 0.5`, `max_cr = dungeon_level × 0.5 + 0.5`. Their HP, strength, dexterity and constitution scale with their challenge rating alone (per point: about 35 HP, 4 strength-damage, 2.5 defence), so a level's monsters keep pace with a character a few levels above its depth; uniques and the final boss can have fixed stats.
+Monsters are selected from a pool filtered by **challenge rating** relative to dungeon depth. HP, strength, Dexterity, Constitution and attack skill scale with CR. Above CR 1 their base combat stats grow at 55% of the initial rate. Deep-monster bonuses still apply, and uniques and bosses can have fixed stats. The tuning is in `data/game.json`.
 
 Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleeping monsters close enough for your Perception to tell are drawn in reverse video. They wake to nearby noise (your footsteps, doors, fighting). Idle monsters wander until they see you or hear something loud. Alert monsters shout, which can wake their neighbours, then chase you along a shared distance map of the level and avoid walking through each other. Humanoids, undead and a few clever others open closed doors on the way; animals and most constructs and abominations can't, so a closed door holds them back (a locked one holds everything). Use look (`x`) to check a monster's state.
 
@@ -453,10 +453,12 @@ Saves are written to a temporary file first and then swapped in, so a crash or p
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete, including the crash save). Mid-game, press `Esc` to reach the save/load menu.
 
+Current saves also track fractional XP, unfinished stat picks, dark rooms, your overworld location and encounters, and visited levels by dungeon. Older dungeon saves load in the crypt with their existing rooms lit. Older town saves start at Millhaven's gate with the bank, quests, shop stock and floor items carried forward.
+
 ### Auto-explore and Auto-walk
 
 - **Auto-explore (`z`)** — the game repeatedly pathfinds to the nearest unexplored tile using a Dijkstra scan of the walkable map, walks there with animation, and stops automatically when a monster enters your field of view or the entire level is explored.
-- **The borg (`Ctrl+B`)** — like Angband's Borg, the computer plays your character: it fights what it sees, shoots and casts, heals, eats, cures poison, picks up and wears better gear, keeps moving instead of resting for a while after a monster shoots or casts at it (an archer in the dark), spends skill points, deals with a found trap in its way (disarms it, or steps over it after three failed tries), explores and takes the stairs down, from town on. It only uses item kinds you have identified and tries an unknown potion or scroll when it is safe. It never shops, prays, forges or goes back up. Its pace is the borg speed option (`=`, `f`). Any key takes control back, and it stops by itself when it finds no way down or has explored the final level. The first press in a run asks you to press `Ctrl+B` again: a run the borg has played is marked in its morgue file and score row. `tools/simulate.py` uses the same borg for balance runs.
+- **The borg (`Ctrl+B`)** — the computer plays your character. It walks from Millhaven Valley to the crypt, fights, equips gear, eats, spends skill points, and picks level-up stats. Underground it explores, handles found traps and takes the stairs down. Its pace is the borg speed option (`=`, `f`). Any key takes control back. Press `Ctrl+B` twice the first time to accept marking the run as played by the borg. `tools/simulate.py` uses the same borg for balance runs.
 - **Walk to stairs (`w`, then `<` or `>`)** — walks to the chosen staircase with animation, once you have seen it. Any keypress interrupts either auto-movement mode.
 
 ---
@@ -544,7 +546,8 @@ PRogue/
     ├── status.json         # Hunger states and rates, poison defaults
     ├── traps.json          # Trap kinds, detection and disarm tuning, traps per level
     ├── maps/
-    │   └── town.json            # Millhaven: tiles, legend and spawn tags (player start, dungeon entrance, shopkeepers, quest board, bank)
+    │   ├── town.json            # Millhaven layout, gate, shopkeepers, quest board and bank
+    │   └── overworld.json       # Millhaven Valley terrain, location registry and encounters
     ├── materials/
     │   └── materials.json       # The 20 material tiers (Crude → Ethereal) used for all equipment
     ├── items/              # Equipment and consumable templates
@@ -594,6 +597,7 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
 - **New class**: add an entry to `classes` in `data/classes.json` with `name`, `description`, `kit` (item names, or `{"name", "count"}`; equipment as `"<Material> <Template>"` such as `"Crude Arming Sword"`, or a bare template name in Crude), `skills` (skill → starting rank), `aptitudes` (skill → cost multiplier), `spells` (spell ids), `bonuses` (stat → offset) and `gold`. An unknown skill, spell, item or stat stops the game at load. `free_skill_picks` at the top sets how many extra skills a new character picks.
 - **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
+- **New dungeon entrance**: add a location to `data/maps/overworld.json` with a unique ID, name, kind `dungeon`, and optional `final_depth`. Place its symbol in `tiles` and map it to tile `O` and tag `location:<id>` in `legend`. Its levels are cached under its own ID.
 - **New dungeon theme**: add an entry to `themes` in `data/dungeon_themes.json` with `name`, `layout` (`rooms`, `caves` or `maze`), `message` (shown on arrival), and optionally `archetypes` (archetype → weight), `rooms` (room type → multiplier on its share; 0 removes it), `features` (special feature → weight), `room_max_w`/`room_max_h`, `corridor_ratio`/`room_coverage` (BSP limits), `door_rate`, `density` (wandering monsters and items), `sight_radius` (line-of-sight radius with no lit rooms; 0 for the usual rules), `wall_colour` and `vault`. Use it in a depth band (`bands`: `from`, `to`, `themes` with weights) or as a special level (`special_levels`: `theme`, `chance`, `min_depth`). Unknown keys or names stop the game at load.
 - **New trap**: add an entry to `traps` in `data/traps.json` with `id`, `name`, `effect` (`dart`, `pit`, `teleport`, `alarm` or `summon`), `min_depth`, `weight` and `difficulty`, plus what its effect uses: `damage` (`{"min", "max"}`), `poison_damage` and `poison_turns` (dart), `noise` (alarm), `summon` (`{"min", "max"}`).
 - **Rebinding a key**: change the action's list in `data/keybindings.json`.

@@ -1,7 +1,10 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from collections import Counter
+from fractions import Fraction
 from typing import Any, Optional, TypedDict, TYPE_CHECKING
+
+from classes.game_config import GAME_CONFIG
 
 if TYPE_CHECKING:
     from classes.item import Item, Equipment
@@ -63,6 +66,12 @@ class EnergyComponent:
     speed: int = 100
 
 
+STAT_NAMES = (
+    'strength', 'dexterity', 'constitution', 'intelligence',
+    'willpower', 'charisma', 'appearance', 'perception',
+)
+
+
 @dataclass
 class StatsComponent:
     strength: int = 10
@@ -75,7 +84,10 @@ class StatsComponent:
     perception: int = 10
     level: int = 1
     xp: int = 0
-    xp_to_next_level: int = 100
+    xp_to_next_level: int = GAME_CONFIG.xp.first_level
+    xp_remainder: Fraction = Fraction(0)
+    pending_stat_levels: int = 0
+    first_stat_pick: str | None = None
 
 
 @dataclass
@@ -198,10 +210,7 @@ ARCHETYPE_FLAGS: dict[str, frozenset[str]] = {
 # On-hit effect kinds understood by AISystem (see OnHitEffect.kind).
 ON_HIT_KINDS = frozenset({'poison', 'drain', 'steal_gold'})
 # Stats a 'drain' on-hit effect may lower.
-DRAINABLE_STATS = frozenset({
-    'strength', 'dexterity', 'constitution', 'intelligence',
-    'willpower', 'charisma', 'appearance', 'perception',
-})
+DRAINABLE_STATS = frozenset(STAT_NAMES)
 
 
 def _empty_on_hit() -> list[OnHitEffect]:

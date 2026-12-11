@@ -42,6 +42,36 @@ class FloorGold:
 
 
 @dataclass(frozen=True)
+class DarkRooms:
+    """Chance per room, rising by ``chance_per_depth`` from ``from_depth`` onward."""
+    from_depth: int = 1
+    chance_per_depth: float = 0.0
+
+    def chance_at(self, depth: int) -> float:
+        return min(1.0, self.chance_per_depth * max(0, depth - self.from_depth + 1))
+
+
+@dataclass(frozen=True)
+class XP:
+    """XP needed to advance from a level, with a linear increase after level one."""
+
+    first_level: int = 460
+    per_level: int = 500
+
+    def needed(self, level: int) -> int:
+        return self.first_level + self.per_level * (level - 1)
+
+
+@dataclass(frozen=True)
+class LevelUp:
+    """Health gained per level, and the interval between single-point speed gains."""
+
+    base_hp: int = 6
+    constitution_per_hp: int = 3
+    speed_interval: int = 4
+
+
+@dataclass(frozen=True)
 class GameConfig:
     final_depth: int = DEFAULT_FINAL_DEPTH
     # Monsters above ``deep_scaling_from_cr`` get ``deep_scaling_per_cr`` more health and damage
@@ -50,12 +80,17 @@ class GameConfig:
     deep_scaling_per_cr: float = DEFAULT_DEEP_SCALING_PER_CR
     # Monster fighting skill per CR point: added to ``base_damage`` (attack score and damage).
     monster_skill_per_cr: float = 0.0
+    # Combat stat growth beyond CR 1. Spawn pools, XP and deep scaling use the original CR.
+    monster_cr_growth: float = 1.0
     # Found equipment's material by depth; None draws from every material (``material_for_depth``).
     loot_materials: LootMaterials | None = None
     # Share of a worn piece's material power that counts as defense, by slot (missing: 1.0).
     armour_slot_weights: dict[str, float] = field(default_factory=lambda: {})
     # Gold piles on new dungeon levels (none when the setting is missing).
     floor_gold: FloorGold = field(default_factory=FloorGold)
+    xp: XP = field(default_factory=XP)
+    level_up: LevelUp = field(default_factory=LevelUp)
+    dark_rooms: DarkRooms = field(default_factory=DarkRooms)
 
     def armour_weight(self, slot: str) -> float:
         return self.armour_slot_weights.get(slot, 1.0)
@@ -103,6 +138,33 @@ def _floor_gold(value: Any) -> FloorGold:
     )
 
 
+def _dark_rooms(value: Any) -> DarkRooms:
+    data = _object(value)
+    return DarkRooms(
+        from_depth=max(1, int(_number(data.get('from_depth'), 1))),
+        chance_per_depth=min(1.0, _number(data.get('chance_per_depth'), 0.0)),
+    )
+
+
+def _xp(value: Any) -> XP:
+    data = _object(value)
+    defaults = XP()
+    return XP(
+        first_level=max(1, int(_number(data.get('first_level'), defaults.first_level))),
+        per_level=int(_number(data.get('per_level'), defaults.per_level)),
+    )
+
+
+def _level_up(value: Any) -> LevelUp:
+    data = _object(value)
+    defaults = LevelUp()
+    return LevelUp(
+        base_hp=int(_number(data.get('base_hp'), defaults.base_hp)),
+        constitution_per_hp=max(1, int(_number(data.get('constitution_per_hp'), defaults.constitution_per_hp))),
+        speed_interval=int(_number(data.get('speed_interval'), defaults.speed_interval)),
+    )
+
+
 def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
     """Load run-wide settings from ``data/game.json``; missing or invalid values use defaults."""
     try:
@@ -125,9 +187,13 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
         deep_scaling_from_cr=_number(deep_data.get('from_cr'), DEFAULT_DEEP_SCALING_FROM_CR),
         deep_scaling_per_cr=_number(deep_data.get('per_cr'), DEFAULT_DEEP_SCALING_PER_CR),
         monster_skill_per_cr=_number(data.get('monster_skill_per_cr'), 0.0),
+        monster_cr_growth=_number(data.get('monster_cr_growth'), 1.0),
         loot_materials=_loot_materials(data.get('loot_materials')),
         armour_slot_weights=weights,
         floor_gold=_floor_gold(data.get('floor_gold')),
+        xp=_xp(data.get('xp')),
+        level_up=_level_up(data.get('level_up')),
+        dark_rooms=_dark_rooms(data.get('dark_rooms')),
     )
 
 

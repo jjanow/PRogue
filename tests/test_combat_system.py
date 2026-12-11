@@ -214,6 +214,19 @@ class TestPlayerAttackEnemy:
             cs.player_attack_enemy(player, enemy, [])
         assert player.xp == 30
 
+    def test_relative_xp_and_level_up_messages(self) -> None:
+        cs, player, enemy = self._setup()
+        player.level = 2
+        player.xp = player.xp_to_next_level - 10
+        player.skills.learns = True
+        messages: list[str] = []
+        with patch('classes.rng.random', return_value=1.0):
+            cs.player_attack_enemy(player, enemy, messages)
+        assert player.xp == 5
+        assert player.stats.pending_stat_levels == 1
+        assert "You gain 15 XP." in messages
+        assert "You reach level 3!" in messages
+
     def test_grants_gold_to_player(self) -> None:
         cs, player, enemy = self._setup()
         with patch('classes.rng.random', return_value=1.0):

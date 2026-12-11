@@ -5,12 +5,14 @@ import time
 import zlib
 from collections import Counter
 from datetime import datetime
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 from classes.atomic_io import write_json_atomic
 from classes.ecs import abilities_from_dict, abilities_to_dict
 from classes.features import feature_states_from_list, feature_states_to_list
+from classes.game_config import GAME_CONFIG
 from classes.identification import Identification
 from classes.item import Item, Equipment
 from classes.level_state import LevelState
@@ -26,7 +28,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.14'
+SAVE_VERSION = '2.17'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -59,6 +61,12 @@ EMERGENCY_SAVE_NAME = 'crash_save.json'
 TOWN_SAVE_VERSION = '2.13'
 # The first version that stores the run seed and the run RNG's state (chunk 22).
 SEED_SAVE_VERSION = '2.14'
+# The first version with relative XP and pending level-up stat choices (chunks 25–26).
+XP_SAVE_VERSION = '2.15'
+# The first version that stores dark room rectangles (chunk 27).
+DARK_ROOMS_SAVE_VERSION = '2.16'
+# The first version with world locations and dungeon IDs (chunk 29).
+OVERWORLD_SAVE_VERSION = '2.17'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -252,6 +260,43 @@ def migrate_seed(save_data: dict[str, Any]) -> None:
     save_data['rng_state'] = None
 
 
+def migrate_xp(save_data: dict[str, Any]) -> None:
+    """Carry old characters' progress toward their next level onto the new curve."""
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    player: dict[str, Any] = save_data['player']
+    if version >= _version_tuple(XP_SAVE_VERSION) and 'xp_remainder' in player:
+        return
+    needed = GAME_CONFIG.xp.needed(int(player['level']))
+    total = Fraction(int(player['xp']) * needed, max(1, int(player['xp_to_next_level'])))
+    xp = int(total)
+    remainder = total - xp
+    player['xp'] = xp
+    player['xp_remainder'] = [remainder.numerator, remainder.denominator]
+    player['xp_to_next_level'] = needed
+
+
+def migrate_dark_rooms(save_data: dict[str, Any]) -> None:
+    """Levels generated before dark rooms were introduced remain fully lit."""
+    version = _version_tuple(save_data.get('version', '1.0'))
+    if version < _version_tuple(DARK_ROOMS_SAVE_VERSION):
+        save_data['game_state']['dark_rooms'] = []
+        for entry in save_data.get('level_cache', []):
+            entry['dark_rooms'] = []
+
+
+def migrate_overworld(save_data: dict[str, Any], primary_dungeon: str) -> bool:
+    """Set the location of older saves. Return whether the saved town map needs rebuilding."""
+    version = _version_tuple(save_data.get('version', '1.0'))
+    if version >= _version_tuple(OVERWORLD_SAVE_VERSION):
+        return False
+    save_data['dungeon_id'] = primary_dungeon
+    save_data['in_overworld'] = False
+    save_data['game_state']['town_explored'] = None
+    for entry in save_data['level_cache']:
+        entry['dungeon_id'] = primary_dungeon
+    return bool(save_data.get('in_town', False))
+
+
 class SaveManager:
     def __init__(self, save_dir: str | None = None) -> None:
         """Saves go in ``save_dir``, by default ``saves/`` in the per-user folder; the folder is
@@ -274,11 +319,14 @@ class SaveManager:
             try:
                 with open(save_file, 'r') as f:
                     data: dict[str, Any] = json.load(f)
+                depth = data.get('dungeon_level', 1)
+                location = data.get('location') or ('Millhaven' if data.get('in_town') else f'Dungeon Level {depth}')
                 return {
                     'slot': slot,
                     'exists': True,
                     'character_name': data.get('character_name', 'Unknown'),
-                    'level': data.get('dungeon_level', 1),
+                    'level': depth,
+                    'location': location,
                     'player_level': data.get('player_level', 1),
                     'timestamp': data.get('timestamp', 'Unknown'),
                     'playtime': data.get('playtime', 0),
@@ -337,6 +385,7 @@ class SaveManager:
 
     def save_game(self, game: Any, slot: int) -> bool:
         save_file = self.slot_path(slot)
+        xp_remainder: Fraction = game.player.stats.xp_remainder
 
         save_data: dict[str, Any] = {
             'version': SAVE_VERSION,
@@ -346,6 +395,9 @@ class SaveManager:
             'max_depth': game.max_depth,
             'slain_uniques': sorted(game.slain_uniques),
             'in_town': game.in_town,
+            'in_overworld': game.in_overworld,
+            'dungeon_id': game.dungeon_id,
+            'location': game.location_name,
             'allow_enemy_spawning': game.allow_enemy_spawning,
             'identification': self._serialize_identification(game.player),
             'timestamp': datetime.now().isoformat(),
@@ -366,6 +418,9 @@ class SaveManager:
                 'level': game.player.level,
                 'xp': game.player.xp,
                 'xp_to_next_level': game.player.xp_to_next_level,
+                'xp_remainder': [xp_remainder.numerator, xp_remainder.denominator],
+                'pending_stat_levels': game.player.stats.pending_stat_levels,
+                'first_stat_pick': game.player.stats.first_stat_pick,
                 'strength': game.player.strength,
                 'dexterity': game.player.dexterity,
                 'constitution': game.player.constitution,
@@ -409,11 +464,16 @@ class SaveManager:
                 'traps': [trap.to_dict() for trap in game.traps],
                 'locked_doors': sorted([x, y] for x, y in game.locked_doors),
                 'theme': game.level_theme,
+                'dark_rooms': sorted(game.dark_rooms),
                 'visible': self._serialize_2d_array(game.visible),
                 'explored': self._serialize_2d_array(game.explored),
                 'town_explored': self._serialize_2d_array(
                     game._town_explored) if game._town_explored else None,
                 'town_items': self._serialize_items(game._town_items),
+                'town_gate': game.town_gate,
+                'overworld_explored': self._serialize_2d_array(game._overworld_explored or []),
+                'overworld_items': self._serialize_items(game._overworld_items),
+                'overworld_enemies': self._serialize_enemies(game._overworld_enemies),
                 'stairs_x': game.stairs_x,
                 'stairs_y': game.stairs_y,
                 'stairs_up_x': game.stairs_up_x,
@@ -450,7 +510,8 @@ class SaveManager:
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
         # then the class (< 2.9), then the borg flag (< 2.10), then level themes (< 2.11),
-        # then monster ecology flags (< 2.12), then town life (< 2.13), then the seed (< 2.14).
+        # then monster ecology flags (< 2.12), town life (< 2.13), seed (< 2.14), relative XP
+        # and stat picks (< 2.15), dark rooms (< 2.16), and world locations (< 2.17).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -463,6 +524,9 @@ class SaveManager:
         migrate_ecology(save_data)
         migrate_town(save_data)
         migrate_seed(save_data)
+        migrate_xp(save_data)
+        migrate_dark_rooms(save_data)
+        rebuild_town = migrate_overworld(save_data, game.world.primary_dungeon)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -476,6 +540,9 @@ class SaveManager:
         game.player.level = player_data['level']
         game.player.xp = player_data['xp']
         game.player.xp_to_next_level = player_data['xp_to_next_level']
+        game.player.stats.xp_remainder = Fraction(*player_data['xp_remainder'])
+        game.player.stats.pending_stat_levels = player_data.get('pending_stat_levels', 0)
+        game.player.stats.first_stat_pick = player_data.get('first_stat_pick')
         game.player.strength = player_data['strength']
         game.player.dexterity = player_data['dexterity']
         game.player.constitution = player_data['constitution']
@@ -539,6 +606,7 @@ class SaveManager:
         game.traps = [Trap.from_dict(t) for t in game_state.get('traps', [])]
         game.locked_doors = {(int(p[0]), int(p[1])) for p in game_state.get('locked_doors', [])}
         game.level_theme = str(game_state['theme'])
+        game.dark_rooms = set(game._deserialize_rooms(game_state.get('dark_rooms', [])))
         game.trap_step_confirm = None
         game.disarm_mode = False
         game.stairs_x = game_state['stairs_x']
@@ -552,6 +620,8 @@ class SaveManager:
         game.max_depth = save_data.get('max_depth', game.dungeon_level)
         game.slain_uniques = set(save_data.get('slain_uniques', []))
         game.in_town = save_data.get('in_town', False)
+        game.in_overworld = save_data['in_overworld']
+        game.select_dungeon(save_data['dungeon_id'])
         game.allow_enemy_spawning = save_data.get('allow_enemy_spawning', True)
         game.time = game_state.get('time', 0)
 
@@ -564,6 +634,16 @@ class SaveManager:
         else:
             game._town_explored = None
         game._town_items = self._deserialize_items(game_state.get('town_items', []))
+        gate: list[int] | None = game_state.get('town_gate')
+        game.town_gate = (gate[0], gate[1]) if gate is not None else None
+        world_explored: str = game_state.get('overworld_explored', '')
+        game._overworld_explored = (
+            self._deserialize_2d_array(world_explored, len(game.world.tiles[0]), len(game.world.tiles))
+            if world_explored else None
+        )
+        game._overworld_items = self._deserialize_items(game_state.get('overworld_items', []))
+        game._overworld_enemies = self._deserialize_enemies(game_state.get('overworld_enemies', []))
+        game.overworld_travel_mode = False
         game.level_cache = self._deserialize_level_cache(save_data['level_cache'])
         game.shops = {}
         raw_shops: list[dict[str, Any]] | None = save_data['shops']
@@ -582,14 +662,13 @@ class SaveManager:
         game.width = len(game.map[0]) if game.map else 0
 
         if not hasattr(game, 'map_generator') or game.map_generator is None:
-            game.map_generator = MapGenerator(game.height, game.width, game.screen_height, game.screen_width)
-        else:
-            game.map_generator.height = game.height
-            game.map_generator.width = game.width
+            game.map_generator = MapGenerator(game.screen_height, game.screen_width)
 
-        if save_data['shops'] is None and game.in_town:
+        if rebuild_town:
+            game.restore_legacy_town()
+        elif save_data['shops'] is None and game.in_town:
             game.add_town_shops()
-        if raw_town is None:
+        if raw_town is None and not rebuild_town:
             if game.in_town:
                 add_town_life(game)
             else:
@@ -603,10 +682,11 @@ class SaveManager:
             rng.setstate(rng.state_from_json(raw_state))
         return True
 
-    def _serialize_level_cache(self, cache: dict[int, LevelState]) -> list[dict[str, Any]]:
+    def _serialize_level_cache(self, cache: dict[tuple[str, int], LevelState]) -> list[dict[str, Any]]:
         """The levels the player has left, maps and explored grids in the compact string format."""
         return [
             {
+                'dungeon_id': dungeon_id,
                 'depth': depth,
                 'map': self._serialize_map(state.map),
                 'rooms': [list(room) for room in state.rooms],
@@ -623,17 +703,18 @@ class SaveManager:
                 'traps': [trap.to_dict() for trap in state.traps],
                 'locked_doors': sorted([x, y] for x, y in state.locked_doors),
                 'theme': state.theme,
+                'dark_rooms': sorted(state.dark_rooms),
             }
-            for depth, state in sorted(cache.items())
+            for (dungeon_id, depth), state in sorted(cache.items())
         ]
 
-    def _deserialize_level_cache(self, entries: list[dict[str, Any]]) -> dict[int, LevelState]:
-        cache: dict[int, LevelState] = {}
+    def _deserialize_level_cache(self, entries: list[dict[str, Any]]) -> dict[tuple[str, int], LevelState]:
+        cache: dict[tuple[str, int], LevelState] = {}
         for entry in entries:
             level_map = self._deserialize_map(entry['map'])
             height = len(level_map)
             width = len(level_map[0]) if level_map else 0
-            cache[int(entry['depth'])] = LevelState(
+            cache[(str(entry['dungeon_id']), int(entry['depth']))] = LevelState(
                 map=level_map,
                 rooms=[(int(r[0]), int(r[1]), int(r[2]), int(r[3])) for r in entry['rooms']],
                 explored=self._deserialize_2d_array(entry['explored'], width, height),
@@ -649,6 +730,7 @@ class SaveManager:
                 traps=[Trap.from_dict(t) for t in entry.get('traps', [])],
                 locked_doors={(int(p[0]), int(p[1])) for p in entry.get('locked_doors', [])},
                 theme=str(entry.get('theme', '')),
+                dark_rooms={(int(r[0]), int(r[1]), int(r[2]), int(r[3])) for r in entry.get('dark_rooms', [])},
             )
         return cache
 

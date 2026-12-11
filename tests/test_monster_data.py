@@ -147,3 +147,17 @@ def test_monster_fighting_skill_grows_with_challenge_rating(minimal_game: Game) 
     assert strong.base_damage == 12.0
     minimal_game.game_config = GameConfig()
     assert minimal_game._make_enemy_from_template(MonsterTemplate("Ogre", 100, 5, [], 4.0, "humanoid"), 3, 3).base_damage == 0  # pyright: ignore[reportPrivateUsage]
+
+
+def test_monster_combat_growth_does_not_change_reward_level(minimal_game: Game) -> None:
+    template = MonsterTemplate("Ogre", 100, 5, [], 4.0, "humanoid")
+    minimal_game.game_config = GameConfig()
+    run_rng.seed(7)
+    plain = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
+    minimal_game.game_config = GameConfig(monster_cr_growth=0.55)
+    run_rng.seed(7)
+    slower = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
+    assert slower.max_health < plain.max_health
+    assert slower.strength < plain.strength
+    assert slower.dexterity < plain.dexterity
+    assert (slower.level, slower.xp_reward) == (plain.level, plain.xp_reward)

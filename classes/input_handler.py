@@ -266,6 +266,10 @@ class InputHandler:
             self.game.start_look()
             return
 
+        if key in self.kb.fast_travel:
+            self.game.start_fast_travel()
+            return
+
         if key in self.kb.message_log:
             self.game.open_message_log()
             return

@@ -3,13 +3,14 @@ from __future__ import annotations
 import curses
 from typing import TYPE_CHECKING
 
+from classes.ecs import STAT_NAMES
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact, spellbook_spells
 from classes.message_log import log_window, plural
 from classes.morgue import seed_text
 from classes.save_manager import SaveInfo
 from classes.shop import SHOP_PAGE_SIZE, SHOPKEEPER_TILE, sell_offer
-from classes.town import BANK_TILE, BOARD_TILE
+from classes.town import BANK_TILE, BOARD_TILE, BRIDGE_TILE, COUNTER_TILE, INDOOR_FLOOR
 from classes import skill_system
 from classes.dungeon_themes import get_theme
 from classes.spell_system import get_spell
@@ -17,6 +18,7 @@ from classes.item_info import describe_item
 from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
 from classes.message_log import MORE_MARKER
 from classes.options import SPEED_MAX, SPEEDS, TOGGLES
+from classes.overworld import DUNGEON_TILE, FOREST_TILE, HILL_TILE, ROAD_TILE, TOWN_TILE, WATER_TILE
 from classes.targeting import describe_tile, enemy_seen, health_colour, project_path, shows_asleep
 
 if TYPE_CHECKING:
@@ -222,6 +224,11 @@ class Renderer:
 
                 if cell == '#':
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(wall_pair) | attr)
+                elif self.game.in_overworld:
+                    pair = {TOWN_TILE: 6, DUNGEON_TILE: 4, ROAD_TILE: 6, HILL_TILE: 4,
+                            FOREST_TILE: 8, 'T': 8, WATER_TILE: 9}.get(cell, 1)
+                    bold = curses.A_BOLD if cell in (TOWN_TILE, DUNGEON_TILE) else 0
+                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(pair) | attr | bold)
                 elif cell in ('+',):
                     locked = (mx, my) in self.game.locked_doors
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4 if locked else 6) | attr)
@@ -233,8 +240,12 @@ class Renderer:
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4) | curses.A_BOLD | attr)
                 elif cell in (BOARD_TILE, BANK_TILE) and self.game.in_town:
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | curses.A_BOLD | attr)
+                elif cell in (BRIDGE_TILE, COUNTER_TILE) and self.game.in_town:
+                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | attr)
                 elif cell == '~':
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(9) | attr)
+                elif cell == INDOOR_FLOOR and self.game.in_town:
+                    stdscr.addch(sy + off_y, sx + off_x, '.', curses.color_pair(1) | attr)
                 else:
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(1) | attr)
 
@@ -317,7 +328,7 @@ class Renderer:
                 break
             stdscr.addstr(height - 6, col, text, curses.color_pair(4))
             col += len(text)
-        location = "Millhaven (Town)" if self.game.in_town else f"Dungeon Level {self.game.dungeon_level}"
+        location = self.game.location_name
         p = self.game.player
         # With a class, "Warrior Lv 12" keeps the line inside 80 columns.
         level_part = f"{p.player_class} Lv {p.level}" if p.player_class else f"Level: {p.level}"
@@ -707,6 +718,24 @@ class Renderer:
             stdscr.addstr(height - 1, 0, last[:width - 1], curses.color_pair(6))
         stdscr.refresh()
 
+    def draw_level_stats(self, stdscr: curses.window) -> None:
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        player = self.game.player
+        level = player.level - player.stats.pending_stat_levels + 1
+        chosen = player.stats.first_stat_pick
+        count = 'two' if chosen is None else 'one more'
+        header = f"Level {level} | Raise {count} stat" + ('s' if chosen is None else '')
+        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        for index, stat in enumerate(STAT_NAMES[:max(0, height - 2)]):
+            key = chr(ord('a') + index)
+            value: int = getattr(player, stat)
+            text = f"{key}) {stat.title():<12} {value:>2}"
+            text += ' (chosen)' if stat == chosen else f" -> {value + 1}"
+            style = curses.A_DIM if stat == chosen else curses.color_pair(4)
+            stdscr.addstr(index + 2, 0, text[:width - 1], style)
+        stdscr.refresh()
+
     def draw_equipment_screen(self, stdscr: curses.window) -> None:
         stdscr.clear()
         height, _width = stdscr.getmaxyx()
@@ -883,8 +912,8 @@ class Renderer:
                     timestamp = timestamp[:19] if timestamp != 'Unknown' else 'Unknown'
                     character_name = save['character_name']
                     player_level = save['player_level']
-                    level = save['level']
-                    line = f"{i}) {character_name} - Level {player_level} (Dungeon {level}) - {timestamp}"
+                    location = save['location']
+                    line = f"{i}) {character_name} - Level {player_level} ({location}) - {timestamp}"
                 else:
                     line = f"{i}) Empty slot"
 
@@ -901,7 +930,7 @@ class Renderer:
             if exists:
                 stdscr.addstr(2, 0, f"Overwrite save slot {self.game.save_slot}?", curses.color_pair(4))
                 stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", curses.color_pair(4))
-                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} (Dungeon {save_info['level']})", curses.color_pair(4))
+                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", curses.color_pair(4))
             else:
                 stdscr.addstr(2, 0, f"Save to slot {self.game.save_slot}?", curses.color_pair(4))
 
@@ -930,8 +959,8 @@ class Renderer:
                     timestamp = timestamp[:19] if timestamp != 'Unknown' else 'Unknown'
                     character_name = save['character_name']
                     player_level = save['player_level']
-                    level = save['level']
-                    line = f"{i}) {character_name} - Level {player_level} (Dungeon {level}) - {timestamp}"
+                    location = save['location']
+                    line = f"{i}) {character_name} - Level {player_level} ({location}) - {timestamp}"
                     color = curses.color_pair(4)
                 else:
                     line = f"{i}) Empty slot"
@@ -949,7 +978,7 @@ class Renderer:
             if exists:
                 stdscr.addstr(2, 0, f"Load save slot {self.game.save_slot}?", curses.color_pair(4))
                 stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", curses.color_pair(4))
-                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} (Dungeon {save_info['level']})", curses.color_pair(4))
+                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", curses.color_pair(4))
                 stdscr.addstr(6, 0, "Press Y to confirm, N to cancel", curses.color_pair(4))
             else:
                 stdscr.addstr(2, 0, f"Save slot {self.game.save_slot} is empty!", curses.color_pair(3))
@@ -978,8 +1007,8 @@ class Renderer:
                     timestamp = timestamp[:19] if timestamp != 'Unknown' else 'Unknown'
                     character_name = save['character_name']
                     player_level = save['player_level']
-                    level = save['level']
-                    line = f"{i}) {character_name} - Level {player_level} (Dungeon {level}) - {timestamp}"
+                    location = save['location']
+                    line = f"{i}) {character_name} - Level {player_level} ({location}) - {timestamp}"
                     color = curses.color_pair(4)
                 else:
                     line = f"{i}) Empty slot"
@@ -997,7 +1026,7 @@ class Renderer:
             if exists:
                 stdscr.addstr(2, 0, f"Delete save slot {self.game.save_slot}?", curses.color_pair(3))
                 stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", curses.color_pair(4))
-                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} (Dungeon {save_info['level']})", curses.color_pair(4))
+                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", curses.color_pair(4))
                 stdscr.addstr(6, 0, "Press Y to confirm, N to cancel", curses.color_pair(4))
             else:
                 stdscr.addstr(2, 0, f"Save slot {self.game.save_slot} is already empty!", curses.color_pair(3))
@@ -1068,6 +1097,19 @@ class Renderer:
                 break
             color = title_color | curses.A_BOLD if i == 0 else curses.color_pair(4)
             stdscr.addstr(i, 0, line[:width - 1], color)
+        stdscr.refresh()
+
+    def travel_menu_lines(self) -> list[str]:
+        sites = self.game.known_destinations()
+        return ['Fast travel', 'Choose a destination or press Esc.'] + [
+            f'{chr(ord("a") + index)}) {site.name}' for index, site in enumerate(sites[:26])
+        ]
+
+    def draw_travel_menu(self, stdscr: curses.window) -> None:
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        for row, line in enumerate(self.travel_menu_lines()[:height]):
+            stdscr.addstr(row, 0, line[:width - 1], curses.color_pair(6 if row == 0 else 1))
         stdscr.refresh()
 
     def help_screen_lines(self, width: int) -> list[str]:

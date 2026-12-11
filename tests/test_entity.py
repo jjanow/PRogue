@@ -1,9 +1,12 @@
 """Tests for Entity — combat properties, inventory, equipment, progression, status."""
 from __future__ import annotations
 from classes import rng as run_rng
+from fractions import Fraction
 from typing import Callable
 
+from classes.ecs import STAT_NAMES
 from classes.entity import Entity
+from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 
 
@@ -355,20 +358,37 @@ class TestGainXP:
 
     def test_level_up_at_threshold(self) -> None:
         e = make_entity()
-        e.gain_xp(100)
+        e.gain_xp(e.xp_to_next_level)
         assert e.level == 2
 
     def test_multiple_levels_at_once(self) -> None:
         run_rng.seed(42)
         e = make_entity()
-        e.gain_xp(250)
-        assert e.level >= 2
+        e.gain_xp(e.xp_to_next_level + GAME_CONFIG.xp.needed(2))
+        assert e.level == 3
 
     def test_xp_carries_over_after_level_up(self) -> None:
         run_rng.seed(42)
         e = make_entity()
-        e.gain_xp(150)
-        assert e.xp > 0
+        e.gain_xp(e.xp_to_next_level + 50)
+        assert e.xp == 50
+
+    def test_monster_xp_scales_by_level(self) -> None:
+        e = make_entity()
+        e.level = 6
+        assert e.gain_xp(30, source_level=1) == 5
+        assert e.gain_xp(30, source_level=6) == 30
+        assert e.gain_xp(30, source_level=9) == 45
+        assert e.xp == 80
+
+    def test_monster_xp_carries_exact_fraction_across_kills(self) -> None:
+        e = make_entity()
+        e.level = 3
+        assert e.gain_xp(1, source_level=1) == 0
+        assert e.gain_xp(1, source_level=1) == 0
+        assert e.stats.xp_remainder == Fraction(2, 3)
+        assert e.gain_xp(1, source_level=1) == 1
+        assert e.stats.xp_remainder == 0
 
 
 class TestLevelUp:
@@ -379,37 +399,64 @@ class TestLevelUp:
         e.level_up()
         assert e.level == old_level + 1
 
-    def test_max_health_increases_by_10(self) -> None:
+    def test_max_health_increase_uses_constitution(self) -> None:
         run_rng.seed(42)
         e = make_entity()
+        e.constitution = 15
         old_max = e.max_health
         e.level_up()
-        assert e.max_health == old_max + 10
+        rules = GAME_CONFIG.level_up
+        assert e.max_health == old_max + rules.base_hp + 15 // rules.constitution_per_hp
 
-    def test_health_restored_to_max_on_level_up(self) -> None:
+    def test_level_up_keeps_existing_health_deficit(self) -> None:
         run_rng.seed(42)
         e = make_entity()
         e.health = 50.0
         e.level_up()
-        assert e.health == e.max_health
+        assert e.max_health - e.health == 50
 
-    def test_all_stats_increase(self) -> None:
-        run_rng.seed(42)
+    def test_player_chooses_two_distinct_stats_per_level(self) -> None:
         e = make_entity()
-        old_stats = {s: getattr(e, s)
-                     for s in ('strength', 'dexterity', 'constitution',
-                               'intelligence', 'willpower', 'charisma',
-                               'appearance', 'perception')}
+        e.skills.learns = True
+        old_stats = {s: getattr(e, s) for s in STAT_NAMES}
+        assert not e.choose_level_stat('strength')
         e.level_up()
+        assert not e.choose_level_stat('health')
+        assert e.choose_level_stat('strength')
+        assert not e.choose_level_stat('strength')
+        assert e.choose_level_stat('dexterity')
+        assert not e.choose_level_stat('constitution')
         for stat, old_val in old_stats.items():
-            assert getattr(e, stat) >= old_val + 1, f"{stat} not increased"
+            assert getattr(e, stat) == old_val + int(stat in ('strength', 'dexterity'))
 
-    def test_speed_increases(self) -> None:
-        run_rng.seed(42)
+    def test_multiple_level_ups_queue_separate_pairs(self) -> None:
+        e = make_entity()
+        e.skills.learns = True
+        e.gain_xp(e.xp_to_next_level + GAME_CONFIG.xp.needed(2))
+        assert e.stats.pending_stat_levels == 2
+        assert e.choose_level_stat('strength')
+        assert e.choose_level_stat('dexterity')
+        assert e.choose_level_stat('strength')
+        assert e.choose_level_stat('dexterity')
+        assert e.stats.pending_stat_levels == 0
+        assert e.stats.first_stat_pick is None
+
+    def test_intelligence_pick_raises_max_mana(self) -> None:
+        e = make_entity()
+        e.skills.learns = True
+        e.level_up()
+        mana = e.max_mana
+        assert e.choose_level_stat('intelligence')
+        assert e.max_mana == mana + 1
+
+    def test_speed_increases_at_configured_interval(self) -> None:
         e = make_entity()
         old_speed = e.speed
         e.level_up()
-        assert e.speed >= old_speed + 1
+        assert e.speed == old_speed
+        e.level = GAME_CONFIG.level_up.speed_interval - 1
+        e.level_up()
+        assert e.speed == old_speed + 1
 
 
 class TestTemporaryBoosts:

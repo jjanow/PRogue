@@ -19,6 +19,7 @@ from classes.ecs import (
     StatsComponent,
     StatusEffectsComponent,
 )
+from classes.game_config import GAME_CONFIG
 
 
 def test_action_cost_value():
@@ -75,7 +76,10 @@ class TestStatsComponent:
         s = StatsComponent()
         assert s.level == 1
         assert s.xp == 0
-        assert s.xp_to_next_level == 100
+        assert s.xp_to_next_level == GAME_CONFIG.xp.first_level
+        assert s.xp_remainder == 0
+        assert s.pending_stat_levels == 0
+        assert s.first_stat_pick is None
 
 
 class TestCombatStatsComponent:
