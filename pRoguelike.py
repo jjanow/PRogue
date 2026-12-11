@@ -27,8 +27,9 @@ else:
 # Reduce the delay for detecting an isolated ESC key press.
 os.environ.setdefault("ESCDELAY", "25")
 
-# Add the current directory to Python path to find the 'classes' package
-sys.path.append(os.path.dirname(os.path.realpath(__file__)))
+# Put this file's directory first on the path so 'classes' (and the data/ next to it)
+# resolve here, in a checkout and in an installed copy alike.
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
 from classes.game import Game
 from classes.item import Equipment
