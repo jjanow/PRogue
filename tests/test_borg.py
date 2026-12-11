@@ -219,7 +219,9 @@ class TestFighting:
         from classes import borg as borg_module
         game = _game('Mage')
         foe = self._adjacent_foe(game)
-        monkeypatch.setattr(borg_module, 'bolt_hits', lambda *a: ([], []))
+        def no_hits(*_args: object) -> tuple[list[tuple[int, int]], list[Any]]:
+            return [], []
+        monkeypatch.setattr(borg_module, 'bolt_hits', no_hits)
         borg = Borg(game, knows_all=True)
         mana = game.player.mana
         borg.fight([foe])
@@ -249,7 +251,7 @@ class TestFighting:
 
     def test_low_caster_without_healing_blinks_away(self) -> None:
         game = _game('Mage')
-        foe = self._adjacent_foe(game)
+        self._adjacent_foe(game)
         p = game.player
         for item, count in list(p.get_inventory_items()):
             for _ in range(count if item.effect_type == 'heal' else 0):
