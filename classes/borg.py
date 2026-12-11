@@ -262,7 +262,12 @@ class Borg:
         if not g.explored[g.stairs_y][g.stairs_x]:
             return False
         if (p.x, p.y) != (g.stairs_x, g.stairs_y):
+            before = (p.x, p.y)
             g.walk_to(g.stairs_x, g.stairs_y)
+            if (p.x, p.y) == before:
+                # A found trap blocks the only way (walk_to refuses without a turn): clear it, or
+                # report no stair so a forced descent happens instead of a loop that never ends.
+                return self.clear_trap_in_way((g.stairs_x, g.stairs_y))
         if (p.x, p.y) == (g.stairs_x, g.stairs_y):
             g.next_level()
         return True
@@ -295,11 +300,13 @@ class Borg:
                         queue.append(nxt)
         return None
 
-    def clear_trap_in_way(self) -> bool:
-        """Exploring is blocked only by found traps: walk up to the first one on the way, try to
-        disarm it (three tries), then step over it. False when no trap is in the way."""
+    def clear_trap_in_way(self, target: Optional[tuple[int, int]] = None) -> bool:
+        """Exploring (or the way to ``target``) is blocked only by found traps: walk up to the
+        first one on the way, try to disarm it (three tries), then step over it. False when no
+        trap is in the way."""
         g = self.game
-        target = g.find_nearest_unexplored(cross_traps=True)
+        if target is None:
+            target = g.find_nearest_unexplored(cross_traps=True)
         if target is None:
             return False
         path = self._path_through_traps(target)
