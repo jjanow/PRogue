@@ -210,7 +210,7 @@ class TestApplyClass:
     def test_race_and_class_spells_union(self) -> None:
         elf = next(r for r in all_races if r.name == "Elf")
         player = _new_player(_cls("Mage"), race_spells=elf.spells)
-        assert player.known_spells == ["magic_missile", "blink"]
+        assert player.known_spells == ["magic_missile", "blink", "mage_armour"]
         gnome = next(r for r in all_races if r.name == "Gnome")
         player = _new_player(_cls("Cleric"), race_spells=gnome.spells)
         assert player.known_spells == ["minor_healing"]
@@ -239,7 +239,7 @@ class TestApplyClass:
         assert cl.apply_class_bonuses({"strength": 1}, cl.CharacterClass("X", bonuses={"strength": -3})) == {"strength": 1}
 
     def test_starting_spells(self) -> None:
-        assert cl.starting_spells(["blink", "magic_missile"], _cls("Mage")) == ["blink", "magic_missile"]
+        assert cl.starting_spells(["blink", "magic_missile"], _cls("Mage")) == ["blink", "magic_missile", "mage_armour"]
         assert cl.starting_spells(["minor_healing"], None) == ["minor_healing"]
 
 

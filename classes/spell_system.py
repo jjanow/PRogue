@@ -25,7 +25,10 @@ if TYPE_CHECKING:
 SPELLS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'spells.json')
 
 TARGETING_KINDS = ('self', 'bolt', 'ball', 'beam')
-EFFECT_KINDS = ('damage', 'heal', 'poison', 'teleport')
+EFFECT_KINDS = ('damage', 'heal', 'poison', 'teleport', 'ward')
+
+# The temporary boost a ward spell sets (read by ``Entity.defense``).
+WARD_BOOST = 'defense'
 
 # Learning a spell: the chance to fail at margin 0 (Int equal to 2 x level + 6),
 # how much each point of margin moves it, and its bounds.
@@ -305,6 +308,12 @@ def _apply(
         else:
             target.apply_poison(amount, max(1, spell.duration))
             messages.append("You are poisoned!" if you else f"{target.name} is poisoned!")
+    elif spell.effect == 'ward':
+        target.apply_temporary_boost(WARD_BOOST, power, max(1, spell.duration))
+        if you:
+            messages.append(f"A shell of force surrounds you. (+{power} defense for {max(1, spell.duration)} turns)")
+        else:
+            messages.append(f"A shell of force surrounds {target.name}.")
 
 
 def cast(

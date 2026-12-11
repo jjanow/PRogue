@@ -222,6 +222,7 @@ class TestFighting:
         def no_hits(*_args: object) -> tuple[list[tuple[int, int]], list[Any]]:
             return [], []
         monkeypatch.setattr(borg_module, 'bolt_hits', no_hits)
+        game.player.known_spells = ['magic_missile']
         borg = Borg(game, knows_all=True)
         mana = game.player.mana
         borg.fight([foe])
@@ -272,6 +273,21 @@ class TestFighting:
         p.health = p.max_health * 0.2
         foe.x, foe.y = p.x + 5, p.y
         assert not borg.blink_away([foe], 0.35)
+
+    def test_caster_wards_up_when_a_foe_is_close(self) -> None:
+        game = _game('Mage')
+        foe = self._adjacent_foe(game)
+        borg = Borg(game, knows_all=True)
+        borg.fight([foe])
+        assert borg.result.wards == 1 and game.player.ward_defense > 0
+        borg.fight([foe])
+        assert borg.result.wards == 1  # already up: it attacks
+
+    def test_no_ward_when_it_would_leave_no_mana_to_attack(self) -> None:
+        game = _game('Mage')
+        foe = self._adjacent_foe(game)
+        game.player.mana = 4
+        assert not Borg(game, knows_all=True).ward_up([foe])
 
     def test_a_fighter_without_spells_melees(self) -> None:
         game = _game('Warrior')

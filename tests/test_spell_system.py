@@ -37,6 +37,7 @@ from classes.spell_system import (
     spell_power,
 )
 from classes.systems.ai_system import AISystem
+from classes.systems.status_system import StatusSystem
 
 
 def _grid() -> list[list[str]]:
@@ -306,6 +307,27 @@ def test_blink_moves_the_caster_to_a_free_tile() -> None:
     assert (caster.x, caster.y) != (5, 3)
     assert (caster.x, caster.y) != (other.x, other.y)
     assert _grid()[caster.y][caster.x] == '.'
+
+
+def test_ward_raises_defense_for_its_duration() -> None:
+    caster = _creature(5, 3, "mage")
+    base = caster.defense
+    ward = _spell(targeting='self', effect='ward', power_min=4, power_max=4, duration=3)
+    messages: list[str] = []
+    cast(caster, ward, (5, 3), _grid(), [caster], messages, player=caster, rng=_FixedRng(0.0))
+    assert caster.ward_defense == 4
+    assert caster.defense == round(base + 4, 1)
+    assert ("Ward", 4.0) in caster.defense_breakdown()
+    assert "+4 defense for 3 turns" in messages[-1]
+    status = StatusSystem()
+    for _ in range(3):
+        status.update(caster, messages)
+    assert caster.ward_defense == 0 and caster.defense == base
+
+
+def test_mage_armour_is_a_self_ward() -> None:
+    spell = SPELLS['mage_armour']
+    assert spell.targeting == 'self' and spell.effect == 'ward' and spell.duration > 0
 
 
 # --- in the game ----------------------------------------------------------

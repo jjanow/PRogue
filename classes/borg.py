@@ -50,6 +50,7 @@ class BorgStats:
     potions: int = 0
     casts: int = 0
     blinks: int = 0
+    wards: int = 0
     mana_potions: int = 0
     shots: int = 0
     meals: int = 0
@@ -181,6 +182,24 @@ class Borg:
         self.game.cast_spell(escapes[0], (p.x, p.y))
         return True
 
+    def ward_up(self, enemies: list[Entity]) -> bool:
+        """Cast a known ward (Mage Armour) when a foe that is not fleeing is within two steps
+        and no ward is up, if the mana left still pays for an attack spell."""
+        p = self.player
+        if p.ward_defense:
+            return False
+        if not any(chebyshev(p.x, p.y, e.x, e.y) <= 2 and e.ai_state.state != 'fleeing' for e in enemies):
+            return False
+        wards = [s for s in self._spells(('ward',)) if s.targeting == 'self']
+        attack = [s.mana_cost for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+                  and s.effect in ('damage', 'poison')]
+        if not wards or p.mana < wards[0].mana_cost + min(attack, default=0):
+            return False
+        self.result.casts += 1
+        self.result.wards += 1
+        self.game.cast_spell(wards[0], (p.x, p.y))
+        return True
+
     def eat_if_hungry(self, states: frozenset[str] = HUNGRY_STATES) -> bool:
         if self.player.hunger_state_name not in states:
             return False
@@ -205,6 +224,8 @@ class Borg:
         target = min(enemies, key=lambda e: chebyshev(p.x, p.y, e.x, e.y))
         dist = chebyshev(p.x, p.y, target.x, target.y)
         before = len(g.enemies)
+        if self.ward_up(enemies):
+            return
         if dist == 1:
             # A bolt or beam beats a caster's weak melee; a ball would burst on the caster too.
             if not self._try_spell(target, dist):
