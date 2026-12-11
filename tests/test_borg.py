@@ -159,6 +159,28 @@ class TestTraps:
             borg.clear_trap_in_way()
         assert game.player.x >= 6 or not game.traps
 
+    def test_found_trap_before_the_stair_is_cleared_not_looped_on(self) -> None:
+        """walk_to refuses a path over a found trap without taking a turn; the borg used to call
+        it again forever (seed 110 starved on depth 1). Now it walks up to the trap and clears it."""
+        game = _game()
+        game.enter_dungeon()
+        self._corridor(game)
+        for x in range(7, 11):
+            game.explored[1][x] = True
+        game.stairs_x, game.stairs_y = 10, 1
+        borg = Borg(game)
+        assert borg.descend()
+        assert chebyshev(game.player.x, game.player.y, 6, 1) == 1
+        run_rng.seed(1)
+        depth = game.dungeon_level
+        for _ in range(20):
+            if game.dungeon_level != depth:
+                break
+            turn = game.turn_count
+            assert borg.descend()
+            assert game.turn_count > turn or game.dungeon_level != depth
+        assert game.dungeon_level == depth + 1
+
 
 class TestFighting:
     def _adjacent_foe(self, game: Game) -> Any:

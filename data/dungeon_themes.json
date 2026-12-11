@@ -16,7 +16,7 @@
       "features": {"herb_cluster": 2, "fountain": 2},
       "door_rate": 0,
       "density": 0.55,
-      "sight_radius": 7,
+      "sight_radius": 9,
       "wall_colour": "yellow"
     },
     "crypts": {
