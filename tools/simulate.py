@@ -19,11 +19,14 @@ folder that is removed afterwards.
 from __future__ import annotations
 
 import argparse
+import json
+import multiprocessing
 import os
 import statistics
 import sys
 import tempfile
 from collections import Counter
+from dataclasses import dataclass
 from typing import Callable, Iterator, Optional, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -38,6 +41,7 @@ from classes.combat_system import CombatSystem  # noqa: E402
 from classes.entity import Entity  # noqa: E402
 from classes.game import Game  # noqa: E402
 from classes.item import Equipment  # noqa: E402
+from classes.item_loader import all_consumables, all_equipment, forge_equipment  # noqa: E402
 from classes.monster_loader import all_monsters, spawnable_monsters  # noqa: E402
 from classes.options import Options  # noqa: E402
 from classes.race_loader import all_races  # noqa: E402
@@ -458,9 +462,220 @@ def default_level_for_depth(depth: int) -> int:
     return depth + 3
 
 
+# ---------------------------------------------------------------------------
+# Depth slices and the quick balance check
+# ---------------------------------------------------------------------------
+
+# A slice character matches what full bot runs carry on reaching a depth (session 12, 60 runs):
+# level ~depth+4 flattening to 8 + depth/2, every slot filled from depth 3-5 with about +1 per piece
+# by depth 5-9, class skills at 5-6 (Evocation 8-10), about 3 healing potions.
+SLICE_POTIONS = ('Health Potion', 3)
+SLICE_SKILL_CAP = {'Evocation': 10}
+SLICE_SKILL_DEFAULT_CAP = 6
+
+
+def slice_level_for_depth(depth: int) -> int:
+    """Character level of a full bot run arriving on ``depth``."""
+    return 1 if depth <= 1 else min(depth + 4, 8 + depth // 2)
+
+
+def slice_enchantment(depth: int) -> int:
+    return (depth + 1) // 6
+BASELINE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'balance_baseline.json')
+CHECK_CLASSES = ('Warrior', 'Rogue', 'Mage', 'Ranger', 'Cleric')
+CHECK_DEPTHS = (1, 3, 5, 7, 9, 11, 13, 16, 19)
+CHECK_SEEDS = tuple(range(1, 13))
+
+
+@dataclass(frozen=True)
+class SliceResult:
+    """One depth slice: the bot starts on ``depth`` and plays until it reaches ``depth + levels``."""
+    class_name: str
+    depth: int
+    seed: int
+    died: bool
+    killed_by: str
+    died_on: int
+    turns: int
+    end: str
+
+
+def _slice_gear(game: Game, depth: int) -> None:
+    """Gear and train a character as a full bot run reaching ``depth`` would be: from depth 3 every
+    slot filled (the kit's pieces re-made) in a material for the depth with ``slice_enchantment``
+    (known, never cursed), class skills raised, and a few healing potions."""
+    p = game.player
+    enchant = slice_enchantment(depth)
+    for slot in p.equipment.values():
+        worn = slot['item']
+        if worn is None and depth < 3:
+            continue
+        if worn is not None:
+            template = next((t for t in all_equipment if worn.name.endswith(' ' + t.name)), None)
+        else:
+            want = 'ring' if slot['name'].startswith('ring') else slot['name']
+            pool = [t for t in all_equipment if t.slot.startswith(want)]
+            if slot['name'] == 'missile weapon' and not any(i.is_ammo for i, _ in p.get_inventory_items()):
+                pool = []
+            template = random.choice(pool) if pool else None
+        if template is None:
+            continue
+        piece = forge_equipment(template, depth=depth, enchant=False)
+        piece.enchantment, piece.cursed, piece.enchant_known, piece.curse_known = enchant, False, True, True
+        slot['item'] = None
+        p.add_item(piece)
+        p.equip_item(piece)
+    for name, start in list(p.skills.ranks.items()):
+        if start > 0:
+            p.skills.ranks[name] = max(start, min(SLICE_SKILL_CAP.get(name, SLICE_SKILL_DEFAULT_CAP), 2 + depth))
+    potion = next(c for c in all_consumables if c.name == SLICE_POTIONS[0])
+    p.add_item(potion, SLICE_POTIONS[1])
+
+
+def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turns: int = 6000) -> SliceResult:
+    """Drop a character of level ``slice_level_for_depth(depth)``, geared for the depth, onto
+    ``depth`` and let the bot play until it reaches ``depth + levels`` (or the final depth's end),
+    dies or uses up ``max_turns``."""
+    with _MorgueToTemp():
+        game = make_game(class_name, seed * 100 + depth)
+        p = game.player
+        while p.level < slice_level_for_depth(depth):
+            p.gain_xp(p.xp_to_next_level - p.xp)
+        _slice_gear(game, depth)
+        p.health = p.max_health
+        game.enter_dungeon()
+        if depth > 1:
+            game._travel_to(depth, 'down')  # pyright: ignore[reportPrivateUsage]
+        start = game.turn_count
+        bot = Borg(game, knows_all=True, forced_descent=True, max_turns=start + max_turns)
+        goal = min(depth + levels, game.final_depth)
+        end = ''
+        while not game.game_over and game.turn_count - start < max_turns:
+            if game.dungeon_level >= goal and (goal < game.final_depth or game.victory):
+                end = 'reached'
+                break
+            stop = bot.play_turn()
+            if stop is not None:
+                end = stop
+                break
+        died = game.game_over and not game.victory
+        return SliceResult(class_name, depth, seed, died, game.killed_by or '' if died else '',
+                           game.dungeon_level if died else 0, game.turn_count - start,
+                           'died' if died else (end or 'turn cap'))
+
+
+def _slice_job(job: tuple[str, int, int]) -> SliceResult:
+    return play_slice(*job)
+
+
+def run_slices(classes: Sequence[str], depths: Sequence[int], seeds: Sequence[int],
+               jobs: int = 0) -> list[SliceResult]:
+    """Every (class, depth, seed) slice, in parallel processes; results in a fixed order."""
+    work = [(c, d, s) for c in classes for d in depths for s in seeds]
+    jobs = jobs or max(1, min(12, (os.cpu_count() or 2) - 2))
+    if jobs == 1:
+        return [_slice_job(w) for w in work]
+    ctx = multiprocessing.get_context('spawn')  # fresh interpreters: no state shared between runs
+    with ctx.Pool(jobs) as pool:
+        return pool.map(_slice_job, work, chunksize=1)
+
+
+def _death_table(results: Sequence[SliceResult], classes: Sequence[str], depths: Sequence[int]) -> list[list[object]]:
+    rows: list[list[object]] = []
+    for d in depths:
+        row: list[object] = [d, slice_level_for_depth(d)]
+        for c in classes:
+            cell = [r for r in results if r.class_name == c and r.depth == d]
+            row.append(f"{sum(r.died for r in cell)}/{len(cell)}")
+        rows.append(row)
+    return rows
+
+
+def probe_slices(classes: Sequence[str], depths: Sequence[int], seeds: Sequence[int], jobs: int = 0) -> str:
+    results = run_slices(classes, depths, seeds, jobs)
+    out = [f"Depth slices: deaths / runs, character as a full run arrives (level, gear, skills), playing 2 levels "
+           f"(seeds {seeds[0]}-{seeds[-1]})"]
+    out.append(_table(['depth', 'clvl', *classes], _death_table(results, classes, depths)))
+    killers = Counter(r.killed_by for r in results if r.died)
+    out.append("\nKilled by: " + ', '.join(f"{k} {v}" for k, v in killers.most_common(12)))
+    return '\n'.join(out)
+
+
+def _slice_key(r: SliceResult) -> str:
+    return f"{r.class_name}:{r.depth}:{r.seed}"
+
+
+def save_baseline(results: Sequence[SliceResult], path: str = BASELINE_PATH) -> None:
+    data = {_slice_key(r): {'died': r.died, 'killed_by': r.killed_by, 'turns': r.turns} for r in results}
+    lines = [f"{json.dumps(k)}: {json.dumps(data[k], sort_keys=True)}" for k in sorted(data)]
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('{\n' + ',\n'.join(lines) + '\n}\n')  # one slice per line, so diffs stay readable
+
+
+def compare_to_baseline(results: Sequence[SliceResult], baseline: dict[str, dict[str, object]],
+                        classes: Sequence[str], depths: Sequence[int], flag_at: int = 3) -> tuple[str, bool]:
+    """Paired comparison: the same seeds replay the same slices, so a slice whose outcome flipped
+    was flipped by the change. Flags a cell (class, depth) or a depth across classes when the net
+    flips reach ``flag_at``. Returns the report and whether anything was flagged."""
+    rows: list[list[object]] = []
+    flagged = False
+    missing = 0
+    for d in depths:
+        row: list[object] = [d]
+        depth_net = 0
+        for c in classes:
+            worse = better = 0
+            for r in results:
+                if r.class_name != c or r.depth != d:
+                    continue
+                old = baseline.get(_slice_key(r))
+                if old is None:
+                    missing += 1
+                    continue
+                if r.died and not old['died']:
+                    worse += 1
+                elif old['died'] and not r.died:
+                    better += 1
+            net = worse - better
+            depth_net += net
+            mark = ' !' if abs(net) >= flag_at else ''
+            flagged |= bool(mark)
+            row.append(f"+{worse}/-{better}{mark}" if worse or better else '.')
+        dmark = ' !' if abs(depth_net) >= flag_at + 2 else ''
+        flagged |= bool(dmark)
+        row.append(f"{depth_net:+d}{dmark}")
+        rows.append(row)
+    out = ["Against the baseline: slices that now die (+) / now survive (-) on the same seed; "
+           f"! marks a net change of {flag_at}+ in a cell or {flag_at + 2}+ at a depth"]
+    out.append(_table(['depth', *classes, 'net'], rows))
+    if missing:
+        out.append(f"({missing} slices have no baseline entry; run with --update-baseline)")
+    return '\n'.join(out), flagged
+
+
+def probe_check(jobs: int = 0, update: bool = False, path: str = BASELINE_PATH) -> tuple[str, bool]:
+    """The quick balance check: every class at every CHECK_DEPTHS slice on CHECK_SEEDS, compared
+    with the committed baseline (``tools/balance_baseline.json``)."""
+    results = run_slices(CHECK_CLASSES, CHECK_DEPTHS, CHECK_SEEDS, jobs)
+    out = [f"Depth slices: deaths / {len(CHECK_SEEDS)} runs (character as a full run arrives, playing 2 levels)"]
+    out.append(_table(['depth', 'clvl', *CHECK_CLASSES], _death_table(results, CHECK_CLASSES, CHECK_DEPTHS)))
+    killers = Counter(r.killed_by for r in results if r.died)
+    out.append("\nKilled by: " + ', '.join(f"{k} {v}" for k, v in killers.most_common(12)))
+    flagged = False
+    if update or not os.path.exists(path):
+        save_baseline(results, path)
+        out.append(f"\nBaseline written to {path}")
+    else:
+        with open(path, encoding='utf-8') as f:
+            baseline = json.load(f)
+        report, flagged = compare_to_baseline(results, baseline, CHECK_CLASSES, CHECK_DEPTHS)
+        out.append('\n' + report)
+    return '\n'.join(out), flagged
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('probe', choices=['runs', 'duel', 'levels', 'shops', 'altar', 'skills', 'spells', 'all'])
+    ap.add_argument('probe', choices=['runs', 'duel', 'levels', 'shops', 'altar', 'skills', 'spells', 'slices', 'check', 'all'])
     ap.add_argument('--classes', default=','.join(class_names()), help='comma list (default: all)')
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--runs', type=int, default=10, help='bot runs per class')
@@ -468,7 +683,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--trials', type=int, default=20, help='duels per cell, levels per depth, casts per depth')
     ap.add_argument('--depths', default='1,3,5,8,10,12,15,18,20')
     ap.add_argument('--level', type=int, default=0, help='player level in duels (default depth + 3, as bot runs reach)')
+    ap.add_argument('--jobs', type=int, default=0, help='processes for slices/check (default: CPUs - 2, at most 12)')
+    ap.add_argument('--update-baseline', action='store_true', help='check: write the results as the new baseline')
     args = ap.parse_args(argv)
+    if args.probe == 'check':
+        report, flagged = probe_check(args.jobs, args.update_baseline)
+        print(report)
+        return 1 if flagged else 0
     classes = [c.strip() for c in args.classes.split(',') if c.strip()]
     for c in classes:
         if get_class(c) is None:
@@ -484,6 +705,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         'spells': lambda: probe_spells(depths, max(1, args.trials // 4), args.seed),
         'duel': lambda: probe_duel(classes, depths, args.trials, args.seed, level_fn),
         'runs': lambda: probe_runs(classes, seeds, args.max_turns),
+        'slices': lambda: probe_slices(classes, depths, seeds, args.jobs),
     }
     chosen = list(probes) if args.probe == 'all' else [args.probe]
     for i, name in enumerate(chosen):

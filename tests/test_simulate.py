@@ -64,3 +64,42 @@ class TestProbes(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestSlices(unittest.TestCase):
+    def test_slice_character_matches_its_depth(self) -> None:
+        game = simulate.make_game('Warrior', 7)
+        simulate._slice_gear(game, 7)  # pyright: ignore[reportPrivateUsage]
+        worn = [s['item'] for s in game.player.equipment.values() if s['item'] is not None]
+        self.assertGreaterEqual(len(worn), 12)
+        self.assertTrue(all(w.enchantment == simulate.slice_enchantment(7) and not w.cursed for w in worn))
+        self.assertEqual(game.player.skills.ranks['Swords'], 6)
+        self.assertEqual(simulate.slice_level_for_depth(1), 1)
+        self.assertEqual(simulate.slice_level_for_depth(9), 12)
+
+    def test_slice_is_reproducible(self) -> None:
+        a = simulate.play_slice('Rogue', 3, 2, max_turns=600)
+        b = simulate.play_slice('Rogue', 3, 2, max_turns=600)
+        self.assertEqual(a, b)
+        self.assertEqual(a.depth, 3)
+
+    def test_compare_counts_flips_by_seed(self) -> None:
+        def res(seed: int, died: bool) -> simulate.SliceResult:
+            return simulate.SliceResult('Mage', 5, seed, died, 'Lich' if died else '', 5 if died else 0, 10, '')
+        baseline = {f"Mage:5:{s}": {'died': False} for s in range(4)}
+        results = [res(0, True), res(1, True), res(2, True), res(3, False)]
+        report, flagged = simulate.compare_to_baseline(results, baseline, ['Mage'], [5], flag_at=3)  # type: ignore[arg-type]
+        self.assertTrue(flagged)
+        self.assertIn('+3/-0 !', report)
+        _, flagged = simulate.compare_to_baseline(results[3:], baseline, ['Mage'], [5])  # type: ignore[arg-type]
+        self.assertFalse(flagged)
+
+    def test_baseline_round_trip(self) -> None:
+        import json
+        import tempfile
+        r = simulate.SliceResult('Cleric', 1, 4, False, '', 0, 12, 'reached')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = f"{tmp}/b.json"
+            simulate.save_baseline([r], path)
+            with open(path, encoding='utf-8') as f:
+                self.assertEqual(json.load(f), {'Cleric:1:4': {'died': False, 'killed_by': '', 'turns': 12}})
