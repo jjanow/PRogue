@@ -214,6 +214,51 @@ class TestFighting:
         borg.fight([foe])
         assert borg.result.casts == 0
 
+    def test_dry_caster_drinks_a_mana_potion(self) -> None:
+        game = _game('Mage')
+        foe = self._adjacent_foe(game)
+        game.player.mana = 0
+        borg = Borg(game, knows_all=True)
+        borg.step()
+        assert borg.result.mana_potions == 1
+        assert game.player.mana > 0
+        assert foe.health == 10_000
+
+    def test_caster_with_mana_does_not_drink(self) -> None:
+        game = _game('Mage')
+        self._adjacent_foe(game)
+        assert not Borg(game, knows_all=True).restore_mana_if_dry()
+
+    def test_fighter_never_drinks_mana(self) -> None:
+        game = _game('Warrior')
+        self._adjacent_foe(game)
+        game.player.add_item(next(c for c in all_consumables if c.name == 'Minor Mana Potion'))
+        assert not Borg(game, knows_all=True).restore_mana_if_dry()
+
+    def test_low_caster_without_healing_blinks_away(self) -> None:
+        game = _game('Mage')
+        foe = self._adjacent_foe(game)
+        p = game.player
+        for item, count in list(p.get_inventory_items()):
+            for _ in range(count if item.effect_type == 'heal' else 0):
+                p.remove_item(item)
+        p.health = p.max_health * 0.2
+        start = (p.x, p.y)
+        borg = Borg(game, knows_all=True)
+        borg.step()
+        assert borg.result.blinks == 1
+        assert chebyshev(p.x, p.y, *start) >= 2
+
+    def test_no_blink_when_healthy_or_nothing_adjacent(self) -> None:
+        game = _game('Mage')
+        foe = self._adjacent_foe(game)
+        p = game.player
+        borg = Borg(game, knows_all=True)
+        assert not borg.blink_away([foe], 0.35)
+        p.health = p.max_health * 0.2
+        foe.x, foe.y = p.x + 5, p.y
+        assert not borg.blink_away([foe], 0.35)
+
     def test_a_fighter_without_spells_melees(self) -> None:
         game = _game('Warrior')
         foe = self._adjacent_foe(game)

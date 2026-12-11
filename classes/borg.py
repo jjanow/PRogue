@@ -49,6 +49,8 @@ class BorgStats:
     kills: int = 0
     potions: int = 0
     casts: int = 0
+    blinks: int = 0
+    mana_potions: int = 0
     shots: int = 0
     meals: int = 0
     forced_descents: int = 0
@@ -148,6 +150,36 @@ class Borg:
             self.game.cast_spell(heals[0], (p.x, p.y))
             return True
         return False
+
+    def restore_mana_if_dry(self) -> bool:
+        """A caster that can't pay for any attack spell it knows drinks a mana potion."""
+        p = self.player
+        attack = [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+                  and s.effect in ('damage', 'poison')]
+        if not attack or p.mana >= min(s.mana_cost for s in attack):
+            return False
+        potion = self._find(lambda i: i.effect_type == 'restore_mana')
+        if potion is None:
+            return False
+        self.result.mana_potions += 1
+        self._use(potion)
+        return True
+
+    def blink_away(self, enemies: list[Entity], threshold: float) -> bool:
+        """Below ``threshold`` of its health with a foe next to it and nothing to heal with, cast
+        a known self teleport (Blink) to break away."""
+        p = self.player
+        if p.health >= p.max_health * threshold:
+            return False
+        if not any(chebyshev(p.x, p.y, e.x, e.y) <= 1 for e in enemies):
+            return False
+        escapes = [s for s in self._spells(('teleport',)) if s.targeting == 'self']
+        if not escapes:
+            return False
+        self.result.casts += 1
+        self.result.blinks += 1
+        self.game.cast_spell(escapes[0], (p.x, p.y))
+        return True
 
     def eat_if_hungry(self, states: frozenset[str] = HUNGRY_STATES) -> bool:
         if self.player.hunger_state_name not in states:
@@ -355,7 +387,8 @@ class Borg:
         g = self.game
         enemies = self.seen_enemies()
         if enemies:
-            if self.heal_if_low(0.35) or self.cure_if_poisoned() or self.eat_if_hungry(FAMISHED_STATES):
+            if (self.heal_if_low(0.35) or self.blink_away(enemies, 0.35) or self.cure_if_poisoned()
+                    or self.eat_if_hungry(FAMISHED_STATES) or self.restore_mana_if_dry()):
                 return
             self.fight(enemies)
             return None
