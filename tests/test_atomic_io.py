@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -50,6 +51,19 @@ class TestWriteTextAtomic(unittest.TestCase):
             write_json_atomic(path, {"bad": object()})
         self.assertEqual(path.read_text(encoding="utf-8"), "[1]")
         self.assertEqual(os.listdir(self.dir), ["a.json"])
+
+    @unittest.skipIf(os.name == "nt", "POSIX permission bits")
+    def test_keeps_existing_mode_and_new_files_follow_umask(self) -> None:
+        path = self.dir / "a.txt"
+        path.write_text("old", encoding="utf-8")
+        os.chmod(path, 0o640)
+        write_text_atomic(path, "new")
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o640)
+        fresh = self.dir / "b.txt"
+        write_text_atomic(fresh, "x")
+        umask = os.umask(0)
+        os.umask(umask)
+        self.assertEqual(stat.S_IMODE(fresh.stat().st_mode), 0o666 & ~umask)
 
     def test_json_round_trip(self) -> None:
         path = self.dir / "a.json"

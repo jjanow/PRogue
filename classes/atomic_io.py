@@ -7,9 +7,20 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 from pathlib import Path
 from typing import Any
+
+
+def _file_mode(target: Path) -> int:
+    """The existing file's permission bits, else what ``open()`` would create under the umask."""
+    try:
+        return stat.S_IMODE(target.stat().st_mode)
+    except OSError:
+        umask = os.umask(0)
+        os.umask(umask)
+        return 0o666 & ~umask
 
 
 def write_text_atomic(path: str | Path, text: str, encoding: str = "utf-8") -> None:
@@ -19,9 +30,12 @@ def write_text_atomic(path: str | Path, text: str, encoding: str = "utf-8") -> N
     """
     target = Path(path)
     directory = target.parent if str(target.parent) else Path(".")
+    mode = _file_mode(target)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=directory)
     try:
         with os.fdopen(fd, "w", encoding=encoding, newline="") as f:
+            # mkstemp makes the file private (0600); give it the mode a plain open() would have.
+            os.chmod(tmp_name, mode)
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
