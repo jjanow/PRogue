@@ -1,0 +1,70 @@
+# Changelog
+
+What changed in PRogue, for players. There are no tagged releases yet; everything so far is
+listed under the development phases it arrived in, newest first.
+
+## Unreleased
+
+### Release hardening
+- **Install it like any other program.** `pip install .` from a checkout installs a `progue`
+  command (Python 3.10 or newer). On Windows, `windows-curses` is installed with it. Running
+  `python pRoguelike.py` from a checkout still works.
+- **Saves can't be half-written any more.** Save files, the high-score table and morgue files
+  are written to a temporary file first and swapped in, so a crash or power cut during a save
+  leaves the previous save intact.
+- **A crash no longer loses your game.** If the game hits an error, it saves your character to
+  a separate crash save (`saves/crash_save.json`; your own save slots are left alone), writes
+  the error report next to it (`saves/crash-<date>-<time>.log`), puts the terminal back to
+  normal and tells you where both went. Load the crash save from the main menu: **2) Load
+  Existing Save**, then **c) Crash recovery save**. Dying in a game loaded from it deletes it,
+  as with any slot. Please attach the error report when you report the bug.
+- **Resizing the terminal works.** The screen redraws at the new size and the map view
+  re-centres. Below 40x10 the game shows "Terminal too small" until the window is big enough
+  again, instead of crashing.
+- `CHANGELOG.md` (this file) and a manual test checklist for Windows and macOS
+  (`docs/smoke-test.md`).
+
+## Phase 6: a living world
+- **Dungeon themes by depth:** caves, mazes, crypts and other level styles with their own
+  monsters, room mix, wall colour and sight range; rare special levels and sealed vaults.
+- **Monster ecology:** humanoids and undead open doors; monsters drink healing potions, pick up
+  and wear armour, flee up or down stairs when beaten, and new arrivals come down the stairs.
+  Packs stay together and raise the alarm for each other.
+- **Town life in Millhaven:** townsfolk who share rumours, a quest board with slay and fetch
+  quests for gold and items, and a bank for gold and items.
+
+## Phase 5: character progression
+- **Every stat matters:** Perception widens your sight in corridors and spots sleepers,
+  Willpower resists drain, Intelligence hints at unknown potions and scrolls, Charisma and
+  Appearance change shop prices.
+- **Skills:** weapon skills, Stealth, Backstab, Dual Wielding, Lockpicking, First Aid, spell
+  schools and more, trained by use and by points from levelling up (`S` opens the skill screen).
+  Locked doors can be picked or bashed.
+- **Character classes** with their own starting kit, skills, spells and gold, plus free skill
+  picks at creation.
+- **The borg** (`Ctrl+B`): an auto-player that plays your character until you press a key; runs
+  it touched are marked in the high-score table.
+
+## Phase 4: items and economy
+- **Item identification:** potions, scrolls, rings and amulets have random appearances each
+  game; using or wearing them identifies them; enchantments and curses show over time.
+- **Magic:** spellbooks, mana, bolt, beam and ball spells; some monsters cast too (`Z` casts).
+- **Shops** in Millhaven and the odd dungeon shop, a temple for healing and curse removal, and
+  prices that depend on your Charisma and Appearance.
+- **Room features:** altars (sacrifice and pray), fountains, forges and herb bushes.
+- **Traps** are hidden until found: search (`s`), disarm (`D`), and a range of trap effects.
+
+## Phase 3: combat depth
+- **Ranged combat and throwing:** bows and slings with ammunition, thrown items, a targeting
+  cursor.
+- **Monster abilities:** ranged attacks, spells, poison, stat drain, gold theft, fleeing,
+  resistances, regeneration, invisibility and packs; a full monster content pass and uniques.
+
+## Phase 2: shared groundwork
+- **Look and targeting** (`x`), a scrollable **message log**, and **persistent levels**:
+  levels you leave stay as you left them when you come back.
+
+## Phase 1: a complete game
+- **Permadeath** with a death screen, a morgue file per run and a high-score table.
+- **A way to win:** carry the quest artifact from the final depth back to town.
+- **Hunger and poison** that matter.
