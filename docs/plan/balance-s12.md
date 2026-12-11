@@ -36,3 +36,22 @@ the borg fix, on the old module `random`; it is a statistical reference only (di
 
 So even before Phase 6 the reproducible bot's median was about 8, not 9-10, and Sir Corvin was already the
 top killer: the s11 "pre-Phase-6 9.5/7/7/8/10.5" numbers were the noisy bot's.
+
+## Sweep 1: baseline and single levers (merged main 1aff2e4 + b11419f, seeded RNG)
+
+Each line: 120 runs (seeds 100-111 and 200-211, 12 per class per block). Commands per class X and variant:
+`python tools/simulate.py runs --classes X --runs 12 --seed 100 --max-turns 40000` and `--seed 200`.
+
+| variant | change | median W/R/M/Rg/C | all med | mean | d1-3 |
+|---|---|---|---|---|---|
+| pre6 (ref) | 2d80666, old RNG, 112 runs | 9/8/7/7/9.5 | 8 | 7.59 | 21/112 |
+| base | merged main | 8/8/6/6.5/9 | 7 | 7.03 | 20 |
+| caves11 | d4-7 caves 1 : halls 1 (was 3:1) | 8.5/8/7/8/9.5 | 8 | 7.45 | 20 |
+| nocaves811 | d8-11 crypts only (was crypts 3 : caves 1) | 9/8.5/6/6.5/10 | 7 | 7.38 | 16/103 (partial) |
+
+Base: seed blocks 100 / 200 mean 6.82 / 7.25, so a mean shift under ~0.4 is noise. Base deaths by band:
+d1-3 20 (Silkweave 5, starvation 4, poison 4), d4-7 41 (Arcane Sentinel 10, Dark Elf 9, Sir Corvin 8),
+d8-11 53 (Lich 23, Sir Corvin 16), d12+ 6. Death level theme: caves 54, crypts 32, halls 23.
+
+caves11 halves the d4-7 deaths (41 -> 24) but the runs then die at d8-11 instead (53 -> 71; Lich 31): the
+Lich and Sir Corvin at 8-11 are a wall whatever happens above them.
