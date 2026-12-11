@@ -17,7 +17,7 @@ The same seed gave different runs in different processes (Ranger seed 102: depth
 another; `simulate.py` and the driver disagreed on 4 of 5 classes for the s11 seeds). Cause: the borg keeps
 sets of `id(item)` / `id(trap)` (items it gave up on, unknown kinds tried, disarm tries); a freed item's
 address was reused by a new item, which the bot then skipped. Which address gets reused depends on the
-process's memory layout. Fix: the borg keeps every object it records alive (`Borg._key`). After the fix
+process's memory layout. Fix: the borg keeps every object it records alive (`Borg.track`). After the fix
 four processes (two with `PYTHONHASHSEED=0`) gave identical runs. The s11 per-chunk comparison
 (9.5/7/7/8/10.5 vs 6/6/6/6/8.5) was therefore partly noise; the numbers below are all after the fix.
 
