@@ -122,6 +122,7 @@ class Game:
             self.screen_width = width
         self.map_generator = MapGenerator(self.screen_height, self.screen_width)
         self.map: list[list[str]] = []
+        self._fov_cache: tuple[tuple[object, ...], tuple[tuple[int, int], ...]] | None = None
         self.rooms: list[tuple[int, int, int, int]] = []
         self.player = Entity(width // 2, height // 2, '@', "Player", 100, 0, 0)
         self.player.initialize_player()
@@ -419,6 +420,7 @@ class Game:
     def create_minimal(cls, height: int, width: int, stdscr: curses.window | None) -> Game:
         """Create a minimal game instance for loading saves without generating content."""
         game = cls.__new__(cls)
+        game._fov_cache = None
         game.height = height
         game.width = width
         game.stdscr = stdscr
@@ -2542,8 +2544,31 @@ class Game:
             if not player_in_room:
                 radius = min(radius, corridor_radius)
 
+        # The visible set depends only on these inputs, so the last one is reused when nothing
+        # changed (resting, fighting in place): same result, a fraction of the cost.
+        key = (px, py, radius, perception, open_sight, doorway_reach, tuple(self.rooms),
+               ''.join(map(''.join, self.map)))
+        if self._fov_cache is not None and self._fov_cache[0] == key:
+            seen = self._fov_cache[1]
+        else:
+            seen = self._compute_visible(px, py, radius, player_room, doorway_reach)
+            self._fov_cache = (key, seen)
         self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
+        for x, y in seen:
+            self.visible[y][x] = True
+            self.explored[y][x] = True
 
+        for item in self.items:
+            if 0 <= item.y < self.height and 0 <= item.x < self.width:  # type: ignore[operator]
+                if self.visible[item.y][item.x]:  # type: ignore[index]
+                    item.seen = True
+
+    def _compute_visible(self, px: int, py: int, radius: int,
+                         player_room: tuple[int, int, int, int] | None,
+                         doorway_reach: int) -> tuple[tuple[int, int], ...]:
+        """The tiles ``update_fov`` shows from (px, py)."""
+        player_in_room = player_room is not None
+        seen: list[tuple[int, int]] = []
         x_lo, x_hi = max(0, px - radius), min(self.width, px + radius + 1)
         y_lo, y_hi = max(0, py - radius), min(self.height, py + radius + 1)
         if player_room is not None:
@@ -2571,13 +2596,8 @@ class Game:
                     elif target_room != player_room:
                         continue
 
-                self.visible[y][x] = True
-                self.explored[y][x] = True
-
-        for item in self.items:
-            if 0 <= item.y < self.height and 0 <= item.x < self.width:  # type: ignore[operator]
-                if self.visible[item.y][item.x]:  # type: ignore[index]
-                    item.seen = True
+                seen.append((x, y))
+        return tuple(seen)
 
     def open_equipment_screen(self) -> None:
         self.equipment_mode = True

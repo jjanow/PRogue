@@ -376,6 +376,26 @@ class TestCorridorSight:
         seen_keen = [x for x in range(12, minimal_game.width) if minimal_game.visible[4][x]]
         assert len(seen_keen) == len(seen_avg) + 2
 
+    def test_cached_view_follows_a_door_closing(self, minimal_game: Game) -> None:
+        self._corridor(minimal_game)
+        minimal_game.update_fov()
+        assert minimal_game.visible[8][4]
+        minimal_game.map[8][3] = '+'
+        minimal_game.update_fov()
+        assert not minimal_game.visible[8][4]
+        minimal_game.map[8][3] = '.'
+        minimal_game.update_fov()
+        assert minimal_game.visible[8][4]
+
+    def test_cached_view_is_rebuilt_when_standing_still(self, minimal_game: Game) -> None:
+        """A hit on the cache still gives a fresh visible grid and marks explored tiles."""
+        self._corridor(minimal_game)
+        minimal_game.update_fov()
+        minimal_game.visible[8][2] = False
+        minimal_game.explored[8][2] = False
+        minimal_game.update_fov()
+        assert minimal_game.visible[8][2] and minimal_game.explored[8][2]
+
     def test_poor_perception_sees_less(self, minimal_game: Game) -> None:
         self._corridor(minimal_game)
         minimal_game.player.perception = 6
