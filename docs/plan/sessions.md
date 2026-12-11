@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, fifteenth (from PLAN.md "Last session")
+
+2026-12-11 (fifteenth session): chunk 21 in two parallel lanes: the Lich lost Frost Ray and got a fixed 20
+mana (new monster field `mana`; depth 8-11 slice deaths 186 → 101); the Mage got Mage Armour (new `ward`
+spell effect) and the bot casts sensibly (Mage median 8 → 9). Baseline updated. Chunk 24: CI on tags, latest
+Python (user), 3.10 test fix, version 0.1.0 tagged and released with notes.
+
 ## Session 2026-12-11, fourteenth (from PLAN.md "Last session")
 
 2026-12-11 (fourteenth session): user answered the open question: saves, morgues and `scores.json` join

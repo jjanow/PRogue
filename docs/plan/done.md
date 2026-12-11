@@ -404,7 +404,7 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   harness plays with fixed options; scrolls and books share `?` (books cyan).
 - **Built:** 35e8a44..6f93705, merged 5418418. `classes/options.py`, `classes/item_info.py`, `classes/hints.py`.
 
-### Chunk 24 — Release hardening (all but the release)
+### Chunk 24 — Release hardening
 - **Goal:** It runs everywhere and doesn't lose saves.
 - **Changes:** atomic save writes, a crash handler with an emergency save and traceback log, terminal resize,
   `pyproject.toml` entry point, CHANGELOG; the tagged release is still open (backlog).
@@ -422,6 +422,10 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   for Python 3.10, macOS and Windows (test-only: case-insensitive disk, `/var` link, 8.3 temp names, path
   separators, the Windows uninstall path), fresh clone checked in a venv; CI green on all three. Tag `v0.1.0`, GitHub release with hand-written notes.
 
+- **Loose ends closed (s16):** Manage Saves lists the crash save and deletes it with `c`
+  (`pRoguelike.deletable_save`); the quit prompt goes through `Game.ask_confirm`, so the main loop redraws it
+  after a resize (it had its own blocking key loop). The manual Windows `resize_term(0, 0)` check is dropped
+  (s13: no manual Windows testing). Decisions: `docs/decisions-log.md` (s16). Commit: the s16 wrap commit.
 ### Chunk 23 loose ends (s14)
 - Floor gold (1-3 piles per level, `floor_gold` in `data/game.json`; gold auto-pickup now has something to do),
   auto-explore's built-in default `z` like `keybindings.json`, the dead `pRoguelike.draw()` removed. `check` z +0.4.

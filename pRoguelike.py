@@ -542,6 +542,20 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     return _run_main_loop(stdscr, game)
 
 
+def deletable_save(save_manager: SaveManager, choice: str) -> tuple[int, SaveInfo] | None:
+    """The slot and info of the existing save the Manage Saves delete menu key ``choice``
+    names: ``1``-``9`` a slot, ``c`` the crash save (``EMERGENCY_SLOT``); ``None`` for any
+    other key or an empty slot."""
+    if choice.lower() == "c":
+        slot = EMERGENCY_SLOT
+    elif choice.isdigit() and 1 <= int(choice) <= save_manager.max_slots:
+        slot = int(choice)
+    else:
+        return None
+    info = save_manager.get_save_info(slot)
+    return (slot, info) if info['exists'] else None
+
+
 def main_menu(notes: list[str] | None = None) -> None:
     """The text-mode main menu: new character, load, manage saves, quick start. ``notes``
     (files moved into the per-user folder) are shown under the menu the first time."""
@@ -686,6 +700,13 @@ def main_menu(notes: list[str] | None = None) -> None:
                     print(f"  {save['slot']}) Empty slot")
                     print()
 
+            crash_save = save_manager.get_save_info(EMERGENCY_SLOT)
+            if crash_save['exists']:
+                print(f"  c) Crash recovery save: {crash_save['character_name']} - "
+                      f"Level {crash_save['player_level']} (Dungeon {crash_save['level']})")
+                print(f"      Saved: {crash_save['timestamp']}")
+                print()
+
             print("Options:")
             print("  d) Delete a save game")
             print("  0) Return to main menu")
@@ -706,8 +727,9 @@ def main_menu(notes: list[str] | None = None) -> None:
             print()
 
             existing_saves = [save for save in saves if save['exists']]
+            crash_save = save_manager.get_save_info(EMERGENCY_SLOT)
 
-            if not existing_saves:
+            if not existing_saves and not crash_save['exists']:
                 print("No save games to delete.")
                 print()
                 print("Press any key to continue...")
@@ -716,6 +738,9 @@ def main_menu(notes: list[str] | None = None) -> None:
 
             for save in existing_saves:
                 print(f"  {save['slot']}) {save['character_name']} - Level {save['player_level']}")
+            if crash_save['exists']:
+                print(f"  c) Crash recovery save: {crash_save['character_name']} - "
+                      f"Level {crash_save['player_level']}")
 
             print()
             print("  0) Cancel")
@@ -726,30 +751,28 @@ def main_menu(notes: list[str] | None = None) -> None:
             if choice == "0":
                 return
 
-            if choice.isdigit():
-                slot = int(choice)
-                if 1 <= slot <= 10:
-                    save_info = save_manager.get_save_info(slot)
-                    if save_info['exists']:
-                        clear_screen()
-                        print(f"Are you sure you want to delete {save_info['character_name']}?")
-                        print("This action cannot be undone!")
-                        print()
-                        print("  y) Yes, delete")
-                        print("  n) No, cancel")
-                        print()
+            chosen = deletable_save(save_manager, choice)
+            if chosen is not None:
+                slot, save_info = chosen
+                clear_screen()
+                print(f"Are you sure you want to delete {save_info['character_name']}?")
+                print("This action cannot be undone!")
+                print()
+                print("  y) Yes, delete")
+                print("  n) No, cancel")
+                print()
 
-                        confirm = get_single_key().lower()
-                        if confirm == "y":
-                            try:
-                                save_manager.delete_save(slot)
-                                print("Save game deleted successfully!")
-                            except Exception as e:
-                                print(f"Error deleting save: {e}")
-                            print()
-                            print("Press any key to continue...")
-                            get_single_key()
-                        return
+                confirm = get_single_key().lower()
+                if confirm == "y":
+                    try:
+                        save_manager.delete_save(slot)
+                        print("Save game deleted successfully!")
+                    except Exception as e:
+                        print(f"Error deleting save: {e}")
+                    print()
+                    print("Press any key to continue...")
+                    get_single_key()
+                return
 
             print("Invalid selection. Press any key to continue...")
             get_single_key()

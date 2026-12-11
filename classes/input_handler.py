@@ -346,17 +346,15 @@ class InputHandler:
         self.game.process_turn()
 
     def handle_quit(self) -> bool:
-        self.game.messages.append("Are you sure you want to quit? Your character will be lost! (Y/N)")
-        stdscr = self.game.stdscr
-        assert stdscr is not None
-        self.game.renderer.draw(stdscr)  # Use the renderer to draw
-        while True:
-            key = stdscr.getch()
-            if key in [ord('Y'), ord('y')]:
-                return True  # Signal to quit the game
-            elif key in [ord('N'), ord('n'), 27]:  # 'N', 'n', or ESC
-                self.game.messages.pop()  # Remove the confirmation message
-                return False  # Don't quit, continue the game
+        """Ask before quitting through ``Game.ask_confirm``, so the main loop keeps drawing
+        (and redraws after a resize); y sets ``game.quit``. Returns False: the loop exits
+        on ``game.quit``."""
+        self.game.ask_confirm("Are you sure you want to quit? Your character will be lost!",
+                              self._confirm_quit)
+        return False
+
+    def _confirm_quit(self) -> None:
+        self.game.quit = True
 
     def handle_inventory_input(self, key: int) -> None:
         """Handle key presses while the inventory screen is open.

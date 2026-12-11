@@ -69,10 +69,6 @@ Chunks 15, 16 and 17 are done (done.md).
     add about +0.2.
   - Later borg ideas: shopping, praying, using Identify on purpose, a speed option.
 
-### Chunk 24 — Release hardening (what is left)
-- Released as v0.1.0 in s15 (done.md chunk 24). Left: Manage Saves can't delete the crash save; the quit Y/N
-  prompt isn't redrawn after a resize; `resize_term(0, 0)` has never run on Windows by hand.
-
 ## Dependency Summary
 
 ```
@@ -88,7 +84,7 @@ Chunks 15, 16 and 17 are done (done.md).
 17 needs 16
 18, 19, 20 after Phase 4 (done)
 21 after everything gameplay-related; 22 before 21 for reproducible sims (done)
-23, 24 last (done; 24 has small loose ends)
+23, 24 last (done)
 ```
 
 **Minimum "fully playable" milestone (reached 2026-12-10, with chunk 17):** Chunks 0–4, 7, 10, 11, 12, 15 and 17. Reaching it means the game has a win and a loss, a survival clock, ranged and magic options, identification risk, a gold sink and every stat mattering. Everything after that adds depth and replayability.

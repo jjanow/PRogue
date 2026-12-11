@@ -141,6 +141,27 @@ class TestCrashHandler(CrashTestCase):
         self.assertEqual(self.game.active_save_slot, 2)
 
 
+class TestDeletableSave(CrashTestCase):
+    def test_c_names_the_crash_save_and_it_can_be_deleted(self) -> None:
+        manager = self.game.save_manager
+        manager.save_game(self.game, EMERGENCY_SLOT)
+        chosen = pRoguelike.deletable_save(manager, 'C')
+        assert chosen is not None
+        self.assertEqual(chosen[0], EMERGENCY_SLOT)
+        self.assertTrue(manager.delete_save(chosen[0]))
+        self.assertFalse(manager.slot_path(EMERGENCY_SLOT).exists())
+        self.assertIsNone(pRoguelike.deletable_save(manager, 'c'))
+
+    def test_digits_name_existing_slots_only(self) -> None:
+        manager = self.game.save_manager
+        manager.save_game(self.game, 3)
+        chosen = pRoguelike.deletable_save(manager, '3')
+        assert chosen is not None
+        self.assertEqual(chosen[0], 3)
+        for key in ('2', '0', 'x', ''):
+            self.assertIsNone(pRoguelike.deletable_save(manager, key))
+
+
 class TestResize(CrashTestCase):
     def test_resize_key_is_not_passed_to_the_game(self) -> None:
         keys = [curses.KEY_RESIZE, ord('Q')]
@@ -157,6 +178,22 @@ class TestResize(CrashTestCase):
             pRoguelike._run_main_loop(self.screen, self.game)  # pyright: ignore[reportPrivateUsage]
         self.assertEqual(seen, [ord('Q')])
         self.screen.clear.assert_called()
+
+    def test_quit_prompt_survives_a_resize(self) -> None:
+        # Q asks, a resize redraws with the question still showing, n cancels; Q then y quits.
+        self.screen.getch.side_effect = [ord('Q'), curses.KEY_RESIZE, ord('n'), ord('Q'), ord('y')]
+        frames: list[bool] = []
+
+        def draw(screen: object) -> None:
+            frames.append(self.game.confirm_prompt is not None)
+
+        with patch.object(self.game.renderer, 'draw', side_effect=draw):
+            ended = pRoguelike._run_main_loop(self.screen, self.game)  # pyright: ignore[reportPrivateUsage]
+        self.assertFalse(ended)
+        self.assertTrue(self.game.quit)
+        # frames: start, after Q (prompt), after resize (prompt redrawn), after n, after Q (prompt).
+        self.assertEqual(frames[:5], [False, True, True, False, True])
+        self.assertIn("Never mind.", self.game.messages)
 
     def test_resize_does_not_stop_the_borg(self) -> None:
         borg = MagicMock()

@@ -3,6 +3,15 @@
 What changed in PRogue, for players, newest first. Before 0.1.0 everything is listed under the
 development phases it arrived in.
 
+## Unreleased
+
+### Fixes
+- **Delete the crash save.** Manage Save Games lists the crash recovery save; delete it with
+  `d`, then `c`.
+- **The quit question survives a window resize.** Pressing `Q` asks y/n as before, but the
+  question is now redrawn if you resize the terminal while it is showing. Any key other than
+  `y` cancels.
+
 ## 0.1.0 (2026-12-11)
 
 The first tagged release.

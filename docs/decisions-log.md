@@ -4,6 +4,14 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 16 (2026-12-11): chunk 24 loose ends
+
+- **Quit asks through the shared y/n prompt** (`Game.ask_confirm`) instead of its own key loop, so it is redrawn
+  after a resize and answered like the other prompts (y quits, any other key says "Never mind.").
+- **The crash save can be deleted from Manage Saves** (`c`, the same key that loads it).
+- **The Windows `resize_term(0, 0)` hand check is dropped**, under the s13 rule (no manual Windows testing; CI
+  covers what it can). Chunk 24 is closed.
+
 ## Session 15 (2026-12-11): chunk 21 Lich and Mage (two parallel agents), chunk 24 release
 
 - **Lich (chunk 21):** a game problem, not the bot's. Frost Ray dealt 74% of its damage (a beam at any range
