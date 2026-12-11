@@ -37,7 +37,7 @@ the borg fix, on the old module `random`; it is a statistical reference only (di
 So even before Phase 6 the reproducible bot's median was about 8, not 9-10, and Sir Corvin was already the
 top killer: the s11 "pre-Phase-6 9.5/7/7/8/10.5" numbers were the noisy bot's.
 
-## Sweep 1: baseline and single levers (merged main 1aff2e4 + b11419f, seeded RNG)
+## Sweep 1: baseline and single levers (branch at 182e830: main with chunks 22-24 and the borg fix b11419f, seeded RNG)
 
 Each line: 120 runs (seeds 100-111 and 200-211, 12 per class per block). Commands per class X and variant:
 `python tools/simulate.py runs --classes X --runs 12 --seed 100 --max-turns 40000` and `--seed 200`.
@@ -56,15 +56,15 @@ Each line: 120 runs (seeds 100-111 and 200-211, 12 per class per block). Command
 | cavsight9 | caves `sight_radius` 7 -> 9 | 9/9/7/8/10 | 9 | 7.73 | 20 |
 | lich55 | Lich CR 5 -> 5.5 (depths 9-11 -> 10-12) | 8/8/6/6.5/10 | 7 | 7.12 | 20 |
 
-Base: seed blocks 100 / 200 mean 6.82 / 7.25, so a mean shift under ~0.4 is noise. Base deaths by band:
+Base: seed blocks 100 / 200 mean 6.82 / 7.25, and 7.61 on the holdout blocks 300 / 400 (below): the same code moves 0.6 between seed sets, so single-lever shifts under ~0.6 are noise. Base deaths by band:
 d1-3 20 (Silkweave 5, starvation 4, poison 4), d4-7 41 (Arcane Sentinel 10, Dark Elf 9, Sir Corvin 8),
 d8-11 53 (Lich 23, Sir Corvin 16), d12+ 6. Death level theme: caves 54, crypts 32, halls 23.
 
-caves11 halves the d4-7 deaths (41 -> 24) but the runs then die at d8-11 instead (53 -> 71; Lich 31): the
+caves11 (mean +0.4, noise) halves the d4-7 deaths (41 -> 24) but the runs then die at d8-11 instead (53 -> 71; Lich 31): the
 Lich and Sir Corvin at 8-11 are a wall whatever happens above them.
 
 stairsleep: no effect (stair arrivals were already idle, never alert; the s11 note "awake" meant idle).
-uniqc08: Sir Corvin deaths 24 -> 9, mean +0.4, but the Lich takes over (23 -> 29). nocaves811: within noise.
+uniqc08: Sir Corvin deaths 24 -> 9, mean +0.4 (noise), but the Lich takes over (23 -> 29). nocaves811: within noise.
 crypts2: Lich deaths 23 -> 16 but Warforged Scout 3 -> 9 (constructs share the crypts' pool); noise overall.
 uniq15 is the strongest single lever: Old Mother Silkweave (CR 4) can no longer appear before depth 4 (was
 depth 2) and Sir Corvin (CR 6.5) before depth 9 (was 7). d1-3 deaths 20 -> 11, mean +0.8, both seed blocks
@@ -83,8 +83,9 @@ lich55: no effect; the Lich still meets the bot inside the crypts band and kills
 | comboD | comboC + lich55 | 10/10/7/9.5/11 | 10 | 8.57 | 13 |
 | mage3hp | Mage kit 3 Health Potions (was 1), Mage only | Mage 6 | | Mage 6.38 (base 5.42) | Mage 4/24 (base 7) |
 
-comboC: d4-7 deaths 41 -> 20, d1-3 20 -> 13 (4 of them the starvation stalls below); comboD adds +0.25 (noise), the Lich then kills 35. comboC: Lich 30 of the d8-11 deaths (the wall moves down to where it
-belongs, mid-depth). The Mage stays the laggard (median 7, 4 deaths at d1).
+comboC: d4-7 deaths 41 -> 20, d1-3 20 -> 13 (4 of them the starvation stalls below), Lich 30 of the d8-11
+deaths (the wall moves down to mid-depth). comboD adds +0.25 (noise); the Lich then kills 35. The Mage
+stays the laggard (median 7, 4 deaths at d1).
 
 Check that sight 9 does not make caves rarer or emptier (d4-7 levels of run seeds 1-60, generated through
 `make_game` + `_generate_random_level`): base caves 152 of 240 levels, 16.5 monsters each (1.4 ranged or
@@ -93,7 +94,7 @@ shooters, not fewer caves.
 
 Starvation deaths are a borg stall, not hunger balance: seed 110 kills Cleric, Mage and Warrior by
 starvation on depth 1 after 8700-9700 turns (levels are seeded per depth, so all classes get the same
-depth 1), Rogue seed 204 on depth 1 after 7200 turns. Left open for the borg.
+depth 1), Rogue seed 204 on depth 1 after 7200 turns. Cause and fix: see the borg fix under Result (f5d58b8).
 
 ## Holdout check (seeds 300-311 and 400-411, not used for tuning; 120 runs each)
 
@@ -108,7 +109,9 @@ Arcane Sentinel 7.
 
 Mage kit (3 Health Potions, was 1) on top of comboC, Mage only: seeds 100/200 Mage mean 5.42 (base) -> 6.38;
 holdout seeds 300/400 comboC 5.92 -> 6.62, median 6.5 -> 7, d1-3 7 -> 5 of 24. Same direction on all four
-blocks but about the size of the block-to-block spread (0.6): weaker evidence than the other two changes.
+blocks but within the block-to-block spread (0.6; standard error of the difference about 1 with 24 Mage runs
+per arm). Not adopted (9d1b12f, reverted in e2502e4); a candidate if the Mage lag matters, proving it would
+take many more Mage-only blocks.
 
 ## Result (adopted on this branch)
 
@@ -116,13 +119,12 @@ blocks but about the size of the block-to-block spread (0.6): weaker evidence th
 - `classes/game.py`: `UNIQUE_MAX_OUT_OF_DEPTH` 2.5 -> 1.5 (424bcb2). Uniques come later and rarer: Old Mother
   Silkweave at depths 4-6 (was 2-6), Sir Corvin 9-11 (was 7-11), the Clockwork Marksman (CR 9) 14-17 (was
   12-17); Grishnak (CR 2) stays at 1-2. Slay-quest depths follow (`quests.unique_depth` uses the constant).
-- `data/classes.json`: Mage kit 3 Health Potions (9d1b12f).
 - Borg fix (f5d58b8): a found trap on the only way to the stair made `descend` call `walk_to` forever without
   a turn passing (the starvation deaths at depth 1 and the slowest sweep jobs); it now clears the trap like
   one in the way of exploring, or forces a descent.
 
-Not adopted: caves11 (works, but makes caves rarer; sight 9 does as much), nocaves811, stairsleep, quaff25,
-uniqc08 (overlaps uniq15), crypts2, lich55 (no effect).
+Not adopted: caves11 (makes caves rarer; sight 9 does more), nocaves811, stairsleep, quaff25, uniqc08
+(overlaps uniq15), crypts2, lich55 (no effect), the Mage kit (not proven).
 
 Open: the Lich (CR 5, depths 9-11, never sleeps, ranged 8-14 plus frost ray, fireball, healing) is now the
 top killer and the wall at depth 8-11 (27-35 of 120 deaths); neither its CR nor the crypts' undead weight
