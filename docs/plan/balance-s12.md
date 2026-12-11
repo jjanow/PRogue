@@ -105,3 +105,30 @@ depth 1), Rogue seed 204 on depth 1 after 7200 turns. Left open for the borg.
 comboC gains a full depth on fresh seeds too (both blocks: 7.82 / 7.40 -> 8.62 / 8.57). Base killers there:
 Sir Corvin 42 (12 at d4-7), Lich 19, Arcane Sentinel 12; comboC: Lich 27, Sir Corvin 17 (none above d8),
 Arcane Sentinel 7.
+
+Mage kit (3 Health Potions, was 1) on top of comboC, Mage only: seeds 100/200 Mage mean 5.42 (base) -> 6.38;
+holdout seeds 300/400 comboC 5.92 -> 6.62, median 6.5 -> 7, d1-3 7 -> 5 of 24. Same direction on all four
+blocks but about the size of the block-to-block spread (0.6): weaker evidence than the other two changes.
+
+## Result (adopted on this branch)
+
+- `data/dungeon_themes.json`: caves `sight_radius` 7 -> 9 (424bcb2).
+- `classes/game.py`: `UNIQUE_MAX_OUT_OF_DEPTH` 2.5 -> 1.5 (424bcb2). Uniques come later and rarer: Old Mother
+  Silkweave from depth 4 (was 2), Sir Corvin from 9 (was 7), Grishnak from 2 (was 1); each has 3 eligible
+  depths instead of 5. Slay-quest depths follow (`quests.unique_depth` uses the constant).
+- `data/classes.json`: Mage kit 3 Health Potions (9d1b12f).
+- Borg fix (f5d58b8): a found trap on the only way to the stair made `descend` call `walk_to` forever without
+  a turn passing (the starvation deaths at depth 1 and the slowest sweep jobs); it now clears the trap like
+  one in the way of exploring, or forces a descent.
+
+Not adopted: caves11 (works, but makes caves rarer; sight 9 does as much), nocaves811, stairsleep, quaff25,
+uniqc08 (overlaps uniq15), crypts2, lich55 (no effect).
+
+Open: the Lich (CR 5, depths 9-11, never sleeps, ranged 8-14 plus frost ray, fireball, healing) is now the
+top killer and the wall at depth 8-11 (27-35 of 120 deaths); neither its CR nor the crypts' undead weight
+moved it. The Mage still lags (median ~7, about 4 depth-1 deaths in 24, Kobold and Clockwork Soldier in the
+first 300 turns).
+
+Check after the borg fix: `tools/simulate.py runs --classes Ranger --runs 12 --seed 100 --max-turns 40000`
+on the final head prints the same "Deaths by depth" as the per-run driver (d1x1 d4x1 d6x1 d7x1 d8x2 d9x5
+d11x1).
