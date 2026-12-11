@@ -106,7 +106,7 @@ def test_enemy_from_template_gets_its_own_copy_of_abilities(minimal_game: Game) 
 def test_never_sleeps_monsters_spawn_awake(minimal_game: Game) -> None:
     template = MonsterTemplate("Sentinel", 10, 1, [], 0.5, "construct",
                                abilities=abilities_from_dict({"flags": ["never_sleeps"]}))
-    with patch('random.random', return_value=0.0):
+    with patch('classes.rng.random', return_value=0.0):
         enemy = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
     assert enemy.ai_state.state != "asleep"
 
@@ -263,7 +263,7 @@ def test_on_hit_chance_can_fail(minimal_game: Game) -> None:
     spider.abilities.on_hit = [OnHitEffect("poison", amount=2, duration=5, chance=0.3)]
     minimal_game.enemies = [spider]
     with patch.object(minimal_game.combat_system, 'combat', side_effect=_hit_for(3)), \
-         patch('random.random', return_value=0.5):
+         patch('classes.rng.random', return_value=0.5):
         AISystem().run_action(spider, minimal_game)  # type: ignore[arg-type]
     assert not minimal_game.player.status_comp.poisoned
 
@@ -285,12 +285,12 @@ def test_willpower_can_resist_drain(minimal_game: Game) -> None:
     minimal_game.player.strength = 10
     minimal_game.player.willpower = 20  # 40 % to resist
     with patch.object(minimal_game.combat_system, 'combat', side_effect=_hit_for(1)), \
-         patch('random.random', side_effect=[0.0, 0.39]):
+         patch('classes.rng.random', side_effect=[0.0, 0.39]):
         AISystem().run_action(wight, minimal_game)  # type: ignore[arg-type]
     assert minimal_game.player.strength == 10
     assert "You resist the wight's draining touch." in minimal_game.messages
     with patch.object(minimal_game.combat_system, 'combat', side_effect=_hit_for(1)), \
-         patch('random.random', side_effect=[0.0, 0.41]):
+         patch('classes.rng.random', side_effect=[0.0, 0.41]):
         AISystem().run_action(wight, minimal_game)  # type: ignore[arg-type]
     assert minimal_game.player.strength == 8
 
@@ -301,7 +301,7 @@ def test_on_hit_steal_gold_then_flee(minimal_game: Game) -> None:
     minimal_game.enemies = [thief]
     minimal_game.player.money = 30
     with patch.object(minimal_game.combat_system, 'combat', side_effect=_hit_for(1)), \
-         patch('random.randint', return_value=50):
+         patch('classes.rng.randint', return_value=50):
         AISystem().run_action(thief, minimal_game)  # type: ignore[arg-type]
     assert minimal_game.player.money == 0
     assert thief.gold_reward == 30
@@ -380,7 +380,7 @@ def test_resistance_scales_damage() -> None:
 def test_physical_resistance_applies_to_melee(minimal_game: Game) -> None:
     golem = _monster(6, 4, health=100)
     golem.abilities.resistances = {'physical': 1.0}
-    with patch('random.random', return_value=0.0):
+    with patch('classes.rng.random', return_value=0.0):
         minimal_game.combat_system.combat(minimal_game.player, golem, minimal_game.messages)
     assert golem.health == 100
 

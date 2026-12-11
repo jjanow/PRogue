@@ -1,7 +1,7 @@
 """Tests for the win condition: final depth, boss arena, unique boss, quest artifact, victory."""
 from __future__ import annotations
 
-import random
+from classes import rng as run_rng
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -59,12 +59,12 @@ class TestArtifactData:
             assert not names & {i.name for i in pool}
 
     def test_create_random_item_never_artifact(self, minimal_game: Game) -> None:
-        random.seed(1)
+        run_rng.seed(1)
         for _ in range(500):
             assert not is_artifact(minimal_game.create_random_item())
 
     def test_combat_random_drop_never_artifact(self) -> None:
-        random.seed(2)
+        run_rng.seed(2)
         cs = CombatSystem()
         for _ in range(500):
             assert not is_artifact(cs.create_random_item())
@@ -105,7 +105,7 @@ class TestUniqueMonsters:
         assert find_final_boss(spawnable_monsters(all_monsters)) is None
 
     def test_random_spawn_never_picks_unique(self, minimal_game: Game) -> None:
-        random.seed(3)
+        run_rng.seed(3)
         # Shallow depths use the CR window; deep depths hit the fallback branch.
         for depth in (1, 5, 14, 20, 40):
             minimal_game.dungeon_level = depth
@@ -120,7 +120,7 @@ class TestUniqueMonsters:
 class TestBossArenaGeneration:
     def test_final_level_has_arena_and_no_down_stairs(self) -> None:
         for seed in range(10):
-            random.seed(seed)
+            run_rng.seed(seed)
             gen = MapGenerator(24, 80)
             player = Entity(0, 0, '@', 'P', 10, 0, 0)
             m, rooms, *_ = gen.generate_level(player, dungeon_level=20, final_level=True)
@@ -131,7 +131,7 @@ class TestBossArenaGeneration:
             assert 0 <= gen.boss_room_idx < len(rooms)
 
     def test_normal_level_has_no_arena(self) -> None:
-        random.seed(0)
+        run_rng.seed(0)
         gen = MapGenerator(24, 80)
         player = Entity(0, 0, '@', 'P', 10, 0, 0)
         m, *_ = gen.generate_level(player, dungeon_level=5)
@@ -184,7 +184,7 @@ class TestFinalDepth:
 
     def test_descending_to_final_depth_spawns_boss(self, minimal_game: Game) -> None:
         for seed in range(5):
-            random.seed(seed)
+            run_rng.seed(seed)
             minimal_game.final_depth = 3
             minimal_game.dungeon_level = 2
             minimal_game.next_level()
@@ -201,7 +201,7 @@ class TestFinalDepth:
             assert boss.ai_state.state != "asleep"
 
     def test_boss_uses_stat_overrides(self, minimal_game: Game) -> None:
-        random.seed(0)
+        run_rng.seed(0)
         minimal_game.final_depth = 2
         minimal_game.dungeon_level = 1
         minimal_game.next_level()
@@ -213,14 +213,14 @@ class TestFinalDepth:
             assert getattr(boss, key) == value
 
     def test_no_boss_on_normal_level(self, minimal_game: Game) -> None:
-        random.seed(0)
+        run_rng.seed(0)
         minimal_game.final_depth = 20
         minimal_game.next_level()
         assert _boss(minimal_game) is None
         assert minimal_game.stairs_x is not None
 
     def test_boss_not_respawned_when_carrying_artifact(self, minimal_game: Game) -> None:
-        random.seed(0)
+        run_rng.seed(0)
         minimal_game.player.add_item(_quest_artifact())
         minimal_game.final_depth = 2
         minimal_game.dungeon_level = 1
@@ -228,14 +228,14 @@ class TestFinalDepth:
         assert _boss(minimal_game) is None
 
     def test_boss_falls_back_when_arena_full(self, minimal_game: Game) -> None:
-        random.seed(0)
+        run_rng.seed(0)
         minimal_game.enemies.clear()
         with patch.object(minimal_game, '_get_room_floor', return_value=[]):
             minimal_game._spawn_boss((2, 2, 10, 5))  # pyright: ignore[reportPrivateUsage]
         assert _boss(minimal_game) is not None
 
     def test_debug_descend_to_final_depth(self, minimal_game: Game) -> None:
-        random.seed(0)
+        run_rng.seed(0)
         minimal_game.final_depth = 4
         minimal_game.debug_descend_to_final_depth()
         assert minimal_game.dungeon_level == 4
@@ -258,7 +258,7 @@ class TestBossDrop:
         assert (drops[0].x, drops[0].y) == (4, 7)
 
     def test_killing_boss_puts_artifact_on_floor(self, minimal_game: Game) -> None:
-        random.seed(0)
+        run_rng.seed(0)
         minimal_game.final_depth = 2
         minimal_game.dungeon_level = 1
         minimal_game.next_level()
@@ -329,7 +329,7 @@ class TestVictory:
 
 class TestVictorySaveLoad:
     def test_boss_and_artifact_round_trip(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        random.seed(0)
+        run_rng.seed(0)
         game = Game.create_minimal(24, 80, mock_stdscr)
         game.final_depth = 2
         game.dungeon_level = 1

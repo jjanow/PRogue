@@ -1,6 +1,8 @@
 """Tests for item_loader.py — material/item loading and every effect type."""
 from __future__ import annotations
 
+from classes import rng as run_rng
+
 import pytest
 
 from classes.game import Game
@@ -317,24 +319,22 @@ def test_material_for_depth_without_a_window_draws_any() -> None:
 
 
 def test_forge_equipment_with_depth_uses_the_window() -> None:
-    import random
     from classes.game_config import GAME_CONFIG
     from classes.item_loader import all_equipment, forge_equipment
     assert GAME_CONFIG.loot_materials is not None
     _, high = GAME_CONFIG.loot_materials.power_range(1, lucky=True)
-    random.seed(9)
+    run_rng.seed(9)
     items = [forge_equipment(all_equipment[0], depth=1) for _ in range(100)]
     assert all(i.stat_boost <= high for i in items)
 
 
 def test_game_drops_follow_the_level(minimal_game: Game) -> None:
-    import random
     from classes.item import Equipment
     from classes.game_config import GAME_CONFIG
     assert GAME_CONFIG.loot_materials is not None
     minimal_game.dungeon_level = 1
     _, high = GAME_CONFIG.loot_materials.power_range(1, lucky=True)
-    random.seed(11)
+    run_rng.seed(11)
     found = [minimal_game.create_random_item() for _ in range(300)]
     gear = [i for i in found if isinstance(i, Equipment)]
     assert gear and all(i.stat_boost <= high for i in gear)

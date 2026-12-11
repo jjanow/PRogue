@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-import random
+from classes import rng as run_rng
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -87,7 +87,7 @@ class TestPlaceLocks:
         """With locked doors as walls, both stairs (and the boss arena) stay reachable on real levels."""
         locked_levels = 0
         for seed in range(120):
-            random.seed(seed)
+            run_rng.seed(seed)
             game = Game.create_minimal(24, 80, mock_stdscr)
             game.in_town = False
             game.dungeon_level = 1 + seed % 20
@@ -162,7 +162,7 @@ class TestLockedDoorPlay:
         assert "You see a locked door." in describe_tile(door_game, 6, 4)
 
     def test_locks_round_trip_and_cache(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
-        random.seed(11)
+        run_rng.seed(11)
         game = Game.create_minimal(24, 80, mock_stdscr)
         game.in_town = False
         game.dungeon_level = 1

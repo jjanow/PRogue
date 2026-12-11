@@ -1,7 +1,7 @@
 """Tests for MapGenerator — BSP layout, hard constraints, content types, connectivity."""
 from __future__ import annotations
 
-import random
+from classes import rng as run_rng
 from collections import deque
 
 from classes.entity import Entity
@@ -15,7 +15,7 @@ _SCREEN_W = 100
 
 
 def _make_gen(seed: int) -> MapGenerator:
-    random.seed(seed)
+    run_rng.seed(seed)
     return MapGenerator(_SCREEN_H, _SCREEN_W)
 
 
@@ -28,7 +28,7 @@ def _generate(seed: int) -> tuple[MapGenerator, list[list[str]], list[tuple[int,
 def _generate_level(
     seed: int,
 ) -> tuple[MapGenerator, list[list[str]], list[tuple[int, int, int, int]], int, int, int, int]:
-    random.seed(seed)
+    run_rng.seed(seed)
     gen = MapGenerator(_SCREEN_H, _SCREEN_W)
     player = Entity(0, 0, '@', 'P', 100, 0, 0)
     m, rooms, ux, uy, dx, dy = gen.generate_level(player, dungeon_level=1)
@@ -217,7 +217,7 @@ class TestStairPlacement:
 
     def test_player_at_up_stairs(self) -> None:
         for seed in SEEDS:
-            random.seed(seed)
+            run_rng.seed(seed)
             gen = MapGenerator(_SCREEN_H, _SCREEN_W)
             player = Entity(0, 0, '@', 'P', 100, 0, 0)
             _, _, ux, uy, _, _ = gen.generate_level(player, dungeon_level=1)

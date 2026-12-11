@@ -56,8 +56,8 @@ class TestCombatHit:
         attacker = make_entity('Attacker', damage=5)
         defender = make_entity('Defender', health=50)
         messages: list[str] = []
-        with patch('random.random', return_value=0.0):   # always hit
-            with patch('random.randint', return_value=2):
+        with patch('classes.rng.random', return_value=0.0):   # always hit
+            with patch('classes.rng.randint', return_value=2):
                 cs.combat(attacker, defender, messages)
         assert any('hits' in m for m in messages)
 
@@ -67,8 +67,8 @@ class TestCombatHit:
         attacker.strength = 20
         defender = make_entity('Defender', health=200)
         messages: list[str] = []
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=3):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=3):
                 cs.combat(attacker, defender, messages)
         assert defender.health < 200.0
 
@@ -80,8 +80,8 @@ class TestCombatHit:
         armor = Equipment('Plate', 'armor', 'torso', 10, ac=10)
         defender.equip_item(armor)
         messages: list[str] = []
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=3):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=3):
                 cs.combat(attacker, defender, messages)
         assert any('absorbed' in m for m in messages) or defender.health == 199.0
 
@@ -97,8 +97,8 @@ class TestCombatHit:
         armor = Equipment('God Armor', 'armor', 'torso', 0, ac=9999)
         defender.equip_item(armor)
         messages: list[str] = []
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=1):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=1):
                 cs.combat(attacker, defender, messages)
         damage_dealt = 500.0 - defender.health
         if any('hits' in m for m in messages):
@@ -111,8 +111,8 @@ class TestCombatMiss:
         attacker = make_entity('Attacker')
         defender = make_entity('Defender', health=50)
         messages: list[str] = []
-        with patch('random.random', return_value=1.0):   # always miss
-            with patch('random.randint', return_value=2):
+        with patch('classes.rng.random', return_value=1.0):   # always miss
+            with patch('classes.rng.randint', return_value=2):
                 cs.combat(attacker, defender, messages)
         assert any('misses' in m for m in messages)
 
@@ -121,8 +121,8 @@ class TestCombatMiss:
         attacker = make_entity('Attacker')
         defender = make_entity('Defender', health=50)
         messages: list[str] = []
-        with patch('random.random', return_value=1.0):
-            with patch('random.randint', return_value=2):
+        with patch('classes.rng.random', return_value=1.0):
+            with patch('classes.rng.randint', return_value=2):
                 cs.combat(attacker, defender, messages)
         assert defender.health == 50.0
 
@@ -134,8 +134,8 @@ class TestCombatDefeat:
         attacker.strength = 200
         defender = make_entity('Glass', health=1)
         messages: list[str] = []
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=5):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=5):
                 result = cs.combat(attacker, defender, messages)
         assert result is True
 
@@ -144,8 +144,8 @@ class TestCombatDefeat:
         attacker = make_entity('Attacker')
         defender = make_entity('Tank', health=10000)
         messages: list[str] = []
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=1):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=1):
                 result = cs.combat(attacker, defender, messages)
         assert result is False
 
@@ -155,8 +155,8 @@ class TestCombatDefeat:
         attacker.strength = 200
         defender = make_entity('Prey', health=1)
         messages: list[str] = []
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=5):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=5):
                 cs.combat(attacker, defender, messages)
         assert any('defeated' in m.lower() for m in messages)
 
@@ -168,8 +168,8 @@ class TestBareFists:
         defender = make_entity('Target', health=200)
         messages: list[str] = []
         # randint(1,3) for bare fists, then randint(-2,2) for jitter
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', side_effect=[2, 0]):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', side_effect=[2, 0]):
                 cs.combat(attacker, defender, messages)
         assert any('hits' in m for m in messages)
 
@@ -188,8 +188,8 @@ class TestWeaponStats:
         defender = make_entity('Target', health=500)
         defender.dexterity = 100  # very high defense
         messages: list[str] = []
-        with patch('random.random', return_value=0.49):
-            with patch('random.randint', return_value=3):
+        with patch('classes.rng.random', return_value=0.49):
+            with patch('classes.rng.randint', return_value=3):
                 cs.combat(attacker, defender, messages)
         # With accuracy_bonus=100 the attack_score should be high enough to hit
         assert any('hits' in m for m in messages) or any('misses' in m for m in messages)
@@ -210,13 +210,13 @@ class TestPlayerAttackEnemy:
 
     def test_grants_xp_to_player(self) -> None:
         cs, player, enemy = self._setup()
-        with patch('random.random', return_value=1.0):  # no loot drop
+        with patch('classes.rng.random', return_value=1.0):  # no loot drop
             cs.player_attack_enemy(player, enemy, [])
         assert player.xp == 30
 
     def test_grants_gold_to_player(self) -> None:
         cs, player, enemy = self._setup()
-        with patch('random.random', return_value=1.0):
+        with patch('classes.rng.random', return_value=1.0):
             cs.player_attack_enemy(player, enemy, [])
         assert player.money == 15
 
@@ -227,14 +227,14 @@ class TestPlayerAttackEnemy:
         enemy.xp_reward = 10
         enemy.gold_reward = 0
         messages: list[str] = []
-        with patch('random.random', return_value=1.0):
+        with patch('classes.rng.random', return_value=1.0):
             cs.player_attack_enemy(player, enemy, messages)
         assert not any('gold' in m.lower() for m in messages)
 
     def test_defeat_message_appended(self) -> None:
         cs, player, enemy = self._setup()
         messages: list[str] = []
-        with patch('random.random', return_value=1.0):
+        with patch('classes.rng.random', return_value=1.0):
             cs.player_attack_enemy(player, enemy, messages)
         assert any('defeated' in m.lower() for m in messages)
 
@@ -243,7 +243,7 @@ class TestPlayerAttackEnemy:
         enemy.x, enemy.y = 5, 3
         fn: Callable[[Entity], Any] = lambda e: None
         enemy.loot = [Item('Coin', fn)]
-        with patch('random.random', return_value=0.0):  # 0.0 < 0.05, always drop
+        with patch('classes.rng.random', return_value=0.0):  # 0.0 < 0.05, always drop
             drops = cs.player_attack_enemy(player, enemy, [])
         if drops:
             assert drops[0].x == 5
