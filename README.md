@@ -246,7 +246,7 @@ Each dungeon level is a fixed 80×23 map. Most are built by binary space partiti
 | Monster den | 2–4 monsters of the same kind |
 | Treasure | 2–4 items on the floor |
 | Tension | Sealed down to one door and packed with monsters; entering the level shows "You sense a certain tension." |
-| Vault | Vault levels only: the largest room, sealed to one locked door, holding 5–8 items and 3–6 guards |
+| Vault | Vault levels only: the largest room, sealed to one locked door, holding 5–8 items and 3–5 sleeping guards |
 | Special | One feature: an altar (`A`), a fountain (`~`), a forge (`f`), a patch of herb bushes (`b`) or a trap cluster (2–3 hidden traps). Altars and forges appear from level 4. See Room Features below. |
 | Empty | Nothing in particular |
 | Shop | Reserved for future shops; currently empty |
@@ -273,7 +273,7 @@ Depth changes what the dungeon looks like and who lives there (`data/dungeon_the
 
 A theme makes its archetype more likely within the depth's challenge-rating pool; it never brings in monsters from another depth, and where the pool has none of that archetype the draw is the usual one.
 
-**Special levels.** From level 3 a level may instead be a **maze** (6%; green walls): a braided labyrinth with a few rooms cut into it and fewer monsters. From level 4 a level may be a **vault level** (6%; cyan walls): a normal level whose largest room is a sealed vault behind a locked door, stocked with items and guarded. Special levels never replace level 1 or the final level, and the final level always has rooms for its boss arena.
+**Special levels.** From level 3 a level may instead be a **maze** (6%; green walls): a braided labyrinth with a few rooms cut into it and fewer monsters. From level 4 a level may be a **vault level** (6%; cyan walls): a normal level whose largest room is a sealed vault behind a locked door, stocked with items and guarded by sleeping monsters. Special levels never replace level 1 or the final level, and the final level always has rooms for its boss arena.
 
 ### Room Features
 
