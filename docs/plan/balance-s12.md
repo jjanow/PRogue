@@ -54,6 +54,7 @@ Each line: 120 runs (seeds 100-111 and 200-211, 12 per class per block). Command
 | uniq15 | `UNIQUE_MAX_OUT_OF_DEPTH` 2.5 -> 1.5 | 9.5/8.5/6/7.5/10 | 9 | 7.83 | 11/116 |
 | quaff25 | `MONSTER_QUAFF_CHANCE` 0.5 -> 0.25 | 8/8/6/7/9 | 8 | 7.03 | 18/107 |
 | cavsight9 | caves `sight_radius` 7 -> 9 | 10/9/7/8/10 | 9 | 7.79 | 17/105 |
+| lich55 | Lich CR 5 -> 5.5 (depths 9-11 -> 10-12) | 8.5/8/6/6.5/10 | 7 | 7.15 | 19/117 |
 
 Base: seed blocks 100 / 200 mean 6.82 / 7.25, so a mean shift under ~0.4 is noise. Base deaths by band:
 d1-3 20 (Silkweave 5, starvation 4, poison 4), d4-7 41 (Arcane Sentinel 10, Dark Elf 9, Sir Corvin 8),
@@ -72,3 +73,4 @@ quaff25: no effect. cavsight9: d4-7 deaths 41 -> 21 and the Dark Elf (ranged, ra
 killers entirely: with sight 7 the cave archers and casters (range 8) shot from beyond the player's view. It
 keeps caves as common as before, unlike caves11, and gains as much (mean +0.75, both blocks up). The deaths
 move on to the Lich at d8-11 again.
+lich55: no effect; the Lich still meets the bot inside the crypts band and kills as often (26).
