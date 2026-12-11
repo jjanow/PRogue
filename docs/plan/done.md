@@ -302,6 +302,13 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 
 ## Phase 7 — Balance, Polish, Release
 
+### Chunk 21 part 8 — Borg stalls (s23)
+
+- **Built:** `39a510b`. Shopkeeper tiles block routes through the dungeon. A borg that loses sight of a
+  monster while closing in makes one attempt to reach the tile where it last saw the monster.
+- **Verified:** 1577 tests passed. Mage depth-1 slices for seeds 57 and 187 reached depth 3 in 1703 and
+  3071 turns. The 540-slice balance check passed (z +1.4).
+
 ### Chunk 21 part 7 — Mind Flayer spell kit (s22)
 
 - **Built:** `d550676`. Newly spawned Mind Flayers cast Magic Missile on a 12-mana pool. Updated the balance

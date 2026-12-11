@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, twenty-second (from PLAN.md "Last session")
+
+2026-12-11 (twenty-second session). Mind Flayers spawn with Magic Missile and 12 mana (`d550676`). In 320
+paired slices starting at depths 12–15, deaths to Mind Flayers fell from 12 to 2 and all deaths from 37 to 18.
+Updated the balance baseline.
+
 ## Session 2026-12-11, twenty-first (from PLAN.md "Last session")
 
 2026-12-11 (twenty-first session). Completed chunks 25–29 in `f4bf59e`. XP scales by relative level, players

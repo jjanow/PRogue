@@ -4,6 +4,15 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 23 (2026-12-11), borg stalls
+
+- **Chunk 21.** Route through walkable terrain and unlocked doors. A shopkeeper can still be the destination
+  of a walk. The borg remembers a monster's last visible tile after moving toward it and tries to walk
+  there if it loses sight, then resumes normal decisions.
+- **Verification.** The historical stalls did not recur on the starting revision. Focused tests cover the
+  blocked route and the lost pursuit directly. Both Mage slices reached depth 3 before and after the fix.
+  The 540-slice check found six new deaths and two new survivals (z +1.4), passing the existing baseline.
+
 ## Session 22 (2026-12-11), Mind Flayer spell kit
 
 - **Chunk 21.** Remove Frost Ray from newly spawned Mind Flayers and reduce their mana pool from 53 to 12.

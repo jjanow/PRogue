@@ -458,7 +458,7 @@ Current saves also track fractional XP, unfinished stat picks, dark rooms, your 
 ### Auto-explore and Auto-walk
 
 - **Auto-explore (`z`)** — the game repeatedly pathfinds to the nearest unexplored tile using a Dijkstra scan of the walkable map, walks there with animation, and stops automatically when a monster enters your field of view or the entire level is explored.
-- **The borg (`Ctrl+B`)** — the computer plays your character. It walks from Millhaven Valley to the crypt, fights, equips gear, eats, spends skill points, and picks level-up stats. Underground it explores, handles found traps and takes the stairs down. Its pace is the borg speed option (`=`, `f`). Any key takes control back. Press `Ctrl+B` twice the first time to accept marking the run as played by the borg. `tools/simulate.py` uses the same borg for balance runs.
+- **The borg (`Ctrl+B`)** — the computer plays your character. It walks from Millhaven Valley to the crypt, fights, equips gear, eats, spends skill points, and picks level-up stats. Underground it explores, routes around shopkeepers, handles found traps and takes the stairs down. If it loses sight of a monster while closing in, it tries to reach the tile where it last saw the monster. Its pace is the borg speed option (`=`, `f`). Any key takes control back. Press `Ctrl+B` twice the first time to accept marking the run as played by the borg. `tools/simulate.py` uses the same borg for balance runs.
 - **Walk to stairs (`w`, then `<` or `>`)** — walks to the chosen staircase with animation, once you have seen it. Any keypress interrupts either auto-movement mode.
 
 ---
