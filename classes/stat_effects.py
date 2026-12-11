@@ -10,7 +10,7 @@ trap detection in ``classes/traps.py``, spell power, max mana and mana regenerat
 """
 from __future__ import annotations
 
-import random
+from classes import rng as random
 import zlib
 from typing import Optional
 

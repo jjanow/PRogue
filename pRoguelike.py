@@ -11,7 +11,7 @@ except ImportError as exc:
         ) from exc
     raise
 import sys
-import random
+from classes import rng as random
 from typing import Any
 
 # Windows compatibility: use msvcrt for single key input
@@ -251,6 +251,7 @@ def character_creation_cli() -> dict[str, Any]:
             stats[attr] = max(1, stats[attr] + bonuses.get(attr, 0))
 
     skills = choose_free_skills(cls)
+    seed = ask_seed()
 
     return {
         "name": name,
@@ -260,7 +261,16 @@ def character_creation_cli() -> dict[str, Any]:
         "class": cls.name,
         "stats": stats,
         "skills": skills,
+        "seed": seed,
     }
+
+
+def ask_seed() -> int:
+    """The run seed: what the player types (a number, or any text), a random one when blank."""
+    clear_screen()
+    print("Run seed: the same seed and character give the same dungeon.")
+    seed = random.parse_seed(input("Seed (blank for a random one): "))
+    return random.new_seed() if seed is None else seed
 
 
 def draw(stdscr: curses.window, game: Game) -> None:
@@ -445,7 +455,8 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     init_colours()
 
     height, width = stdscr.getmaxyx()
-    game = Game(height - 3, width, stdscr)
+    seed = char_data.get("seed")
+    game = Game(height - 3, width, stdscr, seed=int(seed) if seed is not None else random.new_seed())
     game.player.name = char_data.get("name", game.player.name)
     game.player.gender = char_data.get("gender", "")
     game.player.sex = char_data.get("sex", "")

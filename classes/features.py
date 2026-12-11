@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import os
-import random
+from classes import rng as random
 from collections.abc import Sequence
 from curses import KEY_ENTER, KEY_NPAGE, KEY_PPAGE
 from dataclasses import dataclass

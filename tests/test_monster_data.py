@@ -1,7 +1,7 @@
 """Validation of the monster roster in data/monsters/ (chunk 9)."""
 from __future__ import annotations
 
-import random
+from classes import rng as run_rng
 from unittest.mock import patch
 
 import pytest
@@ -80,7 +80,7 @@ def test_unique_spawns_once_and_never_after_it_dies(minimal_game: Game) -> None:
     game.enemies = []
     game.player.x, game.player.y = 19, 9  # keep the arrival zone out of the room
     grishnak = next(u for u in UNIQUES if u.name.startswith("Grishnak"))
-    with patch('classes.game.UNIQUE_SPAWN_CHANCE', 1.0), patch('random.choice', side_effect=lambda seq: seq[0]):  # pyright: ignore[reportUnknownLambdaType]
+    with patch('classes.game.UNIQUE_SPAWN_CHANCE', 1.0), patch('classes.rng.choice', side_effect=lambda seq: seq[0]):  # pyright: ignore[reportUnknownLambdaType]
         game._maybe_spawn_unique()  # pyright: ignore[reportPrivateUsage]
     [placed] = game.enemies
     assert placed.name == grishnak.name and placed.char == grishnak.char
@@ -100,7 +100,7 @@ def test_regular_monsters_use_their_own_letter(minimal_game: Game) -> None:
 
 
 def test_generated_levels_spawn_from_the_roster() -> None:
-    random.seed(7)
+    run_rng.seed(7)
     game = Game(30, 100, None)
     game.enter_dungeon()
     names = {m.name for m in MONSTERS}
@@ -114,7 +114,7 @@ def test_monster_stats_scale_with_challenge_rating_not_depth(minimal_game: Game)
     first: tuple[float, int, int] | None = None
     for depth in (1, 20):
         minimal_game.dungeon_level = depth
-        random.seed(3)
+        run_rng.seed(3)
         enemy = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
         assert 25 * 4 + 5 <= enemy.max_health <= 45 * 4 + 5
         assert 2 * (3 + 16) <= enemy.strength <= 2 * (6 + 16)
@@ -128,10 +128,10 @@ def test_deep_monsters_get_more_health_and_damage(minimal_game: Game) -> None:
     """Chunk 21 part 3: past ``deep_scaling.from_cr`` health and damage scale by the power factor."""
     template = MonsterTemplate("Ogre", 100, 5, [], 8.0, "humanoid")
     minimal_game.game_config = GameConfig()
-    random.seed(5)
+    run_rng.seed(5)
     plain = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
     minimal_game.game_config = GameConfig(deep_scaling_from_cr=4.0, deep_scaling_per_cr=0.25)
-    random.seed(5)
+    run_rng.seed(5)
     deep = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
     assert deep.max_health >= int(plain.max_health * 2) - 1
     assert deep.strength >= plain.strength * 2 - 2

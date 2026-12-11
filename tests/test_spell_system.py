@@ -376,7 +376,7 @@ def test_own_fireball_can_kill_the_player(mage: Game) -> None:
 def test_reading_a_spellbook_teaches_the_spell(mage: Game) -> None:
     book = next(c for c in all_consumables if spellbook_spells.get(c.name) == 'frost_ray')
     mage.player.add_item(book)
-    with patch('random.random', return_value=0.99):
+    with patch('classes.rng.random', return_value=0.99):
         mage.use_item(book)
     assert 'frost_ray' in mage.player.known_spells
     assert book not in mage.player.inventory
@@ -385,7 +385,7 @@ def test_reading_a_spellbook_teaches_the_spell(mage: Game) -> None:
 def test_failed_study_loses_the_book(mage: Game) -> None:
     book = next(c for c in all_consumables if spellbook_spells.get(c.name) == 'frost_ray')
     mage.player.add_item(book)
-    with patch('random.random', return_value=0.0):
+    with patch('classes.rng.random', return_value=0.0):
         mage.use_item(book)
     assert 'frost_ray' not in mage.player.known_spells
     assert book not in mage.player.inventory
@@ -421,7 +421,7 @@ def _caster(game: Game, spells: list[str], x: int = 9, y: int = 4) -> Entity:
 def test_monster_casts_a_bolt_at_the_player(mage: Game) -> None:
     lich = _caster(mage, ['fire_bolt'])
     health = mage.player.health
-    with patch('random.random', return_value=0.0):
+    with patch('classes.rng.random', return_value=0.0):
         AISystem().run_action(lich, mage)  # type: ignore[arg-type]
     assert mage.player.health < health
     assert lich.mana == 30 - SPELLS['fire_bolt'].mana_cost
@@ -438,7 +438,7 @@ def test_monster_heals_itself_when_hurt(mage: Game) -> None:
     lich = _caster(mage, ['healing'])
     assert AISystem().usable_spells(lich, mage) == []  # type: ignore[arg-type]
     lich.health = 10
-    with patch('random.random', return_value=0.0):
+    with patch('classes.rng.random', return_value=0.0):
         AISystem().run_action(lich, mage)  # type: ignore[arg-type]
     assert lich.health > 10
 
@@ -452,7 +452,7 @@ def test_monster_without_mana_does_not_cast(mage: Game) -> None:
 def test_monster_spell_can_kill_the_player(mage: Game) -> None:
     lich = _caster(mage, ['fire_bolt'])
     mage.player.health = 1
-    with patch('random.random', return_value=0.0), patch.object(mage, 'handle_player_death') as death:
+    with patch('classes.rng.random', return_value=0.0), patch.object(mage, 'handle_player_death') as death:
         AISystem().run_action(lich, mage)  # type: ignore[arg-type]
     assert death.called and mage.killed_by == "lich"
 

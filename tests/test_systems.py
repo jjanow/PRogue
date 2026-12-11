@@ -187,8 +187,8 @@ class TestAISystem:
         enemy.strength = 10
         enemy.ai_state.state = "alert"
         minimal_game.enemies.append(enemy)
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=2):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=2):
                 ai.run_action(enemy, minimal_game)
         assert any('Goblin' in m for m in minimal_game.messages)
 

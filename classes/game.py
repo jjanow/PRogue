@@ -2,7 +2,7 @@ from __future__ import annotations
 import copy
 import curses
 import heapq
-import random
+from classes import rng as random
 import sys
 import time
 from datetime import datetime
@@ -104,7 +104,12 @@ _FlowField = tuple[
 
 
 class Game:
-    def __init__(self, height: int, width: int, stdscr: curses.window | None) -> None:
+    def __init__(self, height: int, width: int, stdscr: curses.window | None, seed: int | None = None) -> None:
+        # The run seed: given, the run RNG is seeded with it first, so everything below (the
+        # identification table included) follows from it; None leaves the RNG as it is.
+        if seed is not None:
+            random.seed(seed)
+        self.seed: int | None = seed
         self.height: int = height
         self.width: int = width
         self.stdscr: curses.window | None = stdscr
@@ -492,6 +497,7 @@ class Game:
         game.borg = None
         game.borg_used = False
         game.borg_confirm = False
+        game.seed = None
         game.options_mode = False
         game.walk_speed = 5
         game.help_mode = False
@@ -2186,6 +2192,7 @@ class Game:
             race=player.race,
             player_class=player.player_class,
             borg_used=self.borg_used,
+            seed=self.seed,
             character_level=player.level,
             depth=max(self.dungeon_level, self.max_depth),
             turns=self.turn_count,
@@ -2272,10 +2279,24 @@ class Game:
         self.noise_events = []
         self.features = {}
         if not self._restore_cached_level(via):
-            self._generate_random_level(arrive_on_down_stair=via == 'up')
+            self._generate_seeded_level(arrive_on_down_stair=via == 'up')
         message = get_theme(self.level_theme).message
         if message:
             self.messages.append(message)
+
+    def _generate_seeded_level(self, arrive_on_down_stair: bool = False) -> None:
+        """Generate a new dungeon level from the run seed and the depth alone, so a shared seed
+        gives the same levels whatever happened before; the run RNG then carries on where it
+        was. Without a run seed (``seed`` is None) it just draws from the run RNG."""
+        if self.seed is None:
+            self._generate_random_level(arrive_on_down_stair=arrive_on_down_stair)
+            return
+        state = random.getstate()
+        random.seed(f"{self.seed}:level:{self.dungeon_level}")
+        try:
+            self._generate_random_level(arrive_on_down_stair=arrive_on_down_stair)
+        finally:
+            random.setstate(state)
 
     def _cache_current_level(self) -> None:
         """Store the current dungeon level in ``level_cache`` (the town is kept separately)."""

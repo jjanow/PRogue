@@ -82,7 +82,7 @@ _MONSTERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '
 
 def load_monsters(monsters_dir: str = _MONSTERS_DIR) -> list[MonsterTemplate]:
     templates: list[MonsterTemplate] = []
-    for fname in os.listdir(monsters_dir):
+    for fname in sorted(os.listdir(monsters_dir)):  # sorted: the same order on every machine
         if not fname.endswith('.json'):
             continue
         with open(os.path.join(monsters_dir, fname), 'r') as f:

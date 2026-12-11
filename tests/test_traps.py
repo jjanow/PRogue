@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 import random
+from classes import rng as run_rng
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -49,7 +50,7 @@ def _see_all(game: Game) -> None:
 
 
 def _dungeon_game(mock_stdscr: MagicMock, depth: int = 1) -> Game:
-    random.seed(4321)
+    run_rng.seed(4321)
     game = Game.create_minimal(24, 80, mock_stdscr)
     game.in_town = False
     game.dungeon_level = depth
@@ -497,7 +498,7 @@ class TestHiddenTrapsStayHidden:
 
 class TestGeneration:
     def test_generated_map_has_no_trap_tiles(self, bare_player: Entity) -> None:
-        random.seed(7)
+        run_rng.seed(7)
         mg = MapGenerator(24, 80)
         for depth in range(1, 6):
             grid, *_ = mg.generate_level(bare_player, depth)

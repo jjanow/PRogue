@@ -1,6 +1,6 @@
 from __future__ import annotations
 import json
-import random
+from classes import rng as random
 import os
 from typing import Any, Callable, Optional, TYPE_CHECKING
 from classes.item import Item, Equipment
@@ -75,7 +75,7 @@ def load_items() -> tuple[
 
     equipment: list[Equipment] = []
     misc_items: list[Item] = []
-    for fname in os.listdir(items_dir):
+    for fname in sorted(os.listdir(items_dir)):  # sorted: the same order on every machine
         if not fname.endswith('.json') or fname in ('consumables.json', ARTIFACTS_FILENAME, APPEARANCES_FILENAME):
             continue
         path = os.path.join(items_dir, fname)
