@@ -4,6 +4,24 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 21 (2026-12-11), Phase 8 implementation
+
+- **Chunks 25–26.** The player picks two different stats on level-up. XP scales by relative level and carries
+  an exact fraction. HP increases by 6 plus one for each full 3 points of Constitution. Speed rises every
+  fourth level and skill points stay at two per level. Monster combat stats grow at 55% of their initial rate
+  beyond CR 1, with the existing deep-monster multiplier and special overrides.
+- **Pacing verification.** `python tools/simulate.py runs --runs 6` across five classes and seeds 1–6 produced
+  29 deaths with median death depth 11. Median character levels leaving depths 1–10 were 2, 3, 4, 5, 6, 7, 8, 9,
+  9.5 and 10. Reached-depth medians were Warrior 16, Rogue 13, Mage 5.5, Ranger 14.5 and Cleric 9.5. The updated
+  540-slice `check` reproduced the baseline with zero outcome flips.
+- **Chunk 27.** Room darkness starts at depth 5 with 12% chance, rising 12 percentage points each depth.
+  Paired exploration with monsters, items and traps removed cleared all 12 seeds at each sampled depth.
+  At depth 13 the median paired change was +66 turns. Median totals were 296 lit and 400 dark.
+- **Chunks 28–29.** Use a fixed, hand-drawn scrolling overworld. Time, hunger and encounter rolls apply to
+  walking and fast travel. The south gate leads out of Millhaven and taking the up stair at depth 1 returns to
+  the crypt entrance. Existing Millhaven quests remain in the primary dungeon and victory requires bringing the
+  artifact to town. Old town saves move to the redrawn layout, carrying forward their town state and floor items.
+
 ## Session 20 (2026-12-11): pacing and world plan (Phase 8)
 
 - **The game is too fast** (user, s20: "characters level far too fast and levels get explored too soon").

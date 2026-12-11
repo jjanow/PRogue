@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, twentieth (from PLAN.md "Last session")
+
+2026-12-11 (twentieth session): planning only, nothing implemented. User finds the game too fast; a 12-run
+sweep measured it (clvl 4.5 after depth 1, 8 after depth 3; ~6,500-turn Warrior runs). Phase 8 added to
+backlog.md: chunks 25-27 (pacing) and 28-29 (town redraw, overworld). Bigger dungeon maps not taken for now.
+
 ## Session 2026-12-11, nineteenth (from PLAN.md "Last session")
 
 2026-12-11 (nineteenth session): launcher scripts in the repo root: `progue.sh` (finds Python 3.10+ with

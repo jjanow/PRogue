@@ -445,3 +445,41 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   prompt (0-1000 ms, Enter sets, Esc cancels), shown on the screen, saved in `options.json` (`Options.walk_speed`,
   `borg_speed`); the debug menu's `w`/`p` walk-speed keys are removed. Decisions: `docs/decisions-log.md` (s18).
   Commit: the s18 wrap commit.
+
+## Phase 8 — Pacing and the Wider World
+
+### Chunk 25 — XP by relative level
+
+- **Built in `f4bf59e`.** Monster awards scale by monster level divided by player level. Exact fractional XP
+  carries over between kills and through saves. Old saves retain their progress toward the next level.
+- The first threshold is 460 XP and each subsequent threshold costs 500 more. A 30-run sweep put median
+  character level within one of depth + 1 through depth 10. A level-6 character earns 1⅔ XP for a level-1
+  Giant Rat with a base award of 10.
+
+### Chunk 26 — Smaller, more meaningful level-ups
+
+- **Built in `f4bf59e`.** The player picks two different stats each level. Level-ups grant Constitution-based
+  HP, preserve the current HP deficit, and increase speed every fourth level. Saves retain pending choices.
+- Slower progression is paired with slower combat-stat growth above CR 1. The 30-run sweep had median death depth 11
+  against the release reference of 9. The updated balance baseline passes `check`.
+
+### Chunk 27 — Dark rooms deeper down
+
+- **Built in `f4bf59e`.** From depth 5, room darkness limits sight to the corridor radius. The chance grows
+  with depth. Cave sight overrides the room rule, and older saves keep their rooms lit.
+- A paired 12-seed exploration benchmark cleared every map. Median paired travel increased by 19.5, 7, 66,
+  51.5 and 39.5 turns at depths 9, 11, 13, 16 and 19, respectively.
+
+### Chunk 28 — A town that looks like a town
+
+- **Built in `f4bf59e`.** Millhaven has closed buildings, shops and counters, a tavern, a market square, a
+  bridged stream and a south gate. Townsfolk wander outside. Verified service access and the gate, and checked
+  the terminal views at 80×24 and 100×30.
+
+### Chunk 29 — Overworld
+
+- **Built in `f4bf59e`.** Runs begin on the 140×40 Millhaven Valley map. Locations come from data and each
+  dungeon keeps its own levels. Walking and `J` fast travel advance hunger and can produce encounters.
+- Verified town and dungeon round trips, arrival on the correct world tile, save migration and persistence,
+  fast-travel interruption, a second data-defined dungeon, and the borg reaching depth 1. The artifact still
+  wins the run when carried into Millhaven.
