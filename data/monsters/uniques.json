@@ -40,7 +40,7 @@
     "char": "K",
     "on_hit": [{"effect": "drain", "stat": "strength", "amount": 1, "chance": 0.4}],
     "resistances": {"physical": 0.25, "poison": 1.0},
-    "flags": ["regenerates", "never_sleeps"],
+    "flags": ["never_sleeps"],
     "guaranteed_loot": ["Corvin's Black Signet"]
   },
   {
