@@ -85,6 +85,18 @@ class TestPlay:
         assert game.dungeon_level == depth + 1
 
 
+class TestObjectKeys:
+    def test_given_up_items_stay_referenced_so_ids_are_not_reused(self) -> None:
+        """A seeded run must not depend on memory addresses: an item the bot gave up on stays
+        alive, so a new item can never take its id and be skipped too."""
+        bot = Borg(_game(), knows_all=True)
+        item = _potion()
+        key = bot._key(item)
+        assert key == id(item)
+        del item
+        assert any(id(o) == key for o in bot._held)
+
+
 class TestKnowledge:
     def _unknown_potion(self, game: Game) -> Item:
         """Empty the pack of potions and add one potion of a kind the player does not know."""
