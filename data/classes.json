@@ -42,7 +42,7 @@
     },
     {
       "name": "Mage",
-      "description": "Spellcaster: knows Magic Missile and Blink, learns spells fast, frail in melee.",
+      "description": "Spellcaster: knows Magic Missile, Blink and Mage Armour, learns spells fast, frail in melee.",
       "bonuses": {"intelligence": 2, "willpower": 1},
       "gold": 50,
       "kit": [
