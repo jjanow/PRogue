@@ -612,17 +612,31 @@ def save_baseline(results: Sequence[SliceResult], path: str = BASELINE_PATH) -> 
         f.write('{\n' + ',\n'.join(lines) + '\n}\n')  # one slice per line, so diffs stay readable
 
 
+def _sign_z(worse: int, better: int) -> float:
+    """McNemar's sign test as a z score: under a neutral change a flipped slice is as likely to
+    flip either way, so net / sqrt(flips) is about standard normal."""
+    flips = worse + better
+    return (worse - better) / flips ** 0.5 if flips else 0.0
+
+
 def compare_to_baseline(results: Sequence[SliceResult], baseline: dict[str, dict[str, object]],
-                        classes: Sequence[str], depths: Sequence[int], flag_at: int = 3) -> tuple[str, bool]:
-    """Paired comparison: the same seeds replay the same slices, so a slice whose outcome flipped
-    was flipped by the change. Flags a cell (class, depth) or a depth across classes when the net
-    flips reach ``flag_at``. Returns the report and whether anything was flagged."""
+                        classes: Sequence[str], depths: Sequence[int], total_z: float = 3.0,
+                        depth_z: float = 3.5, cell_z: float = 2.0) -> tuple[str, bool]:
+    """Paired comparison: the same seeds replay the same slices, so the slices whose outcome flipped
+    were flipped by the change. Any change in how the random numbers are drawn also flips slices
+    both ways, so the test is whether the flips lean one way: McNemar's sign test (``_sign_z``).
+    Fails when all slices together reach ``total_z`` or one depth ``depth_z`` (nine depths are
+    tested, hence the higher bar); cells past ``cell_z`` are marked ``?`` to show where to look.
+    Session 12: two neutral changes (one or two extra draws per turn) gave total z 0.3 and 0.6 and
+    depths up to 1.9; reverting two balance fixes gave total z ~4. Returns the report and whether
+    it failed."""
     rows: list[list[object]] = []
     flagged = False
     missing = 0
+    all_worse = all_better = 0
     for d in depths:
         row: list[object] = [d]
-        depth_net = 0
+        d_worse = d_better = 0
         for c in classes:
             worse = better = 0
             for r in results:
@@ -636,18 +650,26 @@ def compare_to_baseline(results: Sequence[SliceResult], baseline: dict[str, dict
                     worse += 1
                 elif old['died'] and not r.died:
                     better += 1
-            net = worse - better
-            depth_net += net
-            mark = ' !' if abs(net) >= flag_at else ''
-            flagged |= bool(mark)
+            d_worse += worse
+            d_better += better
+            mark = ' ?' if abs(_sign_z(worse, better)) >= cell_z else ''
             row.append(f"+{worse}/-{better}{mark}" if worse or better else '.')
-        dmark = ' !' if abs(depth_net) >= flag_at + 2 else ''
+        all_worse += d_worse
+        all_better += d_better
+        z = _sign_z(d_worse, d_better)
+        dmark = ' !' if abs(z) >= depth_z else ''
         flagged |= bool(dmark)
-        row.append(f"{depth_net:+d}{dmark}")
+        row.append(f"{d_worse - d_better:+d}")
+        row.append(f"{z:+.1f}{dmark}")
         rows.append(row)
-    out = ["Against the baseline: slices that now die (+) / now survive (-) on the same seed; "
-           f"! marks a net change of {flag_at}+ in a cell or {flag_at + 2}+ at a depth"]
-    out.append(_table(['depth', *classes, 'net'], rows))
+    z = _sign_z(all_worse, all_better)
+    flagged |= abs(z) >= total_z
+    out = ["Against the baseline: slices that now die (+) / now survive (-) on the same seed; z = net / "
+           f"sqrt(flips). Fails (!) at total |z| >= {total_z:g} or a depth's |z| >= {depth_z:g}; ? marks a cell"]
+    out.append(_table(['depth', *classes, 'net', 'z'], rows))
+    out.append(f"Total: +{all_worse}/-{all_better}, net {all_worse - all_better:+d}, z {z:+.1f}"
+               f"{' !' if abs(z) >= total_z else ''} "
+               f"({'FAILED: balance moved' if flagged else 'ok: within the noise of a neutral change'})")
     if missing:
         out.append(f"({missing} slices have no baseline entry; run with --update-baseline)")
     return '\n'.join(out), flagged

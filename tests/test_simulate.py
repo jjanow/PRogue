@@ -88,11 +88,17 @@ class TestSlices(unittest.TestCase):
             return simulate.SliceResult('Mage', 5, seed, died, 'Lich' if died else '', 5 if died else 0, 10, '')
         baseline = {f"Mage:5:{s}": {'died': False} for s in range(4)}
         results = [res(0, True), res(1, True), res(2, True), res(3, False)]
-        report, flagged = simulate.compare_to_baseline(results, baseline, ['Mage'], [5], flag_at=3)  # type: ignore[arg-type]
+        report, flagged = simulate.compare_to_baseline(results, baseline, ['Mage'], [5], total_z=1.5)  # type: ignore[arg-type]
         self.assertTrue(flagged)
-        self.assertIn('+3/-0 !', report)
+        self.assertIn('+3/-0', report)
+        self.assertIn('z +1.7 !', report)
         _, flagged = simulate.compare_to_baseline(results[3:], baseline, ['Mage'], [5])  # type: ignore[arg-type]
         self.assertFalse(flagged)
+
+    def test_sign_z(self) -> None:
+        self.assertEqual(simulate._sign_z(0, 0), 0.0)  # pyright: ignore[reportPrivateUsage]
+        self.assertAlmostEqual(simulate._sign_z(9, 0), 3.0)  # pyright: ignore[reportPrivateUsage]
+        self.assertAlmostEqual(simulate._sign_z(5, 5), 0.0)  # pyright: ignore[reportPrivateUsage]
 
     def test_baseline_round_trip(self) -> None:
         import json
