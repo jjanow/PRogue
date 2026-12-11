@@ -214,6 +214,18 @@ class TestFighting:
         borg.fight([foe])
         assert borg.result.casts == 0
 
+    def test_no_cast_when_the_bolt_cannot_reach(self, monkeypatch: Any) -> None:
+        """A seen foe behind a corner the bolt's line hits: no mana wasted on the wall."""
+        from classes import borg as borg_module
+        game = _game('Mage')
+        foe = self._adjacent_foe(game)
+        monkeypatch.setattr(borg_module, 'bolt_hits', lambda *a: ([], []))
+        borg = Borg(game, knows_all=True)
+        mana = game.player.mana
+        borg.fight([foe])
+        assert borg.result.casts == 0
+        assert game.player.mana >= mana
+
     def test_dry_caster_drinks_a_mana_potion(self) -> None:
         game = _game('Mage')
         foe = self._adjacent_foe(game)

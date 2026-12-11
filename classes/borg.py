@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Callable, Optional, Sequence
 from classes import skill_system
 from classes.item import Equipment, Item
 from classes.monster_loader import all_monsters
-from classes.spell_system import SPELLS, Spell
+from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits
 from classes.targeting import enemy_seen
 from classes.traps import known_trap_at
 
@@ -228,10 +228,26 @@ class Borg:
                 continue
             if spell.targeting == 'ball' and dist <= spell.radius:
                 continue
+            if not self._spell_reaches(spell, target):
+                continue
             self.result.casts += 1
             self.game.cast_spell(spell, (target.x, target.y))
             return True
         return False
+
+    def _spell_reaches(self, spell: Spell, target: Entity) -> bool:
+        """The spell's line from the player gets to a monster (a bolt or ball may stop on another
+        one first) and a ball's burst leaves the player out. A seen monster can still be out of
+        a line's reach: the line from the player is not the line back (Bresenham), so a bolt
+        can hit the wall at a corner the monster shoots past."""
+        g, p = self.game, self.player
+        origin, aim = (p.x, p.y), (target.x, target.y)
+        if spell.targeting == 'beam':
+            return target in beam_hits(g.map, origin, aim, g.enemies, spell.range)[1]
+        if spell.targeting == 'ball':
+            hits = ball_hits(g.map, origin, aim, [p, *g.enemies], spell.range, spell.radius)[1]
+            return bool(hits) and p not in hits
+        return bool(bolt_hits(g.map, origin, aim, g.enemies, spell.range)[1])
 
     def _try_ranged(self, target: Entity, dist: int) -> bool:
         g = self.game
