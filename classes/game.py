@@ -2099,10 +2099,24 @@ class Game:
         self.noise_events = []
         self.features = {}
         if not self._restore_cached_level(via):
-            self._generate_random_level(arrive_on_down_stair=via == 'up')
+            self._generate_seeded_level(arrive_on_down_stair=via == 'up')
         message = get_theme(self.level_theme).message
         if message:
             self.messages.append(message)
+
+    def _generate_seeded_level(self, arrive_on_down_stair: bool = False) -> None:
+        """Generate a new dungeon level from the run seed and the depth alone, so a shared seed
+        gives the same levels whatever happened before; the run RNG then carries on where it
+        was. Without a run seed (``seed`` is None) it just draws from the run RNG."""
+        if self.seed is None:
+            self._generate_random_level(arrive_on_down_stair=arrive_on_down_stair)
+            return
+        state = random.getstate()
+        random.seed(f"{self.seed}:level:{self.dungeon_level}")
+        try:
+            self._generate_random_level(arrive_on_down_stair=arrive_on_down_stair)
+        finally:
+            random.setstate(state)
 
     def _cache_current_level(self) -> None:
         """Store the current dungeon level in ``level_cache`` (the town is kept separately)."""

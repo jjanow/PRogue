@@ -127,6 +127,22 @@ class TestSeededGames:
         assert prints[0] == prints[1]
         assert prints[0] != prints[2]
 
+    def test_levels_follow_seed_and_depth_not_what_came_before(self) -> None:
+        prints: list[str] = []
+        for town_turns in (0, 20):
+            game = _seeded_game(23)
+            for _ in range(town_turns):
+                game.process_turn()
+            game.enter_dungeon()
+            prints.append(level_fingerprint(game))
+        assert prints[0] == prints[1]
+
+    def test_level_generation_leaves_the_run_stream_alone(self) -> None:
+        game = _seeded_game(24)
+        state = rng.getstate()
+        game.enter_dungeon()
+        assert rng.getstate() == state
+
     def test_end_run_records_the_seed(self, tmp_path: Path) -> None:
         game = _seeded_game(31)
         game.end_run(victory=False)
