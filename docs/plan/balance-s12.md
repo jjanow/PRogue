@@ -94,3 +94,14 @@ shooters, not fewer caves.
 Starvation deaths are a borg stall, not hunger balance: seed 110 kills Cleric, Mage and Warrior by
 starvation on depth 1 after 8700-9700 turns (levels are seeded per depth, so all classes get the same
 depth 1), Rogue seed 204 on depth 1 after 7200 turns. Left open for the borg.
+
+## Holdout check (seeds 300-311 and 400-411, not used for tuning; 120 runs each)
+
+| variant | median W/R/M/Rg/C | all med | mean | d1-3 | d12+ |
+|---|---|---|---|---|---|
+| base | 9/9/6/8/9 | 8 | 7.61 | 16 | 5 |
+| comboC | 9/9/6.5/9/10.5 | 9 | 8.59 | 10 | 16 |
+
+comboC gains a full depth on fresh seeds too (both blocks: 7.82 / 7.40 -> 8.62 / 8.57). Base killers there:
+Sir Corvin 42 (12 at d4-7), Lich 19, Arcane Sentinel 12; comboC: Lich 27, Sir Corvin 17 (none above d8),
+Arcane Sentinel 7.
