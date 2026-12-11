@@ -255,7 +255,7 @@ class TestRememberedObjects:
         game = _game()
         bot = Borg(game)
         p = game.player
-        item = Item('Rock', 1, 0)
+        item = Item('Rock', None, value=0)
         item.x, item.y = p.x, p.y
         game.items = [item]
         game.pickup_item = MagicMock()  # nothing is taken, so the bot gives up on it
