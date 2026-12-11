@@ -122,3 +122,24 @@ def test_food_and_herbs_do_not_look_like_potions_or_other_things() -> None:
         glyph = CONSUMABLE_ICONS[material]
         assert glyph != '!' and glyph not in others
     assert CONSUMABLE_ICONS['scroll'] not in others
+    # Deliberate exemption (Angband style): scrolls and spellbooks share '?', books drawn cyan.
+    assert CONSUMABLE_ICONS['scroll'] == BOOK_ICON
+
+
+def test_unknown_kind_hides_its_value() -> None:
+    potion = _consumable('potion', 'heal')
+    lines = describe_item(_player(known=False), potion)
+    assert lines[-1] == f"Weight {potion.weight}."
+    assert not any("gold" in line for line in lines)
+
+
+def test_unknown_ring_hides_its_power() -> None:
+    ring = Equipment("Silver Ring", 'ring', 'finger', 4, weight=1, material_type='Silver', gold_value=200)
+    player = _player(known=False)
+    assert player.identification is not None and not player.identification.is_kind_known(ring)
+    text = " ".join(describe_item(player, ring))
+    assert "don't know what it does" in text
+    assert "Defense" not in text and "+4" not in text and "200" not in text
+    player.identification.identify(ring)
+    text = " ".join(describe_item(player, ring))
+    assert "Grants +4" in text and "Defense" in text

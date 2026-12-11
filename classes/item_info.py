@@ -67,7 +67,7 @@ def _damage_text(damage: dict[str, int] | int | None) -> str | None:
     return None
 
 
-def _equipment_lines(item: Equipment) -> list[str]:
+def _equipment_lines(item: Equipment, kind_known: bool = True) -> list[str]:
     lines: list[str] = []
     slot = item.slot.replace(' (right)', '').replace(' (left)', '')
     lines.append(f"Worn as: {slot}.")
@@ -80,10 +80,11 @@ def _equipment_lines(item: Equipment) -> list[str]:
         lines.append(f"Armour class {item.ac}.")
     if item.accuracy_bonus:
         lines.append(f"Accuracy {item.accuracy_bonus:+g}.")
+    # An unidentified ring or amulet keeps its power (part of the bonus) hidden.
     if item.is_weapon:
-        if item.enchant_known:
+        if item.enchant_known and kind_known:
             lines.append(f"Damage bonus {item.damage_bonus:+g}.")
-    elif item.enchant_known:
+    elif item.enchant_known and kind_known:
         lines.append(f"Defense {item.defense_bonus:+g}.")
     if not item.enchant_known:
         lines.append("Its enchantment is unknown; wear it a while or identify it.")
@@ -110,7 +111,7 @@ def describe_item(viewer: Entity, item: Item, count: int = 1) -> list[str]:
                 lines.append(f"Grants {item.stat_boost:+g} to its stat while worn.")
             elif not known:
                 lines.append("You don't know what it does; put it on to find out.")
-        lines.extend(_equipment_lines(item))
+        lines.extend(_equipment_lines(item, known))
     elif item.is_ammo:
         damage = _damage_text(item.ammo_damage)
         lines.append(f"Ammunition for {item.ammo_type} launchers"
@@ -133,5 +134,9 @@ def describe_item(viewer: Entity, item: Item, count: int = 1) -> list[str]:
             text = effect_text(item)
             if text is not None:
                 lines.append(text)
-    lines.append(f"Weight {item.weight}, worth about {_number(item.gold_value)} gold.")
+    # The value would give an unidentified kind away.
+    if known:
+        lines.append(f"Weight {item.weight}, worth about {_number(item.gold_value)} gold.")
+    else:
+        lines.append(f"Weight {item.weight}.")
     return lines

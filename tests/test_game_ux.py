@@ -2,6 +2,7 @@
 the options and help screens (classes/game.py, input_handler.py, renderer.py)."""
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -262,3 +263,113 @@ def test_help_screen_uses_the_loaded_bindings(minimal_game: Game) -> None:
 def test_drop_key_comes_from_the_bindings(minimal_game: Game) -> None:
     minimal_game.handle_input(ord('d'))
     assert minimal_game.drop_mode
+
+
+# --- the blast warning matches what the cast does ------------------------------
+
+@pytest.mark.parametrize("goblin_dx,goblin_dy,aim_dx,aim_dy", [
+    (1, 0, 1, 0), (2, 0, 2, 0), (3, 0, 3, 0), (2, 1, 2, 1), (1, 0, 5, 0), (4, 0, 6, 0),
+    (0, 2, 0, 2), (1, 1, 4, 1), (5, 0, 5, 0), (2, -1, 2, -1),
+])
+def test_blast_warning_matches_the_cast(
+        mage: Game, goblin_dx: int, goblin_dy: int, aim_dx: int, aim_dy: int) -> None:
+    from classes.spell_system import cast as resolve_cast
+    p = mage.player
+    goblin = _goblin(p.x + goblin_dx, p.y + goblin_dy)
+    goblin.health = goblin.max_health = 500  # survives, so the hit list is the whole burst
+    mage.enemies = [goblin]
+    aim = (p.x + aim_dx, p.y + aim_dy)
+    warned = mage.ball_blast_warning(SPELLS['fireball'], aim) is not None
+    p.health = p.max_health = 10_000
+    result = resolve_cast(p, SPELLS['fireball'], aim, mage.map, [p, *mage.enemies], [], player=p)
+    assert result is not None
+    assert warned == (p in result.hits)
+
+
+# --- drawing with a mock screen ---------------------------------------------------
+
+def _screen() -> MagicMock:
+    screen = MagicMock()
+    screen.getmaxyx.return_value = (30, 100)
+    screen.inch.return_value = ord('g')
+    return screen
+
+
+def test_draw_colours_a_wounded_monster_by_health(minimal_game: Game) -> None:
+    from classes.targeting import HEALTH_RED
+    goblin = _goblin(minimal_game.player.x + 2, minimal_game.player.y)
+    goblin.health = 3
+    minimal_game.enemies = [goblin]
+    _see_all(minimal_game)
+    screen = _screen()
+    with patch('curses.color_pair', side_effect=lambda n: n * 256):  # pyright: ignore[reportUnknownLambdaType]
+        minimal_game.renderer.draw(screen)
+        glyphs = [c.args for c in screen.addch.call_args_list if c.args[2] == 'g']
+        assert glyphs and glyphs[0][3] & (HEALTH_RED * 256)
+        minimal_game.start_targeting("Fire", lambda x, y: None)
+        minimal_game.renderer.draw(screen)
+
+
+def test_draw_shows_a_more_page_and_examine_screen(minimal_game: Game) -> None:
+    from classes.message_log import MORE_MARKER
+    screen = _screen()
+    minimal_game.renderer.more_page = ["one", "two", MORE_MARKER]
+    with patch('curses.color_pair', return_value=0):
+        minimal_game.renderer.draw(screen)
+        texts = [c.args[2] for c in screen.addstr.call_args_list]
+        assert MORE_MARKER in texts
+        minimal_game.examined_item = minimal_game.player.get_inventory_items()[0][0]
+        minimal_game.renderer.draw_examine(screen)
+    texts = [c.args[2] for c in screen.addstr.call_args_list]
+    assert any(t.startswith("Press any key") for t in texts)
+
+
+def _main() -> Any:
+    import importlib
+    return importlib.import_module('pRoguelike')
+
+
+def test_show_more_pages_and_resets(minimal_game: Game) -> None:
+    game_main = _main()
+    minimal_game.mark_messages_read()
+    minimal_game.messages.extend([str(i) for i in range(9)])
+    screen = _screen()
+    screen.getch.side_effect = [ord(' '), ord(' '), ord(' ')]
+    with patch('curses.color_pair', return_value=0), patch.object(minimal_game.renderer, 'draw') as draw:
+        game_main._show_more(screen, minimal_game)
+    assert draw.call_count == 3  # 9 lines: three pages of two, the last three stay
+    assert minimal_game.renderer.more_page is None
+    assert minimal_game.take_more_pages() == []
+
+
+def test_show_more_esc_skips_and_other_keys_are_kept(minimal_game: Game) -> None:
+    game_main = _main()
+    screen = _screen()
+    minimal_game.mark_messages_read()
+    minimal_game.messages.extend([str(i) for i in range(9)])
+    screen.getch.side_effect = [27]
+    with patch.object(minimal_game.renderer, 'draw') as draw, patch('curses.ungetch') as unget:
+        game_main._show_more(screen, minimal_game)
+    assert draw.call_count == 1 and not unget.called
+    minimal_game.messages.extend([str(i) for i in range(9)])
+    screen.getch.side_effect = [ord('h')]
+    with patch.object(minimal_game.renderer, 'draw'), patch('curses.ungetch') as unget:
+        game_main._show_more(screen, minimal_game)
+    unget.assert_called_once_with(ord('h'))
+    assert minimal_game.renderer.more_page is None
+
+
+def test_init_colours_sets_nine_pairs() -> None:
+    game_main = _main()
+    with patch('curses.start_color'), patch('curses.init_pair') as init_pair, \
+            patch('curses.set_escdelay', create=True):
+        game_main.init_colours()
+    assert sorted(c.args[0] for c in init_pair.call_args_list) == list(range(1, 10))
+
+
+def test_item_colour_marks_books(minimal_game: Game) -> None:
+    from classes.renderer import BOOK_COLOUR_PAIR, ITEM_COLOUR_PAIR, Renderer
+    book = next(c for c in all_consumables if c.material_type == 'book')
+    potion = next(c for c in all_consumables if c.material_type == 'potion')
+    assert Renderer._item_colour(book) == BOOK_COLOUR_PAIR  # pyright: ignore[reportPrivateUsage]
+    assert Renderer._item_colour(potion) == ITEM_COLOUR_PAIR  # pyright: ignore[reportPrivateUsage]

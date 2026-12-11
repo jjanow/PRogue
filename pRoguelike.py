@@ -323,16 +323,26 @@ def draw(stdscr: curses.window, game: Game) -> None:
     stdscr.refresh()
 
 
+# Keys that turn a "more" page; Esc skips the rest. Any other key also skips the rest and
+# is kept for the game (a key that interrupted a walk, or one typed ahead).
+MORE_KEYS = (ord(' '), 10, 13, curses.KEY_ENTER)
+
+
 def _show_more(stdscr: curses.window, game: Game) -> None:
     """Page through messages that did not fit under the HUD, a "-- more --" page at a
-    time (any key for the next page, Esc skips the rest)."""
+    time (Space or Enter for the next page, Esc skips the rest; the whole log stays in
+    the message log screen)."""
     pages = game.take_more_pages()
     try:
         for page in pages:
             game.renderer.more_page = page
             game.renderer.draw(stdscr)
-            if stdscr.getch() == 27:
-                break
+            key = stdscr.getch()
+            if key in MORE_KEYS:
+                continue
+            if key not in (27, -1):
+                curses.ungetch(key)
+            break
     finally:
         game.renderer.more_page = None
 
@@ -408,7 +418,7 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
         key = stdscr.getch()
         if game.debug_mode and key == 27:
             game.debug_mode = False
-        elif game.inventory_mode:
+        elif game.inventory_mode and game.examined_item is None:
             if key in (ord('+'), ord('.'), KEY_NPAGE):
                 game.inventory_page = min(
                     game.inventory_page + 1,
@@ -423,7 +433,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
 
         if game.quit:
             break
-        check_hints(game)
+        if game.on_map_screen() and game.confirm_prompt is None:
+            check_hints(game)
 
     if game.game_over:
         stdscr.nodelay(False)
