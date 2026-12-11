@@ -87,12 +87,12 @@ class Borg:
         self._disarm_tries: dict[int, int] = {}
         # Objects whose id() is recorded above stay referenced, so a new item or trap can never
         # reuse the address of one the bot gave up on (that made seeded runs differ per process).
-        self._held: list[object] = []
+        self.held: list[object] = []
 
     # -- helpers -----------------------------------------------------------
-    def _key(self, obj: object) -> int:
+    def track(self, obj: object) -> int:
         """``id(obj)``, keeping ``obj`` alive so the id stays unique for the whole run."""
-        self._held.append(obj)
+        self.held.append(obj)
         return id(obj)
 
     @property
@@ -128,7 +128,7 @@ class Borg:
         for item, _ in p.get_inventory_items():
             if (not isinstance(item, Equipment) and item.material_type in ('potion', 'scroll')
                     and id(item) not in self._tried_unknown and not self._known(item)):
-                self._tried_unknown.add(self._key(item))
+                self._tried_unknown.add(self.track(item))
                 self._use(item)
                 return True
         return False
@@ -226,7 +226,7 @@ class Borg:
         item = here[0]
         g.pickup_item()
         if item in g.items:  # could not take it
-            self._skipped_items.add(self._key(item))
+            self._skipped_items.add(self.track(item))
             return False
         if isinstance(item, Equipment):
             self.consider_equipping(item)
@@ -321,7 +321,7 @@ class Borg:
                 return True
             tries = self._disarm_tries.get(id(trap), 0)
             if tries < 3:
-                self._disarm_tries[self._key(trap)] = tries + 1
+                self._disarm_tries[self.track(trap)] = tries + 1
                 g.disarm_trap(trap)
             else:  # the second move steps onto it
                 dx, dy = x - before[0], y - before[1]
@@ -377,7 +377,7 @@ class Borg:
             before = (self.player.x, self.player.y, g.turn_count)
             g.walk_to(ix, iy)
             if (self.player.x, self.player.y, g.turn_count) == before:
-                self._skipped_items.add(self._key(item))
+                self._skipped_items.add(self.track(item))
             return None
         over_time = g.turn_count - self._level_start > self.turns_per_level
         target = None if over_time else g.find_nearest_unexplored()

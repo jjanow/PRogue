@@ -91,10 +91,10 @@ class TestObjectKeys:
         alive, so a new item can never take its id and be skipped too."""
         bot = Borg(_game(), knows_all=True)
         item = _potion()
-        key = bot._key(item)
+        key = bot.track(item)
         assert key == id(item)
         del item
-        assert any(id(o) == key for o in bot._held)
+        assert any(id(o) == key for o in bot.held)
 
 
 class TestKnowledge:
