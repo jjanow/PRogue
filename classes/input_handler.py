@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from classes.item import Equipment
 from classes.keybindings_loader import Keybindings, load_keybindings
 from classes.message_log import clamp_offset, plural
+from classes.save_manager import EMERGENCY_SLOT
 from classes.shop import SHOP_PAGE_SIZE, buy, buy_service, sell
 from classes.targeting import cycle_target, move_cursor
 
@@ -562,6 +563,9 @@ class InputHandler:
             if key in (ord('y'), ord('Y')):
                 try:
                     self.game.save_manager.save_game(self.game, self.game.save_slot)
+                    if self.game.active_save_slot == EMERGENCY_SLOT:
+                        # Playing on from the crash save: it is stale once saved to a slot.
+                        self.game.save_manager.delete_save(EMERGENCY_SLOT)
                     self.game.active_save_slot = self.game.save_slot
                     self.game.messages.append(f"Game saved to slot {self.game.save_slot}.")
                 except Exception as e:
