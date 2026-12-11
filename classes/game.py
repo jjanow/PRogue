@@ -198,6 +198,8 @@ class Game:
         self.rest_mode: bool = False
         self.start_time: float = time.time()
         self._flow_field: _FlowField | None = None
+        # The same field with closed doors as walls, for monsters that cannot open doors.
+        self._doorless_flow_field: _FlowField | None = None
         self.noise_events: list[tuple[int, int, float]] = []
         self.targeting_mode: bool = False
         self.targeting: TargetingState | None = None
@@ -323,6 +325,7 @@ class Game:
         game.rest_mode = False
         game.start_time = time.time()
         game._flow_field = None
+        game._doorless_flow_field = None
         game.noise_events: list[tuple[int, int, float]] = []
         game.targeting_mode = False
         game.targeting = None
@@ -480,6 +483,7 @@ class Game:
         for item in dropped_items:
             self.items.append(item)
             self.messages.append(f"{defender.name} dropped {with_article(self.item_name(item))}!")
+        self.drop_carried(defender)
 
     # ------------------------------------------------------------------
     # Ranged combat and throwing
@@ -1309,6 +1313,49 @@ class Game:
             self.enemies.append(enemy)
             self._spawn_pack_mates(enemy, template)
 
+    def spawn_from_stairs(self) -> None:
+        """A wandering monster (and its pack) arrives by a stair: on a stair or a floor tile next
+        to one, out of the player's view; with no such tile, on a random floor tile. It arrives awake."""
+        spot = self._stair_entry_spot() or self.get_random_floor()
+        if spot is None:
+            return
+        template = self.get_monster_template()
+        enemy = self._make_enemy_from_template(template, *spot)
+        enemy.ai_state.state = "idle"
+        self.enemies.append(enemy)
+        self._spawn_pack_mates(enemy, template)
+
+    def _stair_entry_spot(self) -> tuple[int, int] | None:
+        """A free tile on or next to a stair that the player cannot see, or ``None``."""
+        stairs = [
+            (x, y) for x, y in ((self.stairs_x, self.stairs_y), (self.stairs_up_x, self.stairs_up_y))
+            if x is not None and y is not None
+        ]
+        random.shuffle(stairs)
+        taken = {(e.x, e.y) for e in self.enemies} | {(self.player.x, self.player.y)}
+        for sx, sy in stairs:
+            around = [(sx + dx, sy + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+            random.shuffle(around)
+            for x, y in [(sx, sy), *around]:
+                if (
+                    0 <= y < self.height and 0 <= x < self.width
+                    and (self.map[y][x] == '.' or (x, y) == (sx, sy))
+                    and (x, y) not in taken
+                    and not self.visible[y][x]
+                ):
+                    return x, y
+        return None
+
+    def drop_carried(self, enemy: Entity) -> None:
+        """Everything a dead monster carried (worn armour, its pack) falls where it died."""
+        dropped = enemy.carried_items()
+        seen = 0 <= enemy.y < len(self.visible) and self.visible[enemy.y][enemy.x]
+        for item in dropped:
+            self.place_on_floor(item, enemy.x, enemy.y)
+            item.seen = seen
+            if seen:
+                self.messages.append(f"{enemy.name} dropped {with_article(self.item_name(item))}!")
+
     def get_random_floor(self, max_attempts: int = 1000) -> tuple[int, int] | None:
         """Return coordinates of a random walkable tile or ``None`` if none are available."""
         for _ in range(max_attempts):
@@ -1327,6 +1374,7 @@ class Game:
 
     def invalidate_flow_field(self) -> None:
         self._flow_field = None
+        self._doorless_flow_field = None
 
     def emit_noise(self, x: int, y: int, level: float) -> None:
         self.noise_events.append((x, y, level))
@@ -1338,10 +1386,11 @@ class Game:
         else:
             enemy.ai_state.state = "idle"
 
-    def _compute_flow_field(self) -> None:
-        """BFS from the player outward; stores (distance, predecessor) per tile."""
+    def _compute_flow_field(self, doors: bool = True) -> _FlowField:
+        """BFS from the player outward: (distance, predecessor) per tile. With ``doors`` false,
+        closed doors are walls (the field for monsters that cannot open them)."""
         px, py = self.player.x, self.player.y
-        passable = {'.', '<', '>', '+', '/', '^', 'A', '~', 'f', 'b'}
+        passable = {'.', '<', '>', '+', '/', '^', 'A', '~', 'f', 'b'} if doors else {'.', '<', '>', '/', '^', 'A', '~', 'f', 'b'}
         dist: dict[tuple[int, int], int] = {(px, py): 0}
         prev: dict[tuple[int, int], tuple[int, int] | None] = {(px, py): None}
         queue: deque[tuple[int, int]] = deque([(px, py)])
@@ -1355,17 +1404,21 @@ class Game:
                         dist[(nx, ny)] = dist[(x, y)] + 1
                         prev[(nx, ny)] = (x, y)
                         queue.append((nx, ny))
-        self._flow_field = (dist, prev)
+        return (dist, prev)
 
-    def get_flow_field(self) -> _FlowField:
+    def get_flow_field(self, doors: bool = True) -> _FlowField:
+        if not doors:
+            if self._doorless_flow_field is None:
+                self._doorless_flow_field = self._compute_flow_field(doors=False)
+            return self._doorless_flow_field
         if self._flow_field is None:
-            self._compute_flow_field()
-        assert self._flow_field is not None
+            self._flow_field = self._compute_flow_field()
         return self._flow_field
 
     def get_flow_next_step(self, enemy: Entity) -> tuple[int, int] | None:
-        """Return the next tile the enemy should move to in order to approach the player."""
-        dist, _ = self.get_flow_field()
+        """Return the next tile the enemy should move to in order to approach the player
+        (around closed doors for a monster without the ``opens_doors`` flag)."""
+        dist, _ = self.get_flow_field(doors=enemy.has_flag('opens_doors'))
         ex, ey = enemy.x, enemy.y
         occupied = {(e.x, e.y) for e in self.enemies if e is not enemy and e.health > 0}
         directions = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]

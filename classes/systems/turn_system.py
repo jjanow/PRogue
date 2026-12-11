@@ -28,7 +28,7 @@ class _GameLike(Protocol):
     visible: list[list[bool]]
 
     def handle_player_death(self) -> None: ...
-    def spawn_enemies(self, num_enemies: int) -> None: ...
+    def spawn_from_stairs(self) -> None: ...
     def update_fov(self, radius: int | None = None) -> None: ...
     def enemy_died(self, enemy: Entity) -> None: ...
     def item_name(self, item: Item) -> str: ...
@@ -53,7 +53,8 @@ class TurnSystem:
 
         # Each enemy acts as many times as their accumulated energy allows.
         for enemy in game.enemies[:]:
-            while enemy.health > 0 and enemy.energy_comp.energy >= ACTION_COST:
+            # An enemy that left the level (fled up or down the stairs) acts no more.
+            while enemy.health > 0 and enemy.energy_comp.energy >= ACTION_COST and enemy in game.enemies:
                 self.ai_system.run_action(enemy, game)  # type: ignore[arg-type]
                 enemy.energy_comp.energy -= ACTION_COST
                 if game.player.health <= 0:
@@ -93,7 +94,7 @@ class TurnSystem:
         if game.allow_enemy_spawning and game.turn_count - game.last_spawn_turn >= _SPAWN_CHECK_INTERVAL:
             game.last_spawn_turn = game.turn_count
             if random.random() < _SPAWN_CHANCE:
-                game.spawn_enemies(1)
+                game.spawn_from_stairs()
 
         for item in game.items:
             if item.x == game.player.x and item.y == game.player.y:

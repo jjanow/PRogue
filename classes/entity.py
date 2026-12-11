@@ -1,4 +1,5 @@
 from __future__ import annotations
+import copy
 import random
 from collections import Counter
 from typing import Any, Optional
@@ -32,6 +33,12 @@ from classes.ecs import (
 )
 from classes.systems.status_system import STATUS_CONFIG, hunger_stat_penalty, hunger_state
 from classes.skill_system import can_dual_wield, grant_level_points, is_one_handed, shield_defense
+
+
+# Equipment slots a monster with ``uses_items`` fills with armour it finds.
+MONSTER_ARMOUR_SLOTS = frozenset({
+    'helmet', 'shield', 'armor', 'cloak', 'girdle', 'gauntlets', 'boots', 'bracers',
+})
 
 
 def _make_equipment_slots() -> dict[str, EquipmentSlot]:
@@ -539,6 +546,62 @@ class Entity:
 
     def get_inventory_items(self) -> list[tuple[Item, int]]:
         return list(self.inventory.items())
+
+    # ------------------------------------------------------------------
+    # Monster item use (``uses_items`` flag; see AISystem)
+    # ------------------------------------------------------------------
+
+    def _worn_in(self, slot_name: str) -> Optional[Equipment]:
+        for slot in self.equipment.values():
+            if slot['name'] == slot_name:
+                return slot['item']
+        return None
+
+    def monster_wants(self, item: Item) -> bool:
+        """True if a monster would pick ``item`` up: a healing potion, or armour that beats
+        what it wears in that slot."""
+        if isinstance(item, Equipment):
+            if item.slot not in MONSTER_ARMOUR_SLOTS:
+                return False
+            worn = self._worn_in(item.slot)
+            return item.defense_bonus > (worn.defense_bonus if worn is not None else 0)
+        return item.effect_type == 'heal' and item.material_type == 'potion' and item.effect is not None
+
+    def monster_take(self, item: Item) -> Optional[Equipment]:
+        """A monster takes ``item``: armour goes on (the old piece into its pack, curses
+        ignored), anything else into its pack. Returns the armour it took off, if any."""
+        if isinstance(item, Equipment) and item.slot in MONSTER_ARMOUR_SLOTS:
+            for slot in self.equipment.values():
+                if slot['name'] == item.slot:
+                    old = slot['item']
+                    slot['item'] = item
+                    if old is not None:
+                        self.add_item(old)
+                    return old
+        self.add_item(item)
+        return None
+
+    def healing_potion(self) -> Optional[Item]:
+        """A healing potion in this monster's pack, the strongest first."""
+        potions = [
+            i for i in self.inventory
+            if i.effect_type == 'heal' and i.material_type == 'potion' and i.effect is not None
+        ]
+        return max(potions, key=lambda i: i.value or 0, default=None)
+
+    def carried_items(self) -> list[Item]:
+        """Everything this entity holds, worn and in its pack (one entry per item), emptied out:
+        what a monster drops on death."""
+        dropped: list[Item] = []
+        for slot in self.equipment.values():
+            if slot['item'] is not None:
+                dropped.append(slot['item'])
+                slot['item'] = None
+        for item, count in list(self.inventory.items()):
+            dropped.append(item)
+            dropped.extend(copy.copy(item) for _ in range(count - 1))
+        self.inventory = Counter()
+        return dropped
 
     def _slots_for(self, item: Equipment) -> list[EquipmentSlot]:
         """Equipment slots that ``item`` fits, empty ones first (a "ring" fits either hand)."""

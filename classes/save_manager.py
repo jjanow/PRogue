@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.10'
+SAVE_VERSION = '2.12'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -41,6 +41,10 @@ SKILLS_SAVE_VERSION = '2.8'
 CLASS_SAVE_VERSION = '2.9'
 # The first version that records whether the borg played the character.
 BORG_SAVE_VERSION = '2.10'
+# The first version whose monsters carry the door and item flags (chunk 19, monster ecology).
+ECOLOGY_SAVE_VERSION = '2.12'
+# The flags migrate_ecology fills in from the monster templates.
+ECOLOGY_FLAGS = frozenset({'opens_doors', 'uses_items'})
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -179,6 +183,28 @@ def migrate_borg(save_data: dict[str, Any]) -> None:
     if version >= _version_tuple(BORG_SAVE_VERSION) and 'borg_used' in save_data:
         return
     save_data['borg_used'] = False
+
+
+def migrate_ecology(save_data: dict[str, Any]) -> None:
+    """A save from before ``ECOLOGY_SAVE_VERSION`` has monsters without the archetype flags
+    (``opens_doors``, ``uses_items``): each saved monster, on the current level and the cached
+    ones, gets the flags its template has now. Monsters with no template keep theirs."""
+    from classes.monster_loader import find_template
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    if version >= _version_tuple(ECOLOGY_SAVE_VERSION):
+        return
+    groups: list[list[dict[str, Any]]] = [save_data.get('game_state', {}).get('enemies', [])]
+    cache: list[dict[str, Any]] = save_data.get('level_cache') or []
+    groups += [entry.get('enemies', []) for entry in cache]
+    for enemies in groups:
+        for enemy in enemies:
+            template = find_template(str(enemy.get('name', '')))
+            if template is None:
+                continue
+            abilities: dict[str, Any] = enemy.setdefault('abilities', {})
+            flags = set(abilities.get('flags', [])) | (template.abilities.flags & ECOLOGY_FLAGS)
+            if flags:
+                abilities['flags'] = sorted(flags)
 
 
 class SaveManager:
@@ -369,7 +395,7 @@ class SaveManager:
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
-        # then the class (< 2.9), then the borg flag (< 2.10).
+        # then the class (< 2.9), then the borg flag (< 2.10), then monster ecology flags (< 2.12).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -378,6 +404,7 @@ class SaveManager:
         migrate_skills(save_data)
         migrate_class(save_data)
         migrate_borg(save_data)
+        migrate_ecology(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
