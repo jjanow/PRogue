@@ -302,6 +302,79 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 
 ## Phase 7 — Balance, Polish, Release
 
+### Chunk 21 — Balance pass and simulation harness (parts 1-4; still open items in backlog.md)
+- **Goal:** A tunable, measurable difficulty curve.
+- **Files:** new `tools/simulate.py` (headless bot runs using auto-explore + fight + descend), `data/*.json`.
+- **Changes:**
+  - Record depth reached, cause of death and turns per level across N seeded runs.
+  - Tune XP curve, monster scaling (`_make_enemy`), item drop rates, hunger rate and shop prices until a median bot reaches mid-depth and dies there.
+- **Tests:** The simulator runs a short seeded game to completion without exceptions.
+- **Found (2026-12-10; fixed in part 2):** the CR formula in `_make_enemy_from_template` explodes deep down: a CR 10 monster on level 20 has about 1300 HP and strength about 540 (hits for ~270), against a final boss with fixed 600 HP and strength 80. Levels 12-20 only spawn such monsters since chunk 9.
+- **Part 1 done (2026-12-10, 31ad0ca, 07f9310):** `tools/simulate.py` (probes `runs`, `duel`, `levels`, `shops`,
+  `altar`, `skills`, `spells`; `python tools/simulate.py all`); 08ed01a made `update_fov` scan only the player's room
+  and doorway reach (85% of bot time; same result, tested). Bot: explores, fights, rests, eats, quaffs, casts, shoots,
+  picks up and equips by a simple score, spends skill points; never shops, prays or forges; knows true item names.
+- **Findings (30 bot runs, 6 per class, 20k-turn cap, seeds 1-6):**
+  - **Food is the top killer:** starvation 16 of 30 deaths, every run ends with no food. A Food Ration is 500
+    turns, a level gives about 0.6 food items, bots spend 330 turns per level early and 700-1400 from depth 8.
+  - **Wall at depths 7-12:** median depth 7 (Mage) to 11 (Ranger); none past 12. Character level stalls at 12-13
+    (XP needed x1.5 per level). Duels with the starting kit at level depth+3: about 50% won at depth 5, 0% from 8.
+    Monster median HP 260 at depth 8, 550 at 12, 1290 at 20. Monster deaths: Lich, Arcane Sentinel.
+  - **Shields reach rank 10 for every class, the Mage included** (practice on every attack against a shield
+    bearer); weapon skills 6-10, Evocation/Restoration 10 by depth 10. Skill gain is too fast.
+  - **Starting gold (10-40) buys almost nothing:** cheapest at depth 1: Armorer 50, Magic Shop 30-50, Alchemist
+    25-40, Temple services 30-150; only General Store and Weaponsmith items fit.
+  - Altar: 50% blessing at piety 0, 86% at max 10; a prayer costs 3, a sacrifice gives 1 per 50 gold (max 4).
+    Forge: 3 uses, +0 to +3 for a median 300 gold, may end at -1.
+  - Levels: 22-26 monsters per level at every depth, traps 3.5 (depth 1) to 11 (depth 20), locked vaults 0-0.7
+    per level, a dungeon shop on about 1 level in 10.
+  - Cleric: all 6 runs hit the 20k-turn cap at depth 10-12 (not looked into; self-heal stalemates?). Bots leave
+    1.5-3 levels per run without finding the stair within 2500 turns (not looked into).
+- **Part 2 first pass (2026-12-10, 8c50cfb):** monster stats from CR alone, food x3 and on 75% of levels,
+  35 practice per rank step, Shields only on a block, starting gold 50-80, the bot clears found traps in its way
+  (the "no stair" levels and the Cleric turn caps were the bot stopping at a found trap). Final sweep (50 runs,
+  10 per class, seeds 1-10): median depth 14 (Mage) to 19.5 (Cleric), boss slain 9 of 50, starvation 5,
+  Shields 3-7.5 (Cleric 10), clvl 15-16 at the end. Duels with the starting kit: 100% to depth 3, 45-100% at 8,
+  0-30% at 12. Details and the formula reasons: `docs/decisions-log.md` (s9).
+- **Part 3 (2026-12-10, session 10):** extra deep monster scaling alone did not move deaths (sweeps 1-3 stayed at
+  d13-16). Instrumented runs showed monster melee never landed past depth 1: found gear drew any of the 20
+  materials at any depth (Adamantine on level 1), and every worn slot (rings and amulets too) added its full
+  material power to defense (defense 100 at depth 3 against monster attack scores of 7-60); only casters hurt
+  the bot. Fixes (user chose both): loot materials follow depth, armour defense weighted by slot, monster
+  fighting skill (`monster_skill_per_cr`), deep scaling, the borg casts bolts at adjacent foes. Final sweep (50
+  runs, 10 per class, 40k-turn cap, no run capped): median death depth Warrior 9.5, Ranger 10.5, Rogue 9,
+  Cleric 9, Mage 6.5; deepest 13; Shields 2-6; melee monsters kill again. Numbers and reasons:
+  `docs/decisions-log.md` (s10).
+- **Still open (part 4, optional):** the Mage lags (median 6.5, deaths at d2-d9); overall median 9 is a little
+  shallow of 10-12; 1 depth-1 death in 50; Old Mother Silkweave and Sir Corvin (out-of-depth uniques) are
+  frequent killers. Sweep: `python tools/simulate.py runs --classes X --seed 1 --runs 5 --max-turns 40000`
+  plus `--seed 6`, ten processes (~20 min).
+- **Phase 6 made the bot shallower (s11, first for part 4):** same seeds (`runs --runs 12 --seed 100`, one
+  process per class), median death depth W/R/M/Rg/C: base 2d80666 9.5/7/7/8/10.5; chunk 18 alone 9/8/2/8/8.5;
+  19 alone 7/8.5/6/8.5/9; 20 alone 8/9/7.5/8/9.5; all three merged (e1b7357) 6/6/6/6/8.5, 13 of 60 deaths at
+  d1-3, top killers Arcane Sentinel 13 (ranged, never sleeps; open cave sight at d4-7), Sir Corvin 9. Each
+  chunk costs at most ~1 depth alone; together they compound (caves + awake stair arrivals + potion-drinking,
+  armoured humanoids). Levers: caves weight or `sight_radius` in 4-7, drop caves from 8-11 (no animals in the
+  CR pool at 9-11, so no bias there), stair-arrival spawns asleep or idle, `MONSTER_QUAFF_CHANCE`. Also
+  unchecked: Cleric (-1.5 on chunk 18), vault levels since guards sleep, maze danger.
+- **The borg (2026-12-10, 8c50cfb):** the bot is now `classes/borg.py`, played in the game with Ctrl+B
+  (Angband-style; run record marked `borg_used`, save 2.10). Later ideas: the borg shopping, praying, using
+  Identify on purpose, a speed option.
+- **Part 4 (2026-12-10/11, session 12):** the s11 "Phase 6 made the bot shallower" was mostly noise: the borg
+  remembered items by `id()`, so seeded runs weren't reproducible (fixed, b11419f). Reproducible, pre-Phase-6
+  median 8 (mean 7.59) vs 7.03/7.61 after; only the Mage lost (6.5 -> 5.2). Adopted: caves `sight_radius` 7 -> 9
+  (cave archers shot from out of view; depth 4-7 deaths 41 -> 21 of 120), `UNIQUE_MAX_OUT_OF_DEPTH` 2.5 -> 1.5
+  (depth 1-3 deaths 20 -> 11), the borg clears a found trap on the way to the stair (every starvation death). Final
+  240 runs: median 9, mean 8.62, depth 1-3 deaths 36 -> 19, no starvation. No effect: stair arrivals sleeping
+  (already idle), quaff chance, crypt weights, Lich CR, fewer caves, unique chance. Merged 424bcb2/f5d58b8 via the
+  merge 4301471; sweeps and commands in [balance-s12.md](balance-s12.md).
+- **Faster measuring (s12, user asked):** depth slices and `simulate.py check` (6cbe371, fecb5c2): a character
+  calibrated to full runs (level `slice_level_for_depth`, every slot in depth material with `slice_enchantment`,
+  class skills to 6 (Evocation 10), 3 Health Potions) starts on depth N and plays 2 levels; 5 classes x 9 depths x
+  12 seeds in about a minute, compared seed by seed with `tools/balance_baseline.json` by McNemar's sign test.
+  Validated: two neutral RNG shifts z 0.3-0.6, reverting the part 4 fixes z 3.9 (fails). `update_fov` caches the
+  last visible set (58ca049, same output, bot runs ~1.5x faster).
+
 ### Chunk 22 — Seeds and reproducibility
 - **Goal:** Runs can be shared and bugs reproduced.
 - **Changes:** one seeded `random.Random` per run replacing module-level `random` calls; the seed on the

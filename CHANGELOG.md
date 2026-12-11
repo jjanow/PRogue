@@ -5,6 +5,31 @@ listed under the development phases it arrived in, newest first.
 
 ## Unreleased
 
+### Seeds
+- **Shareable runs.** After creating a character you can type a seed (a number or any text;
+  blank picks one). The same seed and character give the same dungeon levels. The seed is
+  shown on the character sheet, the end screen and in the morgue file, and a saved game
+  carries on exactly where it left off. Saves from earlier versions load with the seed
+  "unknown".
+
+### Easier to play
+- **Examine (`I`)** an item to read what you know about it.
+- **Confirmations** before drinking from a fountain you haven't tried on this level, going
+  down the stairs while Weak or worse, and casting a ball spell whose blast would hit you.
+- **Options (`=`):** auto-pickup of ammo (on) and gold, tutorial hints for a first run, and a
+  `-- more --` prompt when a turn has more messages than fit. Saved in `options.json`.
+- **Monster letters show their health:** green, yellow, red, bold red when nearly dead.
+- The help screen lists your own keys from `keybindings.json`; `d` (drop) and `I` can be
+  rebound like every other key.
+- Food is `,`, herbs `;`, scrolls `?` (spellbooks a cyan `?`), potions stay `!`.
+- `f` with nothing in sight says "No target in sight." instead of aiming at yourself.
+
+### Balance
+- Caves: you now see 9 tiles (was 7), so cave archers no longer shoot you from the dark.
+- Uniques turn up at most 1.5 challenge rating above a level's usual monsters (was 2.5):
+  Old Mother Silkweave from depth 4, Sir Corvin from depth 9. Slay quests for them point
+  one level deeper.
+
 ### Release hardening
 - **Install it like any other program.** `pip install .` from a checkout installs a `progue`
   command (Python 3.10 or newer). On Windows, `windows-curses` is installed with it. Running

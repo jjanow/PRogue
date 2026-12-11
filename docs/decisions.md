@@ -1,0 +1,17 @@
+# Decisions digest
+
+Standing rules, read at session start. The full record with reasons and numbers is
+[decisions-log.md](decisions-log.md) (grep by chunk or session); this file changes only when a standing rule does.
+
+- **Randomness:** game code draws only from the run RNG (`from classes import rng as random`); tests seed and
+  patch `classes.rng`. Nothing may depend on `id()`, memory addresses or directory order (loaders sort). A seed
+  fixes the dungeon (levels seeded per depth); saves keep the RNG state.
+- **Saves:** every format change bumps `SAVE_VERSION` with a migration; older saves always load.
+- **Data-driven:** balance numbers in `data/game.json`, themes in `data/dungeon_themes.json`, content in `data/`.
+- **Balance is measured, not guessed:** `python tools/simulate.py check` (about a minute) on changes to combat,
+  monsters, items, spawns or balance data; a baseline update goes in the same commit as a change meant to move
+  balance. Full `runs` sweeps only at milestones, not every session (user, s12).
+- **Ranged hit chance** uses the launcher's bonus, never the wielded melee weapon's (user, s12).
+- **Player options** live in `options.json` beside `saves/`, not in the save file; the harness uses fixed options.
+- **Crash saves** go to their own file (`EMERGENCY_SLOT`, `saves/crash_save.json`), never a player's slot.
+- **No CI runs** without the user's approval; checks run locally.

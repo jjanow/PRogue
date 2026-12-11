@@ -2,7 +2,7 @@
 
 The full record of design decisions, newest first; grep by chunk number or session. Older decisions sit in their
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
-digest of standing rules (`docs/decisions.md`) starts once this file passes ~8 KB.
+digest of standing rules is `docs/decisions.md` (since s12).
 
 ## Session 12 (2026-12-10): Phase 7, chunks 22-24 and chunk 21 part 4 (four parallel agents)
 
@@ -43,6 +43,19 @@ digest of standing rules (`docs/decisions.md`) starts once this file passes ~8 K
   fsync, `os.replace`).
 - **Terminal** (chunk 24): minimum 40x10, below it "Terminal too small" and keys and borg turns are ignored; a
   resize interrupts walking or resting.
+- **Balance, part 4** (chunk 21): caves `sight_radius` 7 -> 9 (cave archers and casters shoot from 8, so at 7
+  they fired from out of view; depth 4-7 deaths halved); `UNIQUE_MAX_OUT_OF_DEPTH` 2.5 -> 1.5 (Silkweave depth 4-6,
+  Corvin 9-11, Clockwork Marksman 14-17; slay-quest depths move with them). Rejected as no effect or noise: stair
+  arrivals sleeping, `MONSTER_QUAFF_CHANCE`, crypt weights, Lich CR, fewer caves, unique chance; Mage potions
+  unproven. The Phase 6 "drop" was mostly the borg's `id()` bug.
+- **Measuring balance** (chunk 21, user: "there has to be a better way ... that doesn't take hours"): depth slices
+  plus `simulate.py check` against a committed baseline, judged by McNemar's sign test on flipped slices (fails at
+  total |z| 3 or one depth's 3.5). Per-cell and per-depth net counts were rejected as the rule: a neutral extra
+  random draw per turn moved cells by 4 and a depth by 8. The slice character is calibrated to s12 full runs.
+  Full sweeps only at milestones. A change that only reshuffles random draws passes; a baseline update goes in
+  the same commit as a change meant to move balance.
+- **FOV cache** (s12): `update_fov` reuses the last visible set when position, map contents, rooms (by value, not
+  `id()`), Perception and sight are unchanged; harness output byte-identical, bot runs ~1.5x faster.
 - **Packaging** (chunk 24): `pyproject.toml`, the repo root installs as package folder `progue`, command
   `progue`, version `0.1.0.dev0` (no tags yet), Python 3.10+, `windows-curses` on Windows only. Saves stay
   relative to the working folder (a per-user data folder is an open question).
@@ -55,7 +68,7 @@ digest of standing rules (`docs/decisions.md`) starts once this file passes ~8 K
   forges 3 : crypts 1; 16-20 abyss 3 : forges 1. Maze (from depth 3) and vault level (from depth 4) 6% each,
   never on depth 1 or the final level; the final level never gets caves, maze or vault. A theme weights the
   archetypes inside the depth's CR pool (never brings in other depths; falls back to uniform). Caves: animals
-  x2, no doors or tension rooms, density 0.55, line of sight to 7 with no lit-room rules. Crypts: undead x4,
+  x2, no doors or tension rooms, density 0.55, line of sight to 7 (9 since s12) with no lit-room rules. Crypts: undead x4,
   rooms at most 7x4, long corridors, doors 0.9, altars x3. Forges: constructs x4, forges x4. Abyss:
   abominations x4, tension x1.5. Maze: density 0.4. A themed layout that fails 10 tries falls back to halls.
 - **Generator changes for every level** (chunk 18): tension rooms and vaults are sealed through an entry that

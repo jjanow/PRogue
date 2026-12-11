@@ -47,6 +47,10 @@ pytest -v
 pytest tests/test_combat_system.py
 ```
 
+### Balance check
+
+`python tools/simulate.py check` (about a minute on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1 to 19 for every class on 12 fixed seeds and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release.
+
 ---
 
 ## Controls
@@ -295,7 +299,7 @@ Depth changes what the dungeon looks like and who lives there (`data/dungeon_the
 | 12–15 | Forges, or crypts |
 | 16–20 | The abyss, or forges |
 
-- **Caves** (yellow walls): open caverns grown by cellular automata, no doors, rectangular chambers inside them taking the place of rooms. Nothing is lit, but you see by line of sight up to 7 tiles everywhere (or your corridor sight, if longer). More animals, more herbs and fountains, fewer wandering monsters and items (the caves are larger).
+- **Caves** (yellow walls): open caverns grown by cellular automata, no doors, rectangular chambers inside them taking the place of rooms. Nothing is lit, but you see by line of sight up to 9 tiles everywhere (or your corridor sight, if longer). More animals, more herbs and fountains, fewer wandering monsters and items (the caves are larger).
 - **Crypts** (white walls): small rooms joined by long, narrow corridors, nearly every opening a door. More undead, more tension rooms, altars and trap clusters.
 - **Forges** (red walls): more constructs, more special rooms and forges.
 - **The abyss** (magenta walls): more abominations, more tension and treasure rooms.
@@ -334,7 +338,7 @@ Some monsters have abilities on top of that (see "Adding Content"):
 
 There are no monsters in the room you arrive in on a new level. Each monster has its own letter on the map (`w` wolf, `o` goblin or orc, `z` skeleton, ...); use look (`x`) to name it.
 
-**Uniques.** Four named monsters (Grishnak the Cutpurse King, Old Mother Silkweave, Sir Corvin the Unburied and The Clockwork Marksman) can turn up on a level shallower than their strength suggests ("You feel a dreadful presence on this level."). Each carries a valuable artifact and stays dead once killed.
+**Uniques.** Four named monsters (Grishnak the Cutpurse King, Old Mother Silkweave, Sir Corvin the Unburied and The Clockwork Marksman) can turn up on a level a little shallower than their strength suggests (at most 1.5 challenge rating above the level's usual monsters; "You feel a dreadful presence on this level."). Each carries a valuable artifact and stays dead once killed.
 
 Monster categories found in `data/monsters/`:
 
@@ -461,8 +465,9 @@ PRogue/
 ├── CHANGELOG.md           # What changed, release by release
 ├── docs/smoke-test.md     # Manual install-and-play checklist for Windows, macOS and Linux
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
-├── tools/simulate.py      # Balance harness: borg runs per class, duels, levels, shops, altar, skills, spells
-├── tests/                 # Unit tests (1326 tests), one file per module, e.g.
+├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, duels, levels, shops, altar, skills, spells
+├── tools/balance_baseline.json # The `check` baseline: every slice's outcome on the fixed seeds
+├── tests/                 # Unit tests (1484 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py

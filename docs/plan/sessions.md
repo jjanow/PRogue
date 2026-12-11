@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, eleventh (from PLAN.md "Last session")
+
+2026-12-10 (eleventh session): Phase 6 in parallel, one agent per chunk in its own worktree (18 themes, 19
+ecology, 20 town), merged into main with save versions 2.11-2.13 chained. At merge: a vault level whose vault
+can't be sealed is now regenerated. Same-seed bot comparison per chunk found the combined drop (chunk 21 part
+4). Merges fa04b0b, bba71eb, e1b7357 and the wrap commit.
+
 ## Session 2026-12-10, tenth (from PLAN.md "Last session")
 
 2026-12-10 (tenth session): chunk 21 part 3 in eight sweeps (ten processes, 40k-turn cap). Deep monster
