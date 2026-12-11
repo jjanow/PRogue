@@ -31,6 +31,7 @@ WALL_COLOURS: dict[str, int] = {
 _THEME_KEYS = frozenset({
     'name', 'layout', 'message', 'archetypes', 'rooms', 'features', 'room_max_w', 'room_max_h',
     'corridor_ratio', 'room_coverage', 'door_rate', 'density', 'wall_colour', 'vault',
+    'sight_radius',
 })
 _TOP_KEYS = frozenset({'default', 'themes', 'bands', 'special_levels'})
 _BAND_KEYS = frozenset({'from', 'to', 'themes'})
@@ -59,6 +60,9 @@ class Theme:
     door_rate: float = 0.70
     # Multiplier on the ambient monster and item budgets.
     density: float = 1.0
+    # Above 0: the player sees by line of sight alone up to this radius (at least the
+    # Perception corridor radius), with no lit-room rules (open layouts such as caves).
+    sight_radius: int = 0
     wall_colour: str = 'blue'
     # A vault level: the largest room becomes a sealed, guarded treasure vault.
     vault: bool = False
@@ -189,6 +193,7 @@ def _parse_theme(theme_id: str, raw: Any) -> Theme:
         room_coverage=_number(data.get('room_coverage', d.room_coverage), f"{where}.room_coverage", 0, 1),
         door_rate=_number(data.get('door_rate', d.door_rate), f"{where}.door_rate", 0, 1),
         density=_number(data.get('density', d.density), f"{where}.density"),
+        sight_radius=_int(data.get('sight_radius', d.sight_radius), f"{where}.sight_radius", 0),
         wall_colour=str(colour),
         vault=vault,
     )

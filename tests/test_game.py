@@ -384,11 +384,16 @@ class TestCorridorSight:
 
 def _full_scan_fov(game: Game) -> list[list[bool]]:
     """update_fov's rule applied to every tile of the map (no bounding box)."""
+    from classes.dungeon_themes import get_theme
     from classes.stat_effects import corridor_sight_radius, doorway_sight
     px, py = game.player.x, game.player.y
     room = game.get_room(px, py)
     perception = game.player.get_stat('perception')
-    radius = corridor_sight_radius(perception) if room is None else max(game.width, game.height)
+    corridor = corridor_sight_radius(perception)
+    open_sight = get_theme(game.level_theme).sight_radius
+    if open_sight:
+        room, corridor = None, max(corridor, open_sight)
+    radius = corridor if room is None else max(game.width, game.height)
     seen = [[False] * game.width for _ in range(game.height)]
     for y in range(game.height):
         for x in range(game.width):

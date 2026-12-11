@@ -2251,10 +2251,14 @@ class Game:
         """Update which tiles are visible using line of sight and mark them as explored."""
         px, py = self.player.x, self.player.y
         player_room = self.get_room(px, py)
-        player_in_room = player_room is not None
-
         perception = self.player.get_stat('perception')
         corridor_radius = corridor_sight_radius(perception)
+        open_sight = 0 if self.in_town else get_theme(self.level_theme).sight_radius
+        if open_sight:
+            # An open layout (caves): plain line of sight to this radius, chambers or not.
+            player_room = None
+            corridor_radius = max(corridor_radius, open_sight)
+        player_in_room = player_room is not None
         doorway_reach = doorway_sight(perception)
         if radius is None:
             radius = corridor_radius if not player_in_room else max(self.width, self.height)
