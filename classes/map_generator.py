@@ -38,6 +38,8 @@ _CAVE_CHAMBER_W = (3, 7)
 _CAVE_CHAMBER_H = (3, 5)
 _CAVE_MAX_CHAMBERS = 10
 _CAVE_MIN_CHAMBERS = 6
+# Solid rock or open cave kept between two chambers.
+_CAVE_CHAMBER_GAP = 3
 
 # Maze: share of the remaining cell walls knocked out (loops), and its rooms.
 _MAZE_BRAID = 0.08
@@ -996,7 +998,7 @@ def _floor_regions(grid: list[list[str]]) -> list[set[tuple[int, int]]]:
 
 def _cave_chambers(grid: list[list[str]]) -> list[tuple[int, int, int, int]]:
     """Up to _CAVE_MAX_CHAMBERS rects of solid floor, largest first (ties at random), with
-    at least one tile between any two."""
+    at least _CAVE_CHAMBER_GAP tiles between any two."""
     # Prefix sums of wall tiles: a rect is all floor when its wall count is 0.
     acc = [[0] * (_MAP_W + 1) for _ in range(_MAP_H + 1)]
     for y in range(_MAP_H):
@@ -1022,8 +1024,9 @@ def _cave_chambers(grid: list[list[str]]) -> list[tuple[int, int, int, int]]:
     for x, y, w, h in candidates:
         if len(chambers) >= _CAVE_MAX_CHAMBERS:
             break
+        gap = _CAVE_CHAMBER_GAP
         if any(
-            x - 1 < ox + ow and ox - 1 < x + w and y - 1 < oy + oh and oy - 1 < y + h
+            x - gap < ox + ow and ox - gap < x + w and y - gap < oy + oh and oy - gap < y + h
             for ox, oy, ow, oh in chambers
         ):
             continue

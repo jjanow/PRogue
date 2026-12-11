@@ -1132,9 +1132,11 @@ class Game:
         ]
 
     def _in_arrival_zone(self, x: int, y: int) -> bool:
-        """True inside the room the player arrived in, or within ARRIVAL_SAFE_RADIUS of the player."""
+        """True inside the room the player arrived in, or within ARRIVAL_SAFE_RADIUS of the player
+        (beyond the theme's open sight radius on an open layout such as caves)."""
         px, py = self.player.x, self.player.y
-        if max(abs(x - px), abs(y - py)) <= ARRIVAL_SAFE_RADIUS:
+        safe = max(ARRIVAL_SAFE_RADIUS, get_theme(self.level_theme).sight_radius + 1)
+        if max(abs(x - px), abs(y - py)) <= safe:
             return True
         room = self.get_room(px, py)
         return room is not None and self.get_room(x, y) == room
@@ -1212,7 +1214,8 @@ class Game:
     def _spawn_den(self, room: tuple[int, int, int, int]) -> None:
         template = self.get_monster_template()
         count = random.randint(2, 4)
-        tiles = self._get_room_floor(room)
+        # Open layouts (caves) can put a den chamber right next to the arrival point.
+        tiles = [t for t in self._get_room_floor(room) if not self._in_arrival_zone(*t)]
         random.shuffle(tiles)
         for x, y in tiles[:count]:
             self.enemies.append(self._make_enemy_from_template(template, x, y))
@@ -1226,7 +1229,7 @@ class Game:
             self.items.append(item)
 
     def _spawn_tension(self, room: tuple[int, int, int, int]) -> None:
-        tiles = self._get_room_floor(room)
+        tiles = [t for t in self._get_room_floor(room) if not self._in_arrival_zone(*t)]
         random.shuffle(tiles)
         count = max(2, min(5, len(tiles) // 5))
         for x, y in tiles[:count]:
