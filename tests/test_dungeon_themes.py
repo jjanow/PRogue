@@ -374,6 +374,20 @@ class TestGameThemes(unittest.TestCase):
         self.assertEqual(game.level_theme, 'caves')
         self.assertEqual(game.map, caves_map)
 
+    def test_caves_see_by_line_of_sight(self) -> None:
+        game = _game(5, 'caves')
+        radius = THEME_CONFIG.themes['caves'].sight_radius
+        self.assertGreater(radius, 3)
+        game.player.perception = 10
+        game.update_fov()
+        px, py = game.player.x, game.player.y
+        far = [
+            (x, y) for y, row in enumerate(game.visible) for x, seen in enumerate(row)
+            if seen and max(abs(x - px), abs(y - py)) > 3
+        ]
+        self.assertTrue(far)
+        self.assertTrue(all(max(abs(x - px), abs(y - py)) <= radius for x, y in far))
+
     def test_vault_is_stocked_guarded_and_locked(self) -> None:
         for seed in range(5):
             game = _game(8, 'vault', seed)
