@@ -30,7 +30,9 @@ digest of standing rules is `docs/decisions.md` (since s12).
 - **Release (chunk 24, user s15):** CI (`.github/workflows/test.yml`) runs only on `v*` tags and by hand:
   `pip install .`, `progue --data-dir` from another folder, the test suite, on Linux, Windows and macOS with
   the latest Python (user: no need to test old versions; `requires-python >= 3.10` stays as the floor, checked
-  locally with uv). The `Rolls` test helper now works on 3.10.
+  locally with uv). Windows CI uses 3.14: `windows-curses` has no 3.15 wheel yet (README and release notes
+  say so). The first CI runs failed only in tests that assumed Linux paths; fixed in the tests. The tag was
+  moved twice before the release existed (no release had been published).
 
 ## Session 14 (2026-12-11)
 

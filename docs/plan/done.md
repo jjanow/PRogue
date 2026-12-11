@@ -418,8 +418,9 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   showing the notes, `--uninstall` (no → nothing removed; yes → folder deleted, package gone). Decisions:
   `docs/decisions-log.md` (s14). Commit: the s14 wrap commit.
 - **Released v0.1.0 (s15):** version 0.1.0, CHANGELOG section, CI on `v*` tags (`.github/workflows/test.yml`:
-  install, `progue --data-dir`, tests on Linux/Windows/macOS, latest Python; aa2201e), Python 3.10 test fix,
-  fresh clone checked in a venv. Tag `v0.1.0`, GitHub release with hand-written notes.
+  install, `progue --data-dir`, tests on Linux/Windows/macOS, latest Python, Windows 3.14; aa2201e, ad015bb), test fixes
+  for Python 3.10, macOS and Windows (test-only: case-insensitive disk, `/var` link, 8.3 temp names, path
+  separators, the Windows uninstall path), fresh clone checked in a venv; CI green on all three. Tag `v0.1.0`, GitHub release with hand-written notes.
 
 ### Chunk 23 loose ends (s14)
 - Floor gold (1-3 piles per level, `floor_gold` in `data/game.json`; gold auto-pickup now has something to do),
