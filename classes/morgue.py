@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from classes.atomic_io import write_json_atomic, write_text_atomic
+
 MORGUE_DIR: str = "morgues"
 SCORES_PATH: str = "scores.json"
 MAX_SCORES: int = 20
@@ -114,7 +116,7 @@ def write_morgue(record: RunRecord, directory: str | Path = MORGUE_DIR) -> Path:
     while path.exists():
         path = out_dir / f"{base}-{counter}.txt"
         counter += 1
-    path.write_text(format_morgue(record), encoding="utf-8")
+    write_text_atomic(path, format_morgue(record))
     return path
 
 
@@ -167,7 +169,6 @@ def record_score(
     out = Path(path)
     if out.parent != Path(""):
         out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", encoding="utf-8") as f:
-        json.dump(scores, f, indent=2)
+    write_json_atomic(out, scores)
     return scores
 

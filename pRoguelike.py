@@ -11,7 +11,9 @@ except ImportError as exc:
         ) from exc
     raise
 import sys
-from classes import rng as random
+import traceback
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 # Windows compatibility: use msvcrt for single key input
@@ -24,8 +26,11 @@ else:
 # Reduce the delay for detecting an isolated ESC key press.
 os.environ.setdefault("ESCDELAY", "25")
 
-# Add the current directory to Python path to find the 'classes' package
-sys.path.append(os.path.dirname(os.path.realpath(__file__)))
+# Put this file's directory first on the path so 'classes' (and the data/ next to it)
+# resolve here, in a checkout and in an installed copy alike.
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from classes import rng as random
 
 from classes.game import Game
 from classes.hints import check_hints
@@ -43,7 +48,8 @@ from classes.class_loader import (
     get_class,
     random_free_picks,
 )
-from classes.save_manager import SaveManager, SaveInfo
+from classes.save_manager import EMERGENCY_SLOT, SaveManager, SaveInfo
+from classes.renderer import draw_safely, terminal_too_small
 from curses import KEY_NPAGE, KEY_PPAGE
 
 # How long the borg waits for a key between its decisions (milliseconds).
@@ -98,20 +104,25 @@ def point_buy_curses(
     attributes: list[str] = list(stats.keys())
     selected = 0
     remaining = total_points
-    while True:
-        stdscr.clear()
-        stdscr.addstr(0, 0, "Point Buy - Arrows adjust, Enter to accept")
+    def draw_point_buy(screen: curses.window) -> None:
+        screen.clear()
+        screen.addstr(0, 0, "Point Buy - Arrows adjust, Enter to accept")
         for idx, attr in enumerate(attributes):
             marker = "->" if idx == selected else "  "
             base: int = stats[attr]
             bonus: int = race_bonuses.get(attr, 0)
             total: int = max(1, base + bonus)
-            stdscr.addstr(idx + 2, 0,
+            screen.addstr(idx + 2, 0,
                           f"{marker} {attr.title():<12}: {base:2d} {bonus:+2d} = {total:2d}")
-        stdscr.addstr(len(attributes) + 3, 0, f"Remaining Points: {remaining:2d}")
-        stdscr.refresh()
+        screen.addstr(len(attributes) + 3, 0, f"Remaining Points: {remaining:2d}")
+        screen.refresh()
+
+    while True:
+        draw_safely(stdscr, draw_point_buy)
         key: int = stdscr.getch()
-        if key == curses.KEY_UP:
+        if key == curses.KEY_RESIZE:
+            _handle_resize(stdscr)
+        elif key == curses.KEY_UP:
             selected = (selected - 1) % len(attributes)
         elif key == curses.KEY_DOWN:
             selected = (selected + 1) % len(attributes)
@@ -336,7 +347,7 @@ def _show_more(stdscr: curses.window, game: Game) -> None:
     try:
         for page in pages:
             game.renderer.more_page = page
-            game.renderer.draw(stdscr)
+            draw_safely(stdscr, game.renderer.draw)
             key = stdscr.getch()
             if key in MORE_KEYS:
                 continue
@@ -347,59 +358,139 @@ def _show_more(stdscr: curses.window, game: Game) -> None:
         game.renderer.more_page = None
 
 
+def _draw_screen(stdscr: curses.window, game: Game) -> None:
+    """Draw the screen for the current mode (the map unless a menu or screen is open)."""
+    if game.message_log_mode:
+        game.renderer.draw_message_log(stdscr)
+    elif game.character_stats_mode:
+        game.renderer.draw_character_stats_screen(stdscr)
+    elif game.combat_stats_mode:
+        game.renderer.draw_combat_stats_screen(stdscr)
+    elif game.examined_item is not None:
+        game.renderer.draw_examine(stdscr)
+    elif game.inventory_mode:
+        game.renderer.draw_inventory(stdscr)
+    elif game.backpack_mode:
+        game.renderer.draw_backpack(stdscr)
+    elif game.drop_mode:
+        game.renderer.draw_drop_interface(stdscr)
+    elif game.throw_mode:
+        game.renderer.draw_drop_interface(stdscr, "Throw which item?")
+    elif game.shop_mode:
+        game.renderer.draw_shop(stdscr)
+    elif game.spell_mode:
+        game.renderer.draw_spell_menu(stdscr)
+    elif game.skills_mode:
+        game.renderer.draw_skill_screen(stdscr)
+    elif game.identify_mode:
+        game.renderer.draw_drop_interface(stdscr, "Identify which item?", game.identify_candidates())
+    elif game.feature_menu is not None:
+        game.renderer.draw_feature_menu(stdscr)
+    elif game.town_menu is not None:
+        game.renderer.draw_town_menu(stdscr)
+    elif game.options_mode:
+        game.renderer.draw_options_menu(stdscr)
+    elif game.save_load_menu_mode:
+        game.renderer.draw_save_load_menu(stdscr)
+    elif game.help_mode:
+        game.renderer.draw_help_menu(stdscr)
+    elif game.debug_mode:
+        game.renderer.draw_debug_menu(stdscr)
+    elif game.save_mode:
+        game.renderer.draw_save_screen(stdscr)
+    elif game.load_mode:
+        game.renderer.draw_load_screen(stdscr)
+    elif game.delete_mode:
+        game.renderer.draw_delete_screen(stdscr)
+    else:
+        game.renderer.draw(stdscr)
+
+
+def _handle_resize(stdscr: curses.window) -> None:
+    """After ``KEY_RESIZE``: pick up the new size; the next frame redraws and re-clamps the viewport.
+
+    ncurses has already resized the screen; PDCurses (windows-curses) needs ``resize_term(0, 0)``."""
+    try:
+        if os.name == 'nt' and hasattr(curses, "resize_term"):
+            curses.resize_term(0, 0)
+        if hasattr(curses, "update_lines_cols"):
+            curses.update_lines_cols()
+    except curses.error:
+        pass
+    stdscr.clear()
+
+
+class GameCrashed(Exception):
+    """An exception escaped the main loop; the crash handler wrote what it could."""
+
+    def __init__(self, save_path: Path | None, log_path: Path | None, error: BaseException) -> None:
+        super().__init__(f"PRogue crashed: {error!r}")
+        self.save_path = save_path
+        self.log_path = log_path
+        self.error = error
+
+    def report(self) -> str:
+        """What to tell the player once the terminal is back to normal."""
+        lines = [f"PRogue crashed: {type(self.error).__name__}: {self.error}"]
+        if self.save_path is not None:
+            lines.append(f"Your game was saved to {self.save_path}.")
+            lines.append("Load it from the main menu: 2) Load Existing Save, then c) Crash recovery save.")
+        else:
+            lines.append("The game could not be saved.")
+        if self.log_path is not None:
+            lines.append(f"The error report is in {self.log_path}; please include it with a bug report.")
+        return "\n".join(lines)
+
+
+def write_crash_report(game: Game, error: BaseException) -> tuple[Path | None, Path | None]:
+    """Write the emergency save (the crash save file, never a player's slot; skipped once the
+    run is over) and a traceback log next to the saves. Returns their paths (``None`` if a
+    write failed); never raises."""
+    save_manager: SaveManager = game.save_manager
+    trace = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+    save_path: Path | None = None
+    save_note = "not written: the run was over"
+    if not game.game_over:
+        try:
+            save_manager.save_game(game, EMERGENCY_SLOT)
+            save_path = save_manager.slot_path(EMERGENCY_SLOT).absolute()
+            save_note = str(save_path)
+        except Exception:
+            save_note = "failed:\n" + traceback.format_exc()
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    log_file = (save_manager.save_dir / f"crash-{stamp}.log").absolute()
+    log = (f"PRogue crash at {datetime.now().isoformat()}\n"
+           f"Python {sys.version.split()[0]} on {sys.platform}\n"
+           f"Dungeon level {game.dungeon_level}, turn {game.turn_count}, "
+           f"slot {game.active_save_slot}\n"
+           f"Emergency save: {save_note}\n\n{trace}")
+    try:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        log_file.write_text(log, encoding="utf-8")
+    except Exception:
+        return save_path, None
+    return save_path, log_file
+
+
 def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
     """Run the main game loop.
 
     Returns ``True`` when the run ended (death or victory) so the caller can
-    return to the main menu, ``False`` when the player quit.
+    return to the main menu, ``False`` when the player quit. An exception from the
+    game writes an emergency save and a traceback log and raises ``GameCrashed``.
     """
+    try:
+        return _play(stdscr, game)
+    except Exception as error:
+        save_path, log_path = write_crash_report(game, error)
+        raise GameCrashed(save_path, log_path, error) from error
+
+
+def _play(stdscr: curses.window, game: Game) -> bool:
     while True:
         if game.on_map_screen():
             _show_more(stdscr, game)
-        if game.message_log_mode:
-            game.renderer.draw_message_log(stdscr)
-        elif game.character_stats_mode:
-            game.renderer.draw_character_stats_screen(stdscr)
-        elif game.combat_stats_mode:
-            game.renderer.draw_combat_stats_screen(stdscr)
-        elif game.examined_item is not None:
-            game.renderer.draw_examine(stdscr)
-        elif game.inventory_mode:
-            game.renderer.draw_inventory(stdscr)
-        elif game.backpack_mode:
-            game.renderer.draw_backpack(stdscr)
-        elif game.drop_mode:
-            game.renderer.draw_drop_interface(stdscr)
-        elif game.throw_mode:
-            game.renderer.draw_drop_interface(stdscr, "Throw which item?")
-        elif game.shop_mode:
-            game.renderer.draw_shop(stdscr)
-        elif game.spell_mode:
-            game.renderer.draw_spell_menu(stdscr)
-        elif game.skills_mode:
-            game.renderer.draw_skill_screen(stdscr)
-        elif game.identify_mode:
-            game.renderer.draw_drop_interface(stdscr, "Identify which item?", game.identify_candidates())
-        elif game.feature_menu is not None:
-            game.renderer.draw_feature_menu(stdscr)
-        elif game.town_menu is not None:
-            game.renderer.draw_town_menu(stdscr)
-        elif game.options_mode:
-            game.renderer.draw_options_menu(stdscr)
-        elif game.save_load_menu_mode:
-            game.renderer.draw_save_load_menu(stdscr)
-        elif game.help_mode:
-            game.renderer.draw_help_menu(stdscr)
-        elif game.debug_mode:
-            game.renderer.draw_debug_menu(stdscr)
-        elif game.save_mode:
-            game.renderer.draw_save_screen(stdscr)
-        elif game.load_mode:
-            game.renderer.draw_load_screen(stdscr)
-        elif game.delete_mode:
-            game.renderer.draw_delete_screen(stdscr)
-        else:
-            game.renderer.draw(stdscr)
+        draw_safely(stdscr, lambda screen: _draw_screen(screen, game))
 
         if game.quit:
             break
@@ -409,13 +500,20 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
             stdscr.timeout(BORG_FRAME_MS)
             key: int = stdscr.getch()
             stdscr.timeout(-1)
-            if key != -1:
+            if key == curses.KEY_RESIZE:
+                _handle_resize(stdscr)
+            elif key != -1:
                 game.stop_borg("You take back control.")
-            else:
+            elif not terminal_too_small(stdscr):
                 game.borg_turn()
             continue
 
         key = stdscr.getch()
+        if key == curses.KEY_RESIZE:
+            _handle_resize(stdscr)
+            continue
+        if terminal_too_small(stdscr):
+            continue  # the game is hidden behind the notice: no blind moves
         if game.debug_mode and key == 27:
             game.debug_mode = False
         elif game.inventory_mode and game.examined_item is None:
@@ -438,10 +536,13 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
 
     if game.game_over:
         stdscr.nodelay(False)
-        game.renderer.draw_end_screen(stdscr)
+        draw_safely(stdscr, game.renderer.draw_end_screen)
         while True:
             key = stdscr.getch()
-            if key in (10, 13, curses.KEY_ENTER, 27):
+            if key == curses.KEY_RESIZE:
+                _handle_resize(stdscr)
+                draw_safely(stdscr, game.renderer.draw_end_screen)
+            elif key in (10, 13, curses.KEY_ENTER, 27):
                 break
     return game.game_over
 
@@ -491,7 +592,8 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     return _run_main_loop(stdscr, game)
 
 
-if __name__ == "__main__":
+def main_menu() -> None:
+    """The text-mode main menu: new character, load, manage saves, quick start."""
     def show_intro_menu() -> str:
         """Show the main intro menu with options to create, load, or manage saves."""
         while True:
@@ -565,6 +667,7 @@ if __name__ == "__main__":
             print("=== Load Game ===")
             print()
 
+            crash_save = save_manager.get_save_info(EMERGENCY_SLOT)
             available_saves: list[SaveInfo] = []
             for save in saves:
                 if save['exists']:
@@ -573,7 +676,13 @@ if __name__ == "__main__":
                     print(f"      Last played: {save['timestamp']}")
                     print()
 
-            if not available_saves:
+            if crash_save['exists']:
+                print(f"  c) Crash recovery save: {crash_save['character_name']} - "
+                      f"Level {crash_save['player_level']} (Dungeon {crash_save['level']})")
+                print(f"      Saved: {crash_save['timestamp']}")
+                print()
+
+            if not available_saves and not crash_save['exists']:
                 print("  No save games found.")
                 print()
                 print("Press any key to return to main menu...")
@@ -587,6 +696,8 @@ if __name__ == "__main__":
             choice = get_single_key()
             if choice == "0":
                 return None
+            if choice.lower() == "c" and crash_save['exists']:
+                return EMERGENCY_SLOT
 
             if choice.isdigit():
                 slot = int(choice)
@@ -697,15 +808,23 @@ if __name__ == "__main__":
             save_manager = SaveManager()
             try:
                 save_manager.load_game(game, slot)
-                game.save_slot = slot
-                game.active_save_slot = slot
-                _run_main_loop(stdscr, game)
             except Exception as e:
-                stdscr.clear()
-                stdscr.addstr(0, 0, f"Error loading save: {e}")
-                stdscr.addstr(2, 0, "Press any key to return to main menu...")
-                stdscr.refresh()
-                stdscr.getch()
+                def draw_load_error(screen: curses.window) -> None:
+                    screen.clear()
+                    screen.addstr(0, 0, f"Error loading save: {e}"[:max(0, width - 1)])
+                    screen.addstr(2, 0, "Press any key to return to main menu..."[:max(0, width - 1)])
+                    screen.refresh()
+
+                draw_safely(stdscr, draw_load_error)
+                while stdscr.getch() == curses.KEY_RESIZE:
+                    _handle_resize(stdscr)
+                    draw_safely(stdscr, draw_load_error)
+                return
+            # A crash save plays on as its own slot (death deletes it); the in-game save
+            # menu starts with no slot picked.
+            game.save_slot = None if slot == EMERGENCY_SLOT else slot
+            game.active_save_slot = slot
+            _run_main_loop(stdscr, game)
 
         wrapper(run_loaded_game)
 
@@ -747,3 +866,17 @@ if __name__ == "__main__":
         elif choice == "quit":
             print("Thanks for playing!")
             break
+
+
+def run_game() -> None:
+    """Console entry point (``progue``): the main menu, plus the crash report once the
+    terminal is restored."""
+    try:
+        main_menu()
+    except GameCrashed as crash:
+        print(crash.report(), file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    run_game()
