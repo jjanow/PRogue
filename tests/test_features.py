@@ -62,6 +62,10 @@ class FixedRng(random.Random):
 class Rolls(random.Random):
     """``random()`` returns the given values in order."""
 
+    def __new__(cls, *values: float) -> 'Rolls':
+        # Python 3.10's Random.__new__ takes at most one argument, so pass none.
+        return super().__new__(cls)
+
     def __init__(self, *values: float) -> None:
         super().__init__(0)
         self.values = list(values)

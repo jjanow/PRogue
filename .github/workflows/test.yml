@@ -1,0 +1,30 @@
+name: Install and test
+
+# Runs only for release tags and by hand, never on ordinary pushes.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.x']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: python -m pip install . pytest
+      - name: Installed command starts
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          progue --data-dir
+      - name: Test suite
+        run: python -m pytest -q tests/
