@@ -27,8 +27,8 @@ if TYPE_CHECKING:
 
 HUNGRY_STATES = frozenset({'Hungry', 'Weak', 'Fainting', 'Starving'})
 FAMISHED_STATES = frozenset({'Weak', 'Fainting', 'Starving'})  # eat even with monsters in view
-# After a shot or spell from a monster it can't see, the bot keeps moving (no resting, no trying
-# unknown items) for this many turns.
+# After a monster shoots or casts (seen or not), the bot does not rest or try unknown items for
+# this many turns while no monster is in view: the shooter may be in the dark beyond its sight.
 UNDER_FIRE_TURNS = 15
 
 
@@ -158,8 +158,9 @@ class Borg:
             self._under_fire_until = self.game.turn_count + UNDER_FIRE_TURNS
 
     def under_fire(self) -> bool:
-        """Shot at or cast at lately by a monster the bot does not see: resting would only let
-        it keep shooting (the archer in the dark), so the bot keeps moving instead."""
+        """A monster shot or cast within ``UNDER_FIRE_TURNS`` turns. With no monster in view,
+        resting would only let an unseen archer keep shooting (one in the dark, or one that
+        stepped out of view), so the bot keeps moving instead."""
         return self.game.turn_count < self._under_fire_until
 
     # -- decisions ---------------------------------------------------------

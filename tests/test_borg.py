@@ -355,6 +355,21 @@ class TestUnderFire:
         bot.note_fire()
         assert bot.under_fire()
 
+    def test_a_shot_seen_in_a_fight_counts_once_the_shooter_is_out_of_view(self) -> None:
+        """The state arms on any shot, seen or not: an archer that steps out of view keeps
+        shooting, so the bot does not lie down to rest right after the fight."""
+        game, bot = self._hurt_alone()
+        archer = game._make_enemy_from_template(game.get_monster_template(), game.player.x, game.player.y)  # pyright: ignore[reportPrivateUsage]
+        game.enemies = [archer]
+        bot.seen_enemies = MagicMock(return_value=[archer])  # type: ignore[method-assign]
+        bot.fight = MagicMock()  # type: ignore[method-assign]
+        game.messages.append(f"The {archer.name} fires an arrow.")
+        bot.step()
+        assert bot.under_fire()
+        bot.seen_enemies = MagicMock(return_value=[])  # type: ignore[method-assign]
+        bot.step()
+        game.rest_until_healed.assert_not_called()  # type: ignore[attr-defined]
+
     def test_old_messages_do_not_count(self) -> None:
         game = _game('Mage')
         game.enter_dungeon()
