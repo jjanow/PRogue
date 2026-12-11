@@ -14,4 +14,3 @@ Standing rules, read at session start. The full record with reasons and numbers 
 - **Ranged hit chance** uses the launcher's bonus, never the wielded melee weapon's (user, s12).
 - **Player options** live in `options.json` beside `saves/`, not in the save file; the harness uses fixed options.
 - **Crash saves** go to their own file (`EMERGENCY_SLOT`, `saves/crash_save.json`), never a player's slot.
-- **No CI runs** without the user's approval; checks run locally.

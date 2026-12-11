@@ -49,7 +49,7 @@ pytest tests/test_combat_system.py
 
 ### Balance check
 
-`python tools/simulate.py check` (about a minute on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1 to 19 for every class on 12 fixed seeds and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release.
+`python tools/simulate.py check` (about a minute on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1 to 19 for every class on 12 fixed seeds and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release. A pass means no large shift, not no change: reverting two balance fixes together (caves sight and unique depth) scored z 3.9 against a bar of 3, so one small tweak can pass; compare such a change with `slices` on the depths it touches.
 
 ---
 
@@ -110,7 +110,7 @@ In the inventory and drop screens, press the letter shown next to an item. Use `
 
 **Monster health colours.** A monster's letter is green at 75% health or more, yellow at 50% or more, red below that and bold red under 25%; the look and targeting lines use the same colour.
 
-**Tutorial hints.** On a first run, one-line tips appear once each as you meet new things (stairs, shops, traps, low health and so on). Turn them off in the options.
+**Tutorial hints.** On a first run, one-line tips appear once each as you meet new things (your first monster, low health, hunger, items underfoot and unknown ones, skill points, stairs, the town). Turn them off in the options.
 
 ---
 
