@@ -225,3 +225,60 @@ class TestDuplicateDetection:
         with pytest.raises(ValueError) as exc_info:
             load_keybindings(path)
         assert "'z'" in str(exc_info.value)
+
+
+# ---------------------------------------------------------------------------
+# Help text generated from the bindings
+# ---------------------------------------------------------------------------
+
+from classes.keybindings_loader import (  # noqa: E402
+    ACTION_LABELS,
+    first_key,
+    help_lines,
+    key_label,
+    keys_text,
+)
+
+
+class TestHelpText:
+    def test_every_action_has_a_help_label(self) -> None:
+        assert set(ACTION_LABELS) == set(_DEFAULTS)
+
+    def test_examine_and_drop_are_bound(self) -> None:
+        kb = load_keybindings()
+        assert ord("I") in kb.examine
+        assert ord("d") in kb.drop
+
+    def test_key_labels(self) -> None:
+        assert key_label(ord("k")) == "k"
+        assert key_label(23) == "Ctrl+W"
+        assert key_label(curses.KEY_UP) == "Up"
+        assert key_label(27) == "Esc"
+
+    def test_keys_text_lists_letters_then_digits_then_named_keys(self) -> None:
+        assert keys_text(frozenset({curses.KEY_UP, ord("8"), ord("k")})) == "k, 8, Up"
+        assert keys_text(frozenset()) == "(unbound)"
+
+    def test_first_key_prefers_a_printable_key(self) -> None:
+        assert first_key(frozenset({16, ord("M")})) == "M"
+
+    def test_help_comes_from_the_shipped_bindings(self) -> None:
+        lines = help_lines(load_keybindings())
+        assert lines[0] == "Move: k j h l y u b n"
+        assert "Auto-explore: z" in lines
+        assert "Message log: M, Ctrl+P" in lines
+        assert "Examine an item in the pack: I" in lines
+        # One line for movement, one per other action, and the Esc menu.
+        assert len(lines) == 1 + len(ACTION_LABELS) - 8 + 1
+
+    def test_help_follows_a_rebinding(self, tmp_path: Path) -> None:
+        p = tmp_path / "keybindings.json"
+        p.write_text(json.dumps({"rest": ["R"], "move_n": ["v"], "inventory": ["g", "e"]}))
+        lines = help_lines(load_keybindings(path=str(p)))
+        assert "Rest until healed: R" in lines
+        assert "Inventory: e, g" in lines
+        assert lines[0].startswith("Move: v ")
+        assert "Rest until healed: r" not in lines
+
+    def test_help_lines_fit_half_an_80_column_screen(self) -> None:
+        assert all(len(line) < 40 for line in help_lines(load_keybindings()))

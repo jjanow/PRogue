@@ -271,7 +271,7 @@ def help_lines(kb: Keybindings) -> list[str]:
 
 # Full-width notes under the command list.
 HELP_NOTES: tuple[str, ...] = (
-    "Move keys run n s w e nw ne sw se; arrows and keypad work too. Walk into a monster to attack.",
+    "The Move keys go n s w e nw ne sw se. Walk into a monster to attack.",
     "Trade: walk into a shopkeeper ($); Tab switches buy/sell.",
     "Town: walk into folk to talk, the board (%) for quests, the bank (_).",
 )
