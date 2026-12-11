@@ -27,6 +27,29 @@ TOGGLES: tuple[tuple[str, str, str], ...] = (
     ('d', 'more_prompt', '"More" prompt when messages overflow'),
 )
 
+# Delays on the options screen: (letter, attribute, label, what it times), in screen order.
+# The letter opens a number prompt; Enter sets the value in milliseconds.
+SPEEDS: tuple[tuple[str, str, str, str], ...] = (
+    ('e', 'walk_speed', 'Walking speed', 'pause between steps when travelling or auto-exploring'),
+    ('f', 'borg_speed', 'Borg speed', 'pause between borg moves'),
+)
+SPEED_MAX = 1000  # milliseconds
+
+
+def speed_option(letter: str) -> tuple[str, str] | None:
+    """The (attribute, label) of the delay on ``letter``, None if it is not one."""
+    for key, attr, label, _what in SPEEDS:
+        if key == letter:
+            return attr, label
+    return None
+
+
+def _speed_value(value: object, default: int) -> int:
+    """A delay read from options.json: an int in 0..SPEED_MAX, else the default."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= SPEED_MAX:
+        return default
+    return value
+
 
 def _empty_seen() -> set[str]:
     return set()
@@ -38,6 +61,8 @@ class Options:
     auto_pickup_ammo: bool = True
     tutorial_hints: bool = True
     more_prompt: bool = True
+    walk_speed: int = 5   # ms between animated steps (travel, auto-explore); 0 = no animation
+    borg_speed: int = 40  # ms the borg waits for a key before each move
     # Tutorial hints already shown (each is shown once, across runs).
     seen_hints: set[str] = field(default_factory=_empty_seen)
 
@@ -47,6 +72,8 @@ class Options:
             'auto_pickup_ammo': self.auto_pickup_ammo,
             'tutorial_hints': self.tutorial_hints,
             'more_prompt': self.more_prompt,
+            'walk_speed': self.walk_speed,
+            'borg_speed': self.borg_speed,
             'seen_hints': sorted(self.seen_hints),
         }
 
@@ -59,6 +86,8 @@ class Options:
             auto_pickup_ammo=bool(data.get('auto_pickup_ammo', defaults.auto_pickup_ammo)),
             tutorial_hints=bool(data.get('tutorial_hints', defaults.tutorial_hints)),
             more_prompt=bool(data.get('more_prompt', defaults.more_prompt)),
+            walk_speed=_speed_value(data.get('walk_speed'), defaults.walk_speed),
+            borg_speed=_speed_value(data.get('borg_speed'), defaults.borg_speed),
             seen_hints={str(s) for s in seen} if isinstance(seen, list) else set(),  # type: ignore[misc]
         )
 
@@ -72,6 +101,14 @@ class Options:
                     self.seen_hints.clear()  # turning hints back on shows them again
                 return f"{label}: {'on' if value else 'off'}."
         return None
+
+    def set_speed(self, attr: str, text: str) -> str:
+        """Set the delay ``attr`` from typed digits; returns the message to show."""
+        label = next(label for _k, a, label, _w in SPEEDS if a == attr)
+        if not text.isdigit() or not 0 <= int(text) <= SPEED_MAX:
+            return f"{label} must be 0-{SPEED_MAX} ms."
+        setattr(self, attr, int(text))
+        return f"{label}: {int(text)} ms."
 
 
 def load_options(path: str | None = None) -> Options:

@@ -16,7 +16,7 @@ from classes.spell_system import get_spell
 from classes.item_info import describe_item
 from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
 from classes.message_log import MORE_MARKER
-from classes.options import TOGGLES
+from classes.options import SPEED_MAX, SPEEDS, TOGGLES
 from classes.targeting import describe_tile, enemy_seen, health_colour, project_path, shows_asleep
 
 if TYPE_CHECKING:
@@ -822,8 +822,6 @@ class Renderer:
             "",
             "Debug Functions:",
             "t) Add 1000 time units",
-            "w) Decrease walk speed",
-            "p) Increase walk speed",
         ]
 
         for i, line in enumerate(menu_text):
@@ -839,29 +837,29 @@ class Renderer:
     def draw_options_menu(self, stdscr: curses.window) -> None:
         stdscr.clear()
         _height, width = stdscr.getmaxyx()
-
-        lines: list[str] = self.options_lines()
-
-        if self.game.speed_input:
-            lines.append(f"New speed: {self.game.speed_input}")
-
-        for i, line in enumerate(lines):
+        for i, line in enumerate(self.options_lines()):
             color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
             stdscr.addstr(i, 0, line[:width-1], color)
-
         stdscr.refresh()
 
     def options_lines(self) -> list[str]:
-        """The options screen: one line per toggle (a letter flips it), then walking speed."""
-        options = self.game.options
-        lines = ["Options (a letter toggles, Esc to exit; saved for every game):"]
+        """The options screen: one line per toggle (a letter flips it), then the delays (a
+        letter opens a number prompt), then the prompt or the last change."""
+        game = self.game
+        options = game.options
+        lines = ["Options (a letter changes one, Esc to exit; saved for every game):"]
         for letter, attr, label in TOGGLES:
             lines.append(f"{letter}) {label}: {'on' if getattr(options, attr) else 'off'}")
-        lines += [
-            f"Walking speed: {self.game.walk_speed} ms (type 0-1000, Enter to set)",
-            "",
-            "Press ESC on the map for save/load operations",
-        ]
+        for letter, attr, label, what in SPEEDS:
+            lines.append(f"{letter}) {label}: {getattr(options, attr)} ms ({what})")
+        lines.append("")
+        if game.speed_field is not None:
+            label = next(label for _k, a, label, _w in SPEEDS if a == game.speed_field)
+            lines.append(f"{label} in ms (0-{SPEED_MAX}), Enter to set, Esc to cancel: "
+                         f"{game.speed_input}_")
+        elif game.options_status:
+            lines.append(game.options_status)
+        lines.append("Press ESC on the map for save/load operations")
         return lines
 
     def draw_save_screen(self, stdscr: curses.window) -> None:

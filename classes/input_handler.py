@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from classes.item import Equipment
 from classes.keybindings_loader import Keybindings, load_keybindings
 from classes.message_log import clamp_offset, plural
-from classes.options import save_options
+from classes.options import save_options, speed_option
 from classes.save_manager import EMERGENCY_SLOT
 from classes.shop import SHOP_PAGE_SIZE, buy, buy_service, sell
 from classes.targeting import cycle_target, move_cursor
@@ -435,37 +435,49 @@ class InputHandler:
             self.game.use_backpack_item(chr(key))
 
     def handle_options_input(self, key: int) -> None:
+        game = self.game
+        if game.speed_field is not None:
+            self._handle_speed_prompt(key)
+            return
         if key == 27:  # ESC key
-            self.game.options_mode = False
-            self.game.speed_input = ""
+            game.options_mode = False
+            game.options_status = ""
             return
-
-        if key == 10:  # Enter key
-            if self.game.speed_input:
-                try:
-                    new_speed = int(self.game.speed_input)
-                    if 0 <= new_speed <= 1000:
-                        self.game.walk_speed = new_speed
-                        self.game.messages.append(f"Walking speed set to {new_speed} ms.")
-                    else:
-                        self.game.messages.append("Speed must be between 0 and 1000 ms.")
-                except ValueError:
-                    self.game.messages.append("Invalid speed value.")
-                self.game.speed_input = ""
+        if not ord('a') <= key <= ord('z'):
             return
-
-        if ord('a') <= key <= ord('z'):
-            message = self.game.options.toggle(chr(key))
-            if message is not None:
-                save_options(self.game.options)
-                self.game.messages.append(message)
+        letter = chr(key)
+        speed = speed_option(letter)
+        if speed is not None:
+            game.speed_field = speed[0]
+            game.speed_input = ""
+            game.options_status = ""
             return
+        message = game.options.toggle(letter)
+        if message is not None:
+            save_options(game.options)
+            game.options_status = message
+            game.messages.append(message)
 
-        # Handle speed input
-        if 48 <= key <= 57:  # 0-9
-            self.game.speed_input += chr(key)
-        elif key == 8 or key == 127:  # Backspace
-            self.game.speed_input = self.game.speed_input[:-1]
+    def _handle_speed_prompt(self, key: int) -> None:
+        """Digits for the delay being set; Enter sets it, Esc cancels."""
+        game = self.game
+        field = game.speed_field
+        assert field is not None
+        if key == 27:
+            game.speed_field = None
+            game.speed_input = ""
+        elif key in (10, 13, curses.KEY_ENTER):
+            if game.speed_input:
+                game.options_status = game.options.set_speed(field, game.speed_input)
+                save_options(game.options)
+                game.messages.append(game.options_status)
+            game.speed_field = None
+            game.speed_input = ""
+        elif ord('0') <= key <= ord('9'):
+            if len(game.speed_input) < 4:
+                game.speed_input += chr(key)
+        elif key in (8, 127, curses.KEY_BACKSPACE):
+            game.speed_input = game.speed_input[:-1]
 
     def handle_help_input(self, key: int) -> None:
         if key in (27, ord('q')):
@@ -557,12 +569,6 @@ class InputHandler:
         elif key == ord('t'):  # Add time
             self.game.time += 1000
             self.game.messages.append("Added 1000 time units.")
-        elif key == ord('w'):  # Decrease walk speed
-            self.game.walk_speed = max(1, self.game.walk_speed - 1)
-            self.game.messages.append(f"Walk speed decreased to {self.game.walk_speed} ms.")
-        elif key == ord('p'):  # Increase walk speed
-            self.game.walk_speed = min(100, self.game.walk_speed + 1)
-            self.game.messages.append(f"Walk speed increased to {self.game.walk_speed} ms.")
 
     def _clear_save_mode(self, mode_attr: str) -> None:
         setattr(self.game, mode_attr, False)

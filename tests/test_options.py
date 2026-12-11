@@ -10,12 +10,14 @@ from classes.game import Game
 from classes.item import Item
 from classes.item_loader import all_ammo, all_consumables, create_ammo
 from classes.options import (
+    SPEEDS,
     TOGGLES,
     Options,
     auto_pickup_wanted,
     is_gold,
     load_options,
     save_options,
+    speed_option,
 )
 
 
@@ -49,7 +51,8 @@ def test_defaults_when_the_file_is_unreadable(tmp_path: Path) -> None:
 
 def test_save_and_load_round_trip(tmp_path: Path) -> None:
     path = str(tmp_path / "sub" / "options.json")
-    opts = Options(auto_pickup_gold=False, more_prompt=False, seen_hints={'welcome', 'monster'})
+    opts = Options(auto_pickup_gold=False, more_prompt=False, walk_speed=0, borg_speed=250,
+                   seen_hints={'welcome', 'monster'})
     assert save_options(opts, path)
     assert load_options(path) == opts
     assert json.loads(Path(path).read_text())['seen_hints'] == ['monster', 'welcome']
@@ -60,6 +63,34 @@ def test_missing_keys_keep_their_defaults(tmp_path: Path) -> None:
     path.write_text(json.dumps({'auto_pickup_ammo': False}))
     opts = load_options(str(path))
     assert not opts.auto_pickup_ammo and opts.auto_pickup_gold and opts.seen_hints == set()
+
+
+def test_bad_speeds_fall_back_to_defaults(tmp_path: Path) -> None:
+    path = tmp_path / "options.json"
+    path.write_text(json.dumps({'walk_speed': -3, 'borg_speed': "fast"}))
+    opts = load_options(str(path))
+    assert (opts.walk_speed, opts.borg_speed) == (5, 40)
+    path.write_text(json.dumps({'walk_speed': 1001, 'borg_speed': True}))
+    opts = load_options(str(path))
+    assert (opts.walk_speed, opts.borg_speed) == (5, 40)
+
+
+def test_set_speed_checks_the_range() -> None:
+    opts = Options()
+    assert opts.set_speed('walk_speed', '0') == "Walking speed: 0 ms."
+    assert opts.walk_speed == 0
+    assert opts.set_speed('borg_speed', '1000') == "Borg speed: 1000 ms."
+    assert opts.set_speed('borg_speed', '1001') == "Borg speed must be 0-1000 ms."
+    assert opts.borg_speed == 1000
+
+
+def test_speed_letters_follow_the_toggles_and_name_int_options() -> None:
+    toggle_letters = {letter for letter, _a, _l in TOGGLES}
+    for letter, attr, _label, _what in SPEEDS:
+        assert letter not in toggle_letters
+        assert isinstance(getattr(Options(), attr), int)
+        assert speed_option(letter) == (attr, _label)
+    assert speed_option('a') is None
 
 
 def test_default_path_is_redirected_by_the_test_fixture(tmp_path: Path) -> None:

@@ -210,9 +210,12 @@ class Game:
         self.borg_used: bool = False
         self.borg_confirm: bool = False
         self.options_mode: bool = False
-        self.walk_speed: int = 5
         self.help_mode: bool = False
+        # Options screen number prompt: the delay being typed (an Options attribute, None when
+        # no prompt is open), the digits so far, and the last change's message.
+        self.speed_field: str | None = None
         self.speed_input: str = ""
+        self.options_status: str = ""
         self.combat_stats_mode: bool = False
         self.save_manager = SaveManager()
         self.save_mode: bool = False
@@ -416,6 +419,11 @@ class Game:
         """``item``'s name as the player knows it ("murky potion" until identified)."""
         return self.player.item_name(item)
 
+    @property
+    def walk_speed(self) -> int:
+        """Milliseconds between animated steps (the walking speed option)."""
+        return self.options.walk_speed
+
     @classmethod
     def create_minimal(cls, height: int, width: int, stdscr: curses.window | None) -> Game:
         """Create a minimal game instance for loading saves without generating content."""
@@ -501,9 +509,11 @@ class Game:
         game.borg_confirm = False
         game.seed = None
         game.options_mode = False
-        game.walk_speed = 5
+        game.options = load_options()
         game.help_mode = False
+        game.speed_field = None
         game.speed_input = ""
+        game.options_status = ""
         game.combat_stats_mode = False
         game.save_manager = SaveManager()
         game.save_mode = False

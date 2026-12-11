@@ -65,7 +65,7 @@ Chunks 15, 16 and 17 are done (done.md).
     7 deep kills in the s17 `check`.
   - Borg stalls (6000-turn cap, Mage depth 1): seed 57 paths through a dungeon shopkeeper `$` (`find_path` treats
     it as passable; each bump opens the shop, no turn); seed 187 steps in and out of a Giant Bat's view.
-  - Later borg ideas: shopping, praying, using Identify on purpose, a speed option.
+  - Later borg ideas: shopping, praying, using Identify on purpose (the borg speed option is done, s18).
 
 ## Dependency Summary
 

@@ -52,10 +52,6 @@ from classes.save_manager import EMERGENCY_SLOT, SaveManager, SaveInfo
 from classes.renderer import draw_safely, terminal_too_small
 from curses import KEY_NPAGE, KEY_PPAGE
 
-# How long the borg waits for a key between its decisions (milliseconds).
-BORG_FRAME_MS = 40
-
-
 def clear_screen() -> None:
     """Clear the terminal screen."""
     os.system('cls' if os.name == 'nt' else 'clear')
@@ -447,7 +443,7 @@ def _play(stdscr: curses.window, game: Game) -> bool:
 
         if game.borg is not None:
             # The borg plays: any key takes back control, else it makes one decision a frame.
-            stdscr.timeout(BORG_FRAME_MS)
+            stdscr.timeout(game.options.borg_speed)
             key: int = stdscr.getch()
             stdscr.timeout(-1)
             if key == curses.KEY_RESIZE:

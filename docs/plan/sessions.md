@@ -2,6 +2,14 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, seventeenth (from PLAN.md "Last session")
+
+2026-12-11 (seventeenth session): chunk 21's four open items in four parallel agents. Monsters shoot only with
+their own line of sight (user: from beyond the player's sight is fine); the borg keeps moving under fire (Mage
+depth-1 deaths 12 → 0 of 200). Sir Corvin: no regeneration, strength 75. Arcane Sentinel: no Frost Ray, 6 mana.
+New undead Sepulchre Warden (crypt Lich share 44% → 31%). `check` z -2.5, baseline updated. 1533 tests pass;
+pyright unchanged (18).
+
 ## Session 2026-12-11, sixteenth (from PLAN.md "Last session")
 
 2026-12-11 (sixteenth session): chunk 24 closed. Manage Saves deletes the crash save (`c`); the quit y/n prompt

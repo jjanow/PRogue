@@ -4,6 +4,13 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 18 (2026-12-11): speed options
+
+- **Walking and borg speed are player options** in `options.json` (user, s18: couldn't find the speed setting on
+  `=`). Lettered like the toggles (`e`, `f`), a number prompt in ms (0-1000), defaults 5 and 40 as before. An
+  out-of-range or malformed value in the file falls back to the default. The debug menu's `w`/`p` walk-speed
+  keys went: the options screen does the same job and they clamped to a different range (1-100).
+
 ## Session 17 (2026-12-11): chunk 21 last items (four parallel agents)
 
 - **Monsters may shoot from beyond the player's sight, never beyond their own** (user, s17). `_try_shoot` now

@@ -244,11 +244,44 @@ def test_options_letters_toggle_and_save(minimal_game: Game) -> None:
     assert "b) Auto-pickup ammo: off" in minimal_game.renderer.options_lines()
 
 
-def test_options_speed_input_still_works(minimal_game: Game) -> None:
+def test_options_walking_speed_prompt_sets_and_saves(minimal_game: Game) -> None:
     minimal_game.options_mode = True
-    for key in (ord('4'), ord('2'), 10):
+    for key in (ord('e'), ord('4'), ord('2'), 10):
         minimal_game.handle_input(key)
     assert minimal_game.walk_speed == 42
+    assert minimal_game.speed_field is None
+    assert load_options().walk_speed == 42
+    assert "Walking speed: 42 ms." in minimal_game.renderer.options_lines()
+    assert minimal_game.options_mode
+
+
+def test_options_borg_speed_prompt_and_cancel(minimal_game: Game) -> None:
+    minimal_game.options_mode = True
+    minimal_game.handle_input(ord('f'))
+    assert minimal_game.speed_field == 'borg_speed'
+    assert any(line.startswith("Borg speed in ms") for line in minimal_game.renderer.options_lines())
+    for key in (ord('9'), 127, ord('1'), ord('5'), 10):
+        minimal_game.handle_input(key)
+    assert minimal_game.options.borg_speed == 15
+    minimal_game.handle_input(ord('f'))
+    minimal_game.handle_input(ord('7'))
+    minimal_game.handle_input(27)  # cancels the prompt, keeps the screen open
+    assert minimal_game.options.borg_speed == 15
+    assert minimal_game.options_mode and minimal_game.speed_field is None
+
+
+def test_options_speed_out_of_range_is_refused(minimal_game: Game) -> None:
+    minimal_game.options_mode = True
+    for key in (ord('e'), ord('2'), ord('0'), ord('0'), ord('0'), 10):
+        minimal_game.handle_input(key)
+    assert minimal_game.walk_speed == 5
+    assert minimal_game.options_status == "Walking speed must be 0-1000 ms."
+
+
+def test_options_lines_list_both_speeds(minimal_game: Game) -> None:
+    lines = minimal_game.renderer.options_lines()
+    assert any(line.startswith("e) Walking speed: 5 ms") for line in lines)
+    assert any(line.startswith("f) Borg speed: 40 ms") for line in lines)
 
 
 def test_help_screen_uses_the_loaded_bindings(minimal_game: Game) -> None:

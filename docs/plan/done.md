@@ -439,3 +439,9 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   auto-explore's built-in default `z` like `keybindings.json`, the dead `pRoguelike.draw()` removed. `check` z +0.4.
   Decisions: `docs/decisions-log.md` (s14). Commit: the s14 wrap commit.
 
+### Chunk 23 loose ends (s18)
+- Speed options: the options screen's walking speed had no letter (digits typed blind) and lived on `Game`, so it
+  reset each game. Now `e` walking speed and `f` borg speed (new; was the fixed `BORG_FRAME_MS` 40) open a number
+  prompt (0-1000 ms, Enter sets, Esc cancels), shown on the screen, saved in `options.json` (`Options.walk_speed`,
+  `borg_speed`); the debug menu's `w`/`p` walk-speed keys are removed. Decisions: `docs/decisions-log.md` (s18).
+  Commit: the s18 wrap commit.

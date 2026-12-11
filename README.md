@@ -88,7 +88,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `d` | Drop an item (rebindable like every key) |
 | `@` | Character sheet |
 | `Ctrl+W` | Combat stats (damage and defense breakdown) |
-| `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt (saved in your per-user `options.json`); walking animation speed |
+| `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt, e) walking speed (pause between steps when travelling or auto-exploring, default 5 ms), f) borg speed (pause between borg moves, default 40 ms); a speed letter asks for a number of milliseconds (0-1000, Enter sets it, Esc cancels). All saved in your per-user `options.json` |
 | `?` | In-game help (built from `data/keybindings.json`, so it shows your own keys) |
 | `Esc` | Save/load menu |
 | `Q` | Quit (asks for confirmation) |
@@ -450,7 +450,7 @@ From the main menu you can create a new character, start quickly with a random o
 ### Auto-explore and Auto-walk
 
 - **Auto-explore (`z`)** — the game repeatedly pathfinds to the nearest unexplored tile using a Dijkstra scan of the walkable map, walks there with animation, and stops automatically when a monster enters your field of view or the entire level is explored.
-- **The borg (`Ctrl+B`)** — like Angband's Borg, the computer plays your character: it fights what it sees, shoots and casts, heals, eats, cures poison, picks up and wears better gear, keeps moving instead of resting for a while after a monster shoots or casts at it (an archer in the dark), spends skill points, deals with a found trap in its way (disarms it, or steps over it after three failed tries), explores and takes the stairs down, from town on. It only uses item kinds you have identified and tries an unknown potion or scroll when it is safe. It never shops, prays, forges or goes back up. Any key takes control back, and it stops by itself when it finds no way down or has explored the final level. The first press in a run asks you to press `Ctrl+B` again: a run the borg has played is marked in its morgue file and score row. `tools/simulate.py` uses the same borg for balance runs.
+- **The borg (`Ctrl+B`)** — like Angband's Borg, the computer plays your character: it fights what it sees, shoots and casts, heals, eats, cures poison, picks up and wears better gear, keeps moving instead of resting for a while after a monster shoots or casts at it (an archer in the dark), spends skill points, deals with a found trap in its way (disarms it, or steps over it after three failed tries), explores and takes the stairs down, from town on. It only uses item kinds you have identified and tries an unknown potion or scroll when it is safe. It never shops, prays, forges or goes back up. Its pace is the borg speed option (`=`, `f`). Any key takes control back, and it stops by itself when it finds no way down or has explored the final level. The first press in a run asks you to press `Ctrl+B` again: a run the borg has played is marked in its morgue file and score row. `tools/simulate.py` uses the same borg for balance runs.
 - **Walk to stairs (`w`, then `<` or `>`)** — walks to the chosen staircase with animation, once you have seen it. Any keypress interrupts either auto-movement mode.
 
 ---
@@ -499,7 +499,7 @@ PRogue/
 │   ├── message_log.py     # Message history: collapses repeats, keeps the last 500 lines, `-- more --` pages
 │   ├── rng.py             # The run's seeded random-number generator (all game randomness goes through it)
 │   ├── atomic_io.py       # Atomic file writes (temp file + rename) for saves, scores, morgues and options
-│   ├── options.py         # Player options (auto-pickup, hints, more prompt) in the per-user options.json
+│   ├── options.py         # Player options (auto-pickup, hints, more prompt, walking and borg speed) in the per-user options.json
 │   ├── item_info.py       # Item descriptions for the examine screen
 │   ├── hints.py           # One-time tutorial hints
 │   ├── item.py            # Item and Equipment data classes; serialization to/from dict
