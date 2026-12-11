@@ -12,15 +12,14 @@ Probes:
   skills  practice events needed per skill rank, by cost multiplier
   spells  ball and beam spells cast on real levels: hits, self hits, errors
 
-Every probe seeds the module ``random`` (the game has no per-run RNG yet, chunk 22), so a seed
-gives the same numbers on the same code. Run records the game writes on death go to a temporary
+Every probe seeds the run RNG (``classes.rng``), so a seed gives the same numbers on the same
+code. Run records the game writes on death go to a temporary
 folder that is removed afterwards.
 """
 from __future__ import annotations
 
 import argparse
 import os
-import random
 import statistics
 import sys
 import tempfile
@@ -31,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from classes import features as room_features  # noqa: E402
 from classes import morgue  # noqa: E402
+from classes import rng as random  # noqa: E402
 from classes.borg import Borg, BorgStats as RunResult, chebyshev  # noqa: E402
 from classes import skill_system  # noqa: E402
 from classes.class_loader import all_classes, apply_class, apply_class_bonuses, get_class  # noqa: E402
@@ -78,8 +78,7 @@ def make_stats(class_name: str, race_name: str = 'Human') -> dict[str, int]:
 
 def make_game(class_name: str, seed: int, race_name: str = 'Human') -> Game:
     """A new headless game with a player of ``class_name``, set up as ``pRoguelike.main`` does."""
-    random.seed(seed)
-    game = Game(30, 100, None)
+    game = Game(30, 100, None, seed=seed)
     player = game.player
     player.name = f"Bot{seed}"
     player.race = race_name

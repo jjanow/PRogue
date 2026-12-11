@@ -1,6 +1,6 @@
 from __future__ import annotations
 import copy
-import random
+from classes import rng as random
 from collections import Counter
 from typing import Any, Optional
 from classes.item import Equipment, Item

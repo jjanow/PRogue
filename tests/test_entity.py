@@ -1,6 +1,6 @@
 """Tests for Entity — combat properties, inventory, equipment, progression, status."""
 from __future__ import annotations
-import random
+from classes import rng as run_rng
 from typing import Callable
 
 from classes.entity import Entity
@@ -359,13 +359,13 @@ class TestGainXP:
         assert e.level == 2
 
     def test_multiple_levels_at_once(self) -> None:
-        random.seed(42)
+        run_rng.seed(42)
         e = make_entity()
         e.gain_xp(250)
         assert e.level >= 2
 
     def test_xp_carries_over_after_level_up(self) -> None:
-        random.seed(42)
+        run_rng.seed(42)
         e = make_entity()
         e.gain_xp(150)
         assert e.xp > 0
@@ -373,28 +373,28 @@ class TestGainXP:
 
 class TestLevelUp:
     def test_level_increments(self) -> None:
-        random.seed(42)
+        run_rng.seed(42)
         e = make_entity()
         old_level = e.level
         e.level_up()
         assert e.level == old_level + 1
 
     def test_max_health_increases_by_10(self) -> None:
-        random.seed(42)
+        run_rng.seed(42)
         e = make_entity()
         old_max = e.max_health
         e.level_up()
         assert e.max_health == old_max + 10
 
     def test_health_restored_to_max_on_level_up(self) -> None:
-        random.seed(42)
+        run_rng.seed(42)
         e = make_entity()
         e.health = 50.0
         e.level_up()
         assert e.health == e.max_health
 
     def test_all_stats_increase(self) -> None:
-        random.seed(42)
+        run_rng.seed(42)
         e = make_entity()
         old_stats = {s: getattr(e, s)
                      for s in ('strength', 'dexterity', 'constitution',
@@ -405,7 +405,7 @@ class TestLevelUp:
             assert getattr(e, stat) >= old_val + 1, f"{stat} not increased"
 
     def test_speed_increases(self) -> None:
-        random.seed(42)
+        run_rng.seed(42)
         e = make_entity()
         old_speed = e.speed
         e.level_up()

@@ -1,6 +1,8 @@
 """Tests for Game utility methods — geometry, pathfinding, item management."""
 from __future__ import annotations
 
+from classes import rng as run_rng
+
 import copy
 from collections.abc import Callable
 from typing import Any
@@ -412,11 +414,10 @@ def _full_scan_fov(game: Game) -> list[list[bool]]:
 
 class TestFovBoundingBox:
     def test_matches_a_full_scan_on_generated_levels(self) -> None:
-        import random
         game = Game(30, 100, None)
         game.in_town = False
         for seed in range(6):
-            random.seed(seed)
+            run_rng.seed(seed)
             game.dungeon_level = 1 + seed * 3
             game.enemies = []
             game._generate_random_level()  # pyright: ignore[reportPrivateUsage]
@@ -424,7 +425,7 @@ class TestFovBoundingBox:
                 game.player.perception = perception
                 spots = [(x, y) for y in range(game.height) for x in range(game.width)
                          if game.map[y][x] in ('.', '/')]
-                for x, y in random.sample(spots, 25):
+                for x, y in run_rng.sample(spots, 25):
                     game.player.x, game.player.y = x, y
                     game.update_fov()
                     assert game.visible == _full_scan_fov(game), (seed, perception, x, y)
@@ -526,8 +527,8 @@ class TestPlayerMoveOrAttack:
     def test_attacks_adjacent_enemy(self, minimal_game: Game) -> None:
         enemy = Entity(6, 4, 'E', 'Goblin', 10, 0, 0)
         minimal_game.enemies.append(enemy)
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=2):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=2):
                 minimal_game.player_move_or_attack(1, 0)
         assert any('Goblin' in m for m in minimal_game.messages)
 
@@ -748,10 +749,9 @@ class TestRestUntilHealed:
 
 
 def test_no_monster_spawns_in_the_arrival_zone() -> None:
-    import random
     from classes.game import ARRIVAL_SAFE_RADIUS
     for seed in range(25):
-        random.seed(seed)
+        run_rng.seed(seed)
         game = Game(30, 100, None)
         game.enter_dungeon()
         px, py = game.player.x, game.player.y

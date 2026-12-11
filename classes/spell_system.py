@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import os
-import random
+from classes import rng as random
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Optional
