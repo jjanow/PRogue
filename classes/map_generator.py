@@ -30,13 +30,13 @@ _MAX_ATTEMPTS = 10
 
 # Caves (cellular automata): initial wall chance, smoothing passes, the floor share of the
 # interior a cave must have, and its chambers (the rect "rooms" content and stairs use).
-_CAVE_WALL_CHANCE = 0.45
+_CAVE_WALL_CHANCE = 0.48
 _CAVE_SMOOTHING = 4
-_CAVE_MIN_FLOOR = 0.38
-_CAVE_MAX_FLOOR = 0.62
+_CAVE_MIN_FLOOR = 0.25
+_CAVE_MAX_FLOOR = 0.50
 _CAVE_CHAMBER_W = (3, 7)
 _CAVE_CHAMBER_H = (3, 5)
-_CAVE_MAX_CHAMBERS = 12
+_CAVE_MAX_CHAMBERS = 10
 _CAVE_MIN_CHAMBERS = 6
 
 # Maze: share of the remaining cell walls knocked out (loops), and its rooms.

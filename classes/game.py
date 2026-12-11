@@ -77,7 +77,7 @@ ARRIVAL_SAFE_RADIUS = 5
 UNIQUE_SPAWN_CHANCE = 0.15
 UNIQUE_MAX_OUT_OF_DEPTH = 2.5
 # A vault (dungeon_themes.json vault level): at most this many guards, and this many items.
-VAULT_MAX_GUARDS = 6
+VAULT_MAX_GUARDS = 5
 VAULT_ITEMS = (5, 8)
 
 # Type alias for the flow field: (distance_map, predecessor_map)
@@ -1233,12 +1233,16 @@ class Game:
             self.enemies.append(self._make_enemy(x, y))
 
     def _spawn_vault(self, room: tuple[int, int, int, int]) -> None:
-        """A vault: a hoard of VAULT_ITEMS items guarded by a dense crowd of the level's monsters."""
+        """A vault: a hoard of VAULT_ITEMS items guarded by up to VAULT_MAX_GUARDS of the level's
+        monsters, asleep (unless they never sleep)."""
         tiles = self._get_room_floor(room)
         random.shuffle(tiles)
         guards = max(3, min(VAULT_MAX_GUARDS, len(tiles) // 3))
         for x, y in tiles[:guards]:
-            self.enemies.append(self._make_enemy(x, y))
+            guard = self._make_enemy(x, y)
+            if not guard.has_flag('never_sleeps'):
+                guard.ai_state.state = 'asleep'  # the vault lies undisturbed until opened
+            self.enemies.append(guard)
         for x, y in tiles[guards:guards + random.randint(*VAULT_ITEMS)]:
             item = self.create_random_item()
             item.x, item.y = x, y
