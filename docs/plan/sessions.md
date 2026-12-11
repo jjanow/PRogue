@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, fourteenth (from PLAN.md "Last session")
+
+2026-12-11 (fourteenth session): user answered the open question: saves, morgues and `scores.json` join
+options in the per-user folder (`classes/paths.py`; old files in the start folder are moved in), and a new
+`progue --uninstall` deletes it and the package. Loose ends done: floor gold, auto-explore default `z`, dead
+`draw()` removed. `check` z +0.4. 1506 tests pass; pyright unchanged (18).
+
 ## Session 2026-12-11, thirteenth (from PLAN.md "Last session")
 
 2026-12-11 (thirteenth session): user dropped every manual Windows/macOS testing goal (only what a GitHub CI

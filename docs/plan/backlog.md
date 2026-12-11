@@ -52,28 +52,26 @@ Chunks 15, 16 and 17 are done (done.md).
 ### Chunk 21 — Balance pass and simulation harness
 - **Goal:** A tunable, measurable difficulty curve.
 - **Done so far:** parts 1-4, in [done.md](done.md) (chunk 21) and `docs/decisions-log.md` (s9-s12); part 4's sweeps in
-  [balance-s12.md](balance-s12.md). Bot median death depth 9 (mean 8.6 over 240 runs), no starvation.
+  [balance-s12.md](balance-s12.md). Bot median death depth 9 (mean 9.4 over 120 runs at the v0.1.0 release, s15), no starvation.
 - **How to measure (s12, user):** `python tools/simulate.py check` (about 1 minute): 540 depth slices compared
   per seed with `tools/balance_baseline.json` by a sign test. Run it on changes that touch combat, monsters, items,
   spawns or balance data; update the baseline (`--update-baseline`) only with a change meant to move balance, in
   the same commit. Use `slices` to look at a few depths or classes, paired before/after on the same seeds. Full
   `runs` sweeps only at milestones (a release), never every session.
-- **Still open:**
-  - The Lich is the wall at depths 8-11 (66 of 240 deaths in s12, slices at depth 9 kill 5-10 of 12 for four
-    classes, the Cleric 0); its CR or spells, or the borg's handling of casters, unexplored.
-  - The Mage lags (median 7, about 4 depth-1 deaths per 24 runs). Three starting Health Potions gave +0.7 mean
-    in the same direction on four seed blocks: a candidate to check with `slices`.
+- **Still open:** (the Lich wall and the Mage lag are done, s15: done.md chunk 21 part 5)
+  - Ranged monsters and monster spells hit the player from beyond its sight (sling range 6, corridor sight 3);
+    the bot rests while an archer shoots it from the dark (18 of 26 remaining Mage depth-1 deaths). A game
+    rule (a shot reveals its shooter, or no shots from out of sight) or a bot fix (react to fire); unexplored.
+  - Sir Corvin the Unburied is the top killer at depths 8-11 (about 170 damage per fight); Arcane Sentinel
+    (CR 3.5) still has Frost Ray; Liches are still 43-50% of crypt spawns at depths 10-11 (another undead
+    near CR 5-5.5 would dilute them).
+  - The Mage still trails (mean 7.7 vs Warrior 9.7) and dies dry of mana deep; 3 starting Health Potions would
+    add about +0.2.
   - Later borg ideas: shopping, praying, using Identify on purpose, a speed option.
 
 ### Chunk 24 — Release hardening (what is left)
-- Built in s12 (done.md chunk 24): atomic saves, crash handler, resize, `pyproject.toml`, CHANGELOG.
-- **Open:** a first tagged release with notes. Windows and macOS are not tested by hand (user, s13); the only
-  check there is what a GitHub CI build can do (`pip install .` and the test suite), if one is added. The
-  `resize_term(0, 0)` call has never run on Windows.
-- Smaller: Manage Saves can't delete the crash save; the quit Y/N prompt isn't redrawn after a resize; on Python
-  3.10 `test_features.py::test_roll_forge_failures` fails (its `Rolls(random.Random)` helper; 3.11+ fine).
-- Done in s14 (done.md chunk 24): every player file in the per-user folder, `progue --uninstall`.
-- **Done when:** a fresh clone installs and runs on Linux, and a release is tagged with notes.
+- Released as v0.1.0 in s15 (done.md chunk 24). Left: Manage Saves can't delete the crash save; the quit Y/N
+  prompt isn't redrawn after a resize; `resize_term(0, 0)` has never run on Windows by hand.
 
 ## Dependency Summary
 
@@ -90,7 +88,7 @@ Chunks 15, 16 and 17 are done (done.md).
 17 needs 16
 18, 19, 20 after Phase 4 (done)
 21 after everything gameplay-related; 22 before 21 for reproducible sims (done)
-23, 24 last (23 done, 24 open: the release)
+23, 24 last (done; 24 has small loose ends)
 ```
 
 **Minimum "fully playable" milestone (reached 2026-12-10, with chunk 17):** Chunks 0–4, 7, 10, 11, 12, 15 and 17. Reaching it means the game has a win and a loss, a survival clock, ranged and magic options, identification risk, a gold sink and every stat mattering. Everything after that adds depth and replayability.

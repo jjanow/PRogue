@@ -20,20 +20,18 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 
 ## Where we are
 
-Phases 1-7 done apart from the open items below; the "fully playable" milestone is reached. Phase 7 (s12): seeded
-runs (22, save 2.14), UX polish (23), release hardening (24: atomic saves, crash save, resize, `pip install .` →
-`progue`, CHANGELOG), balance part 4 (bot median death depth 9). Balance is now measured with
-`python tools/simulate.py check` (about a minute, a sign test against `tools/balance_baseline.json`); full sweeps
-only at milestones. All player files live in one per-user folder; `progue --uninstall` removes it and the
-package. 1506 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors
-already on 911506d.
+Phases 1-7 done; **v0.1.0 released** (2026-12-11, CI on `v*` tags: install and tests on Linux, Windows, macOS).
+Balance is measured with `python tools/simulate.py check` (about a minute, a sign test against
+`tools/balance_baseline.json`); full sweeps only at milestones (release sweep s15: bot median death depth 9,
+mean 9.4). All player files live in one per-user folder; `progue --uninstall` removes it and the package.
+1520 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on
+911506d.
 
 ## Next, in order
 
-1. **Chunk 24 rest:** a first tagged release with notes. Windows and macOS get no manual testing; at most what a
-   GitHub CI build can check (install and test suite).
-2. **Chunk 21 open:** the Lich wall at depths 8-11, the Mage lag (try 3 starting Health Potions with `slices`).
-   Measure with `check`/`slices`, not full sweeps.
+1. **Chunk 21 open:** monsters shooting from beyond the player's sight (game rule or bot fix), Sir Corvin at
+   depths 8-11, Arcane Sentinel's Frost Ray, Lich share of crypt spawns. Measure with `check`/`slices`.
+2. **Chunk 24 loose ends:** delete the crash save from Manage Saves, redraw the quit prompt after a resize.
 
 ## Parked
 
@@ -45,7 +43,7 @@ Nothing open.
 
 ## Last session
 
-2026-12-11 (fourteenth session): user answered the open question: saves, morgues and `scores.json` join
-options in the per-user folder (`classes/paths.py`; old files in the start folder are moved in), and a new
-`progue --uninstall` deletes it and the package. Loose ends done: floor gold, auto-explore default `z`, dead
-`draw()` removed. `check` z +0.4. 1506 tests pass; pyright unchanged (18).
+2026-12-11 (fifteenth session): chunk 21 in two parallel lanes: the Lich lost Frost Ray and got a fixed 20
+mana (new monster field `mana`; depth 8-11 slice deaths 186 → 101); the Mage got Mage Armour (new `ward`
+spell effect) and the bot casts sensibly (Mage median 8 → 9). Baseline updated. Chunk 24: CI on tags, latest
+Python (user), 3.10 test fix, version 0.1.0 tagged and released with notes.

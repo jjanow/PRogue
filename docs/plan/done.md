@@ -302,6 +302,14 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 
 ## Phase 7 — Balance, Polish, Release
 
+### Chunk 21 part 5 — the Lich wall and the Mage lag (s15)
+- Two parallel lanes. **Lich:** Frost Ray did 74% of its damage (~60 per fight vs 2-11 for CR peers); now
+  fireball and healing on a fixed 20 mana (new monster field `mana`), no Frost Ray: slice deaths at depths 8-11
+  186 → 101, Lich kills 120 → 31 (052bdb9, 38e26da). **Mage:** bot casting fixes (line check, mana potions,
+  Blink escape) and a new spell Mage Armour (`ward` effect) the Mage starts with: mean 6.67 → 7.68, median 8 → 9,
+  depth-1 deaths 43 → 26 over 240 paired runs (5b4bda7..2739898). Baseline edc4860. Release sweep: median 9,
+  mean 9.38, Lich 18 of 120 deaths. Details: `docs/decisions-log.md` (s15).
+
 ### Chunk 21 — Balance pass and simulation harness (parts 1-4; still open items in backlog.md)
 - **Goal:** A tunable, measurable difficulty curve.
 - **Files:** new `tools/simulate.py` (headless bot runs using auto-explore + fight + descend), `data/*.json`.
@@ -409,6 +417,9 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   Checked in a scratch venv: `pip install`, the move (and a name clash left in place, scores merged), the menu
   showing the notes, `--uninstall` (no → nothing removed; yes → folder deleted, package gone). Decisions:
   `docs/decisions-log.md` (s14). Commit: the s14 wrap commit.
+- **Released v0.1.0 (s15):** version 0.1.0, CHANGELOG section, CI on `v*` tags (`.github/workflows/test.yml`:
+  install, `progue --data-dir`, tests on Linux/Windows/macOS, latest Python; aa2201e), Python 3.10 test fix,
+  fresh clone checked in a venv. Tag `v0.1.0`, GitHub release with hand-written notes.
 
 ### Chunk 23 loose ends (s14)
 - Floor gold (1-3 piles per level, `floor_gold` in `data/game.json`; gold auto-pickup now has something to do),

@@ -1,9 +1,11 @@
 # Changelog
 
-What changed in PRogue, for players. There are no tagged releases yet; everything so far is
-listed under the development phases it arrived in, newest first.
+What changed in PRogue, for players, newest first. Before 0.1.0 everything is listed under the
+development phases it arrived in.
 
-## Unreleased
+## 0.1.0 (2026-12-11)
+
+The first tagged release.
 
 ### Seeds
 - **Shareable runs.** After creating a character you can type a seed (a number or any text;

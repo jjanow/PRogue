@@ -4,6 +4,34 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 15 (2026-12-11): chunk 21 Lich and Mage (two parallel agents), chunk 24 release
+
+- **Lich (chunk 21):** a game problem, not the bot's. Frost Ray dealt 74% of its damage (a beam at any range
+  with no hit roll), about 60 damage per fight against 2-11 for its CR 4-6 peers, and Liches are a quarter to
+  half of crypt spawns at depths 9-11. The Cleric survived only through mana-refilled healing (without
+  Minor Healing it died in 37 of 96 slices instead of 2). Now: fireball and healing on a fixed 20-mana pool,
+  no Frost Ray; CR, bolt and resistances unchanged. Same 480 slices at depths 8-11: deaths 186 → 101, Lich
+  kills 120 → 31. New monster JSON field `mana` (fixed pool; default `max_mana_for`), no save change.
+- **Mage (chunk 21):** the bot never cast Blink, never drank mana potions and wasted bolts on lines that hit a
+  wall (the player's line to a monster is not always the monster's line back). Bot fixes plus a new self
+  spell **Mage Armour** (Conjuration 1, 3 mana, `ward` effect: +2 + 0.1 × Int defense for 40 turns through
+  the boosts, not saved) that the Mage starts with. Paired Mage runs, seeds 1-240: mean death depth 6.67 → 7.68,
+  median 8 → 9, depth-1 deaths 43 → 26. Three starting Health Potions added only +0.19 ± 0.11 on top of
+  Mage Armour, so the kit stays at one. Blink escape alone measured +0.08 (kept in the bot).
+- **check** on both merged: net -23, z -3.0 (depth 9 -14, depth 11 -6), no class or depth worse; baseline
+  updated in edc4860.
+- **Found, left open (backlog):** ranged monsters (and spells) hit the player from beyond its sight, and the
+  bot rests while a kobold or goblin archer shoots it from the dark (18 of 26 remaining Mage depth-1 deaths);
+  Sir Corvin is now the top killer at depths 8-11; Arcane Sentinel still has Frost Ray; Liches are still
+  43-50% of crypt spawns at depths 10-11.
+- **Release sweep** (120 runs, `runs --runs 12 --seed 100/200 --max-turns 40000` per class, all died): median
+  death depth 9, mean 9.38 (s12: 9 and 8.6 over 240); Warrior 10/10.3, Rogue 9/8.7, Mage 9.5/9.0, Ranger 9/8.0,
+  Cleric 11/10.8; 6 deaths at depth 1-3. Killers: Lich 18 (s12: 66 of 240), Vampire 11, Sir Corvin 11.
+- **Release (chunk 24, user s15):** CI (`.github/workflows/test.yml`) runs only on `v*` tags and by hand:
+  `pip install .`, `progue --data-dir` from another folder, the test suite, on Linux, Windows and macOS with
+  the latest Python (user: no need to test old versions; `requires-python >= 3.10` stays as the floor, checked
+  locally with uv). The `Rolls` test helper now works on 3.10.
+
 ## Session 14 (2026-12-11)
 
 - **All player files in the per-user folder** (user, s14: "all of those should be in the per user folder, too. make
