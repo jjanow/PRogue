@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from classes.game import Game
 
 # Tiles a projected path cannot pass through ('$' is a shopkeeper).
-BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T', '$'})
+BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T', '$', '%', '_'})
 
 _TILE_NAMES: dict[str, str] = {
     '#': "a wall",
@@ -30,6 +30,8 @@ _TILE_NAMES: dict[str, str] = {
     '>': "a staircase leading down",
     'T': "a tree",
     '$': "a shopkeeper",
+    '%': "the quest board",
+    '_': "the bank counter",
     'A': "an altar",
     'f': "a forge",
     'b': "a herb bush",
@@ -212,6 +214,10 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
                 hurt = health_description(enemy.health, enemy.max_health)
                 lines.append(f"You see {enemy.name} ({state}, {hurt}).")
                 break
+        if game.in_town:
+            npc = next((n for n in game.town.npcs if (n.x, n.y) == (x, y)), None)
+            if npc is not None:
+                lines.append(f"You see {npc.name}. Walk into them to talk.")
     items = [
         game.item_name(item) for item in game.items
         if (item.x, item.y) == (x, y) and (visible or item.seen)

@@ -1,0 +1,25 @@
+{
+  "max_active": 2,
+  "offers": 3,
+  "slay": {
+    "base_gold": 100,
+    "gold_per_cr": 60,
+    "item_chance": 0.5,
+    "weight": 1
+  },
+  "fetch": {
+    "base_gold": 40,
+    "gold_per_depth": 25,
+    "item_chance": 0.3,
+    "weight": 2,
+    "depth_above": 2,
+    "items": [
+      {"name": "Widow Marsh's Wedding Ring", "giver": "Widow Marsh"},
+      {"name": "Brother Anselm's Prayer Beads", "giver": "Brother Anselm"},
+      {"name": "Pell's Lost Toolkit", "giver": "Pell the tinker"},
+      {"name": "Old Banner of the Watch", "giver": "Captain Hale"},
+      {"name": "Lucky Miner's Pick", "giver": "the miners' guild"},
+      {"name": "Sealed Merchant Ledger", "giver": "the General Store"}
+    ]
+  }
+}

@@ -8,6 +8,7 @@ from classes.item_loader import is_artifact, spellbook_spells
 from classes.message_log import log_window, plural
 from classes.save_manager import SaveInfo
 from classes.shop import SHOP_PAGE_SIZE, SHOPKEEPER_TILE, sell_offer
+from classes.town import BANK_TILE, BOARD_TILE
 from classes import skill_system
 from classes.spell_system import get_spell
 from classes.targeting import describe_tile, enemy_seen, project_path, shows_asleep
@@ -157,6 +158,8 @@ class Renderer:
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(8) | attr)
                 elif cell == SHOPKEEPER_TILE:
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4) | curses.A_BOLD | attr)
+                elif cell in (BOARD_TILE, BANK_TILE) and self.game.in_town:
+                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | curses.A_BOLD | attr)
                 elif cell == '~':
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(9) | attr)
                 else:
@@ -187,6 +190,12 @@ class Renderer:
             icon = self._icon_for(item)
             attr = curses.A_NORMAL if self.game.visible[iy][ix] else curses.A_DIM
             stdscr.addch(sy + off_y, sx + off_x, icon, curses.color_pair(4) | attr)
+
+        if self.game.in_town:
+            for npc in self.game.town.npcs:
+                sy, sx = npc.y - cam_y, npc.x - cam_x
+                if 0 <= sy < vp_h and 0 <= sx < vp_w and self.game.visible[npc.y][npc.x]:
+                    stdscr.addch(sy + off_y, sx + off_x, npc.char, curses.color_pair(6))
 
         origin = (self.game.player.x, self.game.player.y)
         for enemy in self.game.enemies:
@@ -503,6 +512,22 @@ class Renderer:
         stdscr.addstr(height - 1, 0, help_line[:width - 1], curses.color_pair(7))
         stdscr.refresh()
 
+    def draw_town_menu(self, stdscr: curses.window) -> None:
+        """The quest board or the bank (classes/town.py)."""
+        from classes.town import town_menu_lines
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        header, lines, help_line = town_menu_lines(self.game)
+        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        for i, line in enumerate(lines):
+            if i + 2 >= height - 2:
+                break
+            stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
+        if self.game.messages and height > 3:
+            stdscr.addstr(height - 2, 0, str(self.game.messages[-1])[:width - 1])
+        stdscr.addstr(height - 1, 0, help_line[:width - 1], curses.color_pair(7))
+        stdscr.refresh()
+
     def draw_feature_menu(self, stdscr: curses.window) -> None:
         """The altar (pray or sacrifice) or forge (improve an item) menu."""
         from classes.features import feature_menu_lines, feature_menu_title
@@ -645,6 +670,15 @@ class Renderer:
             if i >= height:
                 break
             stdscr.addstr(i, width // 2, line[:width // 2 - 1])
+
+        quest_row = right_start + len(equipment_lines) + 2
+        if quest_row < height:
+            stdscr.addstr(quest_row, width // 2, "Quests:", curses.color_pair(7))
+            from classes.quests import active_quest_lines
+            for i, line in enumerate(active_quest_lines(self.game) or ["none"], start=quest_row + 1):
+                if i >= height:
+                    break
+                stdscr.addstr(i, width // 2, line[:width // 2 - 1])
 
         stdscr.refresh()
 
@@ -938,6 +972,7 @@ class Renderer:
             "Borg (the computer plays; marks the run): Ctrl+B",
             "Cast a spell: Z (learn spells by reading spellbooks)",
             "Trade: walk into a shopkeeper ($); Tab switches buy/sell",
+            "Town: walk into folk to talk, the board (%) for quests, the bank (_)",
             "Look at a tile: x (Tab cycles monsters)",
             "Message log: Ctrl+P or M",
             "Rest until healed: r",
