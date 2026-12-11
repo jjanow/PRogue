@@ -200,11 +200,13 @@ class TestFighting:
         """Chunk 21 part 3: a Mage with mana fights with Magic Missile, not its dagger."""
         game = _game('Mage')
         foe = self._adjacent_foe(game)
+        game.player.known_spells = ['magic_missile']
         borg = Borg(game, knows_all=True)
         mana = game.player.mana
         borg.fight([foe])
         assert borg.result.casts == 1
         assert game.player.mana < mana
+        assert foe.health < 10_000
 
     def test_without_mana_it_melees(self) -> None:
         game = _game('Mage')
