@@ -11,6 +11,12 @@ development phases it arrived in.
 - **The quit question survives a window resize.** Pressing `Q` asks y/n as before, but the
   question is now redrawn if you resize the terminal while it is showing. Any key other than
   `y` cancels.
+- **Archers need to see you.** A ranged monster shoots only when it has its own line of sight
+  to you (it may still stand in the dark beyond yours); a shot can no longer slip between two
+  wall corners it can't see past.
+- **The borg doesn't rest under fire.** When a monster it can't see shoots or casts at it, the
+  borg keeps moving (exploring, heading for the stairs) for a while instead of resting or trying
+  unknown items, so an archer in the dark no longer shoots it down while it sleeps.
 
 ## 0.1.0 (2026-12-11)
 
