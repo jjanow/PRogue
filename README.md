@@ -330,7 +330,7 @@ Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleep
 Some monsters have abilities on top of that (see "Adding Content"):
 
 - **Fast or slow** monsters act more or less than once per turn.
-- **Archers** and other ranged monsters shoot from a distance when they have a clear line to you instead of walking up; nothing else may stand in the way.
+- **Archers** and other ranged monsters shoot from a distance when they can see you and have a clear line to you instead of walking up; nothing else may stand in the way. They may shoot from the dark beyond your own sight.
 - **Cowards** flee once badly hurt and come back if they heal; a cornered one still fights. A fleeing monster near a staircase (closer to it than you are) runs for it and leaves the level for good, with whatever it carried or stole.
 - **On-hit effects**: some hits poison you, drain a stat for good, or steal gold (the thief then runs; kill it to get the gold back).
 - **Packs** spawn together, stay close while wandering, and all join in when one of them spots you: the alarm passes from mate to mate, and a hunting pack member that sees you rouses any mate still idle nearby.
@@ -450,7 +450,7 @@ From the main menu you can create a new character, start quickly with a random o
 ### Auto-explore and Auto-walk
 
 - **Auto-explore (`z`)** — the game repeatedly pathfinds to the nearest unexplored tile using a Dijkstra scan of the walkable map, walks there with animation, and stops automatically when a monster enters your field of view or the entire level is explored.
-- **The borg (`Ctrl+B`)** — like Angband's Borg, the computer plays your character: it fights what it sees, shoots and casts, heals, eats, cures poison, picks up and wears better gear, spends skill points, deals with a found trap in its way (disarms it, or steps over it after three failed tries), explores and takes the stairs down, from town on. It only uses item kinds you have identified and tries an unknown potion or scroll when it is safe. It never shops, prays, forges or goes back up. Any key takes control back, and it stops by itself when it finds no way down or has explored the final level. The first press in a run asks you to press `Ctrl+B` again: a run the borg has played is marked in its morgue file and score row. `tools/simulate.py` uses the same borg for balance runs.
+- **The borg (`Ctrl+B`)** — like Angband's Borg, the computer plays your character: it fights what it sees, shoots and casts, heals, eats, cures poison, picks up and wears better gear, keeps moving instead of resting for a while after a monster shoots or casts at it (an archer in the dark), spends skill points, deals with a found trap in its way (disarms it, or steps over it after three failed tries), explores and takes the stairs down, from town on. It only uses item kinds you have identified and tries an unknown potion or scroll when it is safe. It never shops, prays, forges or goes back up. Any key takes control back, and it stops by itself when it finds no way down or has explored the final level. The first press in a run asks you to press `Ctrl+B` again: a run the borg has played is marked in its morgue file and score row. `tools/simulate.py` uses the same borg for balance runs.
 - **Walk to stairs (`w`, then `<` or `>`)** — walks to the chosen staircase with animation, once you have seen it. Any keypress interrupts either auto-movement mode.
 
 ---

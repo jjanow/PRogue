@@ -27,6 +27,9 @@ if TYPE_CHECKING:
 
 HUNGRY_STATES = frozenset({'Hungry', 'Weak', 'Fainting', 'Starving'})
 FAMISHED_STATES = frozenset({'Weak', 'Fainting', 'Starving'})  # eat even with monsters in view
+# After a monster shoots or casts (seen or not), the bot does not rest or try unknown items for
+# this many turns while no monster is in view: the shooter may be in the dark beyond its sight.
+UNDER_FIRE_TURNS = 15
 
 
 def chebyshev(ax: int, ay: int, bx: int, by: int) -> int:
@@ -53,6 +56,7 @@ class BorgStats:
     wards: int = 0
     mana_potions: int = 0
     shots: int = 0
+    under_fire_steps: int = 0
     meals: int = 0
     forced_descents: int = 0
     food_left: int = 0
@@ -90,6 +94,8 @@ class Borg:
         self._level_start = 0
         self._skipped_items: dict[int, object] = {}
         self._disarm_tries: dict[int, tuple[object, int]] = {}
+        self._log_version = game.messages.version
+        self._under_fire_until = -1
 
     # -- helpers -----------------------------------------------------------
     @property
@@ -134,6 +140,28 @@ class Borg:
         p = self.player
         return [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
                 and s.effect in effects and s.mana_cost <= p.mana]
+
+    def _fired_on(self) -> bool:
+        """True when a monster shot or cast a spell since the last check (read from the message
+        log, as a player reads it: the lines appended since, a collapsed repeat included)."""
+        log = self.game.messages
+        new = log.version - self._log_version
+        self._log_version = log.version
+        if new <= 0:
+            return False  # nothing new, or a new log (a loaded game)
+        lines = list(log)[-min(new, len(log)):] if len(log) else []
+        return any(line.startswith('The ') and (' fires ' in line or ' casts ' in line) for line in lines)
+
+    def note_fire(self) -> None:
+        """Start (or extend) the under-fire spell when a monster shot or cast since the last step."""
+        if self._fired_on():
+            self._under_fire_until = self.game.turn_count + UNDER_FIRE_TURNS
+
+    def under_fire(self) -> bool:
+        """A monster shot or cast within ``UNDER_FIRE_TURNS`` turns. With no monster in view,
+        resting would only let an unseen archer keep shooting (one in the dark, or one that
+        stepped out of view), so the bot keeps moving instead."""
+        return self.game.turn_count < self._under_fire_until
 
     # -- decisions ---------------------------------------------------------
     def heal_if_low(self, threshold: float) -> bool:
@@ -422,6 +450,7 @@ class Borg:
     def step(self) -> Optional[str]:
         """Play one decision. Returns why the borg stops (it has nothing left to do), else None."""
         g = self.game
+        self.note_fire()
         enemies = self.seen_enemies()
         if enemies:
             if (self.heal_if_low(0.35) or self.blink_away(enemies, 0.35) or self.cure_if_poisoned()
@@ -435,12 +464,15 @@ class Borg:
             return None
         if self.pick_up_here():
             return None
-        if self.needs_rest():
+        under_fire = self.under_fire()
+        if under_fire:
+            self.result.under_fire_steps += 1
+        if self.needs_rest() and not under_fire:
             before = g.turn_count
             g.rest_until_healed()
             if g.turn_count > before:
                 return None
-        if self.try_unknown():
+        if not under_fire and self.try_unknown():
             return None
         spot = self.nearby_item()
         if spot is not None:

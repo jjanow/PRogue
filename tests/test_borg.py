@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from classes import morgue
-from classes.borg import Borg, chebyshev
+from classes.borg import UNDER_FIRE_TURNS, Borg, chebyshev
 from classes.game import Game
 from classes.item import Item
 from classes.item_loader import all_consumables
@@ -297,6 +297,86 @@ class TestFighting:
         borg = Borg(game, knows_all=True)
         borg.fight([foe])
         assert borg.result.casts == 0
+
+
+class TestUnderFire:
+    """Chunk 21: an archer in the dark shot the resting bot to death (18 of 26 Mage depth-1 deaths)."""
+
+    def _hurt_alone(self) -> tuple[Game, Borg]:
+        game = _game('Mage')
+        game.enter_dungeon()
+        game.enemies = []
+        game.items = []
+        p = game.player
+        p.health = p.max_health * 0.5
+        game.rest_until_healed = MagicMock()
+        return game, Borg(game)
+
+    def test_shot_from_the_dark_keeps_moving_instead_of_resting(self) -> None:
+        game, bot = self._hurt_alone()
+        p = game.player
+        game.messages.append("The Kobold fires a sling stone.")
+        before = (p.x, p.y, game.turn_count)
+        assert bot.step() is None
+        game.rest_until_healed.assert_not_called()  # type: ignore[attr-defined]
+        assert (p.x, p.y, game.turn_count) != before
+        assert bot.under_fire() and bot.result.under_fire_steps == 1
+
+    def test_a_spell_from_the_dark_counts_too(self) -> None:
+        game, bot = self._hurt_alone()
+        game.messages.append("The Kobold Shaman casts Magic Missile.")
+        bot.step()
+        game.rest_until_healed.assert_not_called()  # type: ignore[attr-defined]
+
+    def test_rests_when_nothing_shoots(self) -> None:
+        game, bot = self._hurt_alone()
+        game.messages.append("You hear a door open.")
+        bot.step()
+        game.rest_until_healed.assert_called_once()  # type: ignore[attr-defined]
+        assert not bot.under_fire()
+
+    def test_rests_again_once_the_shooting_stops(self) -> None:
+        game, bot = self._hurt_alone()
+        game.messages.append("The Kobold fires a sling stone.")
+        bot.note_fire()
+        assert bot.under_fire()
+        game.turn_count += UNDER_FIRE_TURNS
+        assert not bot.under_fire()
+        bot.step()
+        game.rest_until_healed.assert_called_once()  # type: ignore[attr-defined]
+
+    def test_a_collapsed_repeat_is_a_new_shot(self) -> None:
+        game, bot = self._hurt_alone()
+        game.messages.append("The Kobold fires a sling stone.")
+        bot.note_fire()
+        game.turn_count += UNDER_FIRE_TURNS
+        game.messages.append("The Kobold fires a sling stone.")  # collapsed into "(x2)"
+        assert len(game.messages) and game.messages[-1].endswith("(x2)")
+        bot.note_fire()
+        assert bot.under_fire()
+
+    def test_a_shot_seen_in_a_fight_counts_once_the_shooter_is_out_of_view(self) -> None:
+        """The state arms on any shot, seen or not: an archer that steps out of view keeps
+        shooting, so the bot does not lie down to rest right after the fight."""
+        game, bot = self._hurt_alone()
+        archer = game._make_enemy_from_template(game.get_monster_template(), game.player.x, game.player.y)  # pyright: ignore[reportPrivateUsage]
+        game.enemies = [archer]
+        bot.seen_enemies = MagicMock(return_value=[archer])  # type: ignore[method-assign]
+        bot.fight = MagicMock()  # type: ignore[method-assign]
+        game.messages.append(f"The {archer.name} fires an arrow.")
+        bot.step()
+        assert bot.under_fire()
+        bot.seen_enemies = MagicMock(return_value=[])  # type: ignore[method-assign]
+        bot.step()
+        game.rest_until_healed.assert_not_called()  # type: ignore[attr-defined]
+
+    def test_old_messages_do_not_count(self) -> None:
+        game = _game('Mage')
+        game.enter_dungeon()
+        game.messages.append("The Kobold fires a sling stone.")
+        bot = Borg(game)
+        bot.note_fire()
+        assert not bot.under_fire()
 
 
 class TestRecords:

@@ -165,7 +165,8 @@ class AISystem:
                     return
 
     def _try_shoot(self, enemy: Entity, game: _GameLike) -> bool:
-        """Shoot at the player if this monster has a ranged attack and a clear line; True if it did."""
+        """Shoot at the player if this monster has a ranged attack, sees the player and has a clear
+        line; True if it did."""
         from classes.ranged import trace_flight
         ranged = enemy.abilities.ranged
         if ranged is None:
@@ -174,6 +175,8 @@ class AISystem:
         dist = max(abs(enemy.x - player.x), abs(enemy.y - player.y))
         if not 2 <= dist <= ranged.range:
             return False
+        if not game.has_line_of_sight(enemy.x, enemy.y, player.x, player.y):
+            return False  # it may shoot from the player's dark, never from beyond its own sight
         others = [e for e in game.enemies if e is not enemy]
         flight = trace_flight(game.map, (enemy.x, enemy.y), (player.x, player.y), [player, *others], ranged.range)
         if flight.target is not player:
