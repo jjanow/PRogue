@@ -67,7 +67,7 @@
     "ranged": {"damage": {"min": 4, "max": 9}, "range": 8, "ammo_name": "arcane bolt"},
     "resistances": {"poison": 1.0},
     "flags": ["never_sleeps"],
-    "spells": ["magic_missile", "frost_ray"]
+    "spells": ["magic_missile"]
   },
   {
     "name": "Brass Guardian",
