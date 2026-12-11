@@ -96,8 +96,7 @@ class AISystem:
             state = enemy.ai_state.state
 
         if state == "fleeing":
-            if not self._try_escape(enemy, game):
-                self._flee_or_recover(enemy, game)
+            self._flee_or_recover(enemy, game)
             return
 
         if state == "alert":
@@ -377,7 +376,8 @@ class AISystem:
             game.messages.append(f"The {enemy.name} turns to flee!")
 
     def _flee_or_recover(self, enemy: Entity, game: _GameLike) -> None:
-        """Step away from the player; fight when cornered; turn back once safe or healed."""
+        """Turn back once safe or healed; else make for the stairs (``_try_escape``) or step away
+        from the player; fight when cornered."""
         ai = enemy.ai_state
         if ai.flee_turns > 0:
             ai.flee_turns -= 1
@@ -388,6 +388,8 @@ class AISystem:
             ai.state = "alert"
             if self._seen(enemy, game):
                 game.messages.append(f"The {enemy.name} regains its courage.")
+            return
+        if self._try_escape(enemy, game):
             return
         step = self._flee_step(enemy, game)
         if step is not None:
