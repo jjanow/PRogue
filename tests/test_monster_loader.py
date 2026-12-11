@@ -131,3 +131,9 @@ class TestCasterMana:
         sentinel = next(m for m in load_monsters() if m.name == 'Arcane Sentinel')
         assert sentinel.abilities.spells == ['magic_missile']
         assert sentinel.mana == 6
+
+    def test_mind_flayer_spawns_with_magic_missile_and_limited_mana(self, minimal_game: Game) -> None:
+        template = next(m for m in load_monsters() if m.name == 'Mind Flayer')
+        enemy = minimal_game._make_enemy_from_template(template, 5, 5)  # pyright: ignore[reportPrivateUsage]
+        assert enemy.abilities.spells == ['magic_missile']
+        assert enemy.max_mana == enemy.mana == 12

@@ -139,7 +139,8 @@
     "on_hit": [{"effect": "drain", "stat": "intelligence", "amount": 1, "chance": 0.5}],
     "flee_below_hp": 0.3,
     "flags": ["never_sleeps", "opens_doors"],
-    "spells": ["magic_missile", "frost_ray"]
+    "spells": ["magic_missile"],
+    "mana": 12
   },
   {
     "name": "Drider",
