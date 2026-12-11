@@ -15,10 +15,13 @@ from classes.save_manager import SaveManager
 def test_user_data_dir_per_platform() -> None:
     win = user_data_dir('win32', {'APPDATA': r'C:\Users\a\AppData\Roaming'}, 'C:\\Users\\a')
     assert win.endswith('PRogue') and win.startswith(r'C:\Users\a\AppData\Roaming')
-    assert user_data_dir('darwin', {}, '/Users/a') == '/Users/a/Library/Application Support/PRogue'
-    assert user_data_dir('linux', {}, '/home/a') == '/home/a/.config/progue'
-    assert user_data_dir('linux', {'XDG_CONFIG_HOME': '/x/cfg'}, '/home/a') == '/x/cfg/progue'
-    assert user_data_dir('linux', {'XDG_CONFIG_HOME': ''}, '/home/a') == '/home/a/.config/progue'
+    def posix(platform: str, environ: dict[str, str], home: str) -> str:
+        # os.path.join uses backslashes when the test itself runs on Windows.
+        return user_data_dir(platform, environ, home).replace('\\', '/')
+    assert posix('darwin', {}, '/Users/a') == '/Users/a/Library/Application Support/PRogue'
+    assert posix('linux', {}, '/home/a') == '/home/a/.config/progue'
+    assert posix('linux', {'XDG_CONFIG_HOME': '/x/cfg'}, '/home/a') == '/x/cfg/progue'
+    assert posix('linux', {'XDG_CONFIG_HOME': ''}, '/home/a') == '/home/a/.config/progue'
 
 
 def test_user_data_dir_defaults_to_this_machine() -> None:
@@ -99,7 +102,7 @@ def test_uninstall_deletes_the_folder_and_runs_pip(tmp_path: Path) -> None:
     ran: list[list[str]] = []
     out: list[str] = []
     status = uninstall(ask=lambda _: "y", out=out.append, data_dir=root,
-                       run=lambda cmd: ran.append(cmd) or 0, installed=True)
+                       run=lambda cmd: ran.append(cmd) or 0, installed=True, platform='linux')
     assert status == 0 and not root.exists()
     assert ran and ran[0][-3:] == ["uninstall", "-y", "progue"]
     assert any("uninstalled" in line for line in out)
@@ -134,7 +137,7 @@ def test_uninstall_refuses_a_folder_that_is_not_progues(tmp_path: Path) -> None:
 def test_uninstall_reports_a_pip_failure(tmp_path: Path) -> None:
     out: list[str] = []
     status = uninstall(ask=lambda _: "y", out=out.append, data_dir=tmp_path / "progue",
-                       run=lambda cmd: 3, installed=True)
+                       run=lambda cmd: 3, installed=True, platform='linux')
     assert status == 3 and any("pip uninstall" in line for line in out)
 
 

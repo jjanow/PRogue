@@ -124,7 +124,9 @@ class TestCrashHandler(CrashTestCase):
         assert crash.save_path is not None and crash.log_path is not None
         self.assertTrue(crash.save_path.is_absolute())
         self.assertTrue(crash.log_path.is_absolute())
-        self.assertEqual(crash.save_path.parent, Path(self._tmp.name).resolve() / "saves_relative_test")
+        # resolve() both: macOS links /var to /private/var, Windows may give the temp folder a short 8.3 name.
+        self.assertEqual(crash.save_path.parent.resolve(),
+                         (Path(self._tmp.name) / "saves_relative_test").resolve())
 
     def test_saving_to_a_slot_retires_the_crash_save(self) -> None:
         manager = self.game.save_manager
