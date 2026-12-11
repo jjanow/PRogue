@@ -2,7 +2,7 @@ from __future__ import annotations
 import copy
 import curses
 import heapq
-import random
+from classes import rng as random
 import sys
 import time
 from datetime import datetime

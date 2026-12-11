@@ -10,7 +10,7 @@ Lockpicking or bashes it with Strength; monsters and the pathing treat locked do
 """
 from __future__ import annotations
 
-import random
+from classes import rng as random
 from collections import deque
 from collections.abc import Iterable, Sequence
 from typing import Optional

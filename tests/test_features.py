@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import random
+from classes import rng as run_rng
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -345,7 +346,7 @@ class TestFountain:
 
     def test_first_use_creates_state(self, minimal_game: Game) -> None:
         x, y = _on_feature(minimal_game, '~')
-        random.seed(3)
+        run_rng.seed(3)
         minimal_game.pickup_item()
         if minimal_game.map[y][x] == '~':
             assert minimal_game.features[(x, y)].uses_left < FEATURES.fountain.uses_max
@@ -537,7 +538,7 @@ class TestAnnounce:
 # ----------------------------------------------------------------------
 
 def _dungeon_game(mock_stdscr: MagicMock) -> Game:
-    random.seed(4321)
+    run_rng.seed(4321)
     game = Game.create_minimal(24, 80, mock_stdscr)
     game.in_town = False
     game.dungeon_level = 1

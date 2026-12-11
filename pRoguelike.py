@@ -11,7 +11,7 @@ except ImportError as exc:
         ) from exc
     raise
 import sys
-import random
+from classes import rng as random
 from typing import Any
 
 # Windows compatibility: use msvcrt for single key input

@@ -1,7 +1,7 @@
 """The borg (classes/borg.py): Ctrl+B in the game, the bot of tools/simulate.py."""
 from __future__ import annotations
 
-import random
+from classes import rng as run_rng
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -152,7 +152,7 @@ class TestTraps:
         borg = Borg(game)
         assert borg.clear_trap_in_way()
         assert chebyshev(game.player.x, game.player.y, 6, 1) == 1
-        random.seed(1)
+        run_rng.seed(1)
         for _ in range(5):
             if not any(not t.hidden for t in game.traps) or game.player.x >= 6:
                 break

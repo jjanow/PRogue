@@ -1,6 +1,8 @@
 """Tests for Game utility methods — geometry, pathfinding, item management."""
 from __future__ import annotations
 
+from classes import rng as run_rng
+
 import copy
 from collections.abc import Callable
 from typing import Any
@@ -416,7 +418,7 @@ class TestFovBoundingBox:
         game = Game(30, 100, None)
         game.in_town = False
         for seed in range(6):
-            random.seed(seed)
+            run_rng.seed(seed)
             game.dungeon_level = 1 + seed * 3
             game.enemies = []
             game._generate_random_level()  # pyright: ignore[reportPrivateUsage]
@@ -526,8 +528,8 @@ class TestPlayerMoveOrAttack:
     def test_attacks_adjacent_enemy(self, minimal_game: Game) -> None:
         enemy = Entity(6, 4, 'E', 'Goblin', 10, 0, 0)
         minimal_game.enemies.append(enemy)
-        with patch('random.random', return_value=0.0):
-            with patch('random.randint', return_value=2):
+        with patch('classes.rng.random', return_value=0.0):
+            with patch('classes.rng.randint', return_value=2):
                 minimal_game.player_move_or_attack(1, 0)
         assert any('Goblin' in m for m in minimal_game.messages)
 
@@ -751,7 +753,7 @@ def test_no_monster_spawns_in_the_arrival_zone() -> None:
     import random
     from classes.game import ARRIVAL_SAFE_RADIUS
     for seed in range(25):
-        random.seed(seed)
+        run_rng.seed(seed)
         game = Game(30, 100, None)
         game.enter_dungeon()
         px, py = game.player.x, game.player.y

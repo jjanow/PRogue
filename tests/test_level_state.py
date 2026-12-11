@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-import random
+from classes import rng as run_rng
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -58,7 +58,7 @@ def _ident_fields(item: Item) -> tuple[Any, ...]:
 
 
 def _dungeon_game(mock_stdscr: MagicMock, depth: int = 1) -> Game:
-    random.seed(1234)
+    run_rng.seed(1234)
     game = Game.create_minimal(24, 80, mock_stdscr)
     game.in_town = False
     game.dungeon_level = depth
@@ -200,7 +200,7 @@ class TestStairsReturnToCachedLevel:
         assert 4 in game.level_cache
 
     def test_town_round_trip_keeps_level_one(self, mock_stdscr: MagicMock) -> None:
-        random.seed(99)
+        run_rng.seed(99)
         game = Game.create_minimal(24, 80, mock_stdscr)
         game.in_town = True
         game.dungeon_level = 0

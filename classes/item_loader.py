@@ -1,6 +1,6 @@
 from __future__ import annotations
 import json
-import random
+from classes import rng as random
 import os
 from typing import Any, Callable, Optional, TYPE_CHECKING
 from classes.item import Item, Equipment
