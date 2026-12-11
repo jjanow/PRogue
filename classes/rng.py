@@ -50,7 +50,7 @@ def parse_seed(text: str) -> Optional[int]:
     text = text.strip()
     if not text:
         return None
-    if text.isdigit():
+    if text.isdecimal():
         return int(text)
     return zlib.crc32(text.encode('utf-8'))
 

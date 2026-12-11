@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import random as std_random
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -79,26 +80,68 @@ class TestModule:
         assert [rng.random() for _ in range(5)] == draws
 
 
+def stray_random(source: str) -> list[str]:
+    """Game-code lines that bypass the run RNG: ``import random``, ``from random import ...``
+    and unseeded ``Random()``/``SystemRandom()`` generators (line numbers and reasons)."""
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        line = getattr(node, 'lineno', 0)
+        if isinstance(node, ast.Import) and any(a.name == 'random' for a in node.names):
+            found.append(f"{line}: imports random (use `from classes import rng as random`)")
+        elif isinstance(node, ast.ImportFrom) and node.module == 'random':
+            found.append(f"{line}: imports from random")
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+              and node.func.attr in ('Random', 'SystemRandom') and not node.args and not node.keywords):
+            found.append(f"{line}: makes an unseeded generator")
+    return found
+
+
+_PATCH_TARGET = re.compile(r'^random\.\w+$')
+
+
+def stray_test_random(source: str) -> list[str]:
+    """Test lines that seed or patch the standard ``random`` module, which no longer drives the
+    game: ``random.seed(...)`` and other calls on it (``random.Random(n)`` is fine) and patch
+    targets like ``'random.random'`` (use ``classes.rng.seed`` and ``'classes.rng.random'``)."""
+    tree = ast.parse(source)
+    imports_random = any(isinstance(n, ast.Import) and any(a.name == 'random' and a.asname is None for a in n.names)
+                         for n in ast.walk(tree))
+    found: list[str] = []
+    for node in ast.walk(tree):
+        line = getattr(node, 'lineno', 0)
+        if (imports_random and isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name) and node.func.value.id == 'random'
+                and node.func.attr != 'Random'):
+            found.append(f"{line}: calls random.{node.func.attr} (use classes.rng)")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and _PATCH_TARGET.match(node.value):
+            found.append(f"{line}: patches {node.value!r} (use 'classes.rng.<name>')")
+    return found
+
+
 class TestNoStrayRandom:
-    """Game code draws from the run RNG only: no ``random`` module, no unseeded ``Random()``."""
+    """Game code draws from the run RNG only, and tests seed and patch that RNG."""
 
-    def _sources(self) -> list[Path]:
+    def test_the_checks_catch_offenders(self) -> None:
+        assert stray_random("import random\n")
+        assert stray_random("from random import choice\n")
+        assert stray_random("from classes import rng as random\nr = random.Random()\n")
+        assert not stray_random("from classes import rng as random\nrandom.randint(1, 2)\nrandom.Random(5)\n")
+        assert stray_test_random("import random\nrandom.seed(3)\n")
+        assert stray_test_random("patch('random.random', return_value=0.0)\n")
+        assert not stray_test_random("import random\nr = random.Random(3)\n")
+        assert not stray_test_random("from classes import rng as run_rng\nrun_rng.seed(3)\n")
+
+    def test_game_code_uses_the_run_rng(self) -> None:
         files = [p for p in (ROOT / 'classes').rglob('*.py') if p.name != 'rng.py']
-        return files + [ROOT / 'pRoguelike.py', ROOT / 'tools' / 'simulate.py']
+        files += [ROOT / 'pRoguelike.py', *sorted((ROOT / 'tools').glob('*.py'))]
+        offenders = [f"{path.relative_to(ROOT)}:{hit}"
+                     for path in files for hit in stray_random(path.read_text(encoding='utf-8'))]
+        assert not offenders, '\n'.join(offenders)
 
-    def test_no_module_level_random(self) -> None:
-        offenders: list[str] = []
-        for path in self._sources():
-            tree = ast.parse(path.read_text(encoding='utf-8'), str(path))
-            for node in ast.walk(tree):
-                where = f"{path.relative_to(ROOT)}:{getattr(node, 'lineno', '?')}"
-                if isinstance(node, ast.Import) and any(a.name == 'random' for a in node.names):
-                    offenders.append(f"{where} imports random (use `from classes import rng as random`)")
-                elif isinstance(node, ast.ImportFrom) and node.module == 'random':
-                    offenders.append(f"{where} imports from random")
-                elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                      and node.func.attr in ('Random', 'SystemRandom') and not node.args and not node.keywords):
-                    offenders.append(f"{where} makes an unseeded generator")
+    def test_tests_seed_and_patch_the_run_rng(self) -> None:
+        offenders = [f"{path.relative_to(ROOT)}:{hit}"
+                     for path in sorted((ROOT / 'tests').glob('*.py'))
+                     for hit in stray_test_random(path.read_text(encoding='utf-8'))]
         assert not offenders, '\n'.join(offenders)
 
 

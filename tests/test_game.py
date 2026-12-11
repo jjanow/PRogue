@@ -414,7 +414,6 @@ def _full_scan_fov(game: Game) -> list[list[bool]]:
 
 class TestFovBoundingBox:
     def test_matches_a_full_scan_on_generated_levels(self) -> None:
-        import random
         game = Game(30, 100, None)
         game.in_town = False
         for seed in range(6):
@@ -426,7 +425,7 @@ class TestFovBoundingBox:
                 game.player.perception = perception
                 spots = [(x, y) for y in range(game.height) for x in range(game.width)
                          if game.map[y][x] in ('.', '/')]
-                for x, y in random.sample(spots, 25):
+                for x, y in run_rng.sample(spots, 25):
                     game.player.x, game.player.y = x, y
                     game.update_fov()
                     assert game.visible == _full_scan_fov(game), (seed, perception, x, y)
