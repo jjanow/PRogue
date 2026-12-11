@@ -4,7 +4,7 @@
     "from_cr": 4,
     "per_cr": 0.12
   },
-  "monster_skill_per_cr": 1.0,
+  "monster_skill_per_cr": 0.5,
   "loot_materials": {
     "power_per_depth": 1.0,
     "below": 4,

@@ -116,9 +116,19 @@ Chunks 15, 16 and 17 are done (done.md).
   10 per class, seeds 1-10): median depth 14 (Mage) to 19.5 (Cleric), boss slain 9 of 50, starvation 5,
   Shields 3-7.5 (Cleric 10), clvl 15-16 at the end. Duels with the starting kit: 100% to depth 3, 45-100% at 8,
   0-30% at 12. Details and the formula reasons: `docs/decisions-log.md` (s9).
-- **Still open (part 3):** too easy past depth 12 (target: median bot dies around depth 10-12); the Cleric never
-  died (Shields 10, self-heal); 1-2 depth-1 deaths per class remain; food left at the end 3-7 (fine). Rerun
-  `python tools/simulate.py runs --classes X` per class in parallel (10 runs each, ~15 min).
+- **Part 3 (2026-12-10, session 10):** extra deep monster scaling alone did not move deaths (sweeps 1-3 stayed at
+  d13-16). Instrumented runs showed monster melee never landed past depth 1: found gear drew any of the 20
+  materials at any depth (Adamantine on level 1), and every worn slot (rings and amulets too) added its full
+  material power to defense (defense 100 at depth 3 against monster attack scores of 7-60); only casters hurt
+  the bot. Fixes (user chose both): loot materials follow depth, armour defense weighted by slot, monster
+  fighting skill (`monster_skill_per_cr`), deep scaling, the borg casts bolts at adjacent foes. Final sweep (50
+  runs, 10 per class, 40k-turn cap, no run capped): median death depth Warrior 9.5, Ranger 10.5, Rogue 9,
+  Cleric 9, Mage 6.5; deepest 13; Shields 2-6; melee monsters kill again. Numbers and reasons:
+  `docs/decisions-log.md` (s10).
+- **Still open (part 4, optional):** the Mage lags (median 6.5, deaths at d2-d9); overall median 9 is a little
+  shallow of 10-12; 1 depth-1 death in 50; Old Mother Silkweave and Sir Corvin (out-of-depth uniques) are
+  frequent killers. Sweep: `python tools/simulate.py runs --classes X --seed 1 --runs 5 --max-turns 40000`
+  plus `--seed 6`, ten processes (~20 min).
 - **The borg (2026-12-10, 8c50cfb):** the bot is now `classes/borg.py`, played in the game with Ctrl+B
   (Angband-style; run record marked `borg_used`, save 2.10). Later ideas: the borg shopping, praying, using
   Identify on purpose, a speed option.

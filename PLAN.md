@@ -19,19 +19,18 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 ## Where we are
 
 Phases 1-5 done; the "fully playable" milestone is reached. Classes, skills and every stat are wired (chunks
-15-17). Chunk 21: harness `tools/simulate.py` (part 1) and a first balance pass (part 2, 8c50cfb: monster stats
-from CR alone, food, skill gain, starting gold). The bot is now **the borg** (`classes/borg.py`, `Ctrl+B` in the
-game, Angband-style); `SAVE_VERSION` 2.10. 1176 tests pass; pyright
-(`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on 911506d.
+15-17). Chunk 21: harness `tools/simulate.py` (part 1), first balance pass and the borg (`Ctrl+B`, part 2),
+deep balance (part 3: loot materials by depth, armour defense by slot, monster fighting skill, deep scaling;
+median bot death depth 9-10.5, Mage 6.5). Balance numbers live in `data/game.json`. `SAVE_VERSION` 2.10.
+1199 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on
+911506d.
 
 ## Next, in order
 
-1. **Chunk 21 part 3, tighten past depth 12:** last sweep had median depth 14-19.5, 9 of 50 boss kills, the
-   Cleric never died (Shields 10). Target: a median bot dies around depth 10-12. Run
-   `python tools/simulate.py runs --classes X` for the five classes in parallel (~15 min). Findings and what was
-   tried: backlog.md chunk 21, decisions-log.md s9. Hands-on play of depths 1-5 per class (or watching the borg)
-   is the user's call.
-2. **Phase 6:** chunk 18 dungeon variety by depth, then 19 monster ecology, 20 town life.
+1. **Phase 6:** chunk 18 dungeon variety by depth, then 19 monster ecology, 20 town life.
+2. **Chunk 21 part 4 (optional):** the Mage lags (median death depth 6.5); out-of-depth uniques (Silkweave,
+   Corvin) kill often. Details: backlog.md chunk 21. Hands-on play of depths 1-5 per class (or watching the
+   borg) is the user's call.
 
 ## Parked
 
@@ -44,7 +43,7 @@ Nothing.
 
 ## Last session
 
-2026-12-10 (ninth session): chunk 21 part 2, four bot sweeps (two at 30 runs, two at 50, run one process per
-class): monster formula, food, skills, gold; found that "no stair" levels and Cleric turn caps were the bot
-stopping at a found trap. Made the bot a game feature on the user's request (the borg, Ctrl+B; pty and `screen`
-smoke test). Adopted the goldbox/grimoire wrap procedure (AGENTS.md). Commit 8c50cfb.
+2026-12-10 (tenth session): chunk 21 part 3 in eight sweeps (ten processes, 40k-turn cap). Deep monster
+scaling alone moved nothing; instrumented runs found monster melee never landed past depth 1 (any-depth
+materials, full material defense per slot). Fixed both (user's choice), added monster fighting skill, the
+borg casts bolts at adjacent foes. Commits e7ebfd0 and the wrap commit.

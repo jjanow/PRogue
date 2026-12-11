@@ -4,6 +4,23 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules (`docs/decisions.md`) starts once this file passes ~8 KB.
 
+## Session 10 (2026-12-10): chunk 21 part 3, deep balance
+
+- **Measure what kills before tuning** (chunk 21). Raising deep monster health and damage (×1.12 to ×1.25 per
+  CR past 3-4) moved nothing: all damage past depth 1 came from casters. Judge sweeps by deaths per depth and
+  raise `--max-turns` (40k) so turn caps do not hide where runs end.
+- **Loot materials follow depth** (user chose, s10): found and dropped equipment draws power `depth` - 4 to
+  `depth` + 2 (10% lucky: +4 more), `loot_materials` in `data/game.json`. Shops keep their value cap; class
+  kits are unchanged.
+- **Armour defense weighted by slot** (user chose, s10): body armour 0.8 of material power, shield 0.4, helmet
+  0.2, cloak/boots/gauntlets/bracers 0.15, girdle/amulet/ring 0.1; enchantment counts in full. Saves are
+  unchanged (the weight applies when read).
+- **Monster fighting skill** `monster_skill_per_cr` 0.5 into `base_damage` (attack score and damage). 3.0 put
+  median deaths at depth 1-6, 1.5 at 1-9, 1.0 at 6-9, 0.5 at 6.5-10.5.
+- **Deep scaling** kept at ×(1 + 0.12 per CR past 4) health and damage; uniques' JSON overrides still replace it.
+- **The borg casts a bolt or beam at an adjacent foe** when it has the mana (a Mage meleed with its dagger at
+  full mana and died on depth 1).
+
 ## Session 9 (2026-12-10): chunk 21 part 2, the borg
 
 - **Monster stats from challenge rating alone** (chunk 21). The old formula multiplied CR by a depth term, so

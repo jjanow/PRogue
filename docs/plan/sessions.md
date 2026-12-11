@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, ninth (from PLAN.md "Last session")
+
+2026-12-10 (ninth session): chunk 21 part 2, four bot sweeps (two at 30 runs, two at 50, run one process per
+class): monster formula, food, skills, gold; found that "no stair" levels and Cleric turn caps were the bot
+stopping at a found trap. Made the bot a game feature on the user's request (the borg, Ctrl+B; pty and `screen`
+smoke test). Adopted the goldbox/grimoire wrap procedure (AGENTS.md). Commit 8c50cfb.
+
 ## Session 2026-12-10, eighth (from PLAN.md "Last session")
 
 2026-12-10 (eighth session): replaced the hand play-test with a simulation harness (chunk 21 part 1):
