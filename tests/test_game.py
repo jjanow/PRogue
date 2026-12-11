@@ -750,7 +750,6 @@ class TestRestUntilHealed:
 
 
 def test_no_monster_spawns_in_the_arrival_zone() -> None:
-    import random
     from classes.game import ARRIVAL_SAFE_RADIUS
     for seed in range(25):
         run_rng.seed(seed)

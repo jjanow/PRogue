@@ -78,8 +78,7 @@ def make_stats(class_name: str, race_name: str = 'Human') -> dict[str, int]:
 
 def make_game(class_name: str, seed: int, race_name: str = 'Human') -> Game:
     """A new headless game with a player of ``class_name``, set up as ``pRoguelike.main`` does."""
-    random.seed(seed)
-    game = Game(30, 100, None)
+    game = Game(30, 100, None, seed=seed)
     player = game.player
     player.name = f"Bot{seed}"
     player.race = race_name

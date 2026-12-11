@@ -91,7 +91,12 @@ _FlowField = tuple[
 
 
 class Game:
-    def __init__(self, height: int, width: int, stdscr: curses.window | None) -> None:
+    def __init__(self, height: int, width: int, stdscr: curses.window | None, seed: int | None = None) -> None:
+        # The run seed: given, the run RNG is seeded with it first, so everything below (the
+        # identification table included) follows from it; None leaves the RNG as it is.
+        if seed is not None:
+            random.seed(seed)
+        self.seed: int | None = seed
         self.height: int = height
         self.width: int = width
         self.stdscr: curses.window | None = stdscr
@@ -320,6 +325,7 @@ class Game:
         game.borg = None
         game.borg_used = False
         game.borg_confirm = False
+        game.seed = None
         game.options_mode = False
         game.walk_speed = 5
         game.help_mode = False
@@ -2006,6 +2012,7 @@ class Game:
             race=player.race,
             player_class=player.player_class,
             borg_used=self.borg_used,
+            seed=self.seed,
             character_level=player.level,
             depth=max(self.dungeon_level, self.max_depth),
             turns=self.turn_count,

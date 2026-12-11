@@ -319,7 +319,6 @@ def test_material_for_depth_without_a_window_draws_any() -> None:
 
 
 def test_forge_equipment_with_depth_uses_the_window() -> None:
-    import random
     from classes.game_config import GAME_CONFIG
     from classes.item_loader import all_equipment, forge_equipment
     assert GAME_CONFIG.loot_materials is not None
@@ -330,7 +329,6 @@ def test_forge_equipment_with_depth_uses_the_window() -> None:
 
 
 def test_game_drops_follow_the_level(minimal_game: Game) -> None:
-    import random
     from classes.item import Equipment
     from classes.game_config import GAME_CONFIG
     assert GAME_CONFIG.loot_materials is not None

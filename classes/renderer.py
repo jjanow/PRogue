@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact, spellbook_spells
 from classes.message_log import log_window, plural
+from classes.morgue import seed_text
 from classes.save_manager import SaveInfo
 from classes.shop import SHOP_PAGE_SIZE, SHOPKEEPER_TILE, sell_offer
 from classes.town import BANK_TILE, BOARD_TILE
@@ -367,6 +368,7 @@ class Renderer:
             f"Total Defense: {self.game.player.defense:.1f}",
             "",
             f"Money: {self.game.player.money} gold",
+            f"Seed: {seed_text(self.game.seed)}",
         ]
 
         # Right column: ADOM-style stats
@@ -652,6 +654,7 @@ class Renderer:
             f"PP: {self.game.player.psi}/{self.game.player.max_psi}",
             f"Speed: {self.game.player.speed}",
             f"Money: {self.game.player.money} gold",
+            f"Seed: {seed_text(self.game.seed)}",
         ]
 
         # Equipment Data
@@ -940,6 +943,7 @@ class Renderer:
             f"Turns:  {game.turn_count}",
             f"Gold:   {player.money}",
             f"Score:  {game.final_score}",
+            f"Seed:   {seed_text(game.seed)}",
         ]
         if game.morgue_path:
             lines.extend(["", f"Morgue file: {game.morgue_path}"])
