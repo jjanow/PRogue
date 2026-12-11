@@ -302,6 +302,13 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 
 ## Phase 7 — Balance, Polish, Release
 
+### Chunk 21 part 7 — Mind Flayer spell kit (s22)
+
+- **Built:** `d550676`. Newly spawned Mind Flayers cast Magic Missile on a 12-mana pool. Updated the balance
+  baseline. Deaths to Mind Flayers fell from 12 to 2 and total deaths from 37 to 18 in 320 paired slices
+  starting at depths 12–15. Full `check` passed at z −1.4 against the previous baseline. Details in
+  `docs/decisions-log.md` (s22).
+
 ### Chunk 21 part 6 — ranged sight, Sir Corvin, Arcane Sentinel, crypt Liches (s17)
 - Four parallel lanes. **Ranged:** monsters shoot only with their own line of sight (they may stand beyond the
   player's); the borg keeps moving instead of resting under fire: Mage depth-1 deaths 12 → 0 of 200 (6a71063,

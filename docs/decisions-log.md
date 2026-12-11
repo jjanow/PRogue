@@ -4,6 +4,16 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 22 (2026-12-11), Mind Flayer spell kit
+
+- **Chunk 21.** Remove Frost Ray from newly spawned Mind Flayers and reduce their mana pool from 53 to 12.
+  A full pool pays for six Magic Missiles. Their melee hits can drain Intelligence. Mind Flayers already
+  present in a save keep their saved spells and mana.
+- **Verification.** `python tools/simulate.py slices --depths 12,13,14,15 --runs 16` across all five classes
+  took deaths to Mind Flayers from 12 to 2 and total deaths from 37 to 18 on the same 320 slices. The 540-slice
+  `check` passed against the previous baseline with 2 new deaths and 6 new survivals, all on depth 13 slices
+  (z −1.4). The update includes a refreshed baseline.
+
 ## Session 21 (2026-12-11), Phase 8 implementation
 
 - **Chunks 25–26.** The player picks two different stats on level-up. XP scales by relative level and carries

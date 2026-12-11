@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, twenty-first (from PLAN.md "Last session")
+
+2026-12-11 (twenty-first session). Completed chunks 25–29 in `f4bf59e`. XP scales by relative level, players
+pick two stats at level-up, and dark rooms slow deep exploration. Redrew Millhaven and added the scrolling
+valley with timed walking, encounters, and fast travel. Saves migrate to 2.17.
+
 ## Session 2026-12-11, twentieth (from PLAN.md "Last session")
 
 2026-12-11 (twentieth session): planning only, nothing implemented. User finds the game too fast; a 12-run

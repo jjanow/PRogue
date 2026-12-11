@@ -429,7 +429,7 @@ Spells cost mana, which refills a little every turn (faster with higher Willpowe
 
 Press `Z` to see your spells and pick one by letter. Self spells (healing, Blink, Mage Armour) take effect at once; the others open the targeting cursor like firing. A **bolt** hits the first creature on its line, a **beam** hits every creature along the line up to a wall, and a **ball** flies to the aimed tile (or the first creature in the way) and bursts there, hitting everything within its radius that it can reach, you included. Spell damage counts against monster resistances (fire, cold, poison, magic). Casting takes a turn and makes noise. Spells: Magic Missile, Minor Healing, Blink, Mage Armour, Fire Bolt, Poison Cloud, Frost Ray, Healing and Fireball (`data/spells.json`). Mage Armour raises your defense for 40 turns (more with Intelligence); the ward is lost if you save and reload.
 
-Some monsters cast the same spells (Will-o'-Wisps, Dark Elves, Arcane Sentinels, Liches, Mind Flayers, Fire Giants, Pit Lords and Malgareth): they need mana and a clear line, won't throw a fireball at you from point-blank range, and heal themselves when badly hurt.
+Some monsters cast the same spells (Will-o'-Wisps, Dark Elves, Arcane Sentinels, Liches, Mind Flayers, Fire Giants, Pit Lords and Malgareth): they need mana and a clear line, won't throw a fireball at you from point-blank range, and heal themselves when badly hurt. Newly spawned Mind Flayers cast Magic Missile from a 12-mana pool and can drain Intelligence in melee.
 
 ### Races
 
