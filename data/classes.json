@@ -50,7 +50,7 @@
         "Crude Robe",
         "Crude Hood",
         {"name": "Minor Mana Potion", "count": 3},
-        {"name": "Health Potion", "count": 3}
+        {"name": "Health Potion", "count": 1}
       ],
       "skills": {"Evocation": 2, "Conjuration": 1},
       "aptitudes": {
