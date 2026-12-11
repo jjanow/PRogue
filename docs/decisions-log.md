@@ -4,6 +4,49 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules (`docs/decisions.md`) starts once this file passes ~8 KB.
 
+## Session 12 (2026-12-10): Phase 7, chunks 22-24 and chunk 21 part 4 (four parallel agents)
+
+- **Ranged hit chance** (chunk 15, user): keep it. Shots use the launcher's bonus, not the wielded melee
+  weapon's ("why would ranged chance be affected by a melee weapon instead of the missile weapon being used").
+- **Run RNG** (chunk 22): `classes/rng.py` holds one `random.Random` (`RNG`, reseeded in place) with module-level
+  aliases of its methods; game code imports `from classes import rng as random`, so the change was import lines
+  and existing patch targets kept working. `tests/test_rng.py` fails on `import random` or an unseeded
+  `Random()` in game code and on stdlib `random.seed`/`'random.x'` patches in tests.
+- **What a seed fixes** (chunk 22): the dungeon. Each new level is generated from `"{seed}:level:{depth}"` and the
+  run stream resumes afterwards, so time in town doesn't change level 1. Stat rolls and quick start happen
+  before seeding, so the character is not covered; quest-dependent placement can vary. In the harness every
+  class gets the same dungeons at a given seed.
+- **Saves** (chunk 22): 2.14 stores `seed` and `rng_state` (`getstate()`, restored last), so a reload continues
+  identically. Older saves get seed `None` ("unknown"), not a fresh seed that would look like it reproduces the run.
+- **Determinism fixes** (s12): data loaders read directories sorted (directory order differed between checkouts);
+  unseeded shop stock now uses the run RNG; the borg remembered items and traps by `id()`, and a reused id after
+  a free made runs depend on memory layout (a cold bytecode cache changed harness results); it now keeps the
+  objects referenced (b11419f).
+- **Options** (chunk 23): `options.json` in the working folder (beside `saves/`), not in the save file, so no
+  save bump; written atomically on a toggle or a newly seen hint. Auto-pickup of ammo and gold on by default;
+  gold never lies on the floor yet (kills and quests pay directly), and adding floor gold was left out because
+  it would draw from the run RNG. The harness plays with fixed options (no auto-pickup, hints or more pages),
+  since auto-pickup changed seeded results.
+- **Keys** (chunk 23): `I` examines (shows only what the player knows), `d` drop and the old hard-coded `i`, `@`,
+  `Q` now come from the bindings, so a custom keybindings file using `I` or `d` elsewhere fails with a duplicate.
+  The help screen is generated from the loaded bindings.
+- **Confirmations** (chunk 23): y/n (any other key cancels) before an unused fountain, `>` while Weak or worse, and
+  a harmful ball spell whose burst reaches the caster (same `ball_hits` call as the cast). Raised only from key
+  presses; `borg_turn` clears an open one.
+- **Glyphs and colours** (chunk 23): food `,`, herbs `;`, scrolls `?`, books cyan `?` (no free symbol that isn't a
+  tile or another item), potions and drinks `!`. Monster health colour: green >=75%, yellow >=50%, red, bold red
+  <25%.
+- **Crash handling** (chunk 24): an exception in play writes `saves/crash_save.json` (slot -1, never a player's
+  slot; skipped once the run ended) and `saves/crash-<stamp>.log`, then prints both paths after curses restores
+  the terminal. Ctrl+C is not a crash. Load it with main menu `2` then `c`; saving to a slot or dying removes it.
+- **Writes** (chunk 24): saves, scores, morgues and options go through `atomic_io` (temp file in the same folder,
+  fsync, `os.replace`).
+- **Terminal** (chunk 24): minimum 40x10, below it "Terminal too small" and keys and borg turns are ignored; a
+  resize interrupts walking or resting.
+- **Packaging** (chunk 24): `pyproject.toml`, the repo root installs as package folder `progue`, command
+  `progue`, version `0.1.0.dev0` (no tags yet), Python 3.10+, `windows-curses` on Windows only. Saves stay
+  relative to the working folder (a per-user data folder is an open question).
+
 ## Session 11 (2026-12-10): Phase 6, chunks 18-20 (three parallel agents)
 
 - **Save versions** (s11): chunk 18 themes 2.11 (`migrate_themes`), 19 monster ecology 2.12 (`migrate_ecology`),

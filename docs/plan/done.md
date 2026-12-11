@@ -299,3 +299,36 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - **Tests:** Quest completion detection, stash persistence.
 - **Decisions (2026-12-10, s11):** details in `docs/decisions-log.md` (s11). Six townsfolk outside `Game.enemies`; bumping talks (no turn), a second bump swaps; quest board `%` and bank `_` open on a bump like shopkeepers; at most 2 active quests from 3 notices; slay (living non-final uniques, brought onto the first new level at their depth) and fetch (a quest item placed at depth N); rewards gold plus a chance of a +1/+2 item, paid at the board; the bank keeps whole stacks and gold for the run.
 - **Built:** 606ac25..e98bcdf, merged fa04b0b (2026-12-10; save 2.13, `migrate_town`). `classes/town.py`, `classes/quests.py`, `data/npcs.json`, `data/quests.json`.
+
+## Phase 7 — Balance, Polish, Release
+
+### Chunk 22 — Seeds and reproducibility
+- **Goal:** Runs can be shared and bugs reproduced.
+- **Changes:** one seeded `random.Random` per run replacing module-level `random` calls; the seed on the
+  character sheet and in the morgue file; a seed prompt on the new-game screen.
+- **Tests:** the same seed produces identical first-level maps and spawns.
+- **Decisions (2026-12-10, s12):** `docs/decisions-log.md` (s12). `classes/rng.py` behind a `random`-shaped
+  module (the diff is import lines); levels seeded per depth; RNG state saved; old saves show the seed as
+  unknown; data loaders sorted.
+- **Built:** 6ca0ec4..28a167a, merged 2063c1b (save 2.14, `migrate_seed`). Two processes with the same seed play
+  the same run (`tests/test_rng.py`); lead fix b11419f made bot runs independent of memory layout.
+
+### Chunk 23 — UX polish
+- **Goal:** Friendly for new players.
+- **Changes:** examine key, confirmations for dangerous actions, auto-pickup options, colour-coded monster
+  health, a "more" prompt, help generated from `keybindings.json`, optional tutorial hints; play-test fixes
+  (`f` with nothing in sight, own glyphs for food, herbs, scrolls).
+- **Tests:** help text from keybindings, the auto-pickup filter.
+- **Decisions (2026-12-10, s12):** `docs/decisions-log.md` (s12). Options in `options.json`, not the save; the
+  harness plays with fixed options; scrolls and books share `?` (books cyan).
+- **Built:** 35e8a44..6f93705, merged 5418418. `classes/options.py`, `classes/item_info.py`, `classes/hints.py`.
+
+### Chunk 24 — Release hardening (all but the Windows and macOS runs)
+- **Goal:** It runs everywhere and doesn't lose saves.
+- **Changes:** atomic save writes, a crash handler with an emergency save and traceback log, terminal resize,
+  `pyproject.toml` entry point, CHANGELOG; the Windows `windows-curses` smoke test is still open (backlog).
+- **Decisions (2026-12-10, s12):** `docs/decisions-log.md` (s12). The crash save is its own file (slot -1); version
+  `0.1.0.dev0`; saves stay relative to the working folder; minimum terminal 40x10.
+- **Built:** 61402de..93c4c17, merged 56e658e. Checked on Linux: fresh clone, `pip install .`, `progue` in a pty
+  (Python 3.10 and 3.12), a forced crash leaves a save that loads from the menu.
+
