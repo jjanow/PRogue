@@ -6,7 +6,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 
 | File | What's in it | When to read it |
 | --- | --- | --- |
-| [docs/plan/backlog.md](docs/plan/backlog.md) | acceptance criteria for every chunk, what is left of chunk 21, loose ends, the dependency summary | before starting a chunk (grep `^### Chunk 21 `) |
+| [docs/plan/backlog.md](docs/plan/backlog.md) | acceptance criteria for every chunk, what is left of chunk 21, Phase 8 (chunks 25-29), the dependency summary | before starting a chunk (grep `^### Chunk 21 `) |
 | [docs/plan/done.md](docs/plan/done.md) | finished chunks 0-24 with their commits (21 in parts 1-6) | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
@@ -29,9 +29,12 @@ mean 9.4). All player files live in one per-user folder; `progue --uninstall` re
 
 ## Next, in order
 
-1. **Chunk 21 open (backlog.md):** Mind Flayer's Frost Ray kit, two borg stalls (shopkeeper path, Giant Bat
-   view loop), the Mage trailing (mean 7.7 vs Warrior 9.7). Measure with `check`/`slices`.
-2. Later borg ideas: shopping, praying, using Identify on purpose.
+1. **Phase 8, pacing (backlog.md):** chunks 25 (XP by relative level) and 26 (smaller level-ups) together,
+   then 27 (dark rooms deeper down). Target character level ≈ depth + 1 (now depth + 3.5 early).
+2. **Phase 8, world:** chunk 28 (a town that looks like a town), then 29 (overworld; the game starts beside
+   Millhaven; locations in data so more dungeons and quests can follow).
+3. **Chunk 21 open:** Mind Flayer's Frost Ray kit, two borg stalls, the Mage trailing. Measure with `check`/`slices`.
+4. Later borg ideas: shopping, praying, using Identify on purpose.
 
 ## Parked
 
@@ -39,10 +42,12 @@ Nothing.
 
 ## Open questions for the user
 
-Nothing open.
+- Chunk 29 (ask at its start): overworld size (one screen or scrolled), whether time, hunger and monsters run
+  there, hand-made or seeded, fast travel.
+- Chunk 26: stat gains class-weighted or picked by the player.
 
 ## Last session
 
-2026-12-11 (nineteenth session): launcher scripts in the repo root: `progue.sh` (finds Python 3.10+ with
-curses or uses `$PYTHON`, follows symlinks, warns under 80 columns, passes arguments on) and `progue.cmd`
-for Windows; `tests/test_launcher.py`. README and AGENTS.md updated.
+2026-12-11 (twentieth session): planning only, nothing implemented. User finds the game too fast; a 12-run
+sweep measured it (clvl 4.5 after depth 1, 8 after depth 3; ~6,500-turn Warrior runs). Phase 8 added to
+backlog.md: chunks 25-27 (pacing) and 28-29 (town redraw, overworld). Bigger dungeon maps not taken for now.

@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, nineteenth (from PLAN.md "Last session")
+
+2026-12-11 (nineteenth session): launcher scripts in the repo root: `progue.sh` (finds Python 3.10+ with
+curses or uses `$PYTHON`, follows symlinks, warns under 80 columns, passes arguments on) and `progue.cmd`
+for Windows; `tests/test_launcher.py`. README and AGENTS.md updated.
+
 ## Session 2026-12-11, eighteenth (from PLAN.md "Last session")
 
 2026-12-11 (eighteenth session): user couldn't find the speed setting on `=` (it had no letter: you typed

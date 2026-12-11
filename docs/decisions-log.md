@@ -4,6 +4,19 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 20 (2026-12-11): pacing and world plan (Phase 8)
+
+- **The game is too fast** (user, s20: "characters level far too fast and levels get explored too soon").
+  Measured: `runs --classes Warrior,Mage --runs 6` gives clvl 4.5 / 6.5 / 8 / 10 / 13 leaving depths 1 / 2 / 3 / 5
+  / 10, 400-1,300 turns per level to depth 9, a Warrior run ~6,500 turns. Causes: flat XP per kill, every
+  level-up +1-2 to all eight stats, +10 HP, full heal, +1-2 speed, and small (80×23) rooms lit whole on entry.
+- **Taken (user, s20):** XP by relative level (chunk 25), smaller level-ups (chunk 26; lands with 25), dark rooms
+  deeper down (chunk 27). Target pace: character level ≈ depth + 1.
+- **Not taken for now:** bigger dungeon maps (~132×44); revisit only if levels still feel thin after 27.
+- **World (user, s20):** Millhaven redrawn to look like a town (chunk 28); an overworld where a new game starts
+  near Millhaven (chunk 29). More dungeons and quests come later, so overworld locations are data and the level
+  cache is keyed per dungeon.
+
 ## Session 18 (2026-12-11): speed options
 
 - **Walking and borg speed are player options** in `options.json` (user, s18: couldn't find the speed setting on
