@@ -405,12 +405,12 @@ def write_crash_report(game: Game, error: BaseException) -> tuple[Path | None, P
     if not game.game_over:
         try:
             save_manager.save_game(game, EMERGENCY_SLOT)
-            save_path = save_manager.slot_path(EMERGENCY_SLOT)
+            save_path = save_manager.slot_path(EMERGENCY_SLOT).absolute()
             save_note = str(save_path)
         except Exception:
             save_note = "failed:\n" + traceback.format_exc()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    log_file = save_manager.save_dir / f"crash-{stamp}.log"
+    log_file = (save_manager.save_dir / f"crash-{stamp}.log").absolute()
     log = (f"PRogue crash at {datetime.now().isoformat()}\n"
            f"Python {sys.version.split()[0]} on {sys.platform}\n"
            f"Dungeon level {game.dungeon_level}, turn {game.turn_count}, "
