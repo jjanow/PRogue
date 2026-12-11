@@ -15,6 +15,7 @@ from classes.entity import Entity
 from classes.identification import Identification, kind_of, true_name
 from classes.item import Item, Equipment
 from classes.map_generator import MapGenerator, RoomType
+from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
 from classes.item_loader import (
     all_ammo,
@@ -78,6 +79,9 @@ ARRIVAL_SAFE_RADIUS = 5
 # and how far (in challenge rating) above the level's normal pool it may be.
 UNIQUE_SPAWN_CHANCE = 0.15
 UNIQUE_MAX_OUT_OF_DEPTH = 2.5
+# A vault (dungeon_themes.json vault level): at most this many guards, and this many items.
+VAULT_MAX_GUARDS = 5
+VAULT_ITEMS = (5, 8)
 
 # Type alias for the flow field: (distance_map, predecessor_map)
 _FlowField = tuple[
@@ -130,6 +134,8 @@ class Game:
         self.traps: list[Trap] = []
         # Locked doors on the current level: '+' tiles only (classes/locks.py; saved).
         self.locked_doors: set[tuple[int, int]] = set()
+        # Theme id of the current dungeon level (classes/dungeon_themes.py; '' in town; saved).
+        self.level_theme: str = ''
         # Bumped whenever a trap is found, triggered or disarmed (auto-walk stops on it).
         self.trap_events: int = 0
         self.trap_step_confirm: tuple[int, int] | None = None
@@ -265,6 +271,7 @@ class Game:
         game.allow_enemy_spawning = True
         game.game_config = load_game_config()
         game.final_depth = game.game_config.final_depth
+        game.level_theme = ''
         game.traps = []
         game.locked_doors = set()
         game.trap_events = 0
@@ -878,6 +885,7 @@ class Game:
     def _load_town_map(self) -> None:
         loader = StaticMapLoader()
         self.map, self.rooms, spawns, meta = loader.load(_TOWN_MAP_PATH)
+        self.level_theme = ''
         self.traps = []
         self.locked_doors = set()
         self.height = len(self.map)
@@ -920,8 +928,10 @@ class Game:
         self.allow_enemy_spawning = True
         self.shops = {}
         final_level = self.is_final_depth()
+        theme = choose_theme(self.dungeon_level, final_level)
         self.map, self.rooms, self.stairs_up_x, self.stairs_up_y, self.stairs_x, self.stairs_y = \
-            self.map_generator.generate_level(self.player, self.dungeon_level, final_level=final_level)
+            self.map_generator.generate_level(self.player, self.dungeon_level, final_level=final_level, theme=theme)
+        self.level_theme = self.map_generator.theme.id
         if final_level:
             # No way further down: the down-stair room is the boss arena
             self.stairs_x = self.stairs_y = None
@@ -993,6 +1003,12 @@ class Game:
         candidates = [m for m in pool if min_cr <= m.challenge_rating <= max_cr]
         if not candidates:
             candidates = pool
+        # The level's theme favours some archetypes; with none of them in range (or no bias)
+        # the draw is the plain uniform one.
+        theme = get_theme(self.level_theme)
+        weights = [theme.archetype_weight(m.archetype) for m in candidates]
+        if theme.archetypes and sum(weights) > 0 and any(w != 1.0 for w in weights):
+            return random.choices(candidates, weights=weights)[0]
         return random.choice(candidates)
 
     def _make_unique(self, template: MonsterTemplate, x: int, y: int) -> Entity:
@@ -1132,9 +1148,11 @@ class Game:
         ]
 
     def _in_arrival_zone(self, x: int, y: int) -> bool:
-        """True inside the room the player arrived in, or within ARRIVAL_SAFE_RADIUS of the player."""
+        """True inside the room the player arrived in, or within ARRIVAL_SAFE_RADIUS of the player
+        (beyond the theme's open sight radius on an open layout such as caves)."""
         px, py = self.player.x, self.player.y
-        if max(abs(x - px), abs(y - py)) <= ARRIVAL_SAFE_RADIUS:
+        safe = max(ARRIVAL_SAFE_RADIUS, get_theme(self.level_theme).sight_radius + 1)
+        if max(abs(x - px), abs(y - py)) <= safe:
             return True
         room = self.get_room(px, py)
         return room is not None and self.get_room(x, y) == room
@@ -1145,7 +1163,7 @@ class Game:
         arrival_room = self.get_room(self.player.x, self.player.y)
         for idx, rtype in mg.room_types.items():
             room = self.rooms[idx]
-            if room == arrival_room and rtype in (RoomType.MONSTER_DEN, RoomType.TENSION):
+            if room == arrival_room and rtype in (RoomType.MONSTER_DEN, RoomType.TENSION, RoomType.VAULT):
                 # Never start a level in a monster den: the arrival room stays empty.
                 continue
             if rtype == RoomType.MONSTER_DEN:
@@ -1154,6 +1172,8 @@ class Game:
                 self._spawn_treasure(room)
             elif rtype == RoomType.BOSS_ARENA:
                 self._spawn_boss(room)
+            elif rtype == RoomType.VAULT:
+                self._spawn_vault(room)
             elif rtype == RoomType.SHOP:
                 self._spawn_shop(room)
             elif rtype == RoomType.TENSION:
@@ -1210,7 +1230,8 @@ class Game:
     def _spawn_den(self, room: tuple[int, int, int, int]) -> None:
         template = self.get_monster_template()
         count = random.randint(2, 4)
-        tiles = self._get_room_floor(room)
+        # Open layouts (caves) can put a den chamber right next to the arrival point.
+        tiles = [t for t in self._get_room_floor(room) if not self._in_arrival_zone(*t)]
         random.shuffle(tiles)
         for x, y in tiles[:count]:
             self.enemies.append(self._make_enemy_from_template(template, x, y))
@@ -1224,11 +1245,27 @@ class Game:
             self.items.append(item)
 
     def _spawn_tension(self, room: tuple[int, int, int, int]) -> None:
-        tiles = self._get_room_floor(room)
+        tiles = [t for t in self._get_room_floor(room) if not self._in_arrival_zone(*t)]
         random.shuffle(tiles)
         count = max(2, min(5, len(tiles) // 5))
         for x, y in tiles[:count]:
             self.enemies.append(self._make_enemy(x, y))
+
+    def _spawn_vault(self, room: tuple[int, int, int, int]) -> None:
+        """A vault: a hoard of VAULT_ITEMS items guarded by up to VAULT_MAX_GUARDS of the level's
+        monsters, asleep (unless they never sleep)."""
+        tiles = self._get_room_floor(room)
+        random.shuffle(tiles)
+        guards = max(3, min(VAULT_MAX_GUARDS, len(tiles) // 3))
+        for x, y in tiles[:guards]:
+            guard = self._make_enemy(x, y)
+            if not guard.has_flag('never_sleeps'):
+                guard.ai_state.state = 'asleep'  # the vault lies undisturbed until opened
+            self.enemies.append(guard)
+        for x, y in tiles[guards:guards + random.randint(*VAULT_ITEMS)]:
+            item = self.create_random_item()
+            item.x, item.y = x, y
+            self.items.append(item)
 
     def _spawn_ambient(self) -> None:
         """Ambient monster and item spawning outside content rooms."""
@@ -1237,7 +1274,7 @@ class Game:
             idx for idx, t in mg.room_types.items()
             if t in (
                 RoomType.MONSTER_DEN, RoomType.TENSION, RoomType.TREASURE,
-                RoomType.SHOP, RoomType.BOSS_ARENA,
+                RoomType.SHOP, RoomType.BOSS_ARENA, RoomType.VAULT,
             )
         }
         content_room_tiles = {
@@ -1255,8 +1292,9 @@ class Game:
             for x in range(self.width)
             if self.map[y][x] in ('.', '+', '<', '>', '^', 'A', '~', 'f', 'b', '/')
         ]
-        monster_budget = len(traversable) // 45
-        item_budget = len(traversable) // 35
+        density = get_theme(self.level_theme).density
+        monster_budget = int(len(traversable) // 45 * density)
+        item_budget = int(len(traversable) // 35 * density)
 
         # Corridor tiles + empty/special room tiles for monsters
         monster_tiles = [
@@ -2053,9 +2091,11 @@ class Game:
         self.locked_doors = set()
         self.noise_events = []
         self.features = {}
-        if self._restore_cached_level(via):
-            return
-        self._generate_random_level(arrive_on_down_stair=via == 'up')
+        if not self._restore_cached_level(via):
+            self._generate_random_level(arrive_on_down_stair=via == 'up')
+        message = get_theme(self.level_theme).message
+        if message:
+            self.messages.append(message)
 
     def _cache_current_level(self) -> None:
         """Store the current dungeon level in ``level_cache`` (the town is kept separately)."""
@@ -2076,6 +2116,7 @@ class Game:
             features=self.features,
             traps=self.traps,
             locked_doors=self.locked_doors,
+            theme=self.level_theme,
         )
         self.features = {}
 
@@ -2094,6 +2135,7 @@ class Game:
         self.features = state.features
         self.traps = state.traps
         self.locked_doors = state.locked_doors
+        self.level_theme = state.theme
         self.stairs_x, self.stairs_y = state.stairs_x, state.stairs_y
         self.stairs_up_x, self.stairs_up_y = state.stairs_up_x, state.stairs_up_y
         self.height = len(self.map)
@@ -2284,10 +2326,14 @@ class Game:
         """Update which tiles are visible using line of sight and mark them as explored."""
         px, py = self.player.x, self.player.y
         player_room = self.get_room(px, py)
-        player_in_room = player_room is not None
-
         perception = self.player.get_stat('perception')
         corridor_radius = corridor_sight_radius(perception)
+        open_sight = 0 if self.in_town else get_theme(self.level_theme).sight_radius
+        if open_sight:
+            # An open layout (caves): plain line of sight to this radius, chambers or not.
+            player_room = None
+            corridor_radius = max(corridor_radius, open_sight)
+        player_in_room = player_room is not None
         doorway_reach = doorway_sight(perception)
         if radius is None:
             radius = corridor_radius if not player_in_room else max(self.width, self.height)

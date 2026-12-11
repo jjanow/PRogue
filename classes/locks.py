@@ -86,12 +86,13 @@ def place_locks(
     settings: LockSettings = SETTINGS.locks,
     avoid: Iterable[Point] = (),
 ) -> set[Point]:
-    """Lock some treasure rooms; returns the locked door positions (their tiles become ``+``).
+    """Lock some treasure rooms and every vault; returns the locked door positions (their
+    tiles become ``+``).
 
     ``protected[0]`` is where reachability is measured from (the arrival point); every
     protected point must stay reachable and outside a locked room. ``avoid`` holds tiles
     that must not become doors (e.g. trap positions). Draws one random number per
-    treasure room, nothing when there is none.
+    treasure room (none for a vault), nothing when there is none.
     """
     r = rng if rng is not None else random
     locked: set[Point] = set()
@@ -100,9 +101,10 @@ def place_locks(
     start = protected[0]
     avoid_set = set(avoid)
     for idx in sorted(room_types):
-        if room_types[idx] != RoomType.TREASURE or idx >= len(rooms):
+        if room_types[idx] not in (RoomType.TREASURE, RoomType.VAULT) or idx >= len(rooms):
             continue
-        if r.random() >= settings.chance:
+        # A vault is always locked when it can be; a treasure room by chance.
+        if room_types[idx] == RoomType.TREASURE and r.random() >= settings.chance:
             continue
         room = rooms[idx]
         interior = room_tiles(room)

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from classes import town
 from classes.game import Game
@@ -114,7 +114,8 @@ class TestTalking(unittest.TestCase):
 
     def test_second_bump_swaps_places(self) -> None:
         self.game.player_move_or_attack(1, 0)
-        self.game.player_move_or_attack(1, 0)
+        with patch('classes.town.wander_npcs'):  # the swap's turn must not move the NPC on
+            self.game.player_move_or_attack(1, 0)
         self.assertEqual((self.game.player.x, self.game.player.y), (31, 10))
         self.assertEqual((self.npc.x, self.npc.y), (30, 10))
 

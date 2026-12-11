@@ -43,6 +43,8 @@ SKILLS_SAVE_VERSION = '2.8'
 CLASS_SAVE_VERSION = '2.9'
 # The first version that records whether the borg played the character.
 BORG_SAVE_VERSION = '2.10'
+# The first version that stores each level's dungeon theme (chunk 18).
+THEMES_SAVE_VERSION = '2.11'
 # The first version whose monsters carry the door and item flags (chunk 19, monster ecology).
 ECOLOGY_SAVE_VERSION = '2.12'
 # The flags migrate_ecology fills in from the monster templates.
@@ -187,6 +189,19 @@ def migrate_borg(save_data: dict[str, Any]) -> None:
     if version >= _version_tuple(BORG_SAVE_VERSION) and 'borg_used' in save_data:
         return
     save_data['borg_used'] = False
+
+
+def migrate_themes(save_data: dict[str, Any]) -> None:
+    """A save from before ``THEMES_SAVE_VERSION`` has no level themes: the current and cached
+    levels get '' (the default theme, which is how they were generated). Runs after
+    ``migrate_level_cache``."""
+    version = _version_tuple(str(save_data.get('version', '1.0')))
+    game_state: dict[str, Any] = save_data['game_state']
+    if version >= _version_tuple(THEMES_SAVE_VERSION) and 'theme' in game_state:
+        return
+    game_state['theme'] = str(game_state.get('theme', ''))
+    for entry in save_data.get('level_cache', []):
+        entry['theme'] = str(entry.get('theme', ''))
 
 
 def migrate_ecology(save_data: dict[str, Any]) -> None:
@@ -366,6 +381,7 @@ class SaveManager:
                 'enemies': self._serialize_enemies(game.enemies),
                 'traps': [trap.to_dict() for trap in game.traps],
                 'locked_doors': sorted([x, y] for x, y in game.locked_doors),
+                'theme': game.level_theme,
                 'visible': self._serialize_2d_array(game.visible),
                 'explored': self._serialize_2d_array(game.explored),
                 'town_explored': self._serialize_2d_array(
@@ -408,8 +424,8 @@ class SaveManager:
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
-        # then the class (< 2.9), then the borg flag (< 2.10), then monster ecology
-        # flags (< 2.12), then town life (< 2.13).
+        # then the class (< 2.9), then the borg flag (< 2.10), then level themes (< 2.11),
+        # then monster ecology flags (< 2.12), then town life (< 2.13).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -418,6 +434,7 @@ class SaveManager:
         migrate_skills(save_data)
         migrate_class(save_data)
         migrate_borg(save_data)
+        migrate_themes(save_data)
         migrate_ecology(save_data)
         migrate_town(save_data)
 
@@ -495,6 +512,7 @@ class SaveManager:
 
         game.traps = [Trap.from_dict(t) for t in game_state.get('traps', [])]
         game.locked_doors = {(int(p[0]), int(p[1])) for p in game_state.get('locked_doors', [])}
+        game.level_theme = str(game_state['theme'])
         game.trap_step_confirm = None
         game.disarm_mode = False
         game.stairs_x = game_state['stairs_x']
@@ -572,6 +590,7 @@ class SaveManager:
                 'features': feature_states_to_list(state.features),
                 'traps': [trap.to_dict() for trap in state.traps],
                 'locked_doors': sorted([x, y] for x, y in state.locked_doors),
+                'theme': state.theme,
             }
             for depth, state in sorted(cache.items())
         ]
@@ -597,6 +616,7 @@ class SaveManager:
                 features=feature_states_from_list(entry.get('features', [])),
                 traps=[Trap.from_dict(t) for t in entry.get('traps', [])],
                 locked_doors={(int(p[0]), int(p[1])) for p in entry.get('locked_doors', [])},
+                theme=str(entry.get('theme', '')),
             )
         return cache
 

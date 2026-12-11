@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from classes.dungeon_themes import Theme, get_theme
 from classes.traps import lift_trap_tiles
 
 if TYPE_CHECKING:
@@ -23,12 +24,30 @@ _MIN_CELL_H = 8
 # Corridor constraint: max new (non-room) floor tiles carved per corridor
 _MAX_CORRIDOR_NEW_TILES = 15
 
-# Tile-budget hard constraints
-_MAX_CORRIDOR_RATIO = 0.45   # corridor_tiles / all_traversable
-_MIN_ROOM_COVERAGE = 0.40    # room_floor_tiles / all_traversable
+# Tile-budget limits (corridor share, room share) come from the theme (classes/dungeon_themes.py).
 
 _MAX_ATTEMPTS = 10
-_DOOR_RATE = 0.70
+
+# Caves (cellular automata): initial wall chance, smoothing passes, the floor share of the
+# interior a cave must have, and its chambers (the rect "rooms" content and stairs use).
+_CAVE_WALL_CHANCE = 0.48
+_CAVE_SMOOTHING = 4
+_CAVE_MIN_FLOOR = 0.25
+_CAVE_MAX_FLOOR = 0.50
+_CAVE_CHAMBER_W = (3, 7)
+_CAVE_CHAMBER_H = (3, 5)
+_CAVE_MAX_CHAMBERS = 10
+_CAVE_MIN_CHAMBERS = 6
+# Solid rock or open cave kept between two chambers.
+_CAVE_CHAMBER_GAP = 3
+
+# Maze: share of the remaining cell walls knocked out (loops), and its rooms.
+_MAZE_BRAID = 0.08
+_MAZE_ROOMS = 8
+_MAZE_ROOM_TRIES = 200
+_MAZE_MIN_ROOMS = 5
+
+_WALKABLE = frozenset({'.', '+', '<', '>', '^', 'A', '~', 'f', 'b'})
 
 
 class RoomType(str, Enum):
@@ -39,6 +58,7 @@ class RoomType(str, Enum):
     TENSION = "tension"
     SHOP = "shop"
     BOSS_ARENA = "boss_arena"
+    VAULT = "vault"
 
 
 class SpecialFeature(str, Enum):
@@ -89,6 +109,8 @@ class MapGenerator:
         # Trap-cluster positions of the last generate_level(); the traps themselves are
         # Game.traps (classes/traps.py), never tiles in the map.
         self.trap_spots: list[tuple[int, int]] = []
+        # Theme of the last generate_level() (classes/dungeon_themes.py); the default otherwise.
+        self.theme: Theme = get_theme('')
 
     # ------------------------------------------------------------------
     # Public API
@@ -109,19 +131,32 @@ class MapGenerator:
         player: Entity,
         dungeon_level: int = 1,
         final_level: bool = False,
+        theme: Theme | None = None,
     ) -> tuple[list[list[str]], list[tuple[int, int, int, int]], int, int, int, int]:
         """Full level: map + stairs + content types + features. Sets player start.
 
-        On the final level no ``>`` tile is placed; the room that would have held
-        the down stairs becomes the boss arena and the returned down-stair
+        ``theme`` sets the layout and content mix (None: the default theme); the one used is
+        left in ``self.theme``. A themed layout that fails every attempt falls back to the
+        default theme's rooms. On the final level no ``>`` tile is placed; the room that
+        would have held the down stairs becomes the boss arena and the returned down-stair
         coordinates are its centre (the boss spawn point).
         """
+        default = get_theme('')
+        self.theme = theme if theme is not None else default
+        if final_level and not self.theme.allows_boss_arena:
+            self.theme = default
         self.boss_room_idx = None
         self.trap_spots = []
         for _ in range(_MAX_ATTEMPTS):
             result = self._attempt_level(player, dungeon_level, final_level)
             if result is not None:
                 return result
+        if self.theme is not default:
+            self.theme = default
+            for _ in range(_MAX_ATTEMPTS):
+                result = self._attempt_level(player, dungeon_level, final_level)
+                if result is not None:
+                    return result
         return self._fallback_level(player, final_level)
 
     # ------------------------------------------------------------------
@@ -156,9 +191,9 @@ class MapGenerator:
         if floor_count == 0:
             return None
         corridor_count = floor_count - room_count
-        if corridor_count / floor_count > _MAX_CORRIDOR_RATIO:
+        if corridor_count / floor_count > self.theme.corridor_ratio:
             return None
-        if room_count / floor_count < _MIN_ROOM_COVERAGE:
+        if room_count / floor_count < self.theme.room_coverage:
             return None
 
         return grid, rooms
@@ -169,7 +204,13 @@ class MapGenerator:
         dungeon_level: int,
         final_level: bool = False,
     ) -> tuple[list[list[str]], list[tuple[int, int, int, int]], int, int, int, int] | None:
-        pair = self._attempt_map()
+        layout = self.theme.layout
+        if layout == 'caves':
+            pair = self._attempt_caves()
+        elif layout == 'maze':
+            pair = self._attempt_maze()
+        else:
+            pair = self._attempt_map()
         if pair is None:
             return None
         grid, rooms = pair
@@ -184,14 +225,21 @@ class MapGenerator:
 
         # Assign content types (needed before selecting stair rooms)
         self._assign_content_types(rooms, dungeon_level)
+        if self.theme.vault and not final_level:
+            self._make_vault(rooms)
 
-        # Seal tension rooms to a single corridor entry; connectivity check follows
-        self._seal_tension_rooms(grid, rooms)
+        # Seal tension rooms (walled BSP rooms only) and the vault to a single corridor
+        # entry; connectivity check follows
+        sealed = {RoomType.VAULT}
+        if layout == 'rooms':
+            sealed.add(RoomType.TENSION)
+        if not self._seal_tension_rooms(grid, rooms, sealed) and self.theme.vault:
+            return None  # a vault level whose vault stays open is a failed attempt
 
-        # Stair rooms: avoid TENSION / SHOP
+        # Stair rooms: avoid TENSION / SHOP / VAULT
         eligible = [
             i for i in range(len(rooms))
-            if self.room_types.get(i) not in (RoomType.TENSION, RoomType.SHOP)
+            if self.room_types.get(i) not in (RoomType.TENSION, RoomType.SHOP, RoomType.VAULT)
         ]
         if len(eligible) < 2:
             eligible = list(range(len(rooms)))
@@ -226,6 +274,12 @@ class MapGenerator:
         for rx, ry, rw, rh in rooms:
             if (rx + rw // 2, ry + rh // 2) not in reachable:
                 return None
+        # Wall off floor the stairs can't reach (a corridor stub cut by sealing, a cave pocket),
+        # so nothing spawns where the player can never go.
+        for y in range(_MAP_H):
+            for x in range(_MAP_W):
+                if grid[y][x] in _WALKABLE and (x, y) not in reachable:
+                    grid[y][x] = '#'
 
         self._place_doors(grid, rooms)
         self._place_special_features(grid, rooms)
@@ -296,8 +350,8 @@ class MapGenerator:
         room_floor: list[list[bool]],
     ) -> tuple[int, int, int, int] | None:
         margin = 2
-        max_rw = min(9, node.w - 2 * margin)
-        max_rh = min(6, node.h - 2 * margin)
+        max_rw = min(self.theme.room_max_w, node.w - 2 * margin)
+        max_rh = min(self.theme.room_max_h, node.h - 2 * margin)
         if max_rw < 3 or max_rh < 3:
             # Cell too tight: squeeze in minimal room with 1-tile margin
             margin = 1
@@ -416,32 +470,80 @@ class MapGenerator:
         self,
         grid: list[list[str]],
         rooms: list[tuple[int, int, int, int]],
-    ) -> None:
-        for idx, rtype in self.room_types.items():
-            if rtype != RoomType.TENSION:
-                continue
-            rx, ry, rw, rh = rooms[idx]
-            exterior: list[tuple[int, int]] = []
-            for dx in range(rw):
-                exterior.append((rx + dx, ry - 1))
-                exterior.append((rx + dx, ry + rh))
-            for dy in range(rh):
-                exterior.append((rx - 1, ry + dy))
-                exterior.append((rx + rw, ry + dy))
+        sealed: set[RoomType] | None = None,
+    ) -> bool:
+        """Seal every room of the ``sealed`` types (default: tension) to one door; False when
+        some vault stays open.
 
-            entries = [
-                (x, y) for (x, y) in exterior
-                if 0 <= y < _MAP_H and 0 <= x < _MAP_W
-                and grid[y][x] == '.'
-                and not _in_room(x, y, rooms)
-            ]
-            if not entries:
+        A room is sealed through an entry that keeps every room reachable. When none does (a
+        room the corridors pass through), the room swaps its type with the first plain room
+        (empty or monster den; the largest first for a vault) that can be sealed; failing
+        that it stays open.
+        """
+        kinds = sealed if sealed is not None else {RoomType.TENSION}
+        vault_sealed = True
+        for idx in sorted(self.room_types):
+            rtype = self.room_types[idx]
+            if rtype not in kinds or self._seal_room(grid, rooms, idx):
                 continue
-            door_x, door_y = random.choice(entries)
-            grid[door_y][door_x] = '+'
+            plain = [
+                i for i, t in self.room_types.items()
+                if t in (RoomType.EMPTY, RoomType.MONSTER_DEN)
+            ]
+            random.shuffle(plain)
+            if rtype == RoomType.VAULT:
+                plain.sort(key=lambda i: rooms[i][2] * rooms[i][3], reverse=True)
+            for other in plain:
+                if self._seal_room(grid, rooms, other):
+                    self.room_types[idx], self.room_types[other] = self.room_types[other], rtype
+                    feature = self.special_features.pop(idx, None)
+                    if feature is not None:
+                        self.special_features[other] = feature
+                    break
+            else:
+                if rtype == RoomType.VAULT:
+                    vault_sealed = False
+        return vault_sealed
+
+    def _seal_room(
+        self,
+        grid: list[list[str]],
+        rooms: list[tuple[int, int, int, int]],
+        idx: int,
+    ) -> bool:
+        """Wall room ``idx``'s corridor entries but one, which becomes a door, if some
+        choice keeps every room centre connected; True when sealed (or nothing to seal)."""
+        rx, ry, rw, rh = rooms[idx]
+        exterior: list[tuple[int, int]] = []
+        for dx in range(rw):
+            exterior.append((rx + dx, ry - 1))
+            exterior.append((rx + dx, ry + rh))
+        for dy in range(rh):
+            exterior.append((rx - 1, ry + dy))
+            exterior.append((rx + rw, ry + dy))
+
+        entries = [
+            (x, y) for (x, y) in exterior
+            if 0 <= y < _MAP_H and 0 <= x < _MAP_W
+            and grid[y][x] == '.'
+            and not _in_room(x, y, rooms)
+        ]
+        if not entries:
+            return True
+        centres = [(ox + ow // 2, oy + oh // 2) for ox, oy, ow, oh in rooms]
+        random.shuffle(entries)
+        for door_x, door_y in entries:
+            trial = [row[:] for row in grid]
+            trial[door_y][door_x] = '+'
             for x, y in entries:
                 if (x, y) != (door_x, door_y):
-                    grid[y][x] = '#'
+                    trial[y][x] = '#'
+            reached = self._flood_fill(trial, *centres[0])
+            if all(c in reached for c in centres):
+                for y, row in enumerate(trial):
+                    grid[y][:] = row
+                return True
+        return False
 
     # ------------------------------------------------------------------
     # Door placement
@@ -452,6 +554,9 @@ class MapGenerator:
         grid: list[list[str]],
         rooms: list[tuple[int, int, int, int]],
     ) -> None:
+        rate = self.theme.door_rate
+        if rate <= 0:
+            return
         for y in range(1, _MAP_H - 1):
             for x in range(1, _MAP_W - 1):
                 if grid[y][x] != '.':
@@ -463,7 +568,7 @@ class MapGenerator:
                         _in_room(x + dx, y + dy, rooms)
                         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))
                     )
-                    and random.random() < _DOOR_RATE
+                    and random.random() < rate
                 ):
                     grid[y][x] = '+'
 
@@ -477,12 +582,19 @@ class MapGenerator:
         dungeon_level: int,
     ) -> None:
         n = len(rooms)
+        theme = self.theme
+
+        def share(kind: RoomType, base: float) -> int:
+            # The theme scales each base share; a zero weight removes the room type.
+            weight = theme.room_share(kind.value)
+            return 0 if weight <= 0 else max(1, round(n * base * weight))
+
         targets: dict[RoomType, int] = {
-            RoomType.SHOP: min(1, max(0, round(n * 0.05))),
-            RoomType.TENSION: max(1, round(n * 0.10)),
-            RoomType.TREASURE: max(1, round(n * 0.15)),
-            RoomType.SPECIAL: max(1, round(n * 0.20)),
-            RoomType.EMPTY: max(1, round(n * 0.20)),
+            RoomType.SHOP: min(1, max(0, round(n * 0.05 * theme.room_share('shop')))),
+            RoomType.TENSION: share(RoomType.TENSION, 0.10),
+            RoomType.TREASURE: share(RoomType.TREASURE, 0.15),
+            RoomType.SPECIAL: share(RoomType.SPECIAL, 0.20),
+            RoomType.EMPTY: share(RoomType.EMPTY, 0.20),
         }
         targets[RoomType.MONSTER_DEN] = max(1, n - sum(targets.values()))
 
@@ -541,7 +653,13 @@ class MapGenerator:
                     SpecialFeature.HERB_CLUSTER,
                     SpecialFeature.TRAP_CLUSTER,
                 ]
-            feat = random.choice(cands)
+            weights = [theme.feature_weight(f.value) for f in cands]
+            if all(w == 1.0 for w in weights):
+                feat = random.choice(cands)
+            elif sum(weights) > 0:
+                feat = random.choices(cands, weights=weights)[0]
+            else:
+                feat = random.choice(cands)
             self.special_features[idx] = feat
             if feat == SpecialFeature.ALTAR:
                 has_altar = True
@@ -582,13 +700,125 @@ class MapGenerator:
                     grid[cy][cx] = tile
 
     # ------------------------------------------------------------------
+    # Caves: cellular automata, chambers as rooms
+    # ------------------------------------------------------------------
+
+    def _attempt_caves(
+        self,
+    ) -> tuple[list[list[str]], list[tuple[int, int, int, int]]] | None:
+        """A cellular-automata cave: random fill, smoothing, the largest open region kept.
+
+        Its "rooms" are rectangular chambers of solid floor inside the cave (stairs, content
+        and room lighting use them); everything else is open cave passage.
+        """
+        grid: list[list[str]] = [['#'] * _MAP_W for _ in range(_MAP_H)]
+        for y in range(1, _MAP_H - 1):
+            for x in range(1, _MAP_W - 1):
+                if random.random() >= _CAVE_WALL_CHANCE:
+                    grid[y][x] = '.'
+        for _ in range(_CAVE_SMOOTHING):
+            grid = _smooth_cave(grid)
+
+        regions = _floor_regions(grid)
+        if not regions:
+            return None
+        keep = max(regions, key=len)
+        for y in range(_MAP_H):
+            for x in range(_MAP_W):
+                if grid[y][x] == '.' and (x, y) not in keep:
+                    grid[y][x] = '#'
+        interior = (_MAP_W - 2) * (_MAP_H - 2)
+        if not _CAVE_MIN_FLOOR <= len(keep) / interior <= _CAVE_MAX_FLOOR:
+            return None
+
+        rooms = _cave_chambers(grid)
+        if len(rooms) < _CAVE_MIN_CHAMBERS:
+            return None
+        return grid, rooms
+
+    # ------------------------------------------------------------------
+    # Maze: a braided perfect maze with a few rooms cut into it
+    # ------------------------------------------------------------------
+
+    def _attempt_maze(
+        self,
+    ) -> tuple[list[list[str]], list[tuple[int, int, int, int]]] | None:
+        """A maze over the odd-coordinate cells (depth-first carving), braided with a few
+        loops, then rooms on odd coordinates cut into it. Carving rooms only opens more
+        floor, so the maze stays connected."""
+        grid: list[list[str]] = [['#'] * _MAP_W for _ in range(_MAP_H)]
+        cols = range(1, _MAP_W - 1, 2)
+        rows = range(1, _MAP_H - 1, 2)
+        start = (random.choice(cols), random.choice(rows))
+        grid[start[1]][start[0]] = '.'
+        stack = [start]
+        while stack:
+            x, y = stack[-1]
+            nexts = [
+                (x + dx, y + dy) for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2))
+                if 1 <= x + dx < _MAP_W - 1 and 1 <= y + dy < _MAP_H - 1
+                and grid[y + dy][x + dx] == '#'
+            ]
+            if not nexts:
+                stack.pop()
+                continue
+            nx, ny = random.choice(nexts)
+            grid[(y + ny) // 2][(x + nx) // 2] = '.'
+            grid[ny][nx] = '.'
+            stack.append((nx, ny))
+
+        # Braid: knock out some of the walls left between two cells
+        for y in range(1, _MAP_H - 1):
+            for x in range(1, _MAP_W - 1):
+                if grid[y][x] != '#' or (x % 2) == (y % 2):
+                    continue
+                between = ((x - 1, y), (x + 1, y)) if x % 2 == 0 else ((x, y - 1), (x, y + 1))
+                if all(grid[by][bx] == '.' for bx, by in between) and random.random() < _MAZE_BRAID:
+                    grid[y][x] = '.'
+
+        rooms: list[tuple[int, int, int, int]] = []
+        for _ in range(_MAZE_ROOM_TRIES):
+            if len(rooms) >= _MAZE_ROOMS:
+                break
+            rw = random.choice((3, 5, 7))
+            rh = random.choice((3, 5))
+            rx = random.randrange(1, _MAP_W - 1 - rw, 2)
+            ry = random.randrange(1, _MAP_H - 1 - rh, 2)
+            # Keep at least one maze cell between rooms
+            if any(
+                rx - 2 < ox + ow and ox - 2 < rx + rw and ry - 2 < oy + oh and oy - 2 < ry + rh
+                for ox, oy, ow, oh in rooms
+            ):
+                continue
+            for y in range(ry, ry + rh):
+                for x in range(rx, rx + rw):
+                    grid[y][x] = '.'
+            rooms.append((rx, ry, rw, rh))
+        if len(rooms) < _MAZE_MIN_ROOMS:
+            return None
+        return grid, rooms
+
+    # ------------------------------------------------------------------
+    # Vault level
+    # ------------------------------------------------------------------
+
+    def _make_vault(self, rooms: list[tuple[int, int, int, int]]) -> None:
+        """Retag the largest room as the vault (sealed to one door, guarded, full of loot)."""
+        if not rooms:
+            return
+        idx = max(range(len(rooms)), key=lambda i: (rooms[i][2] * rooms[i][3], -i))
+        self.room_types[idx] = RoomType.VAULT
+        self.special_features.pop(idx, None)
+        self.has_tension_room = RoomType.TENSION in self.room_types.values()
+
+    # ------------------------------------------------------------------
     # Connectivity validation
     # ------------------------------------------------------------------
 
     def _flood_fill(
         self, grid: list[list[str]], sx: int, sy: int
     ) -> set[tuple[int, int]]:
-        walkable = {'.', '+', '<', '>', '^', 'A', '~', 'f', 'b'}
+        walkable = _WALKABLE
         visited: set[tuple[int, int]] = set()
         if not (0 <= sx < _MAP_W and 0 <= sy < _MAP_H):
             return visited
@@ -728,3 +958,84 @@ def _bdist(
     hg = max(0, x2 - (x1 + w1), x1 - (x2 + w2))
     vg = max(0, y2 - (y1 + h1), y1 - (y2 + h2))
     return float(hg + vg)
+
+
+def _smooth_cave(grid: list[list[str]]) -> list[list[str]]:
+    """One cellular-automata pass: a tile with 5+ wall neighbours (the map edge counts as
+    wall) becomes wall, one with 3 or fewer becomes floor, 4 keeps it. The border stays wall."""
+    out = [row[:] for row in grid]
+    for y in range(1, _MAP_H - 1):
+        for x in range(1, _MAP_W - 1):
+            walls = sum(
+                1 for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                if (dx or dy) and grid[y + dy][x + dx] == '#'
+            )
+            if walls >= 5:
+                out[y][x] = '#'
+            elif walls <= 3:
+                out[y][x] = '.'
+    return out
+
+
+def _floor_regions(grid: list[list[str]]) -> list[set[tuple[int, int]]]:
+    """The 4-connected regions of '.' tiles."""
+    seen: set[tuple[int, int]] = set()
+    regions: list[set[tuple[int, int]]] = []
+    for y in range(_MAP_H):
+        for x in range(_MAP_W):
+            if grid[y][x] != '.' or (x, y) in seen:
+                continue
+            region = {(x, y)}
+            seen.add((x, y))
+            q: deque[tuple[int, int]] = deque([(x, y)])
+            while q:
+                cx, cy = q.popleft()
+                for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                    nx, ny = cx + dx, cy + dy
+                    if (
+                        0 <= nx < _MAP_W and 0 <= ny < _MAP_H
+                        and grid[ny][nx] == '.' and (nx, ny) not in seen
+                    ):
+                        seen.add((nx, ny))
+                        region.add((nx, ny))
+                        q.append((nx, ny))
+            regions.append(region)
+    return regions
+
+
+def _cave_chambers(grid: list[list[str]]) -> list[tuple[int, int, int, int]]:
+    """Up to _CAVE_MAX_CHAMBERS rects of solid floor, largest first (ties at random), with
+    at least _CAVE_CHAMBER_GAP tiles between any two."""
+    # Prefix sums of wall tiles: a rect is all floor when its wall count is 0.
+    acc = [[0] * (_MAP_W + 1) for _ in range(_MAP_H + 1)]
+    for y in range(_MAP_H):
+        for x in range(_MAP_W):
+            acc[y + 1][x + 1] = (
+                acc[y][x + 1] + acc[y + 1][x] - acc[y][x] + (grid[y][x] != '.')
+            )
+
+    def walls(x: int, y: int, w: int, h: int) -> int:
+        return acc[y + h][x + w] - acc[y][x + w] - acc[y + h][x] + acc[y][x]
+
+    candidates = [
+        (x, y, w, h)
+        for w in range(_CAVE_CHAMBER_W[0], _CAVE_CHAMBER_W[1] + 1)
+        for h in range(_CAVE_CHAMBER_H[0], _CAVE_CHAMBER_H[1] + 1)
+        for y in range(1, _MAP_H - h)
+        for x in range(1, _MAP_W - w)
+        if walls(x, y, w, h) == 0
+    ]
+    random.shuffle(candidates)
+    candidates.sort(key=lambda r: r[2] * r[3], reverse=True)
+    chambers: list[tuple[int, int, int, int]] = []
+    for x, y, w, h in candidates:
+        if len(chambers) >= _CAVE_MAX_CHAMBERS:
+            break
+        gap = _CAVE_CHAMBER_GAP
+        if any(
+            x - gap < ox + ow and ox - gap < x + w and y - gap < oy + oh and oy - gap < y + h
+            for ox, oy, ow, oh in chambers
+        ):
+            continue
+        chambers.append((x, y, w, h))
+    return chambers

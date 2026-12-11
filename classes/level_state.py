@@ -49,6 +49,8 @@ class LevelState:
     traps: list[Trap] = field(default_factory=_no_traps)
     # Positions of locked doors ('+' tiles; see classes/locks.py).
     locked_doors: set[tuple[int, int]] = field(default_factory=lambda: set[tuple[int, int]]())
+    # Theme id (classes/dungeon_themes.py); '' is the default theme.
+    theme: str = ''
 
 
 def return_spawn_rolls(elapsed: int) -> int:
