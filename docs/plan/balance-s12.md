@@ -114,8 +114,8 @@ blocks but about the size of the block-to-block spread (0.6): weaker evidence th
 
 - `data/dungeon_themes.json`: caves `sight_radius` 7 -> 9 (424bcb2).
 - `classes/game.py`: `UNIQUE_MAX_OUT_OF_DEPTH` 2.5 -> 1.5 (424bcb2). Uniques come later and rarer: Old Mother
-  Silkweave from depth 4 (was 2), Sir Corvin from 9 (was 7), Grishnak from 2 (was 1); each has 3 eligible
-  depths instead of 5. Slay-quest depths follow (`quests.unique_depth` uses the constant).
+  Silkweave at depths 4-6 (was 2-6), Sir Corvin 9-11 (was 7-11), the Clockwork Marksman (CR 9) 15-17 (was
+  13-17); Grishnak (CR 2) stays at 1-2. Slay-quest depths follow (`quests.unique_depth` uses the constant).
 - `data/classes.json`: Mage kit 3 Health Potions (9d1b12f).
 - Borg fix (f5d58b8): a found trap on the only way to the stair made `descend` call `walk_to` forever without
   a turn passing (the starvation deaths at depth 1 and the slowest sweep jobs); it now clears the trap like
