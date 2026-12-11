@@ -11,6 +11,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
+from classes.atomic_io import write_json_atomic
 from classes.item import Item
 
 OPTIONS_PATH = 'options.json'
@@ -90,8 +91,7 @@ def save_options(options: Options, path: str | None = None) -> bool:
         folder = os.path.dirname(path)
         if folder:
             os.makedirs(folder, exist_ok=True)
-        with open(path, 'w') as f:
-            json.dump(options.to_dict(), f, indent=2)
+        write_json_atomic(path, options.to_dict())
     except OSError:
         return False
     return True
