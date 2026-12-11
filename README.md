@@ -20,7 +20,16 @@ Launch the game:
 python pRoguelike.py
 ```
 
-Run the game in a terminal that supports `curses` and is at least 80 columns wide.
+Or install it as a command (Python 3.10+; on Windows this also installs `windows-curses`) and run `progue`:
+
+```bash
+pip install .
+progue
+```
+
+Saves, morgue files, `scores.json` and `options.json` go in the folder you start the game from.
+
+Run the game in a terminal that supports `curses` and is at least 80 columns wide. Resizing the window while playing is fine; below 40×10 the game shows "Terminal too small" and waits until the window is bigger.
 
 ### Running the tests
 
@@ -61,6 +70,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `w` then `<` or `>` | Walk to the up or down staircase (once you have seen it) |
 | `r` | Rest until healed |
 | `x` | Look: move a cursor to inspect any tile |
+| `I` | Examine: pick an item in your pack to read what you know about it (in the inventory, `I` then a letter) |
 | `Ctrl+P` / `M` | Message log (scroll back through past messages) |
 | `f` | Fire your missile weapon (needs matching ammo in your pack) |
 | `t` | Throw an item from your pack |
@@ -69,11 +79,11 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `D` | Disarm a trap you have found next to you (asks for a direction if there are several) |
 | `S` | Skills: ranks, practice and skill points; press a skill's letter to spend points on it |
 | `i` | Inventory: press an item's letter to equip or use it |
-| `d` | Drop an item |
+| `d` | Drop an item (rebindable like every key) |
 | `@` | Character sheet |
 | `Ctrl+W` | Combat stats (damage and defense breakdown) |
-| `=` | Options (walking animation speed) |
-| `?` | In-game help |
+| `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt (saved in `options.json`); walking animation speed |
+| `?` | In-game help (built from `data/keybindings.json`, so it shows your own keys) |
 | `Esc` | Save/load menu |
 | `Q` | Quit (asks for confirmation) |
 | `!` | Debug menu (create items, level up, map the level, jump to the final depth) |
@@ -82,11 +92,21 @@ In the inventory and drop screens, press the letter shown next to an item. Use `
 
 **Look (`x`).** A highlighted cursor appears on your own tile. Move it with the movement keys; `Tab` (and `Shift+Tab`) jumps between the monsters you can see, nearest first. The three message lines describe what is under the cursor: the terrain, items you have seen there and, on a visible tile, the monster with whether it is asleep, wandering or hunting you (beyond your Perception's range a sleeping and a wandering monster both read "too far to tell if it sleeps") and a rough health description (unhurt, lightly wounded, wounded, badly wounded, almost dead). A line of `*` shows the straight path from you to the cursor, stopping before the first wall, closed door, tree or shopkeeper. `Enter` (or `x` again) copies the description into the message log; `Esc` closes the cursor. Looking takes no game time.
 
-**Fire (`f`) and throw (`t`).** Both open the look cursor on the nearest visible monster; `Tab` picks another, `Enter` shoots. Bows shoot arrows, crossbows bolts and slings stones (found in stacks on the floor); the ammo in your pack that fits your equipped missile weapon is your quiver. Each weapon has a range (slings 6, short bows 9, crossbows 10, long bows 12) and the hit chance drops the farther the target is. The missile stops at the first monster or wall on its line, or flies on past the aimed tile to its full range. Ammo that hits breaks 35% of the time (10% on a miss); otherwise it lands where it stopped (joining any pile of the same ammo there) and can be picked up again with `,`. Dropping ammo drops the whole stack. `t` lets you pick any pack item to throw (range 7, less for heavy things): weapons hit for their own damage, and potions shatter and work on the monster they hit (a healing potion heals it). Shooting and throwing make noise and take a turn.
+**Fire (`f`) and throw (`t`).** Both open the look cursor on the nearest visible monster (with none in sight, `f` just says "No target in sight."); `Tab` picks another, `Enter` shoots. Bows shoot arrows, crossbows bolts and slings stones (found in stacks on the floor); the ammo in your pack that fits your equipped missile weapon is your quiver. Each weapon has a range (slings 6, short bows 9, crossbows 10, long bows 12) and the hit chance drops the farther the target is. The missile stops at the first monster or wall on its line, or flies on past the aimed tile to its full range. Ammo that hits breaks 35% of the time (10% on a miss); otherwise it lands where it stopped (joining any pile of the same ammo there) and can be picked up again with `,`. Dropping ammo drops the whole stack. `t` lets you pick any pack item to throw (range 7, less for heavy things): weapons hit for their own damage, and potions shatter and work on the monster they hit (a healing potion heals it). Shooting and throwing make noise and take a turn.
 
 **Shops (walk into a `$`).** The shop screen lists what the keeper sells with prices; press an item's letter to buy one (ammo comes in bundles of 10). `Tab` switches to selling: your pack is listed with what the keeper offers, and a letter sells one item (a whole stack of ammo). `+`/`-` or PgDn/PgUp page through long lists, `Esc` leaves. At the temple the letters pay for a service. Trading takes no game time.
 
 **Message log (`Ctrl+P` or `M`).** Shows up to the last 500 messages, newest at the bottom. Up/Down (or `k`/`j`) scroll a line, PgUp/PgDn (or `-`/`+`/Space) a page, Home/End (or `g`/`G`) jump to the oldest or newest; `Esc`, `q` or `Enter` close it. The same message repeated in a row is shown once with a count, for example `You feel a bit better. (+1 HP) (x3)`. The log is saved with the game.
+
+**More prompt.** When a turn produces more messages than the three message lines hold, they are shown in pages marked `-- more --`: Space or Enter shows the next page, `Esc` skips the rest, and any other key skips the rest and is used as your next command. Turn it off in the options (`=`).
+
+**Confirmations.** The game asks y/n (any other key cancels) before you drink from a fountain you have not used on this level, go down the stairs while Weak, Fainting or Starving, or cast a harmful ball spell whose blast would reach you.
+
+**Auto-pickup.** Walking onto ammo picks it up (on by default; `=` to change). The gold option is there for when gold lies on the floor; for now gold from kills and quests goes straight to your purse.
+
+**Monster health colours.** A monster's letter is green at 75% health or more, yellow at 50% or more, red below that and bold red under 25%; the look and targeting lines use the same colour.
+
+**Tutorial hints.** On a first run, one-line tips appear once each as you meet new things (stairs, shops, traps, low health and so on). Turn them off in the options.
 
 ---
 
@@ -103,6 +123,7 @@ Before entering the dungeon, you create a character through a series of pre-game
    - **Random roll** — each of the eight stats is rolled 1–20, then race and class bonuses are applied. You can reroll as many times as you want.
    - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Race and class bonuses are applied after you accept.
 5. **Free skill pick** — besides the class skills, pick one more skill (a letter toggles one, Enter accepts) at rank 1, from the skills your class does not start with. The quick-start character gets a random race, class and free pick.
+6. **Seed** — after the free skill pick you can enter a seed (a number or any text; leave it blank for a random one). The same seed and character give the same dungeon levels, so a run can be shared or a bug reproduced. Quick Start always uses a random seed. The seed is shown on the character sheet (`@`), the end screen and in the morgue file.
 
 Every character also starts with two Food Rations. The potions and scrolls in your class kit are identified, and the kit's equipment is plain +0 and not cursed.
 
@@ -344,7 +365,10 @@ Items on the ground are displayed with ASCII icons:
 | `:` | Girdle |
 | `"` | Amulet |
 | `=` | Ring |
-| `!` | Consumable (potions, scrolls, food) |
+| `!` | Potion or drink |
+| `?` | Scroll (spellbooks are a cyan `?`) |
+| `,` | Food |
+| `;` | Herb |
 | `&` | Artifact |
 
 **Equipment slots** — the player has 13 slots labeled `a`–`m`:
@@ -410,7 +434,9 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown.
+
+Saves are written to a temporary file first and then swapped in, so a crash or power cut while saving leaves the old save intact. If the game crashes, it saves your run to `saves/crash_save.json` (your own slots are not touched), writes the error to `saves/crash-<date>-<time>.log`, and prints where both went. Load the crash save from the main menu with `2` then `c`; saving it to a slot removes it, and it is deleted if you die playing it.
 
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
@@ -431,7 +457,10 @@ PRogue/
 ├── README.md
 ├── pytest.ini             # Test runner configuration
 ├── pyrightconfig.json     # Pyright strict type checking
-├── saves/                 # Save game JSON files (save_1.json … save_10.json)
+├── pyproject.toml         # Packaging: `pip install .` installs the `progue` command
+├── CHANGELOG.md           # What changed, release by release
+├── docs/smoke-test.md     # Manual install-and-play checklist for Windows, macOS and Linux
+├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
 ├── tools/simulate.py      # Balance harness: borg runs per class, duels, levels, shops, altar, skills, spells
 ├── tests/                 # Unit tests (1326 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
@@ -460,7 +489,12 @@ PRogue/
 │   ├── spell_system.py    # Magic: spell data, mana, learning from spellbooks, bolt/beam/ball casting
 │   ├── features.py        # Room features: altar prayers and sacrifices, fountains, forges, herb bushes
 │   ├── targeting.py       # Targeting cursor: path projection, monster cycling, tile descriptions
-│   ├── message_log.py     # Message history: collapses repeats, keeps the last 500 lines
+│   ├── message_log.py     # Message history: collapses repeats, keeps the last 500 lines, `-- more --` pages
+│   ├── rng.py             # The run's seeded random-number generator (all game randomness goes through it)
+│   ├── atomic_io.py       # Atomic file writes (temp file + rename) for saves, scores, morgues and options
+│   ├── options.py         # Player options (auto-pickup, hints, more prompt) in options.json
+│   ├── item_info.py       # Item descriptions for the examine screen
+│   ├── hints.py           # One-time tutorial hints
 │   ├── item.py            # Item and Equipment data classes; serialization to/from dict
 │   ├── item_loader.py     # Loads consumables, equipment and materials from data/; builds effect lambdas
 │   ├── identification.py  # Unidentified appearances, known item kinds, enchantment and curse rolls
