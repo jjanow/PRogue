@@ -1,8 +1,12 @@
 """Tests for monster_loader.py — template loading and loot creation."""
+import json
+from pathlib import Path
+
 from classes import rng as run_rng
 
 import pytest
 
+from classes.game import Game
 from classes.item import Equipment, Item
 from classes.monster_loader import MonsterTemplate, load_monsters
 
@@ -91,3 +95,32 @@ class TestMonsterTemplateLoot:
         loot = template.create_loot()
         assert len(loot) == 1
         assert loot[0].name == 'NonexistentItem999'
+
+
+class TestCasterMana:
+    def _load_one(self, tmp_path: Path, entry: dict[str, object]) -> MonsterTemplate:
+        (tmp_path / 'm.json').write_text(json.dumps([entry]))
+        return load_monsters(str(tmp_path))[0]
+
+    def test_mana_field_is_loaded(self, tmp_path: Path) -> None:
+        t = self._load_one(tmp_path, {'name': 'Hexer', 'challenge_rating': 2, 'archetype': 'humanoid',
+                                      'spells': ['magic_missile'], 'mana': 12})
+        assert t.mana == 12
+
+    def test_mana_defaults_to_none(self, tmp_path: Path) -> None:
+        t = self._load_one(tmp_path, {'name': 'Hexer', 'challenge_rating': 2, 'archetype': 'humanoid',
+                                      'spells': ['magic_missile']})
+        assert t.mana is None
+
+    def test_spawned_caster_uses_fixed_mana(self, minimal_game: Game) -> None:
+        t = MonsterTemplate('Hexer', 0, 0, [], 3.0, 'humanoid', mana=9)
+        t.abilities.spells = ['magic_missile']
+        enemy = minimal_game._make_enemy_from_template(t, 5, 5)  # pyright: ignore[reportPrivateUsage]
+        assert enemy.max_mana == enemy.mana == 9
+        assert enemy.intelligence == 8 + enemy.level  # Int (spell power) still follows the level
+
+    def test_lich_has_a_small_pool_and_no_frost_ray(self) -> None:
+        # Chunk 21: frost ray (a beam at any range) and a 41-mana pool made the Lich deal ~60 damage per fight
+        lich = next(m for m in load_monsters() if m.name == 'Lich')
+        assert lich.mana == 20
+        assert 'frost_ray' not in lich.abilities.spells

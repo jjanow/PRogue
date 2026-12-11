@@ -1320,7 +1320,8 @@ class Game:
         if enemy.abilities.spells:
             # Casters: Int grows with level and sets spell power and mana.
             enemy.intelligence = 8 + enemy.level
-            enemy.max_mana = enemy.mana = max_mana_for(enemy.intelligence, enemy.level)
+            pool = template.mana if template.mana is not None else max_mana_for(enemy.intelligence, enemy.level)
+            enemy.max_mana = enemy.mana = pool
         self._init_ai_state(enemy)
         return enemy
 

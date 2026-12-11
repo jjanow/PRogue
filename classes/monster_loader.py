@@ -28,6 +28,7 @@ class MonsterTemplate:
         guaranteed_loot: list[str] | None = None,
         speed: int = 100,
         abilities: AbilitiesComponent | None = None,
+        mana: int | None = None,
     ) -> None:
         self.name = name
         self.xp = xp
@@ -47,6 +48,8 @@ class MonsterTemplate:
         self.speed = speed
         # Ranged attack, spells, on-hit effects, fleeing, resistances and flags
         self.abilities = abilities if abilities is not None else AbilitiesComponent()
+        # A caster's maximum mana; None sizes it by Int and level (``max_mana_for``)
+        self.mana = mana
         # Archetype defaults (humanoids open doors and use items, undead open doors).
         self.abilities.flags |= ARCHETYPE_FLAGS.get(archetype, frozenset())
 
@@ -103,6 +106,7 @@ def load_monsters(monsters_dir: str = _MONSTERS_DIR) -> list[MonsterTemplate]:
                     guaranteed_loot=list(m.get('guaranteed_loot', [])),
                     speed=int(m.get('speed', 100)),
                     abilities=abilities_from_dict(m, owner=f"{fname}: {m['name']}"),
+                    mana=int(m['mana']) if 'mana' in m else None,
                 )
             )
     return templates
