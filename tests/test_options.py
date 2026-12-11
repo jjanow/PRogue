@@ -68,33 +68,6 @@ def test_default_path_is_redirected_by_the_test_fixture(tmp_path: Path) -> None:
     assert not load_options().tutorial_hints
 
 
-def test_user_config_dir_per_platform() -> None:
-    from classes.options import user_config_dir
-    win = user_config_dir('win32', {'APPDATA': r'C:\Users\a\AppData\Roaming'}, 'C:\\Users\\a')
-    assert win.endswith('PRogue') and win.startswith(r'C:\Users\a\AppData\Roaming')
-    assert user_config_dir('darwin', {}, '/Users/a') == '/Users/a/Library/Application Support/PRogue'
-    assert user_config_dir('linux', {}, '/home/a') == '/home/a/.config/progue'
-    assert user_config_dir('linux', {'XDG_CONFIG_HOME': '/x/cfg'}, '/home/a') == '/x/cfg/progue'
-    assert user_config_dir('linux', {'XDG_CONFIG_HOME': ''}, '/home/a') == '/home/a/.config/progue'
-
-
-def test_user_config_dir_defaults_to_this_machine() -> None:
-    import os
-    assert os.path.isabs(options_module.user_config_dir())
-
-
-def test_legacy_file_is_read_until_the_user_file_exists(tmp_path: Path) -> None:
-    legacy = Path(options_module.LEGACY_OPTIONS_PATH)
-    legacy.parent.mkdir(parents=True)
-    legacy.write_text(json.dumps({'more_prompt': False}))
-    assert not load_options().more_prompt
-    assert save_options(Options(more_prompt=True, tutorial_hints=False))
-    loaded = load_options()
-    assert loaded.more_prompt and not loaded.tutorial_hints
-    assert Path(options_module.OPTIONS_PATH).exists()
-    assert not json.loads(legacy.read_text())['more_prompt']  # the old file is left alone
-
-
 def test_toggle_flips_and_reports() -> None:
     opts = Options()
     assert opts.toggle('b') == "Auto-pickup ammo: off."

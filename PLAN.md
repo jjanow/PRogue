@@ -24,8 +24,9 @@ Phases 1-7 done apart from the open items below; the "fully playable" milestone 
 runs (22, save 2.14), UX polish (23), release hardening (24: atomic saves, crash save, resize, `pip install .` →
 `progue`, CHANGELOG), balance part 4 (bot median death depth 9). Balance is now measured with
 `python tools/simulate.py check` (about a minute, a sign test against `tools/balance_baseline.json`); full sweeps
-only at milestones. 1487 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18
-errors already on 911506d.
+only at milestones. All player files live in one per-user folder; `progue --uninstall` removes it and the
+package. 1506 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors
+already on 911506d.
 
 ## Next, in order
 
@@ -33,7 +34,6 @@ errors already on 911506d.
    GitHub CI build can check (install and test suite).
 2. **Chunk 21 open:** the Lich wall at depths 8-11, the Mage lag (try 3 starting Health Potions with `slices`).
    Measure with `check`/`slices`, not full sweeps.
-3. Loose ends in backlog.md (floor gold for auto-pickup, auto-explore default key, the dead `draw()`).
 
 ## Parked
 
@@ -41,11 +41,11 @@ Nothing.
 
 ## Open questions for the user
 
-- Options now live in a per-user folder (s13). Saves, morgues and `scores.json` still go in the folder the game
-  starts from, also for the installed `progue` command. Move those too?
+Nothing open.
 
 ## Last session
 
-2026-12-11 (thirteenth session): user dropped every manual Windows/macOS testing goal (only what a GitHub CI
-build can check; `docs/smoke-test.md` is Linux only). `options.json` moved to a per-user config folder
-(`options.user_config_dir`, old working-folder file read as a fallback). 1487 tests pass; pyright unchanged (18).
+2026-12-11 (fourteenth session): user answered the open question: saves, morgues and `scores.json` join
+options in the per-user folder (`classes/paths.py`; old files in the start folder are moved in), and a new
+`progue --uninstall` deletes it and the package. Loose ends done: floor gold, auto-explore default `z`, dead
+`draw()` removed. `check` z +0.4. 1506 tests pass; pyright unchanged (18).

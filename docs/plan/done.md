@@ -404,4 +404,14 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   `0.1.0.dev0`; saves stay relative to the working folder; minimum terminal 40x10.
 - **Built:** 61402de..93c4c17, merged 56e658e. Checked on Linux: fresh clone, `pip install .`, `progue` in a pty
   (Python 3.10 and 3.12), a forced crash leaves a save that loads from the menu.
+- **s13-s14 additions:** options (s13), then saves, morgues and scores (s14) in one per-user folder
+  (`classes/paths.py`), old files in the working folder moved in on start; `progue --uninstall` and `--data-dir`.
+  Checked in a scratch venv: `pip install`, the move (and a name clash left in place, scores merged), the menu
+  showing the notes, `--uninstall` (no → nothing removed; yes → folder deleted, package gone). Decisions:
+  `docs/decisions-log.md` (s14). Commit: the s14 wrap commit.
+
+### Chunk 23 loose ends (s14)
+- Floor gold (1-3 piles per level, `floor_gold` in `data/game.json`; gold auto-pickup now has something to do),
+  auto-explore's built-in default `z` like `keybindings.json`, the dead `pRoguelike.draw()` removed. `check` z +0.4.
+  Decisions: `docs/decisions-log.md` (s14). Commit: the s14 wrap commit.
 

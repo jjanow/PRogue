@@ -7,10 +7,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from classes import paths
 from classes.atomic_io import write_json_atomic, write_text_atomic
 
-MORGUE_DIR: str = "morgues"
-SCORES_PATH: str = "scores.json"
+MORGUE_DIR: str = paths.MORGUE_DIR
+SCORES_PATH: str = paths.SCORES_PATH
 MAX_SCORES: int = 20
 VICTORY_BONUS: int = 5000
 
@@ -172,3 +173,17 @@ def record_score(
     write_json_atomic(out, scores)
     return scores
 
+
+def merge_scores(rows: list[Any], path: str | Path = SCORES_PATH,
+                 max_entries: int = MAX_SCORES) -> list[dict[str, Any]]:
+    """Add ``rows`` (another score table, e.g. one an older version left in the working
+    directory) to the table at ``path``, skipping rows it already has; keep the top
+    ``max_entries`` and return it."""
+    scores = load_scores(path)
+    scores += [r for r in rows if isinstance(r, dict) and r not in scores]  # pyright: ignore[reportUnknownVariableType]
+    scores.sort(key=_score_of, reverse=True)
+    scores = scores[:max_entries]
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(out, scores)
+    return scores

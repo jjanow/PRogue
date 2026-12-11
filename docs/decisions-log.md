@@ -4,6 +4,28 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 14 (2026-12-11)
+
+- **All player files in the per-user folder** (user, s14: "all of those should be in the per user folder, too. make
+  sure the uninstall accounts for them"): saves, morgues and `scores.json` join `options.json` in
+  `paths.user_data_dir()` (the s13 folder, now one folder for everything rather than a config/data split, so one
+  delete removes it all). On start, files an older version left in the working directory are **moved** in, not
+  copied, so a save deleted at death can't come back from the old copy; nothing in the per-user folder is
+  overwritten (a clash stays put and is reported), old scores are merged and the old table renamed
+  `scores.json.imported`. The options read-fallback from s13 is gone (the move replaces it). `SaveManager` makes
+  its folder at the first save, so a test or the harness never creates it.
+- **Uninstall** (s14): there was none; `pip uninstall` can't remove user data. `progue --uninstall` lists the
+  folder, asks once, deletes it (only when it is a real directory named `progue`/`PRogue`) and runs
+  `python -m pip uninstall -y progue`; on Windows it prints that command instead (the running `progue.exe` is
+  locked). `progue --data-dir` prints the folder.
+- **Floor gold** (s14, a loose end): 1-3 piles per new dungeon level, 5-15 gold × depth each (`floor_gold` in
+  `data/game.json`), drawn `$` (same letter as shopkeepers, which are walls you bump; gold is yellow and walked
+  onto). Placed last in level generation, so with a run seed it shifts no earlier draw; the s12 objection (it
+  draws from the run RNG) no longer applies since levels are seeded per depth. Kills and quests still pay
+  directly. The bot walks to piles; `check` z +0.4 (neutral), baseline kept.
+- **Auto-explore default `z`** (s14): the built-in default now matches `keybindings.json`; the test that broke
+  only used `z` as an arbitrary override and now uses `v`. The dead `pRoguelike.draw()` is removed.
+
 ## Session 13 (2026-12-11)
 
 - **No manual Windows or macOS testing** (user, s13): those goals are dropped from the plan. The only testing on

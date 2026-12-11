@@ -71,15 +71,9 @@ Chunks 15, 16 and 17 are done (done.md).
   check there is what a GitHub CI build can do (`pip install .` and the test suite), if one is added. The
   `resize_term(0, 0)` call has never run on Windows.
 - Smaller: Manage Saves can't delete the crash save; the quit Y/N prompt isn't redrawn after a resize; on Python
-  3.10 `test_features.py::test_roll_forge_failures` fails (its `Rolls(random.Random)` helper; 3.11+ fine); saves,
-  morgues and `scores.json` still go in the working folder (options moved to a per-user folder in s13; open
-  question for the rest).
+  3.10 `test_features.py::test_roll_forge_failures` fails (its `Rolls(random.Random)` helper; 3.11+ fine).
+- Done in s14 (done.md chunk 24): every player file in the per-user folder, `progue --uninstall`.
 - **Done when:** a fresh clone installs and runs on Linux, and a release is tagged with notes.
-
-### Loose ends (from chunk 23, s12)
-- Gold auto-pickup waits for gold on the floor (kills and quests pay directly).
-- The built-in default for auto-explore is `0`, `keybindings.json` uses `z`; aligning them broke a test.
-- `pRoguelike.py` still has an old `draw()` with its own glyph table that nothing calls.
 
 ## Dependency Summary
 

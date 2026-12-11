@@ -17,10 +17,11 @@ listed under the development phases it arrived in, newest first.
 - **Confirmations** before drinking from a fountain you haven't tried on this level, going
   down the stairs while Weak or worse, and casting a ball spell whose blast would hit you.
 - **Options (`=`):** auto-pickup of ammo (on) and gold, tutorial hints for a first run, and a
-  `-- more --` prompt when a turn has more messages than fit. Saved in `options.json` in a per-user
-  folder (`~/.config/progue/` on Linux, `~/Library/Application Support/PRogue` on macOS,
-  `%APPDATA%\PRogue` on Windows), so they follow you whichever folder you start from. An
-  `options.json` in the game folder from an earlier build is read until you change an option.
+  `-- more --` prompt when a turn has more messages than fit. Saved in `options.json` in your
+  per-user folder (below).
+- **Gold on the floor.** Each dungeon level has one to three piles of gold (`$`), 5-15 gold
+  per level of depth each. Walking onto one picks it up (gold auto-pickup, on by default).
+- **Auto-explore is `z`** out of the box, also without a `keybindings.json` (it was `0`).
 - **Monster letters show their health:** green, yellow, red, bold red when nearly dead.
 - The help screen lists your own keys from `keybindings.json`; `d` (drop) and `I` can be
   rebound like every other key.
@@ -34,6 +35,15 @@ listed under the development phases it arrived in, newest first.
   one level deeper.
 
 ### Release hardening
+- **All your files in one per-user folder.** Saves, morgue files, the high-score table and
+  options now live in `~/.config/progue/` on Linux (or `$XDG_CONFIG_HOME/progue`),
+  `~/Library/Application Support/PRogue` on macOS and `%APPDATA%\PRogue` on Windows, whichever
+  folder you start the game from. `progue --data-dir` prints the folder. Starting the game
+  from a folder where an earlier build left `saves/`, `morgues/`, `scores.json` or
+  `options.json` moves them in; nothing already in the per-user folder is overwritten, and
+  old high scores are merged in.
+- **Uninstall:** `progue --uninstall` lists your files, asks once, deletes them and runs
+  `pip uninstall progue`. A plain `pip uninstall progue` keeps your saves.
 - **Install it like any other program.** `pip install .` from a checkout installs a `progue`
   command (Python 3.10 or newer). On Windows, `windows-curses` is installed with it. Running
   `python pRoguelike.py` from a checkout still works.
@@ -41,7 +51,7 @@ listed under the development phases it arrived in, newest first.
   are written to a temporary file first and swapped in, so a crash or power cut during a save
   leaves the previous save intact.
 - **A crash no longer loses your game.** If the game hits an error, it saves your character to
-  a separate crash save (`saves/crash_save.json`; your own save slots are left alone), writes
+  a separate crash save (`saves/crash_save.json` in the per-user folder; your own save slots are left alone), writes
   the error report next to it (`saves/crash-<date>-<time>.log`), puts the terminal back to
   normal and tells you where both went. Load the crash save from the main menu: **2) Load
   Existing Save**, then **c) Crash recovery save**. Dying in a game loaded from it deletes it,

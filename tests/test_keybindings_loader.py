@@ -135,9 +135,9 @@ class TestLoadKeybindingsCustomFile:
         return str(p)
 
     def test_override_single_action(self, tmp_path: Path) -> None:
-        path = self._write(tmp_path, {"inventory": ["z"]})
+        path = self._write(tmp_path, {"inventory": ["v"]})
         kb = load_keybindings(path)
-        assert ord("z") in kb.inventory
+        assert ord("v") in kb.inventory
         assert ord("i") not in kb.inventory  # overridden, not merged
 
     def test_unmentioned_actions_keep_defaults(self, tmp_path: Path) -> None:

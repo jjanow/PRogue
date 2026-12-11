@@ -92,6 +92,7 @@ CONSUMABLE_ICONS = {
     'book': BOOK_ICON,
     'food': ',',
     'herb': ';',
+    'gold': '$',
 }
 DEFAULT_CONSUMABLE_ICON = '!'
 # Item colour pairs: yellow, books cyan.

@@ -13,7 +13,7 @@ from typing import Any
 
 from classes.entity import Entity
 from classes.identification import Identification, kind_of, true_name
-from classes.item import Item, Equipment
+from classes.item import Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
@@ -1149,6 +1149,27 @@ class Game:
         )
         if self.locked_doors:
             self.invalidate_flow_field()
+        self._scatter_floor_gold()
+
+    def _scatter_floor_gold(self) -> None:
+        """Leave ``floor_gold`` piles on plain floor of a new level, away from the arrival point,
+        the stairs, traps and other items. Runs last in level generation, so it shifts no
+        earlier draw."""
+        cfg = self.game_config.floor_gold
+        if cfg.piles_max <= 0 or cfg.per_depth_max <= 0:
+            return
+        taken = {(i.x, i.y) for i in self.items} | {(t.x, t.y) for t in self.traps}
+        taken |= {(self.stairs_x, self.stairs_y), (self.stairs_up_x, self.stairs_up_y)}
+        spots = [(x, y) for y, row in enumerate(self.map) for x, tile in enumerate(row)
+                 if tile == '.' and (x, y) not in taken and not self._in_arrival_zone(x, y)]
+        depth = max(1, self.dungeon_level)
+        for _ in range(random.randint(cfg.piles_min, cfg.piles_max)):
+            if not spots:
+                return
+            x, y = spots.pop(random.randrange(len(spots)))
+            amount = random.randint(cfg.per_depth_min, cfg.per_depth_max) * depth
+            self.place_on_floor(make_gold_pile(amount), x, y)
+            self.items[-1].seen = False
 
     def _lock_protected_points(self) -> list[tuple[int, int]]:
         """Points a locked door must never cut off: the player (first), the stairs, the boss arena."""

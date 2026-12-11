@@ -5,6 +5,12 @@
     "per_cr": 0.12
   },
   "monster_skill_per_cr": 0.5,
+  "floor_gold": {
+    "piles_min": 1,
+    "piles_max": 3,
+    "per_depth_min": 5,
+    "per_depth_max": 15
+  },
   "loot_materials": {
     "power_per_depth": 1.0,
     "below": 4,

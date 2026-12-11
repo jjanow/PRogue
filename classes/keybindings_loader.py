@@ -43,7 +43,7 @@ _DEFAULTS: dict[str, list[str]] = {
     "stairs_down":   [">"],
     "stairs_up":     ["<"],
     "walk_mode":     ["w"],
-    "auto_explore":  ["0"],
+    "auto_explore":  ["z"],
     "options":       ["="],
     "help":          ["?"],
     "character_stats": ["@"],

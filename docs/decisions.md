@@ -12,5 +12,7 @@ Standing rules, read at session start. The full record with reasons and numbers 
   monsters, items, spawns or balance data; a baseline update goes in the same commit as a change meant to move
   balance. Full `runs` sweeps only at milestones, not every session (user, s12).
 - **Ranged hit chance** uses the launcher's bonus, never the wielded melee weapon's (user, s12).
-- **Player options** live in `options.json` beside `saves/`, not in the save file; the harness uses fixed options.
+- **Player files** (saves, morgues, `scores.json`, `options.json`) live in one per-user folder (`classes/paths.py`),
+  never the working folder; `progue --uninstall` removes it (user, s14). Options are not in the save file; the
+  harness uses fixed options.
 - **Crash saves** go to their own file (`EMERGENCY_SLOT`, `saves/crash_save.json`), never a player's slot.

@@ -214,3 +214,12 @@ class Equipment(Item):
         equipment.curse_known = bool(data.get('curse_known', True))
         equipment.worn_turns = int(data.get('worn_turns', 0))
         return equipment
+
+
+GOLD_MATERIAL = 'gold'
+
+
+def make_gold_pile(amount: int) -> Item:
+    """A pile of ``amount`` coins for the floor (``material_type`` ``gold``); picking it up adds
+    ``value`` to the purse instead of the backpack."""
+    return Item(f"{amount} gold pieces", None, value=amount, weight=0, material_type=GOLD_MATERIAL)

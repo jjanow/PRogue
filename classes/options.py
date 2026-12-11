@@ -1,46 +1,23 @@
-"""Player options (``options.json`` in the per-user config folder, ``user_config_dir``).
+"""Player options (``options.json`` in the per-user folder, ``paths.user_data_dir``).
 
 Options belong to the player, not to a run: they are not part of a save file. The file
 is written only when the player changes an option or a tutorial hint is shown for the
-first time; a missing or unreadable file means the defaults. An ``options.json`` left in
-the working directory by an older version is read when the per-user file doesn't exist
-yet; the next write goes to the per-user folder.
+first time; a missing or unreadable file means the defaults. An ``options.json`` an older
+version left in the working directory is moved in by ``paths.import_legacy_files``.
 """
 from __future__ import annotations
 
 import json
 import os
-import sys
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from classes.atomic_io import write_json_atomic
 from classes.item import Item
+from classes.paths import user_data_dir
 
-APP_NAME = 'PRogue'
+OPTIONS_PATH = os.path.join(user_data_dir(), 'options.json')
 
-
-def user_config_dir(platform: str | None = None, environ: Mapping[str, str] | None = None,
-                    home: str | None = None) -> str:
-    """The per-user folder for PRogue's settings: ``%APPDATA%\\PRogue`` on Windows,
-    ``~/Library/Application Support/PRogue`` on macOS, ``$XDG_CONFIG_HOME/progue`` (default
-    ``~/.config/progue``) elsewhere."""
-    platform = sys.platform if platform is None else platform
-    environ = os.environ if environ is None else environ
-    home = os.path.expanduser('~') if home is None else home
-    if platform == 'win32':
-        base = environ.get('APPDATA') or os.path.join(home, 'AppData', 'Roaming')
-        return os.path.join(base, APP_NAME)
-    if platform == 'darwin':
-        return os.path.join(home, 'Library', 'Application Support', APP_NAME)
-    base = environ.get('XDG_CONFIG_HOME') or os.path.join(home, '.config')
-    return os.path.join(base, APP_NAME.lower())
-
-
-OPTIONS_PATH = os.path.join(user_config_dir(), 'options.json')
-# Where versions before the per-user folder kept the file (the working directory).
-LEGACY_OPTIONS_PATH = 'options.json'
 
 # Toggles on the options screen: (letter, attribute, label), in screen order.
 TOGGLES: tuple[tuple[str, str, str], ...] = (
@@ -98,13 +75,8 @@ class Options:
 
 
 def load_options(path: str | None = None) -> Options:
-    """The saved options, or the defaults when the file is missing or unreadable. With no
-    ``path``, an old ``options.json`` in the working directory stands in for a missing
-    per-user file."""
-    if path is None:
-        path = OPTIONS_PATH
-        if not os.path.exists(path) and os.path.exists(LEGACY_OPTIONS_PATH):
-            path = LEGACY_OPTIONS_PATH
+    """The saved options, or the defaults when the file is missing or unreadable."""
+    path = OPTIONS_PATH if path is None else path
     try:
         with open(path, 'r') as f:
             data: object = json.load(f)
@@ -129,8 +101,9 @@ def save_options(options: Options, path: str | None = None) -> bool:
 
 
 def is_gold(item: Item) -> bool:
-    """A pile of coins on the floor (``material_type`` ``gold``). No such item spawns yet:
-    kills and quests pay straight into the purse."""
+    """A pile of coins on the floor (``material_type`` ``gold``, ``make_gold_pile``); new dungeon
+    levels get a few (``floor_gold`` in ``data/game.json``). Kills and quests pay straight
+    into the purse."""
     return item.material_type == 'gold'
 
 

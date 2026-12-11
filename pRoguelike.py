@@ -30,11 +30,11 @@ os.environ.setdefault("ESCDELAY", "25")
 # resolve here, in a checkout and in an installed copy alike.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
+from classes import paths
 from classes import rng as random
 
 from classes.game import Game
 from classes.hints import check_hints
-from classes.item import Equipment
 from classes.race_loader import Race, all_races
 from classes.spell_system import apply_starting_magic
 from classes.skill_system import SETTINGS as SKILL_SETTINGS, SKILL_CONFIG, apply_starting_skills
@@ -282,56 +282,6 @@ def ask_seed() -> int:
     print("Run seed: the same seed and character give the same dungeon.")
     seed = random.parse_seed(input("Seed (blank for a random one): "))
     return random.new_seed() if seed is None else seed
-
-
-def draw(stdscr: curses.window, game: Game) -> None:
-    stdscr.clear()
-    height, width = stdscr.getmaxyx()
-    for y, row in enumerate(game.map):
-        for x, cell in enumerate(row):
-            stdscr.addch(y, x, cell)
-
-    icon_map: dict[str, str] = {
-        'weapon': '/',
-        'missile weapon': '}',
-        'helmet': '^',
-        'armor': '[',
-        'cloak': 'B',
-        'shield': ')',
-        'boots': '(',
-        'bracers': '|',
-        'gauntlets': ']',
-        'girdle': ':',
-        'amulet': '"',
-        'ring (right)': '=',
-        'ring (left)': '=',
-    }
-    for item in game.items:
-        if isinstance(item, Equipment):
-            ch = icon_map.get(item.slot, '?')
-        else:
-            ch = '!'
-        stdscr.addch(item.y, item.x, ch)  # type: ignore[arg-type]
-
-    for enemy in game.enemies:
-        stdscr.addch(enemy.y, enemy.x, enemy.char)
-
-    stdscr.addch(game.player.y, game.player.x, game.player.char)
-
-    stdscr.addstr(
-        height - 3,
-        0,
-        f"Health: {game.player.health}/{game.player.max_health} | Damage: {game.player.damage:.1f} | Defense: {game.player.defense:.1f}",
-    )
-    stdscr.addstr(height - 2, 0, f"Level: {game.player.level} | XP: {game.player.xp}/{game.player.xp_to_next_level} | Dungeon Level: {game.dungeon_level}")
-
-    inv_str = ", ".join(game.item_name(item) for item in game.player.inventory)
-    stdscr.addstr(height - 1, 0, f"Inventory: {inv_str[:width-12]}")
-
-    for i, message in enumerate(game.messages[-3:]):
-        stdscr.addstr(height - 1 + i, 0, str(message)[:width])
-
-    stdscr.refresh()
 
 
 # Keys that turn a "more" page; Esc skips the rest. Any other key also skips the rest and
@@ -592,8 +542,10 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     return _run_main_loop(stdscr, game)
 
 
-def main_menu() -> None:
-    """The text-mode main menu: new character, load, manage saves, quick start."""
+def main_menu(notes: list[str] | None = None) -> None:
+    """The text-mode main menu: new character, load, manage saves, quick start. ``notes``
+    (files moved into the per-user folder) are shown under the menu the first time."""
+    pending = list(notes or [])
     def show_intro_menu() -> str:
         """Show the main intro menu with options to create, load, or manage saves."""
         while True:
@@ -607,6 +559,11 @@ def main_menu() -> None:
             print("  4) Quit")
             print("  5) Quick Start (Random Character)")
             print()
+            for note in pending:
+                print(note)
+            if pending:
+                print()
+                pending.clear()
 
             choice = get_single_key()
 
@@ -868,11 +825,29 @@ def main_menu() -> None:
             break
 
 
-def run_game() -> None:
+USAGE = """usage: progue [--uninstall | --data-dir | --help]
+
+  (no option)   play
+  --data-dir    print the folder that holds saves, morgues, scores and options
+  --uninstall   delete that folder and uninstall the progue package (asks first)"""
+
+
+def run_game(argv: list[str] | None = None) -> None:
     """Console entry point (``progue``): the main menu, plus the crash report once the
-    terminal is restored."""
+    terminal is restored. Files an older version left in the working directory are moved
+    into the per-user folder first."""
+    args = sys.argv[1:] if argv is None else argv
+    if args:
+        if args == ['--uninstall']:
+            sys.exit(paths.uninstall())
+        if args == ['--data-dir']:
+            print(paths.DATA_DIR)
+            return
+        print(USAGE)
+        sys.exit(0 if args[0] in ('-h', '--help') else 2)
+    notes = paths.import_legacy_files()
     try:
-        main_menu()
+        main_menu(notes)
     except GameCrashed as crash:
         print(crash.report(), file=sys.stderr)
         sys.exit(1)

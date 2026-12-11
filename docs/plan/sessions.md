@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, thirteenth (from PLAN.md "Last session")
+
+2026-12-11 (thirteenth session): user dropped every manual Windows/macOS testing goal (only what a GitHub CI
+build can check; `docs/smoke-test.md` is Linux only). `options.json` moved to a per-user config folder
+(`options.user_config_dir`, old working-folder file read as a fallback). 1487 tests pass; pyright unchanged (18).
+
 ## Session 2026-12-10/11, twelfth (from PLAN.md "Last session")
 
 2026-12-10/11 (twelfth session): Phase 7 in parallel, four agents in worktrees (22 seeds, 23 UX, 24 release, 21

@@ -19,7 +19,7 @@ from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
-from classes import rng
+from classes import paths, rng
 from classes.town import TownState, add_town_life
 
 if TYPE_CHECKING:
@@ -253,9 +253,10 @@ def migrate_seed(save_data: dict[str, Any]) -> None:
 
 
 class SaveManager:
-    def __init__(self, save_dir: str = "saves") -> None:
-        self.save_dir = Path(save_dir)
-        self.save_dir.mkdir(exist_ok=True)
+    def __init__(self, save_dir: str | None = None) -> None:
+        """Saves go in ``save_dir``, by default ``saves/`` in the per-user folder; the folder is
+        made by the first save."""
+        self.save_dir = Path(paths.SAVES_DIR if save_dir is None else save_dir)
         self.max_slots = 10
 
     def slot_path(self, slot: int) -> Path:
@@ -432,6 +433,7 @@ class SaveManager:
             'rng_state': rng.state_to_json(),
         }
 
+        save_file.parent.mkdir(parents=True, exist_ok=True)
         write_json_atomic(save_file, save_data)
         return True
 

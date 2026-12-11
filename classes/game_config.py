@@ -32,6 +32,16 @@ class LootMaterials:
 
 
 @dataclass(frozen=True)
+class FloorGold:
+    """Gold piles left on the floor of each new dungeon level: ``piles_min``..``piles_max``
+    piles, each worth ``per_depth_min``..``per_depth_max`` gold per level of depth."""
+    piles_min: int = 0
+    piles_max: int = 0
+    per_depth_min: int = 0
+    per_depth_max: int = 0
+
+
+@dataclass(frozen=True)
 class GameConfig:
     final_depth: int = DEFAULT_FINAL_DEPTH
     # Monsters above ``deep_scaling_from_cr`` get ``deep_scaling_per_cr`` more health and damage
@@ -44,6 +54,8 @@ class GameConfig:
     loot_materials: LootMaterials | None = None
     # Share of a worn piece's material power that counts as defense, by slot (missing: 1.0).
     armour_slot_weights: dict[str, float] = field(default_factory=lambda: {})
+    # Gold piles on new dungeon levels (none when the setting is missing).
+    floor_gold: FloorGold = field(default_factory=FloorGold)
 
     def armour_weight(self, slot: str) -> float:
         return self.armour_slot_weights.get(slot, 1.0)
@@ -79,6 +91,18 @@ def _loot_materials(value: Any) -> LootMaterials | None:
     )
 
 
+def _floor_gold(value: Any) -> FloorGold:
+    data = _object(value)
+    piles_min = int(_number(data.get('piles_min'), 0))
+    per_min = int(_number(data.get('per_depth_min'), 0))
+    return FloorGold(
+        piles_min=piles_min,
+        piles_max=max(piles_min, int(_number(data.get('piles_max'), piles_min))),
+        per_depth_min=per_min,
+        per_depth_max=max(per_min, int(_number(data.get('per_depth_max'), per_min))),
+    )
+
+
 def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
     """Load run-wide settings from ``data/game.json``; missing or invalid values use defaults."""
     try:
@@ -103,6 +127,7 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
         monster_skill_per_cr=_number(data.get('monster_skill_per_cr'), 0.0),
         loot_materials=_loot_materials(data.get('loot_materials')),
         armour_slot_weights=weights,
+        floor_gold=_floor_gold(data.get('floor_gold')),
     )
 
 

@@ -20,8 +20,8 @@ pip install .
 
 ## 2. Start the installed game
 
-Change to an empty folder outside the clone (saves, morgues and `scores.json` are written to
-the folder you start the game from; options go to `~/.config/progue/`), then run `progue`.
+Change to an empty folder outside the clone, then run `progue` (saves, morgues, `scores.json`
+and options all go to `~/.config/progue/`; `progue --data-dir` prints it).
 
 - [ ] The main menu shows ("=== PRogue - A Python Roguelike ===").
 - [ ] `5` (Quick Start) opens Millhaven: map, `@`, the Health and Level lines under it.
@@ -45,8 +45,11 @@ the folder you start the game from; options go to `~/.config/progue/`), then run
 
 - [ ] `Esc` on the map opens the save/load menu; save to slot 1, then quit (`Q`, `y`).
 - [ ] Restart `progue`, `2` Load Existing Save, `1`: the game continues where it was saved.
-- [ ] The save files are in `saves/` in the folder you started from; there is no leftover
-      `.save_1.json.*.tmp` file next to them.
+- [ ] The save files are in `~/.config/progue/saves/`, nothing in the start folder; there is
+      no leftover `.save_1.json.*.tmp` file next to them.
+- [ ] Put a `saves/save_2.json` and a `scores.json` from an older build in an empty folder and
+      start `progue` there: it prints that it moved them, slot 2 loads, the old scores show in
+      the table, and the folder has only `scores.json.imported` left.
 
 ## 5. Crash recovery
 
@@ -59,7 +62,7 @@ python -c "import pRoguelike as p; from classes.game import Game; orig = Game.ha
 press `5`, then `z`.
 
 - [ ] The terminal comes back in a normal state (echo on, cursor visible, no garbled prompt).
-- [ ] The message names `saves/crash_save.json` and a `saves/crash-<date>-<time>.log`
+- [ ] The message names `~/.config/progue/saves/crash_save.json` and a `saves/crash-<date>-<time>.log`
       with full paths; both files exist; the log holds the `RuntimeError: test crash`
       traceback.
 - [ ] Start the game again, `2`, `c` (Crash recovery save): the crashed game loads.
@@ -69,6 +72,12 @@ press `5`, then `z`.
 ## 6. End of a run
 
 - [ ] Die (the debug menu, `!` then `x`, takes you to the final depth quickly): the end screen
-      shows, Enter returns to the main menu, a morgue file appears in `morgues/` and a row in
-      `scores.json`.
+      shows, Enter returns to the main menu, a morgue file appears in `~/.config/progue/morgues/`
+      and a row in `~/.config/progue/scores.json`.
 
+## 7. Uninstall
+
+- [ ] `progue --uninstall`: it lists `~/.config/progue/` (saves, morgues, scores, options) and
+      asks; Enter alone removes nothing.
+- [ ] Again, answer `y`: the folder is gone, pip uninstalls the package, `progue` is no longer
+      found.
