@@ -1,0 +1,42 @@
+{
+  "wander_chance": 0.5,
+  "npcs": [
+    {"name": "Old Tom the gatekeeper", "char": "t", "topics": ["unique", "trap", "general"]},
+    {"name": "Widow Marsh", "char": "t", "topics": ["feature", "shop", "general"]},
+    {"name": "Brother Anselm", "char": "p", "topics": ["feature", "unique"]},
+    {"name": "Pell the tinker", "char": "t", "topics": ["shop", "trap"]},
+    {"name": "Captain Hale of the watch", "char": "p", "topics": ["unique", "trap"]},
+    {"name": "Little Wren", "char": "t", "topics": ["general", "feature", "shop"]}
+  ],
+  "rumours": {
+    "unique": [
+      "They say {unique} prowls the dungeon around depth {depth}.",
+      "A merchant swore he saw {unique} near level {depth}, and ran.",
+      "If you go as deep as level {depth}, beware of {unique}."
+    ],
+    "trap": [
+      "Mind your feet past level {depth}: {trap}s have been found down there.",
+      "A miner lost his leg to a {trap}. Searching (s) before you step might have saved him.",
+      "My cousin disarmed a {trap} once. Twice, actually; the first time it went off."
+    ],
+    "feature": [
+      "Pray at an altar only when the gods favour you; sacrifices raise their regard.",
+      "Fountains in the deep can heal you, or poison you. Drink with care.",
+      "An old forge in the dungeon can sharpen a blade, if you can pay and are lucky.",
+      "Herb bushes grow in quiet rooms below. Pick them; some cure poison.",
+      "Treasure rooms are often locked. A lockpick or a strong shoulder gets you in."
+    ],
+    "shop": [
+      "The {shop} restocks whenever you come back to town, and better wares the deeper you've been.",
+      "Sell what you don't need at the {shop}. Identified goods fetch a better price.",
+      "Merchants deal kindly with the charming and the handsome.",
+      "The bank by the barracks keeps your gold and goods safe while you're below."
+    ],
+    "general": [
+      "The notice board by the stair down always has work for brave folk.",
+      "Eat before you starve. Rations keep, the dead don't.",
+      "Unknown potions are a gamble; try them when you're safe, not in a fight.",
+      "Resting heals, but the dungeon doesn't wait politely."
+    ]
+  }
+}

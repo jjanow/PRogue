@@ -17,12 +17,14 @@ from classes.map_generator import MapGenerator
 from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 from classes.skill_system import skills_from_dict, skills_to_dict
+from classes.quests import refresh_offers
+from classes.town import TownState, add_town_life
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.10'
+SAVE_VERSION = '2.13'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -41,6 +43,8 @@ SKILLS_SAVE_VERSION = '2.8'
 CLASS_SAVE_VERSION = '2.9'
 # The first version that records whether the borg played the character.
 BORG_SAVE_VERSION = '2.10'
+# The first version with town life: NPCs, the bank and the quest log (chunk 20).
+TOWN_SAVE_VERSION = '2.13'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -179,6 +183,16 @@ def migrate_borg(save_data: dict[str, Any]) -> None:
     if version >= _version_tuple(BORG_SAVE_VERSION) and 'borg_used' in save_data:
         return
     save_data['borg_used'] = False
+
+
+def migrate_town(save_data: dict[str, Any]) -> None:
+    """A save from before ``TOWN_SAVE_VERSION`` has no town state: ``town`` becomes ``None``
+    and the load starts an empty bank and quest log (and stamps the board, bank and NPCs into
+    a town map)."""
+    version = _version_tuple(save_data.get('version', '1.0'))
+    if version >= _version_tuple(TOWN_SAVE_VERSION) and 'town' in save_data:
+        return
+    save_data['town'] = None
 
 
 class SaveManager:
@@ -347,6 +361,7 @@ class SaveManager:
             'features': feature_states_to_list(game.features),
             'piety': game.piety,
             'borg_used': game.borg_used,
+            'town': game.town.to_dict(),
         }
 
         save_file = self.save_dir / f"save_{slot}.json"
@@ -369,7 +384,7 @@ class SaveManager:
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
-        # then the class (< 2.9), then the borg flag (< 2.10).
+        # then the class (< 2.9), then the borg flag (< 2.10), then town life (< 2.13).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -378,6 +393,7 @@ class SaveManager:
         migrate_skills(save_data)
         migrate_class(save_data)
         migrate_borg(save_data)
+        migrate_town(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -488,6 +504,9 @@ class SaveManager:
         game.borg_used = bool(save_data['borg_used'])
         game.borg = None
         game.feature_menu = None
+        game.town_menu = None
+        raw_town: dict[str, Any] | None = save_data['town']
+        game.town = TownState.from_dict(raw_town) if raw_town is not None else TownState()
 
         game.height = len(game.map)
         game.width = len(game.map[0]) if game.map else 0
@@ -500,6 +519,11 @@ class SaveManager:
 
         if save_data['shops'] is None and game.in_town:
             game.add_town_shops()
+        if raw_town is None:
+            if game.in_town:
+                add_town_life(game)
+            else:
+                refresh_offers(game)
         game.update_fov()
         return True
 

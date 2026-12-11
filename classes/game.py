@@ -64,6 +64,9 @@ from classes.monster_loader import (
 from classes.save_manager import SaveManager, SaveInfo
 from classes import features as room_features
 from classes.features import FeatureMenu, FeatureState
+from classes import quests
+from classes import town as town_life
+from classes.town import BANK_TILE, BOARD_TILE, TownMenu, TownState
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import STATUS_CONFIG, StatusSystem, StatusTickResult
 from classes.systems.turn_system import TurnSystem
@@ -131,6 +134,11 @@ class Game:
         self.trap_events: int = 0
         self.trap_step_confirm: tuple[int, int] | None = None
         self.disarm_mode: bool = False
+        # Names of uniques the player has killed this run; they never appear again.
+        self.slain_uniques: set[str] = set()
+        # Millhaven's NPCs, bank and quest log (saved), and the open board or bank screen.
+        self.town: TownState = TownState()
+        self.town_menu: TownMenu | None = None
         self.generate_level()
         self.inventory_page = 0
         self.inventory_mode: bool = False
@@ -163,8 +171,6 @@ class Game:
         self.game_over: bool = False
         self.killed_by: str = ""
         self.victory: bool = False
-        # Names of uniques the player has killed this run; they never appear again.
-        self.slain_uniques: set[str] = set()
         self.level_cache: dict[int, LevelState] = {}
         # Room features used on the current level (position -> state; saved), the
         # player's piety (raised by altar sacrifices) and the open altar/forge menu.
@@ -294,6 +300,8 @@ class Game:
         game.victory = False
         game.max_depth = 0
         game.slain_uniques = set()
+        game.town = TownState()
+        game.town_menu = None
         game.level_cache = {}
         game.features = {}
         game.piety = 0
@@ -758,6 +766,8 @@ class Game:
             self.handle_skills_input(key)
         elif self.feature_menu is not None:
             room_features.handle_feature_menu_key(self, key)
+        elif self.town_menu is not None:
+            town_life.handle_town_menu_key(self, key)
         elif self.character_screen_mode:
             self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
@@ -882,6 +892,7 @@ class Game:
         self.stairs_up_x = None
         self.stairs_up_y = None
         self._setup_town_shops(spawns)
+        town_life.setup_town(self, spawns)
 
         self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
         self.explored = [[False for _ in range(self.width)] for _ in range(self.height)]
@@ -921,6 +932,7 @@ class Game:
         self._spawn_by_content_types()
         self._spawn_ambient()
         self._maybe_spawn_unique()
+        quests.on_new_level(self)
         self.traps = []
         trap_system.scatter_traps(self, self.map_generator.trap_spots)
         self.locked_doors = place_locks(
@@ -1384,6 +1396,8 @@ class Game:
     def process_turn(self) -> StatusTickResult:
         result = self.turn_system.process(self)  # type: ignore[arg-type]
         trap_system.passive_detect(self)
+        if self.in_town:
+            town_life.wander_npcs(self)
         return result
 
     def search_for_traps(self) -> None:
@@ -1724,6 +1738,7 @@ class Game:
             return
         if self.shop_mode:  # walked into a shopkeeper on the way
             self.close_shop()
+        self.town_menu = None  # or the quest board or bank
         stop = self.borg.play_turn()
         if stop is not None and not self.game_over:
             self.stop_borg(f"The borg stops: {stop}.")
@@ -2377,8 +2392,14 @@ class Game:
             from classes.systems.ai_system import COMBAT_NOISE
             self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE)
             self.combat(self.player, enemy_at_position)
+        elif (npc := town_life.npc_at(self, new_x, new_y)) is not None:
+            town_life.bump_npc(self, npc)
         elif (new_x, new_y) in self.shops:
             self.open_shop(self.shops[(new_x, new_y)])
+        elif self.in_town and self.map[new_y][new_x] == BOARD_TILE:
+            town_life.open_board(self)
+        elif self.in_town and self.map[new_y][new_x] == BANK_TILE:
+            town_life.open_bank(self)
         elif (new_x, new_y) in self.locked_doors:
             self.try_locked_door(new_x, new_y)
         elif self.map[new_y][new_x] == '+':

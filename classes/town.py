@@ -1,0 +1,389 @@
+"""Town life in Millhaven (chunk 20): wandering NPCs with rumours, the quest board and the bank.
+
+``TownState`` (``Game.town``, saved) holds the NPCs, the bank's gold and items and the quest
+log (classes/quests.py). NPCs are not monsters: they live here, not in ``Game.enemies``, so
+nothing can attack them. Walking into one talks (a rumour from ``data/npcs.json``, no turn);
+walking into the same one again right away swaps places. The quest board (``BOARD_TILE``) and
+the bank counter (``BANK_TILE``) are impassable tiles placed by ``quest_board``/``bank`` spawn
+tags in ``data/maps/town.json``; walking into one opens its menu (``TownMenu``).
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Optional
+
+from curses import KEY_NPAGE, KEY_PPAGE
+
+from classes import quests
+from classes.quests import QuestLog
+from classes.item import Equipment, Item
+from classes.shop import SHOP_CONFIG, SHOP_PAGE_SIZE
+from classes.static_map_loader import StaticMapLoader
+from classes.traps import TRAP_CONFIG
+
+if TYPE_CHECKING:
+    from classes.game import Game
+
+NPCS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'npcs.json')
+TOWN_MAP_PATH = Path(__file__).parent.parent / "data" / "maps" / "town.json"
+
+BOARD_TILE = '%'
+BANK_TILE = '_'
+RUMOUR_TOPICS = frozenset({'unique', 'trap', 'feature', 'shop', 'general'})
+
+_TAB = 9
+_ESCAPE = 27
+_PAGE_DOWN = (ord('+'), ord('='), KEY_NPAGE)
+_PAGE_UP = (ord('-'), KEY_PPAGE)
+_DIRECTIONS = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]
+
+
+@dataclass(frozen=True)
+class NpcKind:
+    name: str
+    char: str
+    topics: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class NpcConfig:
+    wander_chance: float
+    npcs: tuple[NpcKind, ...]
+    rumours: dict[str, tuple[str, ...]]
+
+
+def parse_npc_config(data: dict[str, Any]) -> NpcConfig:
+    rumours: dict[str, tuple[str, ...]] = {}
+    for topic, lines in data.get('rumours', {}).items():
+        if topic not in RUMOUR_TOPICS:
+            raise ValueError(f"npcs.json: unknown rumour topic {topic!r}")
+        rumours[topic] = tuple(str(line) for line in lines)
+    kinds: list[NpcKind] = []
+    for entry in data.get('npcs', []):
+        topics = tuple(str(t) for t in entry.get('topics', ['general']))
+        for topic in topics:
+            if topic not in rumours:
+                raise ValueError(f"npcs.json: {entry['name']} talks about {topic!r}, which has no rumours")
+        char = str(entry.get('char', 't'))
+        if len(char) != 1:
+            raise ValueError(f"npcs.json: {entry['name']} needs a one-letter char")
+        kinds.append(NpcKind(str(entry['name']), char, topics))
+    return NpcConfig(float(data.get('wander_chance', 0.5)), tuple(kinds), rumours)
+
+
+def load_npc_config(path: str = NPCS_PATH) -> NpcConfig:
+    with open(path) as f:
+        return parse_npc_config(json.load(f))
+
+
+NPC_CONFIG = load_npc_config()
+
+
+@dataclass
+class Npc:
+    name: str
+    char: str
+    x: int
+    y: int
+    topics: tuple[str, ...] = ('general',)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {'name': self.name, 'char': self.char, 'x': self.x, 'y': self.y, 'topics': list(self.topics)}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Npc:
+        return cls(str(data['name']), str(data.get('char', 't')), int(data['x']), int(data['y']),
+                   tuple(str(t) for t in data.get('topics', ['general'])))
+
+
+def _items_to_list(items: Counter[Item]) -> list[dict[str, Any]]:
+    return [{**item.to_dict(), 'count': count} for item, count in items.items()]
+
+
+def _items_from_list(entries: list[dict[str, Any]]) -> Counter[Item]:
+    items: Counter[Item] = Counter()
+    for data in entries:
+        item: Item = Equipment.from_dict(data) if data.get('slot') else Item.from_dict(data)
+        item.x = item.y = None
+        items[item] += int(data.get('count', 1))
+    return items
+
+
+@dataclass
+class TownState:
+    """Everything in Millhaven that outlasts a trip into the dungeon (saved)."""
+    npcs: list[Npc] = field(default_factory=list)
+    bank_gold: int = 0
+    bank_items: Counter[Item] = field(default_factory=Counter)
+    quests: QuestLog = field(default_factory=QuestLog)
+    # The NPC just talked to: (x, y, turn). Walking into it again on the same turn swaps places.
+    talked: Optional[tuple[int, int, int]] = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            'npcs': [npc.to_dict() for npc in self.npcs],
+            'bank_gold': self.bank_gold,
+            'bank_items': _items_to_list(self.bank_items),
+            'quests': self.quests.to_dict(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> TownState:
+        return cls(
+            [Npc.from_dict(n) for n in data.get('npcs', [])],
+            int(data.get('bank_gold', 0)),
+            _items_from_list(data.get('bank_items', [])),
+            QuestLog.from_dict(data.get('quests', {})),
+        )
+
+
+@dataclass
+class TownMenu:
+    """The open quest board (``kind`` 'board') or bank ('bank') screen."""
+    kind: str
+    depositing: bool = False
+    page: int = 0
+
+
+# ----------------------------------------------------------------------
+# NPCs
+# ----------------------------------------------------------------------
+
+def npc_at(game: Game, x: int, y: int) -> Optional[Npc]:
+    if not game.in_town:
+        return None
+    return next((n for n in game.town.npcs if (n.x, n.y) == (x, y)), None)
+
+
+def _free_for_npc(game: Game, x: int, y: int) -> bool:
+    """Plain floor ('.') only: never stairs, shopkeepers, the board, the bank or trees."""
+    return (0 <= y < len(game.map) and 0 <= x < len(game.map[y]) and game.map[y][x] == '.'
+            and (x, y) != (game.player.x, game.player.y)
+            and not any((n.x, n.y) == (x, y) for n in game.town.npcs))
+
+
+def place_npcs(game: Game, rng: Optional[random.Random] = None, config: NpcConfig = NPC_CONFIG) -> None:
+    """Scatter the town's NPCs over free floor, away from the player and the stair down."""
+    r = rng or random
+    game.town.npcs = []
+    keep_clear = [(game.player.x, game.player.y)]
+    if game.stairs_x is not None and game.stairs_y is not None:
+        keep_clear.append((game.stairs_x, game.stairs_y))
+    tiles = [(x, y) for y, row in enumerate(game.map) for x, ch in enumerate(row)
+             if ch == '.' and all(max(abs(x - cx), abs(y - cy)) > 2 for cx, cy in keep_clear)]
+    for kind in config.npcs:
+        if not tiles:
+            break
+        x, y = r.choice(tiles)
+        tiles.remove((x, y))
+        game.town.npcs.append(Npc(kind.name, kind.char, x, y, kind.topics))
+
+
+def wander_npcs(game: Game, rng: Optional[random.Random] = None, config: NpcConfig = NPC_CONFIG) -> None:
+    """Each NPC may take one random step onto free floor (once per player turn in town)."""
+    r = rng or random
+    for npc in game.town.npcs:
+        if r.random() >= config.wander_chance:
+            continue
+        dx, dy = r.choice(_DIRECTIONS)
+        if _free_for_npc(game, npc.x + dx, npc.y + dy):
+            npc.x, npc.y = npc.x + dx, npc.y + dy
+
+
+def _rumour_values(game: Game, rng: random.Random | Any) -> dict[str, Optional[dict[str, Any]]]:
+    """Placeholder values per topic; ``None`` when the topic has nothing to say right now."""
+    alive = quests.huntable_uniques(game.slain_uniques, set())
+    unique = rng.choice(alive) if alive else None
+    traps = list(TRAP_CONFIG.types.values())
+    trap = rng.choice(traps) if traps else None
+    shops = [k.name for k in SHOP_CONFIG.kinds.values() if not k.is_temple]
+    return {
+        'unique': {'unique': unique.name, 'depth': quests.unique_depth(unique.challenge_rating)} if unique else None,
+        'trap': {'trap': trap.name, 'depth': trap.min_depth} if trap else None,
+        'shop': {'shop': rng.choice(shops)} if shops else None,
+        'feature': {},
+        'general': {},
+    }
+
+
+def make_rumour(game: Game, topics: tuple[str, ...], rng: Optional[random.Random] = None,
+                config: NpcConfig = NPC_CONFIG) -> str:
+    """A rumour on one of ``topics`` with its placeholders filled from the game's data."""
+    r = rng or random
+    values = _rumour_values(game, r)
+    usable = [t for t in topics if values.get(t) is not None and config.rumours.get(t)]
+    if not usable:
+        usable = [t for t in ('general', 'feature') if config.rumours.get(t)]
+    if not usable:
+        return "Nice weather today."
+    topic = r.choice(usable)
+    return r.choice(config.rumours[topic]).format(**(values[topic] or {}))
+
+
+def bump_npc(game: Game, npc: Npc, rng: Optional[random.Random] = None) -> None:
+    """Walking into an NPC: talk (no turn), or swap places if it was just talked to."""
+    if game.town.talked == (npc.x, npc.y, game.turn_count):
+        game.town.talked = None
+        px, py = game.player.x, game.player.y
+        game.player.x, game.player.y = npc.x, npc.y
+        npc.x, npc.y = px, py
+        game.messages.append(f"You trade places with {npc.name}.")
+        game.invalidate_flow_field()
+        game.process_turn()
+        return
+    game.town.talked = (npc.x, npc.y, game.turn_count)
+    game.messages.append(f"{npc.name} says: \"{make_rumour(game, npc.topics, rng)}\"")
+
+
+# ----------------------------------------------------------------------
+# Town setup
+# ----------------------------------------------------------------------
+
+def setup_town(game: Game, spawns: dict[str, tuple[int, int]], rng: Optional[random.Random] = None) -> None:
+    """On every arrival in town: stamp the board and bank, scatter the NPCs, post new notices."""
+    for tag, tile in (('quest_board', BOARD_TILE), ('bank', BANK_TILE)):
+        if tag in spawns:
+            x, y = spawns[tag]
+            game.map[y][x] = tile
+    game.town.talked = None
+    place_npcs(game, rng)
+    quests.refresh_offers(game, rng)
+
+
+def add_town_life(game: Game) -> None:
+    """Board, bank and NPCs for a town map saved before town life existed."""
+    _, _, spawns, _ = StaticMapLoader().load(TOWN_MAP_PATH)
+    setup_town(game, spawns)
+
+
+# ----------------------------------------------------------------------
+# Board and bank menus
+# ----------------------------------------------------------------------
+
+def open_board(game: Game) -> None:
+    game.messages.extend(quests.claim_completed(game))
+    game.town_menu = TownMenu('board')
+
+
+def open_bank(game: Game) -> None:
+    game.town_menu = TownMenu('bank')
+    game.messages.append("The banker nods. Your goods are safe here while you are below.")
+
+
+def deposit_gold(game: Game) -> str:
+    amount = game.player.money
+    if amount <= 0:
+        return "You have no gold to deposit."
+    game.player.money = 0
+    game.town.bank_gold += amount
+    return f"You deposit {amount} gold."
+
+
+def withdraw_gold(game: Game) -> str:
+    amount = game.town.bank_gold
+    if amount <= 0:
+        return "You have no gold in the bank."
+    game.town.bank_gold = 0
+    game.player.money += amount
+    return f"You withdraw {amount} gold."
+
+
+def deposit_item(game: Game, item: Item) -> str:
+    """Move a whole stack from the pack into the bank."""
+    count = game.player.inventory.get(item, 0)
+    if count <= 0:
+        return "You don't have that."
+    del game.player.inventory[item]
+    game.town.bank_items[item] += count
+    return f"You deposit {game.item_name(item)}" + (f" x{count}." if count > 1 else ".")
+
+
+def withdraw_item(game: Game, item: Item) -> str:
+    """Move a whole stack from the bank into the pack."""
+    count = game.town.bank_items.get(item, 0)
+    if count <= 0:
+        return "That is not in the bank."
+    del game.town.bank_items[item]
+    game.player.add_item(item, count)
+    return f"You take out {game.item_name(item)}" + (f" x{count}." if count > 1 else ".")
+
+
+def _bank_list(game: Game, menu: TownMenu) -> list[tuple[Item, int]]:
+    return game.player.get_inventory_items() if menu.depositing else list(game.town.bank_items.items())
+
+
+def handle_town_menu_key(game: Game, key: int) -> None:
+    menu = game.town_menu
+    if menu is None:
+        return
+    if key == _ESCAPE:
+        game.town_menu = None
+        return
+    if menu.kind == 'board':
+        if ord('a') <= key <= ord('z'):
+            game.messages.append(quests.accept(game, key - ord('a')))
+        elif ord('A') <= key <= ord('Z'):
+            game.messages.append(quests.abandon(game, key - ord('A')))
+        return
+    if key == _TAB:
+        menu.depositing = not menu.depositing
+        menu.page = 0
+        return
+    if key == ord('$'):
+        game.messages.append(deposit_gold(game) if menu.depositing else withdraw_gold(game))
+        return
+    entries = _bank_list(game, menu)
+    last_page = max(0, (len(entries) - 1) // SHOP_PAGE_SIZE)
+    if key in _PAGE_DOWN:
+        menu.page = min(menu.page + 1, last_page)
+        return
+    if key in _PAGE_UP:
+        menu.page = max(0, menu.page - 1)
+        return
+    if not ord('a') <= key <= ord('z'):
+        return
+    index = key - ord('a') + menu.page * SHOP_PAGE_SIZE
+    if not 0 <= index < len(entries):
+        return
+    item = entries[index][0]
+    game.messages.append(deposit_item(game, item) if menu.depositing else withdraw_item(game, item))
+    remaining = len(_bank_list(game, menu))
+    menu.page = min(menu.page, max(0, (remaining - 1) // SHOP_PAGE_SIZE))
+
+
+def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
+    """Header, body lines and key help for the open board or bank screen."""
+    menu = game.town_menu
+    if menu is None:
+        return "", [], ""
+    if menu.kind == 'board':
+        log = game.town.quests
+        header = f"Millhaven notice board  (quests completed: {log.completed})"
+        lines = [f"Your quests ({len(log.active)}/{quests.QUEST_CONFIG.max_active}):"]
+        for i, quest in enumerate(log.active):
+            lines.append(f"  {chr(ord('A') + i)}) {quest.title()} - {quests.quest_status(game, quest)}")
+        if not log.active:
+            lines.append("  none")
+        lines += ["", "Notices:"]
+        for i, quest in enumerate(log.offers):
+            lines.append(f"  {chr(ord('a') + i)}) {quest.title()} - reward {quest.reward_text()}")
+        if not log.offers:
+            lines.append("  The board is bare; come back after your next trip below.")
+        return header, lines, "a-z: take a notice   A-Z: give up a quest   Esc: leave"
+    mode = "Deposit" if menu.depositing else "Withdraw"
+    header = f"Bank of Millhaven - {mode}   Carried: {game.player.money} gold   Banked: {game.town.bank_gold} gold"
+    start = menu.page * SHOP_PAGE_SIZE
+    lines = []
+    for i, (item, count) in enumerate(_bank_list(game, menu)[start:start + SHOP_PAGE_SIZE]):
+        name = game.item_name(item)
+        lines.append(f"{chr(ord('a') + i)}) {name}" + (f" x{count}" if count > 1 else ""))
+    if not lines:
+        lines.append("Your pack is empty." if menu.depositing else "Nothing is stored here yet.")
+    other = "withdraw" if menu.depositing else "deposit"
+    verb = "deposit" if menu.depositing else "withdraw"
+    return header, lines, f"a-z: {verb}   $: {verb} all gold   Tab: {other}   +/-: page   Esc: leave"
