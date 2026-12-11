@@ -74,3 +74,23 @@ killers entirely: with sight 7 the cave archers and casters (range 8) shot from 
 keeps caves as common as before, unlike caves11, and gains more (mean +0.7, both blocks up). The deaths
 move on to the Lich at d8-11 again.
 lich55: no effect; the Lich still meets the bot inside the crypts band and kills as often (26).
+
+## Sweep 2: combinations (seeds 100 and 200)
+
+| variant | change | median W/R/M/Rg/C | all med | mean | d1-3 |
+|---|---|---|---|---|---|
+| comboC | cavsight9 + uniq15 | 10/9/7/9/10.5 | 9 | 8.44 | 11/116 |
+| comboD | comboC + lich55 | 10/10/7/9.5/11 | 10 | 8.66 | 10/105 (partial) |
+| mage3hp | Mage kit 3 Health Potions (was 1), Mage only | Mage 6 | | Mage 6.38 (base 5.42) | Mage 4/24 (base 7) |
+
+comboC: d4-7 deaths 41 -> 19, d1-3 20 -> 11; Lich 30 of the d8-11 deaths (the wall moves down to where it
+belongs, mid-depth). The Mage stays the laggard (median 7, 4 deaths at d1).
+
+Check that sight 9 does not make caves rarer or emptier (d4-7 levels of run seeds 1-60, generated through
+`make_game` + `_generate_random_level`): base caves 152 of 240 levels, 16.5 monsters each (1.4 ranged or
+casters); sight 9: 159 of 240, 15.9 monsters (1.7 ranged or casters). So the gain is the player seeing the
+shooters, not fewer caves.
+
+Starvation deaths are a borg stall, not hunger balance: seed 110 kills Cleric, Mage and Warrior by
+starvation on depth 1 after 8700-9700 turns (levels are seeded per depth, so all classes get the same
+depth 1), Rogue seed 204 on depth 1 after 7200 turns. Left open for the borg.
