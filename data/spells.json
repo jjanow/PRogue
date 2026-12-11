@@ -40,6 +40,20 @@
     "description": "Moves you to a random open spot nearby."
   },
   {
+    "id": "mage_armour",
+    "name": "Mage Armour",
+    "school": "conjuration",
+    "level": 1,
+    "mana_cost": 3,
+    "range": 0,
+    "targeting": "self",
+    "effect": "ward",
+    "power": {"min": 2, "max": 2},
+    "power_scaling": 0.1,
+    "duration": 40,
+    "description": "A shell of force that turns blows aside: more defense for a while (more with Intelligence)."
+  },
+  {
     "id": "fire_bolt",
     "name": "Fire Bolt",
     "school": "evocation",

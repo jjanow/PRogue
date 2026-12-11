@@ -42,7 +42,7 @@
     },
     {
       "name": "Mage",
-      "description": "Spellcaster: knows Magic Missile and Blink, learns spells fast, frail in melee.",
+      "description": "Spellcaster: knows Magic Missile, Blink and Mage Armour, learns spells fast, frail in melee.",
       "bonuses": {"intelligence": 2, "willpower": 1},
       "gold": 50,
       "kit": [
@@ -57,7 +57,7 @@
         "Conjuration": 0.6, "Evocation": 0.6, "Restoration": 0.6,
         "Swords": 1.5, "Axes": 1.5, "Blunt Weapons": 1.5, "Polearms": 1.5, "Shields": 1.5, "Dual Wielding": 1.5
       },
-      "spells": ["magic_missile", "blink"]
+      "spells": ["magic_missile", "blink", "mage_armour"]
     },
     {
       "name": "Rogue",

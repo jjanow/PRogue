@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Callable, Optional, Sequence
 from classes import skill_system
 from classes.item import Equipment, Item
 from classes.monster_loader import all_monsters
-from classes.spell_system import SPELLS, Spell
+from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits
 from classes.targeting import enemy_seen
 from classes.traps import known_trap_at
 
@@ -49,6 +49,9 @@ class BorgStats:
     kills: int = 0
     potions: int = 0
     casts: int = 0
+    blinks: int = 0
+    wards: int = 0
+    mana_potions: int = 0
     shots: int = 0
     meals: int = 0
     forced_descents: int = 0
@@ -149,6 +152,54 @@ class Borg:
             return True
         return False
 
+    def restore_mana_if_dry(self) -> bool:
+        """A caster that can't pay for any attack spell it knows drinks a mana potion."""
+        p = self.player
+        attack = [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+                  and s.effect in ('damage', 'poison')]
+        if not attack or p.mana >= min(s.mana_cost for s in attack):
+            return False
+        potion = self._find(lambda i: i.effect_type == 'restore_mana')
+        if potion is None:
+            return False
+        self.result.mana_potions += 1
+        self._use(potion)
+        return True
+
+    def blink_away(self, enemies: list[Entity], threshold: float) -> bool:
+        """Below ``threshold`` of its health with a foe next to it and nothing to heal with, cast
+        a known self teleport (Blink) to break away."""
+        p = self.player
+        if p.health >= p.max_health * threshold:
+            return False
+        if not any(chebyshev(p.x, p.y, e.x, e.y) <= 1 for e in enemies):
+            return False
+        escapes = [s for s in self._spells(('teleport',)) if s.targeting == 'self']
+        if not escapes:
+            return False
+        self.result.casts += 1
+        self.result.blinks += 1
+        self.game.cast_spell(escapes[0], (p.x, p.y))
+        return True
+
+    def ward_up(self, enemies: list[Entity]) -> bool:
+        """Cast a known ward (Mage Armour) when a foe that is not fleeing is within two steps
+        and no ward is up, if the mana left still pays for an attack spell."""
+        p = self.player
+        if p.ward_defense:
+            return False
+        if not any(chebyshev(p.x, p.y, e.x, e.y) <= 2 and e.ai_state.state != 'fleeing' for e in enemies):
+            return False
+        wards = [s for s in self._spells(('ward',)) if s.targeting == 'self']
+        attack = [s.mana_cost for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+                  and s.effect in ('damage', 'poison')]
+        if not wards or p.mana < wards[0].mana_cost + min(attack, default=0):
+            return False
+        self.result.casts += 1
+        self.result.wards += 1
+        self.game.cast_spell(wards[0], (p.x, p.y))
+        return True
+
     def eat_if_hungry(self, states: frozenset[str] = HUNGRY_STATES) -> bool:
         if self.player.hunger_state_name not in states:
             return False
@@ -173,6 +224,8 @@ class Borg:
         target = min(enemies, key=lambda e: chebyshev(p.x, p.y, e.x, e.y))
         dist = chebyshev(p.x, p.y, target.x, target.y)
         before = len(g.enemies)
+        if self.ward_up(enemies):
+            return
         if dist == 1:
             # A bolt or beam beats a caster's weak melee; a ball would burst on the caster too.
             if not self._try_spell(target, dist):
@@ -196,10 +249,26 @@ class Borg:
                 continue
             if spell.targeting == 'ball' and dist <= spell.radius:
                 continue
+            if not self._spell_reaches(spell, target):
+                continue
             self.result.casts += 1
             self.game.cast_spell(spell, (target.x, target.y))
             return True
         return False
+
+    def _spell_reaches(self, spell: Spell, target: Entity) -> bool:
+        """The spell's line from the player gets to a monster (a bolt or ball may stop on another
+        one first) and a ball's burst leaves the player out. A seen monster can still be out of
+        a line's reach: the line from the player is not the line back (Bresenham), so a bolt
+        can hit the wall at a corner the monster shoots past."""
+        g, p = self.game, self.player
+        origin, aim = (p.x, p.y), (target.x, target.y)
+        if spell.targeting == 'beam':
+            return target in beam_hits(g.map, origin, aim, g.enemies, spell.range)[1]
+        if spell.targeting == 'ball':
+            hits = ball_hits(g.map, origin, aim, [p, *g.enemies], spell.range, spell.radius)[1]
+            return bool(hits) and p not in hits
+        return bool(bolt_hits(g.map, origin, aim, g.enemies, spell.range)[1])
 
     def _try_ranged(self, target: Entity, dist: int) -> bool:
         g = self.game
@@ -355,7 +424,8 @@ class Borg:
         g = self.game
         enemies = self.seen_enemies()
         if enemies:
-            if self.heal_if_low(0.35) or self.cure_if_poisoned() or self.eat_if_hungry(FAMISHED_STATES):
+            if (self.heal_if_low(0.35) or self.blink_away(enemies, 0.35) or self.cure_if_poisoned()
+                    or self.eat_if_hungry(FAMISHED_STATES) or self.restore_mana_if_dry()):
                 return
             self.fight(enemies)
             return None

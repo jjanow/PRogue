@@ -409,8 +409,15 @@ class Entity:
             + constitution_bonus
             + level_bonus
             + shield_defense(self)
+            + self.ward_defense
         )
         return round(total_defense, 1)
+
+    @property
+    def ward_defense(self) -> float:
+        """Defense from a ward spell (a temporary ``defense`` boost), 0 without one."""
+        ward = self.status_comp.boosts.get('defense')
+        return float(ward['value']) if ward else 0.0
 
     @property
     def armor(self) -> int:
@@ -461,6 +468,8 @@ class Entity:
         shields = shield_defense(self)
         if shields:
             components.append(("Shields skill", shields))
+        if self.ward_defense:
+            components.append(("Ward", self.ward_defense))
         return components
 
     # ------------------------------------------------------------------

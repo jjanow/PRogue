@@ -419,6 +419,17 @@
     "gold": 120
   },
   {
+    "name": "Spellbook of Mage Armour",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "learn_spell",
+    "spell": "mage_armour",
+    "value": 0,
+    "material_type": "book",
+    "weight": 3,
+    "gold": 80
+  },
+  {
     "name": "Spellbook of Fire Bolt",
     "type": "consumable",
     "body_part": "inventory",
