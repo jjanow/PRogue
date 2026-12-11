@@ -1,0 +1,80 @@
+{
+  "default": "halls",
+  "themes": {
+    "halls": {
+      "name": "the halls",
+      "layout": "rooms",
+      "message": "",
+      "wall_colour": "blue"
+    },
+    "caves": {
+      "name": "the caves",
+      "layout": "caves",
+      "message": "Damp, twisting caverns open around you. Something snuffles in the dark.",
+      "archetypes": {"animal": 3},
+      "rooms": {"tension": 0, "empty": 0.6, "special": 1.2},
+      "features": {"herb_cluster": 2, "fountain": 2},
+      "door_rate": 0,
+      "density": 0.45,
+      "wall_colour": "yellow"
+    },
+    "crypts": {
+      "name": "the crypts",
+      "layout": "rooms",
+      "message": "Cold, narrow passages wind between burial vaults. The dead do not rest here.",
+      "archetypes": {"undead": 4},
+      "rooms": {"tension": 1.5, "special": 0.8},
+      "features": {"altar": 3, "trap_cluster": 2},
+      "room_max_w": 7,
+      "room_max_h": 4,
+      "corridor_ratio": 0.55,
+      "room_coverage": 0.3,
+      "door_rate": 0.9,
+      "wall_colour": "white"
+    },
+    "forges": {
+      "name": "the forges",
+      "layout": "rooms",
+      "message": "The air is hot and smells of iron. Somewhere, hammers ring without hands.",
+      "archetypes": {"construct": 4},
+      "rooms": {"special": 1.4, "treasure": 1.2},
+      "features": {"forge": 4},
+      "wall_colour": "red"
+    },
+    "abyss": {
+      "name": "the abyss",
+      "layout": "rooms",
+      "message": "The walls seem to breathe. You have reached the abyss.",
+      "archetypes": {"abomination": 4},
+      "rooms": {"tension": 1.5, "treasure": 1.2, "empty": 0.8},
+      "wall_colour": "magenta"
+    },
+    "maze": {
+      "name": "a maze",
+      "layout": "maze",
+      "message": "Walls close in on every side: this level is a maze.",
+      "rooms": {"tension": 0, "shop": 0},
+      "door_rate": 0.3,
+      "density": 0.4,
+      "wall_colour": "green"
+    },
+    "vault": {
+      "name": "a vault level",
+      "layout": "rooms",
+      "vault": true,
+      "message": "You sense a sealed vault on this level, heavy with treasure and guarded.",
+      "wall_colour": "cyan"
+    }
+  },
+  "bands": [
+    {"from": 1, "to": 3, "themes": {"halls": 1}},
+    {"from": 4, "to": 7, "themes": {"caves": 3, "halls": 1}},
+    {"from": 8, "to": 11, "themes": {"crypts": 3, "caves": 1}},
+    {"from": 12, "to": 15, "themes": {"forges": 3, "crypts": 1}},
+    {"from": 16, "to": 20, "themes": {"abyss": 3, "forges": 1}}
+  ],
+  "special_levels": [
+    {"theme": "vault", "chance": 0.06, "min_depth": 4},
+    {"theme": "maze", "chance": 0.06, "min_depth": 3}
+  ]
+}

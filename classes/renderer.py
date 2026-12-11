@@ -9,6 +9,7 @@ from classes.message_log import log_window, plural
 from classes.save_manager import SaveInfo
 from classes.shop import SHOP_PAGE_SIZE, SHOPKEEPER_TILE, sell_offer
 from classes import skill_system
+from classes.dungeon_themes import get_theme
 from classes.spell_system import get_spell
 from classes.targeting import describe_tile, enemy_seen, project_path, shows_asleep
 
@@ -134,6 +135,9 @@ class Renderer:
         off_x = (vp_w - map_w) // 2 if map_w < vp_w else 0
         off_y = (vp_h - map_h) // 2 if map_h < vp_h else 0
 
+        # Wall colour is the level theme's flavour (the town keeps the default).
+        wall_pair = get_theme('' if self.game.in_town else self.game.level_theme).wall_pair
+
         for sy in range(min(vp_h, map_h)):
             my = sy + cam_y
             for sx in range(min(vp_w, map_w)):
@@ -147,7 +151,7 @@ class Renderer:
                 cell = map_grid[my][mx]
 
                 if cell == '#':
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(5) | attr)
+                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(wall_pair) | attr)
                 elif cell in ('+',):
                     locked = (mx, my) in self.game.locked_doors
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4 if locked else 6) | attr)
