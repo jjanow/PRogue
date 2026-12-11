@@ -79,7 +79,7 @@ ARRIVAL_SAFE_RADIUS = 5
 # Chance per new dungeon level that an out-of-depth unique is placed on it,
 # and how far (in challenge rating) above the level's normal pool it may be.
 UNIQUE_SPAWN_CHANCE = 0.15
-UNIQUE_MAX_OUT_OF_DEPTH = 2.5
+UNIQUE_MAX_OUT_OF_DEPTH = 1.5
 # A vault (dungeon_themes.json vault level): at most this many guards, and this many items.
 VAULT_MAX_GUARDS = 5
 VAULT_ITEMS = (5, 8)
