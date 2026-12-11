@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, eighteenth (from PLAN.md "Last session")
+
+2026-12-11 (eighteenth session): user couldn't find the speed setting on `=` (it had no letter: you typed
+digits blind, and it reset every game). Now `e` walking speed and `f` a new borg speed open a number prompt
+(0-1000 ms) and both are saved in `options.json`; the debug menu's walk-speed keys `w`/`p` are gone. 1539 tests
+pass; pyright unchanged (18).
+
 ## Session 2026-12-11, seventeenth (from PLAN.md "Last session")
 
 2026-12-11 (seventeenth session): chunk 21's four open items in four parallel agents. Monsters shoot only with

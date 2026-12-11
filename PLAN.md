@@ -24,7 +24,7 @@ Phases 1-7 done; **v0.1.0 released** (2026-12-11, CI on `v*` tags: install and t
 Balance is measured with `python tools/simulate.py check` (about a minute, a sign test against
 `tools/balance_baseline.json`); full sweeps only at milestones (release sweep s15: bot median death depth 9,
 mean 9.4). All player files live in one per-user folder; `progue --uninstall` removes it and the package.
-1539 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on
+1541 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on
 911506d.
 
 ## Next, in order
@@ -43,7 +43,6 @@ Nothing open.
 
 ## Last session
 
-2026-12-11 (eighteenth session): user couldn't find the speed setting on `=` (it had no letter: you typed
-digits blind, and it reset every game). Now `e` walking speed and `f` a new borg speed open a number prompt
-(0-1000 ms) and both are saved in `options.json`; the debug menu's walk-speed keys `w`/`p` are gone. 1539 tests
-pass; pyright unchanged (18).
+2026-12-11 (nineteenth session): launcher scripts in the repo root: `progue.sh` (finds Python 3.10+ with
+curses or uses `$PYTHON`, follows symlinks, warns under 80 columns, passes arguments on) and `progue.cmd`
+for Windows; `tests/test_launcher.py`. README and AGENTS.md updated.

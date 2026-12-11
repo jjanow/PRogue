@@ -20,6 +20,12 @@ Launch the game:
 python pRoguelike.py
 ```
 
+Or use the launcher in the repo root, which finds a Python 3.10+ with `curses` and passes any options on (`PYTHON=python3.13 ./progue.sh` picks the interpreter; it can be symlinked onto your `PATH`). On Windows, run `progue.cmd`:
+
+```bash
+./progue.sh
+```
+
 Or install it as a command (Python 3.10+; on Windows this also installs `windows-curses`, which supports Python up to 3.14 so far, so use 3.14 there) and run `progue`:
 
 ```bash

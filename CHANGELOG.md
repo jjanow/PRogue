@@ -5,6 +5,11 @@ development phases it arrived in.
 
 ## Unreleased
 
+### Running the game
+- **Launcher scripts**: `./progue.sh` (Linux, macOS) and `progue.cmd` (Windows) in the
+  game folder find a suitable Python (3.10 or newer, with curses) and start the game. Set
+  `PYTHON` to choose one; options such as `--data-dir` are passed on.
+
 ### Monsters
 - **New undead: the Sepulchre Warden** (`Y`, depths 10-12, mostly in the crypts). A slow,
   armoured tomb guardian that shrugs off part of every physical blow and can sap your
