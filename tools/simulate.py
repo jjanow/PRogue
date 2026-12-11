@@ -39,6 +39,7 @@ from classes.entity import Entity  # noqa: E402
 from classes.game import Game  # noqa: E402
 from classes.item import Equipment  # noqa: E402
 from classes.monster_loader import all_monsters, spawnable_monsters  # noqa: E402
+from classes.options import Options  # noqa: E402
 from classes.race_loader import all_races  # noqa: E402
 from classes.shop import SHOP_CONFIG, make_shop  # noqa: E402
 from classes.spell_system import SPELLS, cast as resolve_cast  # noqa: E402
@@ -79,6 +80,10 @@ def make_stats(class_name: str, race_name: str = 'Human') -> dict[str, int]:
 def make_game(class_name: str, seed: int, race_name: str = 'Human') -> Game:
     """A new headless game with a player of ``class_name``, set up as ``pRoguelike.main`` does."""
     game = Game(30, 100, None, seed=seed)
+    # Fixed options, not the player's options.json: no auto-pickup (the borg picks up what it
+    # wants itself), no hints or "more" pages.
+    game.options = Options(auto_pickup_gold=False, auto_pickup_ammo=False, tutorial_hints=False,
+                           more_prompt=False)
     player = game.player
     player.name = f"Bot{seed}"
     player.race = race_name

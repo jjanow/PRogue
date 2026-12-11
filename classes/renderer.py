@@ -13,11 +13,16 @@ from classes.town import BANK_TILE, BOARD_TILE
 from classes import skill_system
 from classes.dungeon_themes import get_theme
 from classes.spell_system import get_spell
-from classes.targeting import describe_tile, enemy_seen, project_path, shows_asleep
+from classes.item_info import describe_item
+from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
+from classes.message_log import MORE_MARKER
+from classes.options import TOGGLES
+from classes.targeting import describe_tile, enemy_seen, health_colour, project_path, shows_asleep
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from classes.entity import Entity
     from classes.game import Game
 
 # Below this size (rows, columns) the game shows a "terminal too small" notice instead.
@@ -78,6 +83,20 @@ ITEM_ICONS = {
 ARTIFACT_ICON = '&'
 BOOK_ICON = '?'
 AMMO_ICON = '{'
+# Consumables by material type; anything else is a potion-like '!'. Scrolls and
+# spellbooks share '?' (books drawn cyan, as in Angband).
+CONSUMABLE_ICONS = {
+    'potion': '!',
+    'drink': '!',
+    'scroll': '?',
+    'book': BOOK_ICON,
+    'food': ',',
+    'herb': ';',
+}
+DEFAULT_CONSUMABLE_ICON = '!'
+# Item colour pairs: yellow, books cyan.
+ITEM_COLOUR_PAIR = 4
+BOOK_COLOUR_PAIR = 6
 # A found trap: '^' in magenta (helmets are '^' in yellow).
 TRAP_GLYPH = '^'
 TRAP_COLOR_PAIR = 7
@@ -85,6 +104,8 @@ TRAP_COLOR_PAIR = 7
 class Renderer:
     def __init__(self, game: Game) -> None:
         self.game = game
+        # The message page shown while a "more" prompt waits for a key (pRoguelike's main loop).
+        self.more_page: list[str] | None = None
 
     def _icon_for(self, item: Item) -> str:
         if is_artifact(item):
@@ -93,9 +114,11 @@ class Renderer:
             return ITEM_ICONS.get(item.slot, '?')
         if item.is_ammo:
             return AMMO_ICON
-        if item.material_type == 'book':
-            return BOOK_ICON
-        return '!'
+        return CONSUMABLE_ICONS.get(item.material_type or '', DEFAULT_CONSUMABLE_ICON)
+
+    @staticmethod
+    def _item_colour(item: Item) -> int:
+        return BOOK_COLOUR_PAIR if item.material_type == 'book' and not isinstance(item, Equipment) else ITEM_COLOUR_PAIR
 
     def _format_item_stats(self, item: Item) -> str:
         info: list[str] = []
@@ -238,7 +261,7 @@ class Renderer:
                 continue
             icon = self._icon_for(item)
             attr = curses.A_NORMAL if self.game.visible[iy][ix] else curses.A_DIM
-            stdscr.addch(sy + off_y, sx + off_x, icon, curses.color_pair(4) | attr)
+            stdscr.addch(sy + off_y, sx + off_x, icon, curses.color_pair(self._item_colour(item)) | attr)
 
         if self.game.in_town:
             for npc in self.game.town.npcs:
@@ -254,7 +277,8 @@ class Renderer:
                 and 0 <= sx < vp_w
                 and enemy_seen(enemy, self.game.visible, origin)
             ):
-                attr = curses.color_pair(3)
+                pair, bold = health_colour(enemy.health, enemy.max_health)
+                attr = curses.color_pair(pair) | (curses.A_BOLD if bold else 0)
                 if shows_asleep(enemy, self.game.player):
                     attr |= curses.A_REVERSE
                 stdscr.addch(sy + off_y, sx + off_x, enemy.char, attr)
@@ -278,7 +302,9 @@ class Renderer:
             pos = to_screen(targeting.x, targeting.y)
             if pos is not None:
                 ch = stdscr.inch(pos[0], pos[1]) & 0xFF
-                stdscr.addch(pos[0], pos[1], chr(ch) if ch else ' ', curses.color_pair(4) | curses.A_REVERSE)
+                target = self.targeted_enemy()
+                pair = 4 if target is None else health_colour(target.health, target.max_health)[0]
+                stdscr.addch(pos[0], pos[1], chr(ch) if ch else ' ', curses.color_pair(pair) | curses.A_REVERSE)
 
         # Status bar
         health_line = f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {self.game.player.damage:.1f} | Defense: {self.game.player.defense:.1f}"
@@ -304,9 +330,10 @@ class Renderer:
         elif self.game.rest_mode:
             stdscr.addstr(height - 4, 0, "Resting..."[:width - 1], curses.color_pair(6))
 
+        colours = self.message_line_colours()
         for i, message in enumerate(self.message_lines()):
             if height - 3 + i < height:
-                stdscr.addstr(height - 3 + i, 0, str(message)[:width - 1])
+                stdscr.addstr(height - 3 + i, 0, str(message)[:width - 1], colours[i] if i < len(colours) else 0)
 
         stdscr.refresh()
 
@@ -318,12 +345,36 @@ class Renderer:
         start = (self.game.player.x, self.game.player.y)
         return project_path(self.game.map, start, (state.x, state.y))
 
+    def targeted_enemy(self) -> Entity | None:
+        """The monster the player sees under the targeting cursor, if any."""
+        state = self.game.targeting
+        if not self.game.targeting_mode or state is None:
+            return None
+        origin = (self.game.player.x, self.game.player.y)
+        return next((e for e in self.game.enemies
+                     if (e.x, e.y) == (state.x, state.y) and self.game.visible[e.y][e.x]
+                     and enemy_seen(e, self.game.visible, origin)), None)
+
     def message_lines(self) -> list[str]:
-        """The three lines under the HUD: the prompt and description when targeting, else recent messages."""
+        """The three lines under the HUD: a "more" page, the prompt and description when
+        targeting, else recent messages."""
+        if self.more_page is not None:
+            return self.more_page
         state = self.game.targeting
         if self.game.targeting_mode and state is not None:
             return ([state.prompt] + describe_tile(self.game, state.x, state.y))[:3]
         return [str(m) for m in self.game.messages[-3:]]
+
+    def message_line_colours(self) -> list[int]:
+        """Curses attributes for ``message_lines``: when targeting a monster, its line (the
+        second) in its health colour; a "more" marker in reverse video."""
+        if self.more_page is not None:
+            return [curses.A_REVERSE if line == MORE_MARKER else 0 for line in self.more_page]
+        target = self.targeted_enemy()
+        if target is None:
+            return []
+        pair, bold = health_colour(target.health, target.max_health)
+        return [0, curses.color_pair(pair) | (curses.A_BOLD if bold else 0)]
 
     def message_log_lines(self, page: int) -> list[str]:
         """The slice of the message history shown on one log page."""
@@ -357,11 +408,17 @@ class Renderer:
             labels.append("Poisoned")
         return labels
 
+    def inventory_header(self) -> str:
+        examine = first_key(self.game.input_handler.kb.examine)
+        if self.game.examine_mode:
+            return f"Examine which item? (a letter; {examine} or Esc to stop, +/- page)"
+        return f"Inventory (a letter uses/equips, {examine} then a letter examines, +/- page, Esc exits)"
+
     def draw_inventory(self, stdscr: curses.window) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
-        header = "Inventory (press escape to exit, '+' for next page, '-' for previous page)"
+        header = self.inventory_header()
         stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
 
         inventory_items = self.game.player.get_inventory_items()
@@ -782,12 +839,7 @@ class Renderer:
         stdscr.clear()
         _height, width = stdscr.getmaxyx()
 
-        lines: list[str] = [
-            "Options (press escape to exit):",
-            f"Walking speed: {self.game.walk_speed} ms (enter 0-1000)",
-            "",
-            "Press ESC for save/load operations",
-        ]
+        lines: list[str] = self.options_lines()
 
         if self.game.speed_input:
             lines.append(f"New speed: {self.game.speed_input}")
@@ -797,6 +849,19 @@ class Renderer:
             stdscr.addstr(i, 0, line[:width-1], color)
 
         stdscr.refresh()
+
+    def options_lines(self) -> list[str]:
+        """The options screen: one line per toggle (a letter flips it), then walking speed."""
+        options = self.game.options
+        lines = ["Options (a letter toggles, Esc to exit; saved for every game):"]
+        for letter, attr, label in TOGGLES:
+            lines.append(f"{letter}) {label}: {'on' if getattr(options, attr) else 'off'}")
+        lines += [
+            f"Walking speed: {self.game.walk_speed} ms (type 0-1000, Enter to set)",
+            "",
+            "Press ESC on the map for save/load operations",
+        ]
+        return lines
 
     def draw_save_screen(self, stdscr: curses.window) -> None:
         """Draw the save game screen."""
@@ -1006,45 +1071,52 @@ class Renderer:
             stdscr.addstr(i, 0, line[:width - 1], color)
         stdscr.refresh()
 
+    def help_screen_lines(self, width: int) -> list[str]:
+        """The help screen, generated from the loaded key bindings: the commands in two
+        columns when the screen is wide enough, then the notes."""
+        commands = help_lines(self.game.input_handler.kb)
+        col = max(len(c) for c in commands) + 2
+        lines = ["Help (Esc or q to exit):"]
+        if width >= 2 * col:
+            half = (len(commands) + 1) // 2
+            left, right = commands[:half], commands[half:]
+            for i, text in enumerate(left):
+                other = right[i] if i < len(right) else ""
+                lines.append(f"{text:<{col}}{other}".rstrip())
+        else:
+            lines += commands
+        lines.append("")
+        lines += HELP_NOTES
+        return lines
+
     def draw_help_menu(self, stdscr: curses.window) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
-
-        lines: list[str] = [
-            "Help (press escape to exit):",
-            "Movement: hjkl or arrow keys; diagonals yubn",
-            "Wait: 5",
-            "Pick up item / use feature: ','",
-            "Open door: o (or walk into it)",
-            "Close door: c",
-            "Open inventory: i",
-            "Drop item: d",
-            "Character info: @",
-            "Auto-explore: z",
-            "Borg (the computer plays; marks the run): Ctrl+B",
-            "Cast a spell: Z (learn spells by reading spellbooks)",
-            "Trade: walk into a shopkeeper ($); Tab switches buy/sell",
-            "Town: walk into folk to talk, the board (%) for quests, the bank (_)",
-            "Look at a tile: x (Tab cycles monsters)",
-            "Message log: Ctrl+P or M",
-            "Rest until healed: r",
-            "Search for hidden traps: s",
-            "Disarm a found trap: D",
-            "Skills (spend skill points): S",
-            "Walk to stairs: w",
-            "Combat stats: Ctrl+W",
-            "Options menu: =",
-            "Save/Load menu: ESC",
-            "Quit game: Q",
-            "Show this help: ?",
-        ]
-
-        for i, line in enumerate(lines):
+        for i, line in enumerate(self.help_screen_lines(width)):
             if i >= height:
                 break
             color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
             stdscr.addstr(i, 0, line[:width-1], color)
+        stdscr.refresh()
 
+    def examine_lines(self) -> list[str]:
+        """The examine screen for the item picked with the examine key."""
+        item = self.game.examined_item
+        if item is None:
+            return []
+        count = self.game.player.inventory.get(item, 1)
+        return describe_item(self.game.player, item, count)
+
+    def draw_examine(self, stdscr: curses.window) -> None:
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        lines = self.examine_lines()
+        for i, line in enumerate(lines):
+            if i >= height - 1:
+                break
+            color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
+            stdscr.addstr(i, 0, line[:width - 1], color)
+        stdscr.addstr(height - 1, 0, "Press any key to go back to the inventory."[:width - 1], curses.color_pair(7))
         stdscr.refresh()
 
     def draw_combat_stats_screen(self, stdscr: curses.window) -> None:

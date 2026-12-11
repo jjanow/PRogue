@@ -309,3 +309,39 @@ class TestSleeperHighlight:
         assert len(attrs) == 2
         assert attrs[0] & curses.A_REVERSE
         assert not attrs[1] & curses.A_REVERSE
+
+
+# --- health colours -------------------------------------------------------
+
+from classes.targeting import HEALTH_GREEN, HEALTH_RED, HEALTH_YELLOW, health_colour  # noqa: E402
+
+
+def test_health_colour_bands_follow_the_descriptions() -> None:
+    assert health_colour(20, 20) == (HEALTH_GREEN, False)
+    assert health_colour(15, 20) == (HEALTH_GREEN, False)   # lightly wounded
+    assert health_colour(14, 20) == (HEALTH_YELLOW, False)  # wounded
+    assert health_colour(10, 20) == (HEALTH_YELLOW, False)
+    assert health_colour(9, 20) == (HEALTH_RED, False)      # badly wounded
+    assert health_colour(4, 20) == (HEALTH_RED, True)       # almost dead
+    assert health_colour(5, 0) == (HEALTH_GREEN, False)
+
+
+def test_renderer_colours_the_targeted_monster_line(minimal_game: Game) -> None:
+    goblin = _enemy(7, 4)
+    goblin.health = 4
+    minimal_game.enemies = [goblin]
+    for row in minimal_game.visible:
+        row[:] = [True] * len(row)
+    for row in minimal_game.explored:
+        row[:] = [True] * len(row)
+    minimal_game.start_targeting("Fire", lambda x, y: None)
+    assert minimal_game.renderer.targeted_enemy() is goblin
+    def pair(n: int) -> int:
+        return n * 256
+
+    with patch('curses.color_pair', side_effect=pair):
+        colours = minimal_game.renderer.message_line_colours()
+    assert colours[1] == HEALTH_RED * 256 | curses.A_BOLD
+    minimal_game.cancel_targeting()
+    assert minimal_game.renderer.targeted_enemy() is None
+    assert minimal_game.renderer.message_line_colours() == []

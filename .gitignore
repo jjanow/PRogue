@@ -2,6 +2,7 @@
 saves/
 morgues/
 scores.json
+options.json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

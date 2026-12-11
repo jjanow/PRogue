@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from classes.item import Equipment
 from classes.keybindings_loader import Keybindings, load_keybindings
 from classes.message_log import clamp_offset, plural
+from classes.options import save_options
 from classes.save_manager import EMERGENCY_SLOT
 from classes.shop import SHOP_PAGE_SIZE, buy, buy_service, sell
 from classes.targeting import cycle_target, move_cursor
@@ -323,12 +324,20 @@ class InputHandler:
             self.game.process_turn()
             return
 
+        if key in self.kb.examine:
+            self.game.start_examine()
+            return
+
+        if key in self.kb.pickup:
+            self.game.pickup_by_key()  # asks before an unknown fountain; takes the turn itself
+            return
+
+        if key in self.kb.stairs_down:
+            self.game.descend_by_key()  # asks first when starving; takes the turn itself
+            return
+
         if key in self.kb.inventory:
             self.game.open_inventory()
-        elif key in self.kb.pickup:
-            self.game.pickup_item()
-        elif key in self.kb.stairs_down:
-            self.game.use_stairs('down')
         elif key in self.kb.stairs_up:
             self.game.use_stairs('up')
         else:
@@ -361,12 +370,19 @@ class InputHandler:
 
         if key == 27:  # ESC key
             self.game.inventory_mode = False
+            self.game.examine_mode = False
+            return
+
+        if key in self.kb.examine:
+            self.game.start_examine()
             return
 
         if key in [ord('+'), ord('='), curses.KEY_NPAGE]:
             self.game.inventory_page = min(self.game.inventory_page + 1, max_pages)
         elif key in [ord('-'), curses.KEY_PPAGE]:
             self.game.inventory_page = max(0, self.game.inventory_page - 1)
+        elif 97 <= key <= 122 and self.game.examine_mode:
+            self.game.examine_inventory_letter(key)
         elif 97 <= key <= 122:  # a-z
             index = key - ord('a') + self.game.inventory_page * self.game.items_per_page
             if 0 <= index < len(inventory_items):
@@ -438,6 +454,13 @@ class InputHandler:
                 except ValueError:
                     self.game.messages.append("Invalid speed value.")
                 self.game.speed_input = ""
+            return
+
+        if ord('a') <= key <= ord('z'):
+            message = self.game.options.toggle(chr(key))
+            if message is not None:
+                save_options(self.game.options)
+                self.game.messages.append(message)
             return
 
         # Handle speed input

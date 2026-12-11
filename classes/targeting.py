@@ -187,6 +187,23 @@ def health_description(health: float, max_health: float) -> str:
     return "almost dead"
 
 
+# Curses colour pairs (set up in pRoguelike.init_colours) for a monster's health.
+HEALTH_GREEN = 3
+HEALTH_YELLOW = 4
+HEALTH_RED = 2
+
+
+def health_colour(health: float, max_health: float) -> tuple[int, bool]:
+    """Colour pair and bold flag for a monster's glyph, by the bands of ``health_description``:
+    green from 75 % up, yellow from 50 %, red below, bold red when almost dead (under 25 %)."""
+    ratio = 1.0 if max_health <= 0 else health / max_health
+    if ratio >= 0.75:
+        return HEALTH_GREEN, False
+    if ratio >= 0.5:
+        return HEALTH_YELLOW, False
+    return HEALTH_RED, ratio < 0.25
+
+
 def tile_name(tile: str, in_town: bool) -> str:
     if tile == '~':
         return "water" if in_town else "a fountain"

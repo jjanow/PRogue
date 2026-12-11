@@ -4,6 +4,9 @@ from collections.abc import Iterable
 from typing import SupportsIndex
 
 MAX_MESSAGES = 500
+# Rows under the HUD that show messages, and the marker a "more" page ends with.
+MESSAGE_ROWS = 3
+MORE_MARKER = "-- more --"
 
 
 def collapsed_text(text: str, count: int) -> str:
@@ -18,13 +21,15 @@ class MessageLog(list[str]):
     ``"<text> (xN)"`` instead of adding a line. The log keeps at most ``cap``
     lines, dropping the oldest. ``version`` counts appends (collapsed ones
     included), so callers can tell that something new was logged even when the
-    length did not change.
+    length did not change. ``lines_added`` counts new lines only (a collapsed repeat
+    adds none); it never goes down, so it marks what the player has read.
     """
 
     def __init__(self, messages: Iterable[str] = (), cap: int = MAX_MESSAGES) -> None:
         super().__init__()
         self.cap: int = cap
         self.version: int = 0
+        self.lines_added: int = 0
         self._last_text: str | None = None
         self._last_count: int = 0
         for message in messages:
@@ -38,6 +43,7 @@ class MessageLog(list[str]):
             self[-1] = collapsed_text(message, self._last_count)
             return
         super().append(message)
+        self.lines_added += 1
         self._last_text = message
         self._last_count = 1
         overflow = len(self) - self.cap
@@ -85,3 +91,22 @@ def plural(name: str, count: int) -> str:
     if name.endswith(('s', 'x', 'ch', 'sh')):
         return f"{name}es"
     return f"{name}s"
+
+
+def unread_lines(log: MessageLog, read_mark: int) -> list[str]:
+    """Lines added to ``log`` since ``lines_added`` was ``read_mark`` (those still kept)."""
+    count = min(max(0, log.lines_added - read_mark), len(log))
+    return [str(m) for m in log[len(log) - count:]] if count else []
+
+
+def more_pages(lines: list[str], rows: int = MESSAGE_ROWS) -> list[list[str]]:
+    """Split unread ``lines`` into "more" pages: each holds ``rows - 1`` lines and the
+    ``MORE_MARKER``; the last ``rows`` lines are left for the normal message area, so
+    no pages at all when they fit."""
+    per_page = max(1, rows - 1)
+    pages: list[list[str]] = []
+    start = 0
+    while len(lines) - start > rows:
+        pages.append(lines[start:start + per_page] + [MORE_MARKER])
+        start += per_page
+    return pages

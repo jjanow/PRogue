@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from classes import rng as random
 
 from classes.game import Game
+from classes.hints import check_hints
 from classes.item import Equipment
 from classes.race_loader import Race, all_races
 from classes.spell_system import apply_starting_magic
@@ -333,6 +334,30 @@ def draw(stdscr: curses.window, game: Game) -> None:
     stdscr.refresh()
 
 
+# Keys that turn a "more" page; Esc skips the rest. Any other key also skips the rest and
+# is kept for the game (a key that interrupted a walk, or one typed ahead).
+MORE_KEYS = (ord(' '), 10, 13, curses.KEY_ENTER)
+
+
+def _show_more(stdscr: curses.window, game: Game) -> None:
+    """Page through messages that did not fit under the HUD, a "-- more --" page at a
+    time (Space or Enter for the next page, Esc skips the rest; the whole log stays in
+    the message log screen)."""
+    pages = game.take_more_pages()
+    try:
+        for page in pages:
+            game.renderer.more_page = page
+            draw_safely(stdscr, game.renderer.draw)
+            key = stdscr.getch()
+            if key in MORE_KEYS:
+                continue
+            if key not in (27, -1):
+                curses.ungetch(key)
+            break
+    finally:
+        game.renderer.more_page = None
+
+
 def _draw_screen(stdscr: curses.window, game: Game) -> None:
     """Draw the screen for the current mode (the map unless a menu or screen is open)."""
     if game.message_log_mode:
@@ -341,6 +366,8 @@ def _draw_screen(stdscr: curses.window, game: Game) -> None:
         game.renderer.draw_character_stats_screen(stdscr)
     elif game.combat_stats_mode:
         game.renderer.draw_combat_stats_screen(stdscr)
+    elif game.examined_item is not None:
+        game.renderer.draw_examine(stdscr)
     elif game.inventory_mode:
         game.renderer.draw_inventory(stdscr)
     elif game.backpack_mode:
@@ -461,6 +488,8 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
 
 def _play(stdscr: curses.window, game: Game) -> bool:
     while True:
+        if game.on_map_screen():
+            _show_more(stdscr, game)
         draw_safely(stdscr, lambda screen: _draw_screen(screen, game))
 
         if game.quit:
@@ -487,7 +516,7 @@ def _play(stdscr: curses.window, game: Game) -> bool:
             continue  # the game is hidden behind the notice: no blind moves
         if game.debug_mode and key == 27:
             game.debug_mode = False
-        elif game.inventory_mode:
+        elif game.inventory_mode and game.examined_item is None:
             if key in (ord('+'), ord('.'), KEY_NPAGE):
                 game.inventory_page = min(
                     game.inventory_page + 1,
@@ -502,6 +531,8 @@ def _play(stdscr: curses.window, game: Game) -> bool:
 
         if game.quit:
             break
+        if game.on_map_screen() and game.confirm_prompt is None:
+            check_hints(game)
 
     if game.game_over:
         stdscr.nodelay(False)
@@ -516,7 +547,8 @@ def _play(stdscr: curses.window, game: Game) -> bool:
     return game.game_over
 
 
-def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
+def init_colours() -> None:
+    """Start colour and set up the colour pairs the renderer uses (1-9)."""
     curses.start_color()
     if hasattr(curses, "set_escdelay"):
         curses.set_escdelay(25)
@@ -529,6 +561,10 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     curses.init_pair(7, curses.COLOR_MAGENTA, curses.COLOR_BLACK)
     curses.init_pair(8, curses.COLOR_GREEN, curses.COLOR_BLACK)
     curses.init_pair(9, curses.COLOR_CYAN, curses.COLOR_BLACK)
+
+
+def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
+    init_colours()
 
     height, width = stdscr.getmaxyx()
     seed = char_data.get("seed")
@@ -764,16 +800,7 @@ def main_menu() -> None:
     def load_existing_game(slot: int) -> None:
         """Load an existing game from a save slot."""
         def run_loaded_game(stdscr: curses.window) -> None:
-            curses.start_color()
-            if hasattr(curses, "set_escdelay"):
-                curses.set_escdelay(25)
-            curses.init_pair(1, curses.COLOR_WHITE, curses.COLOR_BLACK)
-            curses.init_pair(2, curses.COLOR_RED, curses.COLOR_BLACK)
-            curses.init_pair(3, curses.COLOR_GREEN, curses.COLOR_BLACK)
-            curses.init_pair(4, curses.COLOR_YELLOW, curses.COLOR_BLACK)
-            curses.init_pair(5, curses.COLOR_BLUE, curses.COLOR_BLACK)
-            curses.init_pair(6, curses.COLOR_CYAN, curses.COLOR_BLACK)
-            curses.init_pair(7, curses.COLOR_MAGENTA, curses.COLOR_BLACK)
+            init_colours()
 
             height, width = stdscr.getmaxyx()
             game = Game.create_minimal(height - 3, width, stdscr)
