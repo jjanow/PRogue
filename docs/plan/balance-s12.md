@@ -79,11 +79,11 @@ lich55: no effect; the Lich still meets the bot inside the crypts band and kills
 
 | variant | change | median W/R/M/Rg/C | all med | mean | d1-3 |
 |---|---|---|---|---|---|
-| comboC | cavsight9 + uniq15 | 10/9/7/9/10.5 | 9 | 8.44 | 11/116 |
-| comboD | comboC + lich55 | 10/10/7/9.5/11 | 10 | 8.66 | 10/105 (partial) |
+| comboC | cavsight9 + uniq15 | 10/9/7/9/10 | 9 | 8.32 | 13 |
+| comboD | comboC + lich55 | 10/10/7/9.5/11 | 10 | 8.57 | 13 |
 | mage3hp | Mage kit 3 Health Potions (was 1), Mage only | Mage 6 | | Mage 6.38 (base 5.42) | Mage 4/24 (base 7) |
 
-comboC: d4-7 deaths 41 -> 19, d1-3 20 -> 11; Lich 30 of the d8-11 deaths (the wall moves down to where it
+comboC: d4-7 deaths 41 -> 20, d1-3 20 -> 13 (4 of them the starvation stalls below); comboD adds +0.25 (noise), the Lich then kills 35. comboC: Lich 30 of the d8-11 deaths (the wall moves down to where it
 belongs, mid-depth). The Mage stays the laggard (median 7, 4 deaths at d1).
 
 Check that sight 9 does not make caves rarer or emptier (d4-7 levels of run seeds 1-60, generated through
