@@ -20,3 +20,7 @@ address was reused by a new item, which the bot then skipped. Which address gets
 process's memory layout. Fix: the borg keeps every object it records alive (`Borg._key`). After the fix
 four processes (two with `PYTHONHASHSEED=0`) gave identical runs. The s11 per-chunk comparison
 (9.5/7/7/8/10.5 vs 6/6/6/6/8.5) was therefore partly noise; the numbers below are all after the fix.
+
+Chunk 22 (seeded run RNG, 2063c1b) was merged into this branch (1aff2e4) before the sweeps below, so every
+number here is on the seeded RNG: same seed, same levels per class. `pre6` is 2d80666 (before Phase 6) plus
+the borg fix, on the old module `random`; it is a statistical reference only (different streams).
