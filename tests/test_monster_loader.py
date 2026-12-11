@@ -124,3 +124,10 @@ class TestCasterMana:
         lich = next(m for m in load_monsters() if m.name == 'Lich')
         assert lich.mana == 20
         assert 'frost_ray' not in lich.abilities.spells
+
+    def test_arcane_sentinel_has_no_frost_ray_and_a_small_pool(self) -> None:
+        # Chunk 21: a level 4 beam was too strong for a CR 3.5 monster met at depths 6-8, and its
+        # default 32-mana pool let Magic Missile alone deal ~35 damage per fight
+        sentinel = next(m for m in load_monsters() if m.name == 'Arcane Sentinel')
+        assert sentinel.abilities.spells == ['magic_missile']
+        assert sentinel.mana == 6
