@@ -4,6 +4,23 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 17 (2026-12-11): chunk 21 last items (four parallel agents)
+
+- **Monsters may shoot from beyond the player's sight, never beyond their own** (user, s17). `_try_shoot` now
+  also needs `has_line_of_sight` (as monster spells already did); a shot can no longer slip between two wall
+  corners. Plain line of sight, not the monster's perception range.
+- **The borg does not rest under fire:** for `UNDER_FIRE_TURNS` (15) after a "fires"/"casts" message, with nothing
+  in view, it skips resting and trying unknown items and keeps exploring. Mage depth-1 slice deaths 12 → 0 of 200.
+- **Sir Corvin** loses `regenerates` (it healed ~290 HP a fight) and gets a fixed strength 75 (about 78 from CR
+  6.5). Forced onto depths 9-11 he killed 26 of 120 slices, now 7; depths 8-11 slice deaths 41 → 31, Corvin 12 → 0.
+  CR kept so his spawn window and slay-quest depths stay.
+- **Arcane Sentinel** loses Frost Ray and gets a fixed 6 mana: without the pool it cast Magic Missile twice as
+  often (45.7 → 35.4 damage per encounter); with it 20.9 (Lich ~23). Sentinel kills 12 → 2, depths 6-9 deaths
+  114 → 95 of 800.
+- **New undead Sepulchre Warden** (CR 5.5, `Y`, slow, physical 0.4, Dex drain, fire weakness) dilutes the
+  crypts: Lich share at depths 10-11 44% → 31%.
+- Combined `check`: +17/-35, z -2.5 (easier, depth 9 most); baseline updated with the change.
+
 ## Session 16 (2026-12-11): chunk 24 loose ends
 
 - **Quit asks through the shared y/n prompt** (`Game.ask_confirm`) instead of its own key loop, so it is redrawn

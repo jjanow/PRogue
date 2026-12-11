@@ -7,7 +7,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 | File | What's in it | When to read it |
 | --- | --- | --- |
 | [docs/plan/backlog.md](docs/plan/backlog.md) | acceptance criteria for every chunk, what is left of chunk 21, loose ends, the dependency summary | before starting a chunk (grep `^### Chunk 21 `) |
-| [docs/plan/done.md](docs/plan/done.md) | finished chunks 0-24 with their commits (21 in part) | when a chunk number comes up |
+| [docs/plan/done.md](docs/plan/done.md) | finished chunks 0-24 with their commits (21 in parts 1-6) | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
 | [docs/decisions.md](docs/decisions.md) | short digest of standing rules | at session start |
@@ -24,13 +24,14 @@ Phases 1-7 done; **v0.1.0 released** (2026-12-11, CI on `v*` tags: install and t
 Balance is measured with `python tools/simulate.py check` (about a minute, a sign test against
 `tools/balance_baseline.json`); full sweeps only at milestones (release sweep s15: bot median death depth 9,
 mean 9.4). All player files live in one per-user folder; `progue --uninstall` removes it and the package.
-1523 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on
+1533 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on
 911506d.
 
 ## Next, in order
 
-1. **Chunk 21 open:** monsters shooting from beyond the player's sight (game rule or bot fix), Sir Corvin at
-   depths 8-11, Arcane Sentinel's Frost Ray, Lich share of crypt spawns. Measure with `check`/`slices`.
+1. **Chunk 21 open (backlog.md):** Mind Flayer's Frost Ray kit, two borg stalls (shopkeeper path, Giant Bat
+   view loop), the Mage trailing (mean 7.7 vs Warrior 9.7). Measure with `check`/`slices`.
+2. Later borg ideas: shopping, praying, using Identify on purpose, a speed option.
 
 ## Parked
 
@@ -42,6 +43,8 @@ Nothing open.
 
 ## Last session
 
-2026-12-11 (sixteenth session): chunk 24 closed. Manage Saves deletes the crash save (`c`); the quit y/n prompt
-goes through `Game.ask_confirm`, so it is redrawn after a resize. The Windows `resize_term` hand check is dropped
-(s13 rule). 1523 tests pass; pyright unchanged (18).
+2026-12-11 (seventeenth session): chunk 21's four open items in four parallel agents. Monsters shoot only with
+their own line of sight (user: from beyond the player's sight is fine); the borg keeps moving under fire (Mage
+depth-1 deaths 12 → 0 of 200). Sir Corvin: no regeneration, strength 75. Arcane Sentinel: no Frost Ray, 6 mana.
+New undead Sepulchre Warden (crypt Lich share 44% → 31%). `check` z -2.5, baseline updated. 1533 tests pass;
+pyright unchanged (18).

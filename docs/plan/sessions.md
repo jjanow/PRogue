@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, sixteenth (from PLAN.md "Last session")
+
+2026-12-11 (sixteenth session): chunk 24 closed. Manage Saves deletes the crash save (`c`); the quit y/n prompt
+goes through `Game.ask_confirm`, so it is redrawn after a resize. The Windows `resize_term` hand check is dropped
+(s13 rule). 1523 tests pass; pyright unchanged (18).
+
 ## Session 2026-12-11, fifteenth (from PLAN.md "Last session")
 
 2026-12-11 (fifteenth session): chunk 21 in two parallel lanes: the Lich lost Frost Ray and got a fixed 20

@@ -302,6 +302,14 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 
 ## Phase 7 — Balance, Polish, Release
 
+### Chunk 21 part 6 — ranged sight, Sir Corvin, Arcane Sentinel, crypt Liches (s17)
+- Four parallel lanes. **Ranged:** monsters shoot only with their own line of sight (they may stand beyond the
+  player's); the borg keeps moving instead of resting under fire: Mage depth-1 deaths 12 → 0 of 200 (6a71063,
+  cc9cc1d, 193a114). **Sir Corvin:** no regeneration, strength 75: depths 8-11 deaths 41 → 31, Corvin 12 → 0
+  (e6b6a58). **Arcane Sentinel:** no Frost Ray, fixed 6 mana: Sentinel kills 12 → 2 of 800 (00ed33e, 893c573).
+  **Sepulchre Warden** (CR 5.5 undead): crypt Lich share at depths 10-11 44% → 31% (b4ee6e8). Combined check z
+  -2.5, baseline updated. Details: `docs/decisions-log.md` (s17).
+
 ### Chunk 21 part 5 — the Lich wall and the Mage lag (s15)
 - Two parallel lanes. **Lich:** Frost Ray did 74% of its damage (~60 per fight vs 2-11 for CR peers); now
   fireball and healing on a fixed 20 mana (new monster field `mana`), no Frost Ray: slice deaths at depths 8-11

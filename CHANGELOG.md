@@ -11,6 +11,12 @@ development phases it arrived in.
   Dexterity with its grip; fire hurts it more. Liches are now about a third of crypt monsters
   at depths 10-11 instead of almost half.
 
+### Balance
+- **Sir Corvin the Unburied no longer regenerates**, and hits a little softer. He was the top
+  killer at depths 8-11, healing almost his whole health back during a fight.
+- **The Arcane Sentinel lost Frost Ray** and has only enough mana for two or three Magic
+  Missiles a fight.
+
 ### Fixes
 - **Delete the crash save.** Manage Save Games lists the crash recovery save; delete it with
   `d`, then `c`.

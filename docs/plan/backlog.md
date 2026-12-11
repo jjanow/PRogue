@@ -58,15 +58,13 @@ Chunks 15, 16 and 17 are done (done.md).
   spawns or balance data; update the baseline (`--update-baseline`) only with a change meant to move balance, in
   the same commit. Use `slices` to look at a few depths or classes, paired before/after on the same seeds. Full
   `runs` sweeps only at milestones (a release), never every session.
-- **Still open:** (the Lich wall and the Mage lag are done, s15: done.md chunk 21 part 5)
-  - Ranged monsters and monster spells hit the player from beyond its sight (sling range 6, corridor sight 3);
-    the bot rests while an archer shoots it from the dark (18 of 26 remaining Mage depth-1 deaths). A game
-    rule (a shot reveals its shooter, or no shots from out of sight) or a bot fix (react to fire); unexplored.
-  - Sir Corvin the Unburied is the top killer at depths 8-11 (about 170 damage per fight); Arcane Sentinel
-    (CR 3.5) still has Frost Ray; Liches are still 43-50% of crypt spawns at depths 10-11 (another undead
-    near CR 5-5.5 would dilute them).
+- **Still open:** (ranged sight, Sir Corvin, Arcane Sentinel and crypt Liches are done, s17: done.md chunk 21 part 6)
   - The Mage still trails (mean 7.7 vs Warrior 9.7) and dies dry of mana deep; 3 starting Health Potions would
     add about +0.2.
+  - Mind Flayer (CR 7) has Magic Missile and Frost Ray on its default mana, the kit the Lich and Sentinel lost;
+    7 deep kills in the s17 `check`.
+  - Borg stalls (6000-turn cap, Mage depth 1): seed 57 paths through a dungeon shopkeeper `$` (`find_path` treats
+    it as passable; each bump opens the shop, no turn); seed 187 steps in and out of a Giant Bat's view.
   - Later borg ideas: shopping, praying, using Identify on purpose, a speed option.
 
 ## Dependency Summary
