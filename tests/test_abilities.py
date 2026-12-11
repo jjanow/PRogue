@@ -219,6 +219,31 @@ def test_ranged_monster_will_not_shoot_through_another_monster(minimal_game: Gam
     assert not shot.called
 
 
+def test_ranged_monster_will_not_shoot_without_line_of_sight(minimal_game: Game) -> None:
+    """A shot may slip between two diagonal wall corners, but sight does not: no line of sight,
+    no shot (the monster closes in instead)."""
+    archer = _monster(7, 6)
+    archer.abilities.ranged = RangedAttack(1, 4, 6, "arrow")
+    minimal_game.map[6][6] = '#'
+    minimal_game.map[5][7] = '#'
+    minimal_game.enemies = [archer]
+    assert not minimal_game.has_line_of_sight(7, 6, 5, 4)
+    with patch.object(minimal_game.combat_system, 'ranged_attack') as shot:
+        AISystem().run_action(archer, minimal_game)  # type: ignore[arg-type]
+    assert not shot.called
+
+
+def test_ranged_monster_shoots_from_beyond_the_players_sight(minimal_game: Game) -> None:
+    """The player's sight does not matter: an archer in the dark it can see the player from shoots."""
+    archer = _monster(10, 4)
+    archer.abilities.ranged = RangedAttack(1, 4, 6, "arrow")
+    minimal_game.enemies = [archer]
+    minimal_game.visible = [[False] * minimal_game.width for _ in range(minimal_game.height)]
+    with patch.object(minimal_game.combat_system, 'ranged_attack', return_value=(True, False)) as shot:
+        AISystem().run_action(archer, minimal_game)  # type: ignore[arg-type]
+    assert shot.called
+
+
 def test_ranged_shot_can_kill_the_player(minimal_game: Game) -> None:
     archer = _monster(9, 4)
     archer.abilities.ranged = RangedAttack(1, 4, 6, "arrow")
