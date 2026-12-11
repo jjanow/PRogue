@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import curses
+import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -107,6 +108,31 @@ class TestCrashHandler(CrashTestCase):
         self.game.end_run()
         self.assertFalse(manager.slot_path(EMERGENCY_SLOT).exists())
 
+    def test_report_paths_are_absolute(self) -> None:
+        cwd = os.getcwd()
+        os.chdir(self._tmp.name)
+        try:
+            self.game.save_manager = SaveManager(save_dir="saves_relative_test")
+            crash = self._crash()
+        finally:
+            os.chdir(cwd)
+        assert crash.save_path is not None and crash.log_path is not None
+        self.assertTrue(crash.save_path.is_absolute())
+        self.assertTrue(crash.log_path.is_absolute())
+        self.assertEqual(crash.save_path.parent, Path(self._tmp.name) / "saves_relative_test")
+
+    def test_saving_to_a_slot_retires_the_crash_save(self) -> None:
+        manager = self.game.save_manager
+        manager.save_game(self.game, EMERGENCY_SLOT)
+        self.game.active_save_slot = EMERGENCY_SLOT
+        self.game.save_mode = True
+        handler = self.game.input_handler
+        handler.handle_save_input(ord('2'))
+        handler.handle_save_input(ord('y'))
+        self.assertTrue(manager.slot_path(2).exists())
+        self.assertFalse(manager.slot_path(EMERGENCY_SLOT).exists())
+        self.assertEqual(self.game.active_save_slot, 2)
+
 
 class TestResize(CrashTestCase):
     def test_resize_key_is_not_passed_to_the_game(self) -> None:
@@ -140,6 +166,23 @@ class TestResize(CrashTestCase):
             pRoguelike._run_main_loop(self.screen, self.game)  # pyright: ignore[reportPrivateUsage]
         stop_borg.assert_called_once()
         borg_turn.assert_not_called()
+
+    def test_keys_ignored_while_terminal_too_small(self) -> None:
+        small, big = (5, 20), (24, 80)
+        sizes = iter([small, small, small, big, big])
+        self.screen.getmaxyx.side_effect = lambda: next(sizes, big)
+        self.screen.getch.side_effect = [ord('h'), curses.KEY_RESIZE, ord('Q')]
+        seen: list[int] = []
+
+        def handle(key: int) -> bool:
+            seen.append(key)
+            self.game.quit = True
+            return False
+
+        with patch.object(self.game, 'handle_input', side_effect=handle), \
+                patch.object(self.game.renderer, 'draw'):
+            pRoguelike._run_main_loop(self.screen, self.game)  # pyright: ignore[reportPrivateUsage]
+        self.assertEqual(seen, [ord('Q')])
 
     def test_map_draws_on_tiny_and_shrinking_terminals(self) -> None:
         for rows, cols in [(1, 1), (5, 20), (MIN_TERMINAL_ROWS, MIN_TERMINAL_COLS), (12, 45), (24, 80)]:

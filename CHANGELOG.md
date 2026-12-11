@@ -17,10 +17,11 @@ listed under the development phases it arrived in, newest first.
   the error report next to it (`saves/crash-<date>-<time>.log`), puts the terminal back to
   normal and tells you where both went. Load the crash save from the main menu: **2) Load
   Existing Save**, then **c) Crash recovery save**. Dying in a game loaded from it deletes it,
-  as with any slot. Please attach the error report when you report the bug.
+  as with any slot, and saving it to one of your slots removes it. Please attach the error
+  report when you report the bug.
 - **Resizing the terminal works.** The screen redraws at the new size and the map view
   re-centres. Below 40x10 the game shows "Terminal too small" until the window is big enough
-  again, instead of crashing.
+  again, instead of crashing; keys do nothing while it shows.
 - `CHANGELOG.md` (this file) and a manual test checklist for Windows and macOS
   (`docs/smoke-test.md`).
 

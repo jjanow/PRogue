@@ -29,7 +29,8 @@ the folder you start the game from), then run `progue`.
 
 - [ ] The main menu shows ("=== PRogue - A Python Roguelike ===").
 - [ ] `5` (Quick Start) opens Millhaven: map, `@`, the Health and Level lines under it.
-- [ ] Walk around with the arrow keys and the number keys, open the inventory (`i`) and the
+- [ ] Walk around with the arrow keys, the number keys (`8` `2` `4` `6`, diagonals `7` `9`
+      `1` `3`) and the number pad (with Num Lock on and off). Open the inventory (`i`) and the
       help (`?`), close them with Esc. Esc closes menus promptly (no long delay).
 - [ ] Colours show (walls, shopkeepers `$`, the player in red).
 
@@ -39,6 +40,8 @@ the folder you start the game from), then run `progue`.
       follows the player, nothing crashes.
 - [ ] Shrink it below 40x10: "Terminal too small" shows; grow it back and the game returns.
 - [ ] Resize with the inventory or help open: the menu redraws, no crash.
+- [ ] While "Terminal too small" shows, keys do nothing (the character does not move).
+- [ ] Start the game in a small window (about 30x8) and press `5`: the notice shows, no crash.
 
 ## 4. Saves
 
@@ -63,15 +66,20 @@ press `5`, then `z`.
       traceback.
 - [ ] Start the game again, `2`, `c` (Crash recovery save): the crashed game loads.
 - [ ] Your own save slots are unchanged.
+- [ ] Save the recovered game to a slot (`Esc`): the crash save disappears from the load menu.
 
 ## 6. End of a run
 
-- [ ] Die (or use the debug menu to end a run): the end screen shows, Enter returns to the
-      main menu, a morgue file appears in `morgues/` and a row in `scores.json`.
+- [ ] Die (the debug menu, `!` then `x`, takes you to the final depth quickly): the end screen
+      shows, Enter returns to the main menu, a morgue file appears in `morgues/` and a row in
+      `scores.json`.
 
 ## Notes per platform
 
 - **Windows:** test in Windows Terminal and in the classic console (`conhost`). Check that the
-  arrow keys, the number pad and Esc work, and that resizing Windows Terminal redraws.
+  arrow keys, the number pad and Esc work. Resizing is the least certain part: windows-curses
+  (PDCurses) has not been tried, the game calls `resize_term(0, 0)` there on a resize. Check
+  that resizing Windows Terminal redraws at the new size and that the classic console, whose
+  buffer can be larger than its window, does not draw off-screen.
 - **macOS:** test in Terminal.app and iTerm2 with the system Python or a python.org/Homebrew
   Python. Check Esc delay and that the Option key does not leave stray characters.

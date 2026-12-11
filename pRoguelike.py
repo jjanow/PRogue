@@ -47,7 +47,7 @@ from classes.class_loader import (
     random_free_picks,
 )
 from classes.save_manager import EMERGENCY_SLOT, SaveManager, SaveInfo
-from classes.renderer import draw_safely
+from classes.renderer import draw_safely, terminal_too_small
 from curses import KEY_NPAGE, KEY_PPAGE
 
 # How long the borg waits for a key between its decisions (milliseconds).
@@ -102,20 +102,25 @@ def point_buy_curses(
     attributes: list[str] = list(stats.keys())
     selected = 0
     remaining = total_points
-    while True:
-        stdscr.clear()
-        stdscr.addstr(0, 0, "Point Buy - Arrows adjust, Enter to accept")
+    def draw_point_buy(screen: curses.window) -> None:
+        screen.clear()
+        screen.addstr(0, 0, "Point Buy - Arrows adjust, Enter to accept")
         for idx, attr in enumerate(attributes):
             marker = "->" if idx == selected else "  "
             base: int = stats[attr]
             bonus: int = race_bonuses.get(attr, 0)
             total: int = max(1, base + bonus)
-            stdscr.addstr(idx + 2, 0,
+            screen.addstr(idx + 2, 0,
                           f"{marker} {attr.title():<12}: {base:2d} {bonus:+2d} = {total:2d}")
-        stdscr.addstr(len(attributes) + 3, 0, f"Remaining Points: {remaining:2d}")
-        stdscr.refresh()
+        screen.addstr(len(attributes) + 3, 0, f"Remaining Points: {remaining:2d}")
+        screen.refresh()
+
+    while True:
+        draw_safely(stdscr, draw_point_buy)
         key: int = stdscr.getch()
-        if key == curses.KEY_UP:
+        if key == curses.KEY_RESIZE:
+            _handle_resize(stdscr)
+        elif key == curses.KEY_UP:
             selected = (selected - 1) % len(attributes)
         elif key == curses.KEY_DOWN:
             selected = (selected + 1) % len(attributes)
@@ -364,9 +369,14 @@ def _draw_screen(stdscr: curses.window, game: Game) -> None:
 
 
 def _handle_resize(stdscr: curses.window) -> None:
-    """After ``KEY_RESIZE``: pick up the new size; the next frame redraws and re-clamps the viewport."""
+    """After ``KEY_RESIZE``: pick up the new size; the next frame redraws and re-clamps the viewport.
+
+    ncurses has already resized the screen; PDCurses (windows-curses) needs ``resize_term(0, 0)``."""
     try:
-        curses.update_lines_cols()
+        if os.name == 'nt' and hasattr(curses, "resize_term"):
+            curses.resize_term(0, 0)
+        if hasattr(curses, "update_lines_cols"):
+            curses.update_lines_cols()
     except curses.error:
         pass
     stdscr.clear()
@@ -454,7 +464,7 @@ def _play(stdscr: curses.window, game: Game) -> bool:
                 _handle_resize(stdscr)
             elif key != -1:
                 game.stop_borg("You take back control.")
-            else:
+            elif not terminal_too_small(stdscr):
                 game.borg_turn()
             continue
 
@@ -462,6 +472,8 @@ def _play(stdscr: curses.window, game: Game) -> bool:
         if key == curses.KEY_RESIZE:
             _handle_resize(stdscr)
             continue
+        if terminal_too_small(stdscr):
+            continue  # the game is hidden behind the notice: no blind moves
         if game.debug_mode and key == 27:
             game.debug_mode = False
         elif game.inventory_mode:
@@ -758,11 +770,16 @@ def main_menu() -> None:
             try:
                 save_manager.load_game(game, slot)
             except Exception as e:
-                stdscr.clear()
-                stdscr.addstr(0, 0, f"Error loading save: {e}"[:max(0, width - 1)])
-                stdscr.addstr(2, 0, "Press any key to return to main menu..."[:max(0, width - 1)])
-                stdscr.refresh()
-                stdscr.getch()
+                def draw_load_error(screen: curses.window) -> None:
+                    screen.clear()
+                    screen.addstr(0, 0, f"Error loading save: {e}"[:max(0, width - 1)])
+                    screen.addstr(2, 0, "Press any key to return to main menu..."[:max(0, width - 1)])
+                    screen.refresh()
+
+                draw_safely(stdscr, draw_load_error)
+                while stdscr.getch() == curses.KEY_RESIZE:
+                    _handle_resize(stdscr)
+                    draw_safely(stdscr, draw_load_error)
                 return
             # A crash save plays on as its own slot (death deletes it); the in-game save
             # menu starts with no slot picked.
