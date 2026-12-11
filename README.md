@@ -231,10 +231,10 @@ Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 
 ### Map Generation
 
-Each dungeon level is a fixed 80×23 map built by binary space partitioning (BSP):
+Each dungeon level is a fixed 80×23 map. Most are built by binary space partitioning (BSP); caves and mazes have their own layouts (see Dungeon Themes below):
 
 - The map is split recursively into cells (at least 10×8); each cell gets one room 3–9 tiles wide and 3–6 tall, and sibling cells are joined by L-shaped corridors.
-- A level is rejected and rebuilt (up to 10 tries, then a simple fallback layout) if corridors take more than 45% of the floor, rooms cover less than 40% of it, or any room cannot be reached from the up staircase.
+- A level is rejected and rebuilt (up to 10 tries, then a simple fallback layout) if corridors take more than 45% of the floor, rooms cover less than 40% of it, or any room cannot be reached from the up staircase. Floor the up staircase can't reach is walled off.
 - About 70% of the corridor openings next to rooms get a door (`+`, `/` when open). Doors make noise when opened or closed.
 - The up staircase (`<`) is in one room and the down staircase (`>`) in the room farthest from it.
 - Hidden traps are scattered over the floor: 2 on level 1, one more every few levels (up to 10), never on the stairs or near where you arrive. See [Traps](#traps).
@@ -246,12 +246,34 @@ Each dungeon level is a fixed 80×23 map built by binary space partitioning (BSP
 | Monster den | 2–4 monsters of the same kind |
 | Treasure | 2–4 items on the floor |
 | Tension | Sealed down to one door and packed with monsters; entering the level shows "You sense a certain tension." |
+| Vault | Vault levels only: the largest room, sealed to one locked door, holding 5–8 items and 3–6 guards |
 | Special | One feature: an altar (`A`), a fountain (`~`), a forge (`f`), a patch of herb bushes (`b`) or a trap cluster (2–3 hidden traps). Altars and forges appear from level 4. See Room Features below. |
 | Empty | Nothing in particular |
 | Shop | Reserved for future shops; currently empty |
 | Boss arena | Final level only: the room where the down staircase would be, holding the final boss |
 
 Outside dens, treasure and tension rooms, the level also gets wandering monsters (about one per 45 floor tiles) and items (about one per 35), and sometimes food. In the dungeon, every 100 turns there is a 40% chance that a new monster appears. The monster pool narrows each level to creatures whose challenge rating matches the current depth.
+
+### Dungeon Themes
+
+Depth changes what the dungeon looks like and who lives there (`data/dungeon_themes.json`). Each level gets a theme when it is first generated; arriving on a themed level shows a line about it, and its walls take the theme's colour.
+
+| Depths | Themes (most likely first) |
+|--------|----------------------------|
+| 1–3 | The halls: the plain BSP dungeon |
+| 4–7 | Caves, or the halls |
+| 8–11 | Crypts, or caves |
+| 12–15 | Forges, or crypts |
+| 16–20 | The abyss, or forges |
+
+- **Caves** (yellow walls): open caverns grown by cellular automata, no doors, rectangular chambers inside them taking the place of rooms. More animals, more herbs and fountains, fewer wandering monsters and items (the caves are larger).
+- **Crypts** (white walls): small rooms joined by long, narrow corridors, nearly every opening a door. More undead, more tension rooms, altars and trap clusters.
+- **Forges** (red walls): more constructs, more special rooms and forges.
+- **The abyss** (magenta walls): more abominations, more tension and treasure rooms.
+
+A theme makes its archetype more likely within the depth's challenge-rating pool; it never brings in monsters from another depth, and where the pool has none of that archetype the draw is the usual one.
+
+**Special levels.** From level 3 a level may instead be a **maze** (6%; green walls): a braided labyrinth with a few rooms cut into it and fewer monsters. From level 4 a level may be a **vault level** (6%; cyan walls): a normal level whose largest room is a sealed vault behind a locked door, stocked with items and guarded. Special levels never replace level 1 or the final level, and the final level always has rooms for its boss arena.
 
 ### Room Features
 
@@ -379,7 +401,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated).
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -416,7 +438,8 @@ PRogue/
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
 │   ├── ecs.py             # Pure-data ECS component dataclasses (Position, Health, Energy, Stats, …)
 │   ├── combat_system.py   # Hit-chance and damage calculation; XP/gold/loot rewards on kill
-│   ├── map_generator.py   # BSP dungeon generation, room content types, doors, trap-cluster spots, stairs
+│   ├── map_generator.py   # BSP, cave and maze level layouts, room content types, vaults, doors, trap-cluster spots, stairs
+│   ├── dungeon_themes.py  # Dungeon themes by depth and special levels from data/dungeon_themes.json
 │   ├── traps.py           # Hidden traps: types from data/traps.json, detection, search, disarm, effects
 │   ├── level_state.py     # Persistent levels: cached LevelState, catch-up for turns spent away
 │   ├── static_map_loader.py # Loads hand-made maps (the town) from data/maps/
@@ -455,6 +478,7 @@ PRogue/
     ├── features.json       # Room features: altar, fountain, forge and herb bush tables, uses and costs
     ├── skills.json         # Skills, their cost multipliers and every skill and lock tuning number
     ├── game.json           # Run settings (final_depth)
+    ├── dungeon_themes.json # Themes (layout, monster archetypes, room mix, wall colour), depth bands, special levels
     ├── status.json         # Hunger states and rates, poison defaults
     ├── traps.json          # Trap kinds, detection and disarm tuning, traps per level
     ├── maps/
@@ -507,6 +531,7 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
 - **New class**: add an entry to `classes` in `data/classes.json` with `name`, `description`, `kit` (item names, or `{"name", "count"}`; equipment as `"<Material> <Template>"` such as `"Crude Arming Sword"`, or a bare template name in Crude), `skills` (skill → starting rank), `aptitudes` (skill → cost multiplier), `spells` (spell ids), `bonuses` (stat → offset) and `gold`. An unknown skill, spell, item or stat stops the game at load. `free_skill_picks` at the top sets how many extra skills a new character picks.
 - **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
+- **New dungeon theme**: add an entry to `themes` in `data/dungeon_themes.json` with `name`, `layout` (`rooms`, `caves` or `maze`), `message` (shown on arrival), and optionally `archetypes` (archetype → weight), `rooms` (room type → multiplier on its share; 0 removes it), `features` (special feature → weight), `room_max_w`/`room_max_h`, `corridor_ratio`/`room_coverage` (BSP limits), `door_rate`, `density` (wandering monsters and items), `wall_colour` and `vault`. Use it in a depth band (`bands`: `from`, `to`, `themes` with weights) or as a special level (`special_levels`: `theme`, `chance`, `min_depth`). Unknown keys or names stop the game at load.
 - **New trap**: add an entry to `traps` in `data/traps.json` with `id`, `name`, `effect` (`dart`, `pit`, `teleport`, `alarm` or `summon`), `min_depth`, `weight` and `difficulty`, plus what its effect uses: `damage` (`{"min", "max"}`), `poison_damage` and `poison_turns` (dart), `noise` (alarm), `summon` (`{"min", "max"}`).
 - **Rebinding a key**: change the action's list in `data/keybindings.json`.
 - **Room feature tuning**: edit `data/features.json`. Altar `blessings`/`curses`, fountain `effects` and forge `failures` are weighted tables of `{"effect", "weight", "value", "duration", "stat", "message"}`. Effects: any consumable effect (`heal`, `restore_mana`, `boost_<stat>`, `cure_poison`, `inflict_poison`, `satiate`, `remove_curse`) or `nothing`, `gold`, `lose_gold`, `enchant_worn`, `curse_worn`, `identify_all`, `drain` (needs `stat`), `summon`; forge failures are `nothing`, `lower` or `curse`. Herb bushes list consumable names with weights. An unknown effect stops the game at load.
