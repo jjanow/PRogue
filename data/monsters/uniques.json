@@ -54,7 +54,7 @@
     "char": "M",
     "ranged": {"damage": {"min": 10, "max": 18}, "range": 12, "ammo_name": "steel bolt"},
     "resistances": {"physical": 0.3, "poison": 1.0},
-    "flags": ["never_sleeps"],
+    "flags": ["never_sleeps", "opens_doors"],
     "guaranteed_loot": ["Marksman's Brass Eye"]
   },
   {

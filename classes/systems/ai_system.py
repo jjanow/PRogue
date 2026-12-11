@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+from collections import deque
 from typing import TYPE_CHECKING, Protocol
 
 from classes.message_log import with_article
@@ -10,6 +11,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.combat_system import CombatSystem
     from classes.spell_system import Spell
+    from classes.item import Item
 
 # Noise levels emitted by various actions
 FOOTSTEP_NOISE: float = 2.0
@@ -32,6 +34,18 @@ MONSTER_CAST_CHANCE: float = 0.35
 MONSTER_HEAL_BELOW: float = 0.5
 # Tiles monsters can step on (open doors included).
 _WALKABLE = ('.', '/')
+_STAIRS = ('<', '>')
+
+# Monster ecology (``uses_items`` flag): a monster below this share of its health drinks a
+# healing potion it carries, with this chance per action.
+MONSTER_QUAFF_BELOW: float = 0.4
+MONSTER_QUAFF_CHANCE: float = 0.5
+# An idle item user picks up a wanted item on its tile with this chance per action, and walks
+# to one it sees within ITEM_SEEK_RADIUS tiles.
+MONSTER_PICKUP_CHANCE: float = 0.5
+ITEM_SEEK_RADIUS: int = 5
+# A fleeing monster heads for a stair within this many steps and leaves the level from it.
+STAIR_FLEE_RADIUS: int = 8
 
 
 class _GameLike(Protocol):
@@ -50,9 +64,13 @@ class _GameLike(Protocol):
     def distance(self, entity1: Entity, entity2: Entity) -> float: ...
     def has_line_of_sight(self, x1: int, y1: int, x2: int, y2: int) -> bool: ...
     def get_flow_next_step(self, enemy: Entity) -> tuple[int, int] | None: ...
+    items: list[Item]
+
     def handle_player_death(self) -> None: ...
     def invalidate_flow_field(self) -> None: ...
     def emit_noise(self, x: int, y: int, level: float) -> None: ...
+    def item_name(self, item: Item) -> str: ...
+    def drop_carried(self, enemy: Entity) -> None: ...
 
 
 class AISystem:
@@ -63,13 +81,17 @@ class AISystem:
             self._check_wake(enemy, game)
             return
 
+        if self._try_quaff(enemy, game):
+            return
+
         if state == "idle":
             self._check_wake(enemy, game)
             if enemy.ai_state.state == "idle":
                 if self._can_see_player(enemy, game):
                     self._become_alert(enemy, game, reason="spots")
                 else:
-                    self._wander(enemy, game)
+                    if not self._try_pick_up(enemy, game):
+                        self._wander(enemy, game)
                     return
             state = enemy.ai_state.state
 
@@ -78,6 +100,8 @@ class AISystem:
             return
 
         if state == "alert":
+            if enemy.has_flag('pack') and self._can_see_player(enemy, game):
+                self._alert_pack(enemy, game)  # the pack shares what one of them sees
             if self._should_flee(enemy):
                 self._start_fleeing(enemy, game)
                 self._flee_or_recover(enemy, game)
@@ -215,14 +239,127 @@ class AISystem:
         for victim in result.killed:
             if victim is not player and victim in game.enemies:
                 game.enemies.remove(victim)  # friendly fire: no loot or credit for anyone
+                game.drop_carried(victim)  # but what it picked up falls
         if player in result.killed:
             game.killed_by = enemy.name
             game.handle_player_death()
         return True
 
     # ------------------------------------------------------------------
+    # Items (``uses_items``)
+    # ------------------------------------------------------------------
+
+    def _try_quaff(self, enemy: Entity, game: _GameLike) -> bool:
+        """A badly hurt item user drinks a healing potion it carries; True if it did."""
+        if not enemy.has_flag('uses_items') or self._health_fraction(enemy) >= MONSTER_QUAFF_BELOW:
+            return False
+        potion = enemy.healing_potion()
+        if potion is None or random.random() >= MONSTER_QUAFF_CHANCE:
+            return False
+        enemy.remove_item(potion)
+        assert potion.effect is not None
+        potion.effect(enemy)  # the effect's own text is worded for the player
+        if self._seen(enemy, game):
+            game.messages.append(
+                f"The {enemy.name} drinks {with_article(game.item_name(potion))}. It looks healthier."
+            )
+        return True
+
+    def _try_pick_up(self, enemy: Entity, game: _GameLike) -> bool:
+        """An idle item user picks up a wanted item underfoot, or walks to one it can see;
+        True if that took its action."""
+        if not enemy.has_flag('uses_items'):
+            return False
+        wanted = [
+            (item, item.x, item.y) for item in game.items
+            if item.x is not None and item.y is not None
+            and max(abs(item.x - enemy.x), abs(item.y - enemy.y)) <= ITEM_SEEK_RADIUS
+            and enemy.monster_wants(item)
+        ]
+        if not wanted:
+            return False
+        here = next((item for item, x, y in wanted if (x, y) == (enemy.x, enemy.y)), None)
+        if here is not None:
+            if random.random() >= MONSTER_PICKUP_CHANCE:
+                return False
+            game.items.remove(here)
+            enemy.monster_take(here)
+            if self._seen(enemy, game):
+                verb = "picks up" if here in enemy.inventory else "puts on"
+                game.messages.append(f"The {enemy.name} {verb} {with_article(game.item_name(here))}.")
+            return True
+        seen = [
+            (x, y) for _, x, y in wanted
+            if game.has_line_of_sight(enemy.x, enemy.y, x, y)
+        ]
+        if not seen:
+            return False
+        tx, ty = min(seen, key=lambda p: max(abs(p[0] - enemy.x), abs(p[1] - enemy.y)))
+        return self._step_towards(enemy, game, tx, ty)
+
+    def _step_towards(self, enemy: Entity, game: _GameLike, tx: int, ty: int) -> bool:
+        dx = (tx > enemy.x) - (tx < enemy.x)
+        dy = (ty > enemy.y) - (ty < enemy.y)
+        occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
+        for sx, sy in ((dx, dy), (dx, 0), (0, dy)):
+            if (sx, sy) != (0, 0) and self._free(enemy.x + sx, enemy.y + sy, game, occupied):
+                enemy.x, enemy.y = enemy.x + sx, enemy.y + sy
+                return True
+        return False
+
+    # ------------------------------------------------------------------
     # Fleeing
     # ------------------------------------------------------------------
+
+    def _try_escape(self, enemy: Entity, game: _GameLike) -> bool:
+        """A fleeing monster on a stair leaves the level for good; one with a stair nearby
+        (nearer to it than to the player) heads there. True if that took its action. A monster
+        with a guaranteed drop (a quest artifact) never leaves."""
+        if enemy.guaranteed_loot:
+            return False
+        tile = game.map[enemy.y][enemy.x]
+        if tile in _STAIRS:
+            if self._seen(enemy, game):
+                way = "up" if tile == '<' else "down"
+                game.messages.append(f"The {enemy.name} escapes {way} the stairs!")
+            game.enemies.remove(enemy)
+            return True
+        step = self._stair_step(enemy, game)
+        if step is None:
+            return False
+        enemy.x, enemy.y = step
+        return True
+
+    def _stair_step(self, enemy: Entity, game: _GameLike) -> tuple[int, int] | None:
+        """The first step towards the nearest stair within ``STAIR_FLEE_RADIUS`` steps, when that
+        stair is fewer steps from this monster than the player is from it; else ``None``."""
+        px, py = game.player.x, game.player.y
+        occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
+        occupied.add((px, py))
+        start = (enemy.x, enemy.y)
+        steps: dict[tuple[int, int], int] = {start: 0}
+        first: dict[tuple[int, int], tuple[int, int]] = {}
+        queue: deque[tuple[int, int]] = deque([start])
+        while queue:
+            x, y = queue.popleft()
+            if steps[(x, y)] >= STAIR_FLEE_RADIUS:
+                continue
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    nx, ny = x + dx, y + dy
+                    if (nx, ny) in steps or not (0 <= nx < game.width and 0 <= ny < game.height):
+                        continue
+                    tile = game.map[ny][nx]
+                    if (tile not in _WALKABLE and tile not in _STAIRS) or (nx, ny) in occupied:
+                        continue
+                    steps[(nx, ny)] = steps[(x, y)] + 1
+                    first[(nx, ny)] = first.get((x, y), (nx, ny))
+                    if tile in _STAIRS:
+                        if steps[(nx, ny)] < max(abs(nx - px), abs(ny - py)):
+                            return first[(nx, ny)]
+                        continue
+                    queue.append((nx, ny))
+        return None
 
     @staticmethod
     def _health_fraction(enemy: Entity) -> float:
@@ -239,7 +376,8 @@ class AISystem:
             game.messages.append(f"The {enemy.name} turns to flee!")
 
     def _flee_or_recover(self, enemy: Entity, game: _GameLike) -> None:
-        """Step away from the player; fight when cornered; turn back once safe or healed."""
+        """Turn back once safe or healed; else make for the stairs (``_try_escape``) or step away
+        from the player; fight when cornered."""
         ai = enemy.ai_state
         if ai.flee_turns > 0:
             ai.flee_turns -= 1
@@ -250,6 +388,8 @@ class AISystem:
             ai.state = "alert"
             if self._seen(enemy, game):
                 game.messages.append(f"The {enemy.name} regains its courage.")
+            return
+        if self._try_escape(enemy, game):
             return
         step = self._flee_step(enemy, game)
         if step is not None:
@@ -301,12 +441,17 @@ class AISystem:
         ]
 
     def _alert_pack(self, enemy: Entity, game: _GameLike) -> None:
-        """The rest of the pack nearby joins the hunt (no message each: one shout covers it)."""
+        """The rest of the pack joins the hunt (no message each: one shout covers it). The
+        alarm passes from mate to mate, each reaching those within ``PACK_ALERT_RADIUS``."""
         if not enemy.has_flag('pack'):
             return
-        for mate in self._pack_mates(enemy, game, PACK_ALERT_RADIUS):
-            if mate.ai_state.state in ("asleep", "idle"):
-                mate.ai_state.state = "alert"
+        frontier = [enemy]
+        while frontier:
+            caller = frontier.pop()
+            for mate in self._pack_mates(caller, game, PACK_ALERT_RADIUS):
+                if mate.ai_state.state in ("asleep", "idle"):
+                    mate.ai_state.state = "alert"
+                    frontier.append(mate)
 
     def _follow_pack(self, enemy: Entity, game: _GameLike) -> bool:
         """Step towards the nearest pack mate when it is too far away; True if this monster moved."""

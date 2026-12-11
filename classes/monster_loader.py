@@ -4,7 +4,7 @@ import os
 import json
 from typing import TYPE_CHECKING, Optional
 
-from classes.ecs import AbilitiesComponent, abilities_from_dict
+from classes.ecs import ARCHETYPE_FLAGS, AbilitiesComponent, abilities_from_dict
 from classes.item import Item, Equipment
 from classes.item_loader import all_items, forge_equipment
 
@@ -47,6 +47,8 @@ class MonsterTemplate:
         self.speed = speed
         # Ranged attack, spells, on-hit effects, fleeing, resistances and flags
         self.abilities = abilities if abilities is not None else AbilitiesComponent()
+        # Archetype defaults (humanoids open doors and use items, undead open doors).
+        self.abilities.flags |= ARCHETYPE_FLAGS.get(archetype, frozenset())
 
     def create_loot(self, depth: Optional[int] = None) -> list[Item]:
         """The monster's item drops; equipment gets a material for ``depth`` (any without one)."""
@@ -104,6 +106,11 @@ def load_monsters(monsters_dir: str = _MONSTERS_DIR) -> list[MonsterTemplate]:
                 )
             )
     return templates
+
+def find_template(name: str) -> MonsterTemplate | None:
+    """The loaded template called ``name`` (``None`` for an unknown name)."""
+    return next((m for m in all_monsters if m.name == name), None)
+
 
 def spawnable_monsters(monsters: list[MonsterTemplate]) -> list[MonsterTemplate]:
     """Templates eligible for random spawning (uniques excluded)."""

@@ -187,7 +187,14 @@ class AIStateComponent:
 
 
 # Monster ability flags understood by the systems (see AbilitiesComponent.flags).
-MONSTER_FLAGS = frozenset({'regenerates', 'pack', 'invisible', 'never_sleeps'})
+# ``opens_doors``: opens closed doors (others treat them as walls); ``uses_items``: picks up
+# healing potions and armour, drinks and wears them. ``ARCHETYPE_FLAGS`` gives the defaults.
+MONSTER_FLAGS = frozenset({'regenerates', 'pack', 'invisible', 'never_sleeps', 'opens_doors', 'uses_items'})
+# Flags every monster of an archetype gets on top of its own (monster_loader adds them).
+ARCHETYPE_FLAGS: dict[str, frozenset[str]] = {
+    'humanoid': frozenset({'opens_doors', 'uses_items'}),
+    'undead': frozenset({'opens_doors'}),
+}
 # On-hit effect kinds understood by AISystem (see OnHitEffect.kind).
 ON_HIT_KINDS = frozenset({'poison', 'drain', 'steal_gold'})
 # Stats a 'drain' on-hit effect may lower.

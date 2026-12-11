@@ -250,7 +250,7 @@ class TestApplyClass:
 class TestClassSaves:
     def test_version(self) -> None:
         assert CLASS_SAVE_VERSION == '2.9'
-        assert SAVE_VERSION == '2.13'  # chunks 21 (the borg) and 20 (town life) came after
+        assert SAVE_VERSION == '2.13'  # chunks 21 (the borg), 19 (monster ecology) and 20 (town life) came after
 
     def test_round_trip(self, minimal_game: Game, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         cl.apply_class(minimal_game.player, _cls("Rogue"))

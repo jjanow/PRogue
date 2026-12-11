@@ -20,7 +20,7 @@
     "archetype": "construct",
     "char": "c",
     "resistances": {"poison": 1.0},
-    "flags": ["pack", "never_sleeps"]
+    "flags": ["pack", "never_sleeps", "opens_doors"]
   },
   {
     "name": "Stone Golem",
@@ -104,7 +104,8 @@
     "speed": 130,
     "ranged": {"damage": {"min": 5, "max": 10}, "range": 10, "ammo_name": "crossbow bolt"},
     "flee_below_hp": 0.25,
-    "resistances": {"poison": 1.0}
+    "resistances": {"poison": 1.0},
+    "flags": ["opens_doors"]
   },
   {
     "name": "Obsidian Colossus",

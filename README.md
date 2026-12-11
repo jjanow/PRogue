@@ -259,7 +259,7 @@ Each dungeon level is a fixed 80×23 map built by binary space partitioning (BSP
 | Shop | Reserved for future shops; currently empty |
 | Boss arena | Final level only: the room where the down staircase would be, holding the final boss |
 
-Outside dens, treasure and tension rooms, the level also gets wandering monsters (about one per 45 floor tiles) and items (about one per 35), and sometimes food. In the dungeon, every 100 turns there is a 40% chance that a new monster appears. The monster pool narrows each level to creatures whose challenge rating matches the current depth.
+Outside dens, treasure and tension rooms, the level also gets wandering monsters (about one per 45 floor tiles) and items (about one per 35), and sometimes food. In the dungeon, every 100 turns there is a 40% chance that a new monster arrives by the stairs (on or next to a staircase out of your sight; anywhere when you can see them all), awake. The monster pool narrows each level to creatures whose challenge rating matches the current depth.
 
 ### Room Features
 
@@ -276,15 +276,16 @@ Fountains that have run dry, bare bushes, silent altars and cold forges stay tha
 
 Monsters are selected from a pool filtered by **challenge rating** relative to the current dungeon level: `min_cr = (dungeon_level - 1) × 0.5`, `max_cr = dungeon_level × 0.5 + 0.5`. Their HP, strength, dexterity and constitution scale with their challenge rating alone (per point: about 35 HP, 4 strength-damage, 2.5 defence), so a level's monsters keep pace with a character a few levels above its depth; uniques and the final boss can have fixed stats.
 
-Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleeping monsters close enough for your Perception to tell are drawn in reverse video. They wake to nearby noise (your footsteps, doors, fighting). Idle monsters wander until they see you or hear something loud. Alert monsters shout, which can wake their neighbours, then chase you along a shared distance map of the level, open doors on the way and avoid walking through each other. Use look (`x`) to check a monster's state.
+Each monster is **asleep**, **idle** or **alert**. About 40% start asleep; sleeping monsters close enough for your Perception to tell are drawn in reverse video. They wake to nearby noise (your footsteps, doors, fighting). Idle monsters wander until they see you or hear something loud. Alert monsters shout, which can wake their neighbours, then chase you along a shared distance map of the level and avoid walking through each other. Humanoids, undead and a few clever others open closed doors on the way; animals and most constructs and abominations can't, so a closed door holds them back (a locked one holds everything). Use look (`x`) to check a monster's state.
 
 Some monsters have abilities on top of that (see "Adding Content"):
 
 - **Fast or slow** monsters act more or less than once per turn.
 - **Archers** and other ranged monsters shoot from a distance when they have a clear line to you instead of walking up; nothing else may stand in the way.
-- **Cowards** flee once badly hurt and come back if they heal; a cornered one still fights.
+- **Cowards** flee once badly hurt and come back if they heal; a cornered one still fights. A fleeing monster near a staircase (closer to it than you are) runs for it and leaves the level for good, with whatever it carried or stole.
 - **On-hit effects**: some hits poison you, drain a stat for good, or steal gold (the thief then runs; kill it to get the gold back).
-- **Packs** spawn together, stay close while wandering, and all join in when one of them spots you.
+- **Packs** spawn together, stay close while wandering, and all join in when one of them spots you: the alarm passes from mate to mate, and a hunting pack member that sees you rouses any mate still idle nearby.
+- **Item users** (humanoids): a wandering one picks up healing potions and armour it sees, wears armour better than its own, and drinks a potion when badly hurt. It drops everything it carries when it dies.
 - **Resistances** reduce (or, with immunity, cancel) physical or poison damage; a weakness increases it.
 - **Regenerating** monsters heal every turn, **invisible** ones only show when right next to you, and some **never sleep**.
 
@@ -387,7 +388,8 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies, staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` directory. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk.
+
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete). Mid-game, press `Esc` to reach the save/load menu.
 
@@ -510,7 +512,7 @@ Because all game data lives in JSON files under `data/`, new content can be adde
   - `on_hit`: a list of `{"effect": "poison", "amount": 2, "duration": 5, "chance": 0.5}`; effects are `poison` (`amount` per turn for `duration` turns), `drain` (lowers `stat` by `amount`) and `steal_gold` (up to `amount`)
   - `flee_below_hp`: flee below this fraction of max health, e.g. `0.25`
   - `resistances`: e.g. `{"physical": 0.5, "poison": 1.0}` (fraction ignored; negative for a weakness)
-  - `flags`: any of `regenerates`, `pack`, `invisible`, `never_sleeps`
+  - `flags`: any of `regenerates`, `pack`, `invisible`, `never_sleeps`, `opens_doors`, `uses_items` (humanoids get `opens_doors` and `uses_items` and undead `opens_doors` from their `archetype`)
 
   An unknown flag or effect stops the game at load with an error naming the monster.
 - **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields). A weapon or missile weapon also names its `skill` (a skill from `data/skills.json`, e.g. `"Swords"`, `"Archery"`).

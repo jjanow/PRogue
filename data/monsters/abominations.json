@@ -138,7 +138,7 @@
     "char": "U",
     "on_hit": [{"effect": "drain", "stat": "intelligence", "amount": 1, "chance": 0.5}],
     "flee_below_hp": 0.3,
-    "flags": ["never_sleeps"],
+    "flags": ["never_sleeps", "opens_doors"],
     "spells": ["magic_missile", "frost_ray"]
   },
   {
@@ -150,7 +150,8 @@
     "archetype": "abomination",
     "char": "A",
     "ranged": {"damage": {"min": 6, "max": 12}, "range": 9, "ammo_name": "poisoned arrow"},
-    "on_hit": [{"effect": "poison", "amount": 5, "duration": 6, "chance": 0.5}]
+    "on_hit": [{"effect": "poison", "amount": 5, "duration": 6, "chance": 0.5}],
+    "flags": ["opens_doors"]
   },
   {
     "name": "Abyssal Hound",
