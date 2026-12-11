@@ -433,7 +433,7 @@ PRogue/
 ├── pyrightconfig.json     # Pyright strict type checking
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json)
 ├── tools/simulate.py      # Balance harness: borg runs per class, duels, levels, shops, altar, skills, spells
-├── tests/                 # Unit tests (1176 tests), one file per module, e.g.
+├── tests/                 # Unit tests (1326 tests), one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py
@@ -443,6 +443,7 @@ PRogue/
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
 │       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py  test_town.py  test_quests.py
+│       test_dungeon_themes.py  test_ecology.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic

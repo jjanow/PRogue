@@ -4,6 +4,41 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules (`docs/decisions.md`) starts once this file passes ~8 KB.
 
+## Session 11 (2026-12-10): Phase 6, chunks 18-20 (three parallel agents)
+
+- **Save versions** (s11): chunk 18 themes 2.11 (`migrate_themes`), 19 monster ecology 2.12 (`migrate_ecology`),
+  20 town life 2.13 (`migrate_town`); migrations run in that order after `migrate_borg`.
+- **Dungeon themes** (chunk 18): bands 1-3 halls; 4-7 caves 3 : halls 1; 8-11 crypts 3 : caves 1; 12-15
+  forges 3 : crypts 1; 16-20 abyss 3 : forges 1. Maze (from depth 3) and vault level (from depth 4) 6% each,
+  never on depth 1 or the final level; the final level never gets caves, maze or vault. A theme weights the
+  archetypes inside the depth's CR pool (never brings in other depths; falls back to uniform). Caves: animals
+  x2, no doors or tension rooms, density 0.55, line of sight to 7 with no lit-room rules. Crypts: undead x4,
+  rooms at most 7x4, long corridors, doors 0.9, altars x3. Forges: constructs x4, forges x4. Abyss:
+  abominations x4, tension x1.5. Maze: density 0.4. A themed layout that fails 10 tries falls back to halls.
+- **Generator changes for every level** (chunk 18): tension rooms and vaults are sealed through an entry that
+  keeps every room centre connected, else swap type with a sealable plain room (level attempts that pass:
+  ~30% -> ~97%; seeded maps differ from before). Floor the `<` can't reach is walled off. Arrival zone is at
+  least the theme's sight radius + 1, and den and tension spawns also keep out of it. A vault level whose vault
+  stays open is regenerated (lead, at merge: one seed left it unlocked).
+- **Vaults** (chunk 18): `RoomType.VAULT`, always locked when it can be (no random draw), 5-8 items, 3-5
+  sleeping guards (unless `never_sleeps`).
+- **Monster ecology** (chunk 19): flags `opens_doors`, `uses_items` with archetype defaults (humanoid both,
+  undead doors; a few constructs and the Drider/Mind Flayer open doors in JSON). Door-blind monsters path with
+  closed doors as walls; locked doors stop all. Item users pick up only healing potions and armour that beats
+  their slot (cursed armour too, unrevealed), drink below 40% health (50%/action), seek items within 5 tiles;
+  messages only in view, items never identified by it. A fleeing monster heads for a stair within 8 steps
+  that is nearer to it than the player is and leaves for good (never one with guaranteed loot; an escaped
+  unique is not slain and can return). Only the timed ambient spawn enters by a stair out of view (awake).
+  Packs: the alarm passes mate to mate and re-runs each action, instead of a stored last known position.
+- **Town life** (chunk 20): six townsfolk outside `Game.enemies`, on plain floor only, wander 0.5/turn,
+  rescattered each town arrival; bumping talks without a turn, a second bump the same turn swaps places (so
+  they never block auto-walk or the borg). Quest board `%` and bank `_` open on a bump, like shopkeepers; no new
+  keys. Max 2 active quests from 3 notices redrawn per arrival. Slay: a living non-final unique, quest depth
+  `max(1, ceil(2*CR - UNIQUE_MAX_OUT_OF_DEPTH - 1))`, offered up to max depth + 2, forced onto the first new
+  level at or below it; 100 + 60*CR gold, 50% item. Fetch: a 0-gold quest item at depth max-1..max+2 (never
+  final); 40 + 25*depth gold, 30% item. Reward items are known +1/+2 equipment for one level deeper. Paid on
+  bumping the board. The bank moves whole stacks and all gold, no game time, pack items only, for the run.
+
 ## Session 10 (2026-12-10): chunk 21 part 3, deep balance
 
 - **Measure what kills before tuning** (chunk 21). Raising deep monster health and damage (×1.12 to ×1.25 per

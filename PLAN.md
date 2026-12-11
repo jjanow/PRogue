@@ -6,8 +6,8 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 
 | File | What's in it | When to read it |
 | --- | --- | --- |
-| [docs/plan/backlog.md](docs/plan/backlog.md) | acceptance criteria for every chunk, open chunks 18-24 in full, the dependency summary and the "fully playable" milestone | before starting a chunk (grep `^### Chunk 7 `) |
-| [docs/plan/done.md](docs/plan/done.md) | finished chunks 0-17 with their commits | when a chunk number comes up |
+| [docs/plan/backlog.md](docs/plan/backlog.md) | acceptance criteria for every chunk, open chunks 21-24 in full, the dependency summary and the "fully playable" milestone | before starting a chunk (grep `^### Chunk 7 `) |
+| [docs/plan/done.md](docs/plan/done.md) | finished chunks 0-20 with their commits | when a chunk number comes up |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older status notes (the state and gap table at commit 253daa7) | rarely; `git log` too |
 | [docs/decisions-log.md](docs/decisions-log.md) | design decisions from session 9 on (older ones sit in their chunk in done.md) | grep by chunk or session |
 
@@ -18,19 +18,21 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 
 ## Where we are
 
-Phases 1-5 done; the "fully playable" milestone is reached. Classes, skills and every stat are wired (chunks
-15-17). Chunk 21: harness `tools/simulate.py` (part 1), first balance pass and the borg (`Ctrl+B`, part 2),
-deep balance (part 3: loot materials by depth, armour defense by slot, monster fighting skill, deep scaling;
-median bot death depth 9-10.5, Mage 6.5). Balance numbers live in `data/game.json`. `SAVE_VERSION` 2.10.
-1199 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the 18 errors already on
-911506d.
+Phases 1-6 done; the "fully playable" milestone is reached. Phase 6 (s11): dungeon themes by depth with maze
+and vault levels (18), monster ecology: doors, item use, stair escapes and arrivals, pack alarm (19), town
+life: townsfolk with rumours, quest board, bank (20). Chunk 21 parts 1-3 (harness, the borg `Ctrl+B`, deep
+balance) are done. Balance numbers live in `data/game.json`, themes in `data/dungeon_themes.json`.
+`SAVE_VERSION` 2.13. 1326 tests pass; pyright (`uvx pyright --pythonpath "$(which python)"`) shows only the
+18 errors already on 911506d.
 
 ## Next, in order
 
-1. **Phase 6:** chunk 18 dungeon variety by depth, then 19 monster ecology, 20 town life.
-2. **Chunk 21 part 4 (optional):** the Mage lags (median death depth 6.5); out-of-depth uniques (Silkweave,
-   Corvin) kill often. Details: backlog.md chunk 21. Hands-on play of depths 1-5 per class (or watching the
-   borg) is the user's call.
+1. **Chunk 21 part 4:** Phase 6 made the bot shallower: median death depth 6 for four classes (Cleric 8.5),
+   was 7-10.5 on the same seeds; each chunk alone costs at most ~1 depth, together ~2. Numbers and levers
+   (caves sight and weight, stair-arrival spawns awake, monster potions): backlog.md chunk 21. Also the Mage
+   lag and out-of-depth uniques (Sir Corvin, Silkweave).
+2. **Phase 7:** chunk 22 seeds and reproducibility (before more sim tuning helps most), 23 UX polish, 24
+   release hardening.
 
 ## Parked
 
@@ -43,7 +45,7 @@ Nothing.
 
 ## Last session
 
-2026-12-10 (tenth session): chunk 21 part 3 in eight sweeps (ten processes, 40k-turn cap). Deep monster
-scaling alone moved nothing; instrumented runs found monster melee never landed past depth 1 (any-depth
-materials, full material defense per slot). Fixed both (user's choice), added monster fighting skill, the
-borg casts bolts at adjacent foes. Commits e7ebfd0 and the wrap commit.
+2026-12-10 (eleventh session): Phase 6 in parallel, one agent per chunk in its own worktree (18 themes, 19
+ecology, 20 town), merged into main with save versions 2.11-2.13 chained. At merge: a vault level whose vault
+can't be sealed is now regenerated. Same-seed bot comparison per chunk found the combined drop (chunk 21 part
+4). Merges fa04b0b, bba71eb, e1b7357 and the wrap commit.

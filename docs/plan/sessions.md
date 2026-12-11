@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-10, tenth (from PLAN.md "Last session")
+
+2026-12-10 (tenth session): chunk 21 part 3 in eight sweeps (ten processes, 40k-turn cap). Deep monster
+scaling alone moved nothing; instrumented runs found monster melee never landed past depth 1 (any-depth
+materials, full material defense per slot). Fixed both (user's choice), added monster fighting skill, the
+borg casts bolts at adjacent foes. Commits e7ebfd0 and the wrap commit.
+
 ## Session 2026-12-10, ninth (from PLAN.md "Last session")
 
 2026-12-10 (ninth session): chunk 21 part 2, four bot sweeps (two at 30 runs, two at 50, run one process per

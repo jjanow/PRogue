@@ -47,39 +47,6 @@ Chunks 15, 16 and 17 are done (done.md).
 
 ---
 
-## Phase 6 — World Dynamism
-
-### Chunk 18 — Dungeon variety by depth
-- **Goal:** Depth feels different, not just harder.
-- **Files:** `classes/map_generator.py`, new `data/dungeon_themes.json`.
-- **Changes:**
-  - Depth bands get themes: caves (a cellular-automata variant), crypts (more undead, narrow corridors), forges (constructs) and the abyss (abominations).
-  - Each theme biases monster archetypes, room-type weights and tile flavour.
-  - Add occasional special levels: a vault level and a maze.
-- **Tests:** Each theme generates valid, connected maps, using the existing connectivity validation.
-
-### Chunk 19 — Monster ecology
-- **Goal:** The dungeon behaves like a place.
-- **Files:** `classes/systems/ai_system.py`, `classes/systems/turn_system.py`.
-- **Changes:**
-  - Monsters pick up and use items: they drink healing potions and wear armour they find.
-  - Some monsters open doors and others can't.
-  - Fleeing monsters use the stairs.
-  - Ambient spawns enter from the stairs instead of appearing in place.
-  - Packs share alert state.
-- **Tests:** Door handling per flag, item pickup, pack alert propagation.
-
-### Chunk 20 — Town life
-- **Goal:** Millhaven is a hub, not a waiting room.
-- **Files:** `data/maps/town.json`, `classes/game.py`, new `data/npcs.json`.
-- **Changes:**
-  - NPCs wander and offer rumours (hints about uniques and features).
-  - Add a simple quest board: kill a unique, or fetch an item from depth N, for gold or items.
-  - Add a stash or bank so players can bank gold or items before a risky dive.
-- **Tests:** Quest completion detection, stash persistence.
-
----
-
 ## Phase 7 — Balance, Polish, Release
 
 ### Chunk 21 — Balance pass and simulation harness
@@ -129,6 +96,14 @@ Chunks 15, 16 and 17 are done (done.md).
   shallow of 10-12; 1 depth-1 death in 50; Old Mother Silkweave and Sir Corvin (out-of-depth uniques) are
   frequent killers. Sweep: `python tools/simulate.py runs --classes X --seed 1 --runs 5 --max-turns 40000`
   plus `--seed 6`, ten processes (~20 min).
+- **Phase 6 made the bot shallower (s11, first for part 4):** same seeds (`runs --runs 12 --seed 100`, one
+  process per class), median death depth W/R/M/Rg/C: base 2d80666 9.5/7/7/8/10.5; chunk 18 alone 9/8/2/8/8.5;
+  19 alone 7/8.5/6/8.5/9; 20 alone 8/9/7.5/8/9.5; all three merged (e1b7357) 6/6/6/6/8.5, 13 of 60 deaths at
+  d1-3, top killers Arcane Sentinel 13 (ranged, never sleeps; open cave sight at d4-7), Sir Corvin 9. Each
+  chunk costs at most ~1 depth alone; together they compound (caves + awake stair arrivals + potion-drinking,
+  armoured humanoids). Levers: caves weight or `sight_radius` in 4-7, drop caves from 8-11 (no animals in the
+  CR pool at 9-11, so no bias there), stair-arrival spawns asleep or idle, `MONSTER_QUAFF_CHANCE`. Also
+  unchecked: Cleric (-1.5 on chunk 18), vault levels since guards sleep, maze danger.
 - **The borg (2026-12-10, 8c50cfb):** the bot is now `classes/borg.py`, played in the game with Ctrl+B
   (Angband-style; run record marked `borg_used`, save 2.10). Later ideas: the borg shopping, praying, using
   Identify on purpose, a speed option.
@@ -182,7 +157,7 @@ Chunks 15, 16 and 17 are done (done.md).
 15 needs 11, 12 for Int/Cha hooks
 16 needs 7, 11, 14
 17 needs 16
-18, 19, 20 after Phase 4
+18, 19, 20 after Phase 4 (done)
 21 after everything gameplay-related; 22 before 21 for reproducible sims
 23, 24 last
 ```

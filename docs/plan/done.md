@@ -2,7 +2,7 @@
 
 Finished chunks, moved out of PLAN.md (2026-12-09) verbatim from the plan; grep `^### Chunk 2 `. Built in commits
 0517778 (chunk 1), 280b96b and e27a7d3 (chunk 2), 2703d3d (chunk 3), documented in a58e84a (all 2026-10-30); the
-plan itself records no playthrough check of the "done when" bars for chunks 1-3. Chunks 0 and 4-17 (2026-12-10) are below with their commits. Open chunks: [backlog.md](backlog.md).
+plan itself records no playthrough check of the "done when" bars for chunks 1-3. Chunks 0 and 4-20 (2026-12-10) are below with their commits. Open chunks: [backlog.md](backlog.md).
 
 ## Phase 1 — Close the Core Loop
 
@@ -263,3 +263,39 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   - Class stat bonuses are added with race bonuses at creation, so the roll and point-buy screens show final stats. Spells: race then class, no duplicates. `Entity.player_class` on the HUD, character screens, morgue and score rows; save 2.9 (`migrate_class`: empty class, skills kept).
 - **Built:** 79e10cb..bb5a0cc (2026-12-10; `SAVE_VERSION` 2.9). `data/classes.json`, `classes/class_loader.py`; pty smoke test: Elf Mage, Human Ranger, Halfling Rogue, Human Mage and a quick start; Blink cast, save and load.
 
+## Phase 6 — World Dynamism
+
+### Chunk 18 — Dungeon variety by depth
+- **Goal:** Depth feels different, not just harder.
+- **Files:** `classes/map_generator.py`, new `data/dungeon_themes.json`.
+- **Changes:**
+  - Depth bands get themes: caves (a cellular-automata variant), crypts (more undead, narrow corridors), forges (constructs) and the abyss (abominations).
+  - Each theme biases monster archetypes, room-type weights and tile flavour.
+  - Add occasional special levels: a vault level and a maze.
+- **Tests:** Each theme generates valid, connected maps, using the existing connectivity validation.
+- **Decisions (2026-12-10, s11):** details in `docs/decisions-log.md` (s11). Themes halls/caves/crypts/forges/abyss by depth band plus maze and vault special levels (6% each); caves see by line of sight to 7; sealing rewritten for every level; unreachable floor walled off; depth 1 always halls.
+- **Built:** be225e0..d3fd634, merged e1b7357 (2026-12-10; save 2.11, `migrate_themes`). The merge also regenerates a vault level whose vault can't be sealed (one seed left it open and unlocked). `classes/dungeon_themes.py`, `data/dungeon_themes.json`, `tests/test_dungeon_themes.py`.
+
+### Chunk 19 — Monster ecology
+- **Goal:** The dungeon behaves like a place.
+- **Files:** `classes/systems/ai_system.py`, `classes/systems/turn_system.py`.
+- **Changes:**
+  - Monsters pick up and use items: they drink healing potions and wear armour they find.
+  - Some monsters open doors and others can't.
+  - Fleeing monsters use the stairs.
+  - Ambient spawns enter from the stairs instead of appearing in place.
+  - Packs share alert state.
+- **Tests:** Door handling per flag, item pickup, pack alert propagation.
+- **Decisions (2026-12-10, s11):** details in `docs/decisions-log.md` (s11). Flags `opens_doors`/`uses_items` with archetype defaults (humanoids both, undead doors); door-blind monsters path with closed doors as walls; only healing potions and armour are picked up (cursed armour worn unknowingly); fleeing monsters leave by a stair within 8 steps and are gone for good (never one with guaranteed loot); only the timed ambient spawn arrives by the stairs; packs pass the alarm mate to mate instead of storing a last known position.
+- **Built:** d6d9cee..70ab7f8, merged bba71eb (2026-12-10; save 2.12, `migrate_ecology`). `tests/test_ecology.py`.
+
+### Chunk 20 — Town life
+- **Goal:** Millhaven is a hub, not a waiting room.
+- **Files:** `data/maps/town.json`, `classes/game.py`, new `data/npcs.json`.
+- **Changes:**
+  - NPCs wander and offer rumours (hints about uniques and features).
+  - Add a simple quest board: kill a unique, or fetch an item from depth N, for gold or items.
+  - Add a stash or bank so players can bank gold or items before a risky dive.
+- **Tests:** Quest completion detection, stash persistence.
+- **Decisions (2026-12-10, s11):** details in `docs/decisions-log.md` (s11). Six townsfolk outside `Game.enemies`; bumping talks (no turn), a second bump swaps; quest board `%` and bank `_` open on a bump like shopkeepers; at most 2 active quests from 3 notices; slay (living non-final uniques, brought onto the first new level at their depth) and fetch (a quest item placed at depth N); rewards gold plus a chance of a +1/+2 item, paid at the board; the bank keeps whole stacks and gold for the run.
+- **Built:** 606ac25..e98bcdf, merged fa04b0b (2026-12-10; save 2.13, `migrate_town`). `classes/town.py`, `classes/quests.py`, `data/npcs.json`, `data/quests.json`.
