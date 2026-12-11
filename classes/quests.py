@@ -125,11 +125,15 @@ class Quest:
                    bool(data.get('placed', False)))
 
 
+def _no_quests() -> list[Quest]:
+    return []
+
+
 @dataclass
 class QuestLog:
     """The board's current offers, the player's active quests and how many were completed."""
-    offers: list[Quest] = field(default_factory=list)
-    active: list[Quest] = field(default_factory=list)
+    offers: list[Quest] = field(default_factory=_no_quests)
+    active: list[Quest] = field(default_factory=_no_quests)
     completed: int = 0
 
     def to_dict(self) -> dict[str, Any]:
@@ -340,9 +344,13 @@ def on_new_level(game: Game, rng: Optional[random.Random] = None) -> None:
     """A freshly generated dungeon level: place fetch items for this depth, and bring a hunted
     unique onto the first new level at or below its quest depth (unless it lives elsewhere)."""
     r = rng or random
-    present = {e.name for e in game.enemies} | game._cached_enemy_names()
-    tiles = [(x, y) for room in game.rooms for x, y in game._get_room_floor(room)
-             if not game._in_arrival_zone(x, y) and not any(e.x == x and e.y == y for e in game.enemies)]
+    present = {e.name for e in game.enemies}
+    present |= {e.name for state in game.level_cache.values() for e in state.enemies}
+    occupied = {(e.x, e.y) for e in game.enemies}
+    tiles = [(x, y) for rx, ry, rw, rh in game.rooms
+             for y in range(ry, ry + rh) for x in range(rx, rx + rw)
+             if game.map[y][x] == '.' and (x, y) not in occupied
+             and not game._in_arrival_zone(x, y)]  # pyright: ignore[reportPrivateUsage]
     for quest in game.town.quests.active:
         if not tiles:
             return
@@ -360,6 +368,6 @@ def on_new_level(game: Game, rng: Optional[random.Random] = None) -> None:
                 continue
             x, y = r.choice(tiles)
             tiles.remove((x, y))
-            game.enemies.append(game._make_unique(template, x, y))
+            game.enemies.append(game._make_unique(template, x, y))  # pyright: ignore[reportPrivateUsage]
             present.add(quest.target)
             game.messages.append(f"You feel that {quest.target} is near.")

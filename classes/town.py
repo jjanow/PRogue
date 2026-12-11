@@ -114,12 +114,20 @@ def _items_from_list(entries: list[dict[str, Any]]) -> Counter[Item]:
     return items
 
 
+def _no_npcs() -> list[Npc]:
+    return []
+
+
+def _no_items() -> Counter[Item]:
+    return Counter()
+
+
 @dataclass
 class TownState:
     """Everything in Millhaven that outlasts a trip into the dungeon (saved)."""
-    npcs: list[Npc] = field(default_factory=list)
+    npcs: list[Npc] = field(default_factory=_no_npcs)
     bank_gold: int = 0
-    bank_items: Counter[Item] = field(default_factory=Counter)
+    bank_items: Counter[Item] = field(default_factory=_no_items)
     quests: QuestLog = field(default_factory=QuestLog)
     # The NPC just talked to: (x, y, turn). Walking into it again on the same turn swaps places.
     talked: Optional[tuple[int, int, int]] = None
@@ -380,7 +388,7 @@ def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
     mode = "Deposit" if menu.depositing else "Withdraw"
     header = f"Bank of Millhaven - {mode}   Carried: {game.player.money} gold   Banked: {game.town.bank_gold} gold"
     start = menu.page * SHOP_PAGE_SIZE
-    lines = []
+    lines: list[str] = []
     for i, (item, count) in enumerate(_bank_list(game, menu)[start:start + SHOP_PAGE_SIZE]):
         name = game.item_name(item)
         lines.append(f"{chr(ord('a') + i)}) {name}" + (f" x{count}" if count > 1 else ""))
