@@ -47,3 +47,65 @@ class TestLoadGameConfig:
         path = tmp_path / "game.json"
         path.write_text(json.dumps([1, 2, 3]))
         assert load_game_config(path) == GameConfig()
+
+
+class TestDeepScaling:
+    def test_shipped_file_sets_deep_scaling(self) -> None:
+        cfg = load_game_config()
+        assert cfg.deep_scaling_from_cr > 0
+        assert cfg.deep_scaling_per_cr > 0
+
+    def test_defaults_are_neutral(self) -> None:
+        cfg = GameConfig()
+        assert cfg.monster_power_factor(10.0) == 1.0
+
+    def test_factor_is_one_up_to_the_threshold_then_linear(self) -> None:
+        cfg = GameConfig(deep_scaling_from_cr=4.0, deep_scaling_per_cr=0.1)
+        assert cfg.monster_power_factor(0.5) == 1.0
+        assert cfg.monster_power_factor(4.0) == 1.0
+        assert abs(cfg.monster_power_factor(6.0) - 1.2) < 1e-9
+        assert abs(cfg.monster_power_factor(10.0) - 1.6) < 1e-9
+
+    def test_override(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        path.write_text(json.dumps({"deep_scaling": {"from_cr": 2, "per_cr": 0.5}}))
+        cfg = load_game_config(path)
+        assert (cfg.deep_scaling_from_cr, cfg.deep_scaling_per_cr) == (2.0, 0.5)
+
+    def test_invalid_values_use_defaults(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        for bad in ({"from_cr": -1, "per_cr": "x"}, {"from_cr": True, "per_cr": None}, [1], "deep"):
+            path.write_text(json.dumps({"deep_scaling": bad}))
+            cfg = load_game_config(path)
+            assert cfg.deep_scaling_from_cr == GameConfig().deep_scaling_from_cr
+            assert cfg.deep_scaling_per_cr == GameConfig().deep_scaling_per_cr
+
+
+class TestMonsterSkillAndArmour:
+    def test_shipped_values(self) -> None:
+        cfg = load_game_config()
+        assert cfg.monster_skill_per_cr > 0
+        assert cfg.loot_materials is not None
+        assert cfg.armour_weight('armor') <= 1.0
+
+    def test_defaults_are_neutral(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        path.write_text(json.dumps({}))
+        cfg = load_game_config(path)
+        assert cfg.monster_skill_per_cr == 0
+        assert cfg.loot_materials is None
+        assert cfg.armour_weight('ring') == 1.0
+
+    def test_partial_loot_materials_fill_in_defaults(self, tmp_path: Path) -> None:
+        from classes.game_config import LootMaterials
+        path = tmp_path / "game.json"
+        path.write_text(json.dumps({"loot_materials": {"below": 2, "lucky_chance": 7}}))
+        cfg = load_game_config(path)
+        assert cfg.loot_materials == LootMaterials(below=2, lucky_chance=1.0)
+
+    def test_bad_slot_weight_counts_in_full(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        path.write_text(json.dumps({"armour_slot_weights": {"ring": "x", "helmet": 0.5}}))
+        cfg = load_game_config(path)
+        assert cfg.armour_weight('ring') == 1.0
+        assert cfg.armour_weight('helmet') == 0.5

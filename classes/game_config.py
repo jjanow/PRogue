@@ -1,17 +1,82 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 DEFAULT_FINAL_DEPTH = 20
+DEFAULT_DEEP_SCALING_FROM_CR = 4.0
+DEFAULT_DEEP_SCALING_PER_CR = 0.0
 GAME_CONFIG_PATH = Path(__file__).parent.parent / "data" / "game.json"
+
+
+@dataclass(frozen=True)
+class LootMaterials:
+    """The material window for found and dropped equipment by depth (``material_for_depth``).
+
+    The window is centred on ``depth × power_per_depth`` and spans ``below`` tiers under it and
+    ``above`` over it; with ``lucky_chance`` its top rises by ``lucky_bonus``.
+    """
+    power_per_depth: float = 1.0
+    below: int = 4
+    above: int = 1
+    lucky_chance: float = 0.05
+    lucky_bonus: int = 4
+
+    def power_range(self, depth: int, lucky: bool = False) -> tuple[int, int]:
+        """The lowest and highest material power for ``depth`` (the town counts as depth 1)."""
+        centre = round(max(1, depth) * self.power_per_depth)
+        top = centre + self.above + (self.lucky_bonus if lucky else 0)
+        return max(1, centre - self.below), max(1, top)
 
 
 @dataclass(frozen=True)
 class GameConfig:
     final_depth: int = DEFAULT_FINAL_DEPTH
+    # Monsters above ``deep_scaling_from_cr`` get ``deep_scaling_per_cr`` more health and damage
+    # per CR point past it (``monster_power_factor``).
+    deep_scaling_from_cr: float = DEFAULT_DEEP_SCALING_FROM_CR
+    deep_scaling_per_cr: float = DEFAULT_DEEP_SCALING_PER_CR
+    # Monster fighting skill per CR point: added to ``base_damage`` (attack score and damage).
+    monster_skill_per_cr: float = 0.0
+    # Found equipment's material by depth; None draws from every material (``material_for_depth``).
+    loot_materials: LootMaterials | None = None
+    # Share of a worn piece's material power that counts as defense, by slot (missing: 1.0).
+    armour_slot_weights: dict[str, float] = field(default_factory=lambda: {})
+
+    def armour_weight(self, slot: str) -> float:
+        return self.armour_slot_weights.get(slot, 1.0)
+
+    def monster_power_factor(self, challenge_rating: float) -> float:
+        """Health and damage multiplier for a monster of this challenge rating (1.0 up to the threshold)."""
+        return 1.0 + self.deep_scaling_per_cr * max(0.0, challenge_rating - self.deep_scaling_from_cr)
+
+
+def _number(value: Any, default: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        return default
+    return float(value)
+
+
+def _object(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        return {}
+    return value  # pyright: ignore[reportUnknownVariableType]
+
+
+def _loot_materials(value: Any) -> LootMaterials | None:
+    if not isinstance(value, dict):
+        return None
+    data = _object(value)
+    d = LootMaterials()
+    return LootMaterials(
+        power_per_depth=_number(data.get('power_per_depth'), d.power_per_depth),
+        below=int(_number(data.get('below'), d.below)),
+        above=int(_number(data.get('above'), d.above)),
+        lucky_chance=min(1.0, _number(data.get('lucky_chance'), d.lucky_chance)),
+        lucky_bonus=int(_number(data.get('lucky_bonus'), d.lucky_bonus)),
+    )
 
 
 def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
@@ -27,4 +92,19 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
     final_depth: Any = data.get('final_depth', DEFAULT_FINAL_DEPTH)
     if isinstance(final_depth, bool) or not isinstance(final_depth, int) or final_depth < 1:
         final_depth = DEFAULT_FINAL_DEPTH
-    return GameConfig(final_depth=final_depth)
+    deep_data = _object(data.get('deep_scaling'))
+    weights = {
+        str(slot): _number(w, 1.0) for slot, w in _object(data.get('armour_slot_weights')).items()
+    }
+    return GameConfig(
+        final_depth=final_depth,
+        deep_scaling_from_cr=_number(deep_data.get('from_cr'), DEFAULT_DEEP_SCALING_FROM_CR),
+        deep_scaling_per_cr=_number(deep_data.get('per_cr'), DEFAULT_DEEP_SCALING_PER_CR),
+        monster_skill_per_cr=_number(data.get('monster_skill_per_cr'), 0.0),
+        loot_materials=_loot_materials(data.get('loot_materials')),
+        armour_slot_weights=weights,
+    )
+
+
+# The shipped settings, for code without a ``Game`` at hand (item defense, loot materials).
+GAME_CONFIG: GameConfig = load_game_config()

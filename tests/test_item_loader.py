@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pytest
 
+from classes.game import Game
+
 from classes.entity import Entity
 from classes.item_loader import (
     Material,
@@ -254,3 +256,85 @@ class TestCreateEffectUnknown:
         result = effect(player)
         assert isinstance(result, str)
         assert 'nonexistent_effect' in result
+
+
+# ---------------------------------------------------------------------------
+# Materials by depth (chunk 21 part 3)
+# ---------------------------------------------------------------------------
+
+def test_power_range_follows_depth() -> None:
+    from classes.game_config import LootMaterials
+    w = LootMaterials(power_per_depth=1.0, below=4, above=1, lucky_chance=0.0, lucky_bonus=4)
+    assert w.power_range(1) == (1, 2)
+    assert w.power_range(0) == (1, 2)  # the town counts as depth 1
+    assert w.power_range(10) == (6, 11)
+    assert w.power_range(10, lucky=True) == (6, 15)
+
+
+def test_material_for_depth_stays_in_the_window() -> None:
+    import random
+    from classes.game_config import LootMaterials
+    from classes.item_loader import material_for_depth
+    window = LootMaterials(power_per_depth=1.0, below=4, above=1, lucky_chance=0.0, lucky_bonus=4)
+    rng = random.Random(4)
+    for depth in (1, 5, 12, 20):
+        low, high = window.power_range(depth)
+        powers = {material_for_depth(depth, rng, window=window).power for _ in range(200)}
+        assert all(low <= p <= high for p in powers), (depth, powers)
+    shallow = [material_for_depth(1, rng, window=window).power for _ in range(200)]
+    assert max(shallow) <= 2
+
+
+def test_material_for_depth_lucky_roll_reaches_higher() -> None:
+    import random
+    from classes.game_config import LootMaterials
+    from classes.item_loader import material_for_depth
+    window = LootMaterials(power_per_depth=1.0, below=4, above=1, lucky_chance=1.0, lucky_bonus=4)
+    rng = random.Random(2)
+    powers = {material_for_depth(1, rng, window=window).power for _ in range(300)}
+    assert max(powers) == 6 and min(powers) == 1
+
+
+def test_material_for_depth_past_the_top_uses_the_strongest() -> None:
+    import random
+    from classes.game_config import LootMaterials
+    from classes.item_loader import all_materials, material_for_depth
+    window = LootMaterials(power_per_depth=1.0, below=0, above=0, lucky_chance=0.0, lucky_bonus=0)
+    best = max(m.power for m in all_materials)
+    assert material_for_depth(100, random.Random(1), window=window).power == best
+
+
+def test_material_for_depth_without_a_window_draws_any() -> None:
+    import random
+    from classes.item_loader import all_materials, material_for_depth
+    rng = random.Random(3)
+    from classes.game_config import GameConfig
+    from unittest.mock import patch
+    from classes import game_config
+    with patch.object(game_config, 'GAME_CONFIG', GameConfig()):
+        powers = {material_for_depth(1, rng).power for _ in range(400)}
+    assert powers == {m.power for m in all_materials}
+
+
+def test_forge_equipment_with_depth_uses_the_window() -> None:
+    import random
+    from classes.game_config import GAME_CONFIG
+    from classes.item_loader import all_equipment, forge_equipment
+    assert GAME_CONFIG.loot_materials is not None
+    _, high = GAME_CONFIG.loot_materials.power_range(1, lucky=True)
+    random.seed(9)
+    items = [forge_equipment(all_equipment[0], depth=1) for _ in range(100)]
+    assert all(i.stat_boost <= high for i in items)
+
+
+def test_game_drops_follow_the_level(minimal_game: Game) -> None:
+    import random
+    from classes.item import Equipment
+    from classes.game_config import GAME_CONFIG
+    assert GAME_CONFIG.loot_materials is not None
+    minimal_game.dungeon_level = 1
+    _, high = GAME_CONFIG.loot_materials.power_range(1, lucky=True)
+    random.seed(11)
+    found = [minimal_game.create_random_item() for _ in range(300)]
+    gear = [i for i in found if isinstance(i, Equipment)]
+    assert gear and all(i.stat_boost <= high for i in gear)

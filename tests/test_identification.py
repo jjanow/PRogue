@@ -164,7 +164,10 @@ class TestEnchantmentGeneration(unittest.TestCase):
         sword = forged('weapon', enchantment=2)
         self.assertEqual(sword.damage_bonus, sword.stat_boost + 2)
         armor = forged('armor', enchantment=-1)
-        self.assertEqual(armor.defense_bonus, armor.stat_boost - 1)
+        armor.enchantment = 0
+        plain = armor.defense_bonus
+        armor.enchantment = -1
+        self.assertEqual(armor.defense_bonus, round(plain - 1, 1))
         self.assertEqual(armor.damage_bonus, 0)
 
     def test_equipment_pieces_do_not_stack(self) -> None:

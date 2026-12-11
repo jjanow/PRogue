@@ -3,6 +3,10 @@ from __future__ import annotations
 from typing import Callable
 
 from classes.entity import Entity
+from unittest.mock import patch
+
+from classes import game_config
+from classes.game_config import GAME_CONFIG, GameConfig
 from classes.item import Equipment, Item
 
 
@@ -150,15 +154,30 @@ class TestEquipmentSlotBonuses:
         assert bow.damage_bonus == 6
         assert bow.defense_bonus == 0
 
-    def test_armor_slot_defense_bonus_equals_stat_boost(self) -> None:
+    def test_armor_slot_defense_bonus_is_the_slot_share_of_stat_boost(self) -> None:
         a = _make_armor(stat_boost=4)
-        assert a.defense_bonus == 4
+        assert a.defense_bonus == round(4 * GAME_CONFIG.armour_weight('armor'), 1)
         assert a.damage_bonus == 0
 
     def test_helmet_slot_defense_bonus(self) -> None:
         helm = Equipment('Iron Helm', 'helmet', 'head', 3, ac=1)
-        assert helm.defense_bonus == 3
+        assert helm.defense_bonus == round(3 * GAME_CONFIG.armour_weight('helmet'), 1)
         assert helm.damage_bonus == 0
+
+    def test_slot_weights_shrink_small_pieces_and_jewelry(self) -> None:
+        """Chunk 21 part 3: body armour counts most, small pieces and jewelry a fraction."""
+        assert GAME_CONFIG.armour_weight('armor') > GAME_CONFIG.armour_weight('shield')
+        assert GAME_CONFIG.armour_weight('shield') > GAME_CONFIG.armour_weight('helmet')
+        assert GAME_CONFIG.armour_weight('ring') < 0.5
+
+    def test_enchantment_counts_in_full(self) -> None:
+        with patch.object(game_config, 'GAME_CONFIG', GameConfig(armour_slot_weights={'helmet': 0.25})):
+            helm = Equipment('Iron Helm', 'helmet', 'head', 8, ac=1)
+            assert helm.defense_bonus == 2
+            helm.enchantment = 3
+            assert helm.defense_bonus == 5
+            ring = Equipment('Gold Ring', 'ring', 'finger', 8)
+            assert ring.defense_bonus == 8  # a slot without a weight counts in full
 
     def test_ac_stored_correctly(self) -> None:
         a = _make_armor(ac=5)
@@ -201,5 +220,6 @@ class TestEquipmentSerialization:
         restored = Equipment.from_dict(d)
         assert restored.slot == 'armor'
         assert restored.ac == 4
-        assert restored.defense_bonus == 8
+        assert restored.defense_bonus == a.defense_bonus
+        assert restored.stat_boost == 8
         assert restored.damage_bonus == 0

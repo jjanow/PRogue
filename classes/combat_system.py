@@ -130,18 +130,21 @@ class CombatSystem:
             return True, True
         return True, False
 
-    def create_random_item(self) -> Item | Equipment:
-        """A fresh random consumable or piece of equipment (never the shared template itself)."""
+    def create_random_item(self, depth: Optional[int] = None) -> Item | Equipment:
+        """A fresh random consumable or piece of equipment (never the shared template itself);
+        equipment gets a material for ``depth`` (``material_for_depth``)."""
         import copy
         from classes.item_loader import all_consumables, all_equipment, forge_equipment
         # Exclude misc items from random drops - they should only drop from monsters
         ground_loot_pool: list[Item | Equipment] = all_consumables + all_equipment
         template = random.choice(ground_loot_pool)
         if isinstance(template, Equipment):
-            return forge_equipment(template)
+            return forge_equipment(template, depth=depth)
         return copy.copy(template)
 
-    def player_attack_enemy(self, player: Entity, enemy: Entity, messages: list[str]) -> list[Item | Equipment]:
+    def player_attack_enemy(
+        self, player: Entity, enemy: Entity, messages: list[str], depth: Optional[int] = None
+    ) -> list[Item | Equipment]:
         """Handle rewards when the player defeats an enemy."""
         messages.append(f"You defeated {enemy.name}!")
 
@@ -171,7 +174,7 @@ class CombatSystem:
 
         # Fallback random drop if no predefined loot
         if not drops and random.random() < 0.05:
-            loot_item = self.create_random_item()
+            loot_item = self.create_random_item(depth)
             loot_item.x, loot_item.y = enemy.x, enemy.y
             drops.append(loot_item)
 

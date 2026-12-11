@@ -1,3 +1,27 @@
 {
-  "final_depth": 20
+  "final_depth": 20,
+  "deep_scaling": {
+    "from_cr": 4,
+    "per_cr": 0.12
+  },
+  "monster_skill_per_cr": 1.0,
+  "loot_materials": {
+    "power_per_depth": 1.0,
+    "below": 4,
+    "above": 2,
+    "lucky_chance": 0.1,
+    "lucky_bonus": 4
+  },
+  "armour_slot_weights": {
+    "armor": 0.8,
+    "shield": 0.4,
+    "helmet": 0.2,
+    "cloak": 0.15,
+    "boots": 0.15,
+    "gauntlets": 0.15,
+    "bracers": 0.15,
+    "girdle": 0.1,
+    "amulet": 0.1,
+    "ring": 0.1
+  }
 }

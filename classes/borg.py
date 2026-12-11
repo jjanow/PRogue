@@ -172,7 +172,9 @@ class Borg:
         dist = chebyshev(p.x, p.y, target.x, target.y)
         before = len(g.enemies)
         if dist == 1:
-            g.player_move_or_attack(target.x - p.x, target.y - p.y)
+            # A bolt or beam beats a caster's weak melee; a ball would burst on the caster too.
+            if not self._try_spell(target, dist):
+                g.player_move_or_attack(target.x - p.x, target.y - p.y)
         elif self._try_ranged(target, dist):
             pass
         else:
@@ -184,15 +186,22 @@ class Borg:
                 g.process_turn()
         self.result.kills += max(0, before - len(g.enemies))
 
-    def _try_ranged(self, target: Entity, dist: int) -> bool:
-        g = self.game
+    def _try_spell(self, target: Entity, dist: int) -> bool:
+        """Cast the first known damage or poison spell that reaches ``target`` without catching
+        the caster in its burst."""
         for spell in self._spells(('damage', 'poison')):
             if spell.targeting == 'self' or dist > spell.range:
                 continue
             if spell.targeting == 'ball' and dist <= spell.radius:
                 continue
             self.result.casts += 1
-            g.cast_spell(spell, (target.x, target.y))
+            self.game.cast_spell(spell, (target.x, target.y))
+            return True
+        return False
+
+    def _try_ranged(self, target: Entity, dist: int) -> bool:
+        g = self.game
+        if self._try_spell(target, dist):
             return True
         launcher = g.missile_weapon()
         if launcher is not None and g.quiver() is not None and dist <= max(1, launcher.range):

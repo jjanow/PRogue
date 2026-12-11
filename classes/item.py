@@ -1,6 +1,8 @@
 from __future__ import annotations
 from typing import Any, Callable, Optional
 
+from classes import game_config
+
 
 class Item:
     def __init__(
@@ -150,7 +152,12 @@ class Equipment(Item):
 
     @property
     def defense_bonus(self) -> float:
-        return 0 if self.is_weapon else self.stat_boost + self.enchantment
+        """Defense from a worn piece: its slot's share of the material power (``armour_slot_weights``
+        in data/game.json), plus the full enchantment."""
+        if self.is_weapon:
+            return 0
+        weight = game_config.GAME_CONFIG.armour_weight(self.slot)
+        return round(self.stat_boost * weight + self.enchantment, 1)
 
     def to_dict(self) -> dict[str, Any]:
         base_dict = super().to_dict()

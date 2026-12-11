@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from classes.ecs import AbilitiesComponent, abilities_from_dict
 from classes.item import Item, Equipment
@@ -48,13 +48,14 @@ class MonsterTemplate:
         # Ranged attack, spells, on-hit effects, fleeing, resistances and flags
         self.abilities = abilities if abilities is not None else AbilitiesComponent()
 
-    def create_loot(self) -> list[Item]:
+    def create_loot(self, depth: Optional[int] = None) -> list[Item]:
+        """The monster's item drops; equipment gets a material for ``depth`` (any without one)."""
         loot: list[Item] = []
         for item_name in self.item_names:
             template = next((i for i in all_items if i.name == item_name), None)
             if template:
                 if isinstance(template, Equipment):
-                    loot_item: Item = forge_equipment(template)
+                    loot_item: Item = forge_equipment(template, depth=depth)
                 else:
                     loot_item = Item(
                         template.name,

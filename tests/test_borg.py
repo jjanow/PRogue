@@ -160,6 +160,46 @@ class TestTraps:
         assert game.player.x >= 6 or not game.traps
 
 
+class TestFighting:
+    def _adjacent_foe(self, game: Game) -> Any:
+        game.enter_dungeon()
+        p = game.player
+        game.enemies = []
+        foe = game._make_enemy_from_template(game.get_monster_template(), p.x, p.y)  # pyright: ignore[reportPrivateUsage]
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+            if game.map[p.y + dy][p.x + dx] == '.':
+                foe.x, foe.y = p.x + dx, p.y + dy
+                break
+        foe.max_health = foe.health = 10_000
+        game.enemies = [foe]
+        return foe
+
+    def test_caster_casts_a_bolt_at_an_adjacent_foe(self) -> None:
+        """Chunk 21 part 3: a Mage with mana fights with Magic Missile, not its dagger."""
+        game = _game('Mage')
+        foe = self._adjacent_foe(game)
+        borg = Borg(game, knows_all=True)
+        mana = game.player.mana
+        borg.fight([foe])
+        assert borg.result.casts == 1
+        assert game.player.mana < mana
+
+    def test_without_mana_it_melees(self) -> None:
+        game = _game('Mage')
+        foe = self._adjacent_foe(game)
+        game.player.mana = 0
+        borg = Borg(game, knows_all=True)
+        borg.fight([foe])
+        assert borg.result.casts == 0
+
+    def test_a_fighter_without_spells_melees(self) -> None:
+        game = _game('Warrior')
+        foe = self._adjacent_foe(game)
+        borg = Borg(game, knows_all=True)
+        borg.fight([foe])
+        assert borg.result.casts == 0
+
+
 class TestRecords:
     def test_save_round_trip(self, minimal_game: Game, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         minimal_game.borg_used = True

@@ -5,6 +5,7 @@ import os
 from typing import Any, Callable, Optional, TYPE_CHECKING
 from classes.item import Item, Equipment
 from classes.identification import roll_enchantment
+from classes import game_config
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -242,19 +243,47 @@ def weapon_skill_for(name: str) -> Optional[str]:
     return max(matches, key=lambda t: len(t.name)).skill
 
 
+def material_for_depth(
+    depth: int,
+    rng: Optional[random.Random] = None,
+    materials: Optional[list[Material]] = None,
+    window: Optional[game_config.LootMaterials] = None,
+) -> Material:
+    """A material for equipment found on ``depth``: uniform over the materials whose power is in
+    the depth's window (``loot_materials`` in data/game.json), every material without one."""
+    r = rng or random
+    pool = materials if materials is not None else all_materials
+    window = window if window is not None else game_config.GAME_CONFIG.loot_materials
+    if window is None:
+        return r.choice(pool)
+    lucky = r.random() < window.lucky_chance
+    low, high = window.power_range(depth, lucky)
+    fitting = [m for m in pool if low <= m.power <= high]
+    if not fitting:
+        # Past the strongest material: the top tier; below the weakest: the bottom tier.
+        best = max(pool, key=lambda m: m.power)
+        fitting = [best if low > best.power else min(pool, key=lambda m: m.power)]
+    return r.choice(fitting)
+
+
 def forge_equipment(
     template: Equipment,
     material: Optional[Material] = None,
     rng: Optional[random.Random] = None,
     enchant: bool = True,
+    depth: Optional[int] = None,
 ) -> Equipment:
-    """A new piece of equipment from ``template`` in ``material`` (random when omitted).
+    """A new piece of equipment from ``template`` in ``material``; when omitted, a material for
+    ``depth`` (``material_for_depth``), or any material without a depth.
 
     With ``enchant`` (the default) it gets a random enchantment, sometimes negative
     and cursed (``roll_enchantment``), which the player does not know yet.
     """
     if material is None:
-        material = rng.choice(all_materials) if rng is not None else random.choice(all_materials)
+        if depth is not None:
+            material = material_for_depth(depth, rng)
+        else:
+            material = rng.choice(all_materials) if rng is not None else random.choice(all_materials)
     equipment = Equipment(
         f"{material.name} {template.name}",
         template.slot,

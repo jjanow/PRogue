@@ -118,7 +118,8 @@ class TestDefenseProperty:
         e.base_defense = 0.0
         armor = make_armor(stat_boost=6)
         e.equip_item(armor)
-        assert e.defense == 11.5
+        assert e.defense == 5.5 + armor.defense_bonus
+        assert armor.defense_bonus > 0
 
     def test_level_bonus_adds_half_per_level(self) -> None:
         e = make_entity()

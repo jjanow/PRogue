@@ -8,7 +8,7 @@ import pytest
 
 from classes.ecs import AbilitiesComponent
 from classes.game import UNIQUE_MAX_OUT_OF_DEPTH, Game
-from classes.game_config import load_game_config
+from classes.game_config import GameConfig, load_game_config
 from classes.item_loader import all_artifacts, all_items
 from classes.monster_loader import MonsterTemplate, find_final_boss, load_monsters, spawnable_monsters
 
@@ -109,6 +109,7 @@ def test_generated_levels_spawn_from_the_roster() -> None:
 
 def test_monster_stats_scale_with_challenge_rating_not_depth(minimal_game: Game) -> None:
     """Chunk 21: health 25-45 per CR + 5, strength 2 x (3-6 + 4 x CR), defence stats from 0-3 + 2.5 x CR."""
+    minimal_game.game_config = GameConfig()  # no deep scaling
     template = MonsterTemplate("Ogre", 100, 5, [], 4.0, "humanoid")
     first: tuple[float, int, int] | None = None
     for depth in (1, 20):
@@ -121,3 +122,28 @@ def test_monster_stats_scale_with_challenge_rating_not_depth(minimal_game: Game)
         stats = (enemy.max_health, enemy.strength, enemy.dexterity)
         assert first is None or stats == first
         first = stats
+
+
+def test_deep_monsters_get_more_health_and_damage(minimal_game: Game) -> None:
+    """Chunk 21 part 3: past ``deep_scaling.from_cr`` health and damage scale by the power factor."""
+    template = MonsterTemplate("Ogre", 100, 5, [], 8.0, "humanoid")
+    minimal_game.game_config = GameConfig()
+    random.seed(5)
+    plain = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
+    minimal_game.game_config = GameConfig(deep_scaling_from_cr=4.0, deep_scaling_per_cr=0.25)
+    random.seed(5)
+    deep = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
+    assert deep.max_health >= int(plain.max_health * 2) - 1
+    assert deep.strength >= plain.strength * 2 - 2
+    assert deep.dexterity == plain.dexterity
+
+
+def test_monster_fighting_skill_grows_with_challenge_rating(minimal_game: Game) -> None:
+    """Chunk 21 part 3: ``monster_skill_per_cr`` × CR goes to ``base_damage`` (attack score and damage)."""
+    minimal_game.game_config = GameConfig(monster_skill_per_cr=3.0)
+    weak = minimal_game._make_enemy_from_template(MonsterTemplate("Rat", 5, 1, [], 0.5, "animal"), 3, 3)  # pyright: ignore[reportPrivateUsage]
+    strong = minimal_game._make_enemy_from_template(MonsterTemplate("Ogre", 100, 5, [], 4.0, "humanoid"), 3, 3)  # pyright: ignore[reportPrivateUsage]
+    assert weak.base_damage == 1.5
+    assert strong.base_damage == 12.0
+    minimal_game.game_config = GameConfig()
+    assert minimal_game._make_enemy_from_template(MonsterTemplate("Ogre", 100, 5, [], 4.0, "humanoid"), 3, 3).base_damage == 0  # pyright: ignore[reportPrivateUsage]

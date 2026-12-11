@@ -26,7 +26,7 @@ from classes.item_loader import (
     quest_artifact_names,
     spellbook_spells,
 )
-from classes.game_config import load_game_config
+from classes.game_config import GameConfig, load_game_config
 from classes.level_state import (
     RETURN_SPAWN_CHANCE,
     LevelState,
@@ -118,7 +118,8 @@ class Game:
         self._town_explored: list[list[bool]] | None = None
         self._town_items: list[Item] = []
         self.allow_enemy_spawning: bool = True
-        self.final_depth: int = load_game_config().final_depth
+        self.game_config: GameConfig = load_game_config()
+        self.final_depth: int = self.game_config.final_depth
         self.max_depth: int = 0
         # Shopkeepers on the current map by position (town shops, or a dungeon shop).
         self.shops: dict[tuple[int, int], Shop] = {}
@@ -254,7 +255,8 @@ class Game:
         game._town_explored = None
         game._town_items = []
         game.allow_enemy_spawning = True
-        game.final_depth = load_game_config().final_depth
+        game.game_config = load_game_config()
+        game.final_depth = game.game_config.final_depth
         game.traps = []
         game.locked_doors = set()
         game.trap_events = 0
@@ -375,7 +377,7 @@ class Game:
         if item_template.is_ammo:
             return create_ammo(item_template, random.randint(*item_template.stack_range))
         if isinstance(item_template, Equipment):
-            return forge_equipment(item_template)
+            return forge_equipment(item_template, depth=self.dungeon_level)
         else:
             return Item(
                 item_template.name,
@@ -415,7 +417,7 @@ class Game:
             template = random.choice(pool)
 
         if isinstance(template, Equipment):
-            return forge_equipment(template)
+            return forge_equipment(template, depth=self.dungeon_level)
         else:
             return Item(
                 template.name,
@@ -474,7 +476,7 @@ class Game:
             self.slain_uniques.add(defender.name)
         dropped_items: list[Item] = []
         if attacker == self.player:
-            dropped_items = self.combat_system.player_attack_enemy(attacker, defender, self.messages)
+            dropped_items = self.combat_system.player_attack_enemy(attacker, defender, self.messages, depth=self.dungeon_level)
         for item in dropped_items:
             self.items.append(item)
             self.messages.append(f"{defender.name} dropped {with_article(self.item_name(item))}!")
@@ -1049,19 +1051,23 @@ class Game:
     def _make_enemy_from_template(self, template: MonsterTemplate, x: int, y: int) -> Entity:
         # Stats grow linearly with the challenge rating alone (a level's pool already tracks its
         # depth), keeping pace with the player's level gains: about 35 HP, 4 strength-damage and
-        # 2.5 defence per CR point.
+        # 2.5 defence per CR point. Past ``deep_scaling.from_cr`` (data/game.json) health and damage
+        # grow faster, so the deep levels outpace a levelled character.
         cr = template.challenge_rating
-        health = max(3, int(random.randint(25, 45) * cr + 5))
+        power = self.game_config.monster_power_factor(cr)
+        health = max(3, int((random.randint(25, 45) * cr + 5) * power))
         enemy = Entity(x, y, template.char, template.name, health, 0, 0)
-        raw_dmg = max(1, int(random.randint(3, 6) + 4 * cr))
+        raw_dmg = max(1, int((random.randint(3, 6) + 4 * cr) * power))
         raw_def = int(random.randint(0, 3) + 2.5 * cr)
         enemy.strength = raw_dmg * 2
+        # Fighting skill keeps monster attack scores in reach of a geared player's defense.
+        enemy.base_damage = round(self.game_config.monster_skill_per_cr * cr, 1)
         enemy.dexterity = max(1, raw_def * 3)
         enemy.constitution = max(1, raw_def * 2)
         enemy.level = max(1, round(template.challenge_rating * 2))
         enemy.xp_reward = template.xp
         enemy.gold_reward = template.gold
-        enemy.loot = template.create_loot()
+        enemy.loot = template.create_loot(self.dungeon_level)
         enemy.speed = template.speed
         enemy.abilities = copy.deepcopy(template.abilities)
         if enemy.abilities.spells:
