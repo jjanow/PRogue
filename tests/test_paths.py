@@ -85,7 +85,8 @@ def test_summary_and_safety_checks(tmp_path: Path) -> None:
     assert "  saves/ (2 files)" in lines and "  scores.json" in lines
     assert is_safe_data_dir(root)
     assert not is_safe_data_dir(tmp_path)  # wrong name
-    assert not is_safe_data_dir(tmp_path / "PRogue")  # missing
+    assert not is_safe_data_dir(tmp_path / "missing" / "PRogue")  # missing (not tmp_path / "PRogue":
+    # on a case-insensitive disk, as on macOS, that is the "progue" folder above)
     link = tmp_path / "x" / "progue"
     link.parent.mkdir()
     link.symlink_to(root)

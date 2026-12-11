@@ -20,7 +20,7 @@ Launch the game:
 python pRoguelike.py
 ```
 
-Or install it as a command (Python 3.10+; on Windows this also installs `windows-curses`) and run `progue`:
+Or install it as a command (Python 3.10+; on Windows this also installs `windows-curses`, which supports Python up to 3.14 so far, so use 3.14 there) and run `progue`:
 
 ```bash
 pip install .

@@ -57,7 +57,8 @@ The first tagged release.
 - **Uninstall:** `progue --uninstall` lists your files, asks once, deletes them and runs
   `pip uninstall progue`. A plain `pip uninstall progue` keeps your saves.
 - **Install it like any other program.** `pip install .` from a checkout installs a `progue`
-  command (Python 3.10 or newer). On Windows, `windows-curses` is installed with it. Running
+  command (Python 3.10 or newer). On Windows, `windows-curses` is installed with it; it has
+  no build for Python 3.15 yet, so use Python 3.14 or older there. Running
   `python pRoguelike.py` from a checkout still works.
 - **Saves can't be half-written any more.** Save files, the high-score table and morgue files
   are written to a temporary file first and swapped in, so a crash or power cut during a save
