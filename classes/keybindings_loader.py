@@ -62,6 +62,8 @@ _DEFAULTS: dict[str, list[str]] = {
     "disarm":        ["D"],
     "skills":        ["S"],
     "borg":          ["CTRL_B"],
+    "examine":       ["I"],
+    "drop":          ["d"],
 }
 
 
@@ -104,6 +106,8 @@ class Keybindings:
     disarm: frozenset[int] = field(default_factory=_empty_frozenset)
     skills: frozenset[int] = field(default_factory=_empty_frozenset)
     borg: frozenset[int] = field(default_factory=_empty_frozenset)
+    examine: frozenset[int] = field(default_factory=_empty_frozenset)
+    drop: frozenset[int] = field(default_factory=_empty_frozenset)
 
 
 def _parse_key(s: str) -> int:
@@ -165,3 +169,109 @@ def load_keybindings(path: str | None = None) -> Keybindings:
 
     # raw is dict[str, list[str]] after validation
     return _build_keybindings(raw)  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# Help screen text, generated from the loaded bindings
+# ---------------------------------------------------------------------------
+
+# What each action does, in help-screen order. Every action in ``_DEFAULTS`` needs a label
+# (tests check it); the movement actions are folded into one "Move" line.
+ACTION_LABELS: dict[str, str] = {
+    "move_n": "Move north",
+    "move_s": "Move south",
+    "move_w": "Move west",
+    "move_e": "Move east",
+    "move_nw": "Move north-west",
+    "move_ne": "Move north-east",
+    "move_sw": "Move south-west",
+    "move_se": "Move south-east",
+    "wait": "Wait a turn",
+    "pickup": "Pick up / use a feature",
+    "inventory": "Inventory",
+    "examine": "Examine an item in the pack",
+    "drop": "Drop an item",
+    "throw": "Throw an item",
+    "fire": "Fire a missile weapon",
+    "cast": "Cast a spell",
+    "look": "Look (Tab cycles monsters)",
+    "open_door": "Open a door (or walk into it)",
+    "close_door": "Close a door",
+    "search": "Search for hidden traps",
+    "disarm": "Disarm a found trap",
+    "stairs_down": "Go down stairs",
+    "stairs_up": "Go up stairs",
+    "walk_mode": "Walk to stairs (then < or >)",
+    "auto_explore": "Auto-explore",
+    "rest": "Rest until healed",
+    "character_stats": "Character info",
+    "combat_stats": "Combat stats",
+    "skills": "Skills (spend skill points)",
+    "message_log": "Message log",
+    "options": "Options (pickup, hints, speed)",
+    "help": "Show this help",
+    "borg": "Borg plays (marks the run)",
+    "quit": "Quit game",
+    "debug": "Debug menu",
+}
+
+MOVE_ACTIONS = ("move_n", "move_s", "move_w", "move_e", "move_nw", "move_ne", "move_sw", "move_se")
+
+# Named keys as the help screen shows them.
+_KEY_LABELS: dict[int, str] = {
+    curses.KEY_UP: "Up", curses.KEY_DOWN: "Down", curses.KEY_LEFT: "Left", curses.KEY_RIGHT: "Right",
+    curses.KEY_HOME: "Home", curses.KEY_END: "End", curses.KEY_NPAGE: "PgDn", curses.KEY_PPAGE: "PgUp",
+    curses.KEY_A1: "KP7", curses.KEY_A3: "KP9", curses.KEY_C1: "KP1", curses.KEY_C3: "KP3",
+    curses.KEY_B2: "KP5", 10: "Enter", 8: "Backspace", 127: "Del", 9: "Tab", 27: "Esc", 32: "Space",
+}
+
+
+def key_label(code: int) -> str:
+    """A key code as the player reads it: ``k``, ``Ctrl+W``, ``Up``."""
+    if code in _KEY_LABELS:
+        return _KEY_LABELS[code]
+    if 1 <= code <= 26:
+        return f"Ctrl+{chr(code + 64)}"
+    if 32 < code < 127:
+        return chr(code)
+    return f"key {code}"
+
+
+def _key_sort(code: int) -> tuple[int, int]:
+    # Printable characters first (letters before digits), then control keys, then named keys.
+    if 32 < code < 127:
+        return (1 if chr(code).isdigit() else 0, code)
+    if 1 <= code <= 26:
+        return (2, code)
+    return (3, code)
+
+
+def keys_text(codes: frozenset[int]) -> str:
+    """Every key of one action, joined: ``k, 8, Up``."""
+    return ", ".join(key_label(c) for c in sorted(codes, key=_key_sort)) or "(unbound)"
+
+
+def first_key(codes: frozenset[int]) -> str:
+    """The key the help and hints name for an action (letters first)."""
+    return key_label(min(codes, key=_key_sort)) if codes else "(unbound)"
+
+
+def help_lines(kb: Keybindings) -> list[str]:
+    """The help screen's command list, built from ``kb`` (so a rebinding shows up): one
+    line for movement, then one per action in ``ACTION_LABELS`` order."""
+    letters = " ".join(first_key(getattr(kb, a)) for a in MOVE_ACTIONS)
+    lines = [f"Move: {letters}"]
+    for action, label in ACTION_LABELS.items():
+        if action in MOVE_ACTIONS:
+            continue
+        lines.append(f"{label}: {keys_text(getattr(kb, action))}")
+    lines.append("Save/Load menu: Esc")
+    return lines
+
+
+# Full-width notes under the command list.
+HELP_NOTES: tuple[str, ...] = (
+    "The Move keys go n s w e nw ne sw se. Walk into a monster to attack.",
+    "Trade: walk into a shopkeeper ($); Tab switches buy/sell.",
+    "Town: walk into folk to talk, the board (%) for quests, the bank (_).",
+)

@@ -85,18 +85,6 @@ class TestPlay:
         assert game.dungeon_level == depth + 1
 
 
-class TestObjectKeys:
-    def test_given_up_items_stay_referenced_so_ids_are_not_reused(self) -> None:
-        """A seeded run must not depend on memory addresses: an item the bot gave up on stays
-        alive, so a new item can never take its id and be skipped too."""
-        bot = Borg(_game(), knows_all=True)
-        item = _potion()
-        key = bot.track(item)
-        assert key == id(item)
-        del item
-        assert any(id(o) == key for o in bot.held)
-
-
 class TestKnowledge:
     def _unknown_potion(self, game: Game) -> Item:
         """Empty the pack of potions and add one potion of a kind the player does not know."""
@@ -236,3 +224,21 @@ class TestRecords:
         assert "the borg played this character" in morgue.format_morgue(record)
         rows = morgue.record_score(record, tmp_path / 'scores.json')
         assert rows[0]['borg'] is True
+
+
+class TestRememberedObjects:
+    def test_skipped_item_is_kept_alive(self) -> None:
+        """An item the bot gives up on stays referenced, so its id can't be reused by a new item
+        (which made bot runs depend on memory layout)."""
+        game = _game()
+        bot = Borg(game)
+        p = game.player
+        item = Item('Rock', 1, 0)
+        item.x, item.y = p.x, p.y
+        game.items = [item]
+        game.pickup_item = MagicMock()  # nothing is taken, so the bot gives up on it
+        assert bot.pick_up_here() is False
+        key = id(item)
+        del item
+        game.items = []
+        assert bot._skipped_items[key].name == 'Rock'  # type: ignore[attr-defined]

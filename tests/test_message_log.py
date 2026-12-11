@@ -157,3 +157,72 @@ def test_with_article_and_plural() -> None:
     assert plural("Arrow", 1) == "Arrow"
     assert plural("Arrow", 3) == "Arrows"
     assert plural("Torch", 2) == "Torches"
+
+
+# --- the "more" prompt ------------------------------------------------------
+
+from classes.message_log import MORE_MARKER, more_pages, unread_lines  # noqa: E402
+from classes.options import Options  # noqa: E402
+
+
+class TestMore:
+    def test_lines_added_skips_collapsed_repeats(self) -> None:
+        log = MessageLog(["a", "a", "b"])
+        assert log.lines_added == 2
+
+    def test_lines_added_keeps_counting_past_the_cap(self) -> None:
+        log = MessageLog(cap=3)
+        for i in range(5):
+            log.append(str(i))
+        assert log.lines_added == 5 and list(log) == ["2", "3", "4"]
+
+    def test_unread_lines(self) -> None:
+        log = MessageLog(["a", "b"])
+        mark = log.lines_added
+        log.extend(["c", "d"])
+        assert unread_lines(log, mark) == ["c", "d"]
+        assert unread_lines(log, log.lines_added) == []
+
+    def test_unread_lines_only_returns_what_the_log_still_holds(self) -> None:
+        log = MessageLog(cap=2)
+        log.extend(["a", "b", "c"])
+        assert unread_lines(log, 0) == ["b", "c"]
+
+    def test_no_pages_when_the_lines_fit(self) -> None:
+        assert more_pages(["a", "b", "c"]) == []
+        assert more_pages([]) == []
+
+    def test_pages_leave_the_last_three_for_the_message_area(self) -> None:
+        pages = more_pages(["1", "2", "3", "4", "5", "6", "7"])
+        assert pages == [["1", "2", MORE_MARKER], ["3", "4", MORE_MARKER]]
+        # What is left ("5" "6" "7") is the normal three-line message area.
+
+    def test_game_pages_unread_messages_once(self, minimal_game: Game) -> None:
+        minimal_game.mark_messages_read()
+        minimal_game.messages.extend(["1", "2", "3", "4", "5"])
+        assert minimal_game.take_more_pages() == [["1", "2", MORE_MARKER]]
+        assert minimal_game.take_more_pages() == []
+
+    def test_option_off_or_borg_means_no_pages(self, minimal_game: Game) -> None:
+        minimal_game.options = Options(more_prompt=False)
+        minimal_game.messages.extend(["1", "2", "3", "4", "5"])
+        assert minimal_game.take_more_pages() == []
+        minimal_game.options = Options()
+        minimal_game.borg = MagicMock()
+        minimal_game.messages.extend(["1", "2", "3", "4", "5"])
+        assert minimal_game.take_more_pages() == []
+
+    def test_a_new_log_counts_as_read(self, minimal_game: Game) -> None:
+        minimal_game.messages = ["a"] * 1 + ["b", "c", "d", "e", "f"]
+        assert minimal_game.take_more_pages() == []
+
+    def test_renderer_shows_the_page_while_waiting(self, minimal_game: Game) -> None:
+        minimal_game.renderer.more_page = ["x", "y", MORE_MARKER]
+        assert minimal_game.renderer.message_lines() == ["x", "y", MORE_MARKER]
+        colours = minimal_game.renderer.message_line_colours()
+        assert colours[2] == curses.A_REVERSE and colours[0] == 0
+
+    def test_on_map_screen(self, minimal_game: Game) -> None:
+        assert minimal_game.on_map_screen()
+        minimal_game.inventory_mode = True
+        assert not minimal_game.on_map_screen()

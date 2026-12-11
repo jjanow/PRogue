@@ -31,5 +31,7 @@
   "search":        ["s"],
   "disarm":        ["D"],
   "skills":        ["S"],
-  "borg":          ["CTRL_B"]
+  "borg":          ["CTRL_B"],
+  "examine":       ["I"],
+  "drop":          ["d"]
 }

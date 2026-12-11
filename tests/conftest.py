@@ -8,6 +8,7 @@ from classes.entity import Entity
 from classes.game import Game
 from classes.map_generator import MapGenerator
 from classes import morgue
+from classes import options
 
 
 @pytest.fixture(autouse=True)
@@ -15,6 +16,8 @@ def _isolate_run_records(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None
     """Redirect morgue files and the score table to a temp dir so tests never write into the repo."""
     monkeypatch.setattr(morgue, "MORGUE_DIR", str(tmp_path / "morgues"))
     monkeypatch.setattr(morgue, "SCORES_PATH", str(tmp_path / "scores.json"))
+    # Player options too: tests never read or write an options.json in the working directory.
+    monkeypatch.setattr(options, "OPTIONS_PATH", str(tmp_path / "options.json"))
 
 
 @pytest.fixture
