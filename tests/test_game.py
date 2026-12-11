@@ -779,3 +779,19 @@ def test_no_monster_spawns_in_the_arrival_zone() -> None:
         for enemy in game.enemies:
             assert max(abs(enemy.x - px), abs(enemy.y - py)) > ARRIVAL_SAFE_RADIUS
             assert arrival is None or game.get_room(enemy.x, enemy.y) != arrival
+
+
+class TestConsumableCopiesKeepDuration:
+    """Floor, shop and food copies of a consumable keep the template's duration (saved with the item)."""
+
+    def test_every_copy_path_keeps_duration(self) -> None:
+        from classes import item_loader
+        game = Game(30, 100, None)
+        elixir = next(c for c in item_loader.all_consumables if c.name == 'Minor Strength Elixir')
+        food = next(c for c in item_loader.all_consumables if c.material_type == 'food')
+        with patch('classes.game.random.choice', return_value=elixir):
+            assert game.create_specific_item('potion').duration == 30
+        with patch('classes.game.random.choice', return_value=elixir):
+            assert game.create_random_item().duration == 30
+        with patch('classes.game.random.choice', return_value=food):
+            assert game.create_food_item().duration == food.duration

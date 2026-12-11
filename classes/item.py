@@ -73,16 +73,20 @@ class Item:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Item:
+        duration = data.get('duration')
         if data.get('effect_type'):
-            from classes.item_loader import create_effect
-            effect = create_effect(data['effect_type'], data.get('value'), data.get('duration'))
+            from classes.item_loader import create_effect, template_duration
+            if duration is None:
+                # Older saves lost the duration of floor, shop and food consumables.
+                duration = template_duration(data['name'])
+            effect = create_effect(data['effect_type'], data.get('value'), duration)
         else:
             effect = None
 
         item = cls(
             name=data['name'],
             effect=effect,
-            duration=data.get('duration'),
+            duration=duration,
             value=data.get('value'),
             weight=data.get('weight', 1),
             effect_type=data.get('effect_type'),

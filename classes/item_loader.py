@@ -163,6 +163,12 @@ def create_artifact(name: str) -> Item | None:
     )
 
 
+def template_duration(name: str) -> int | None:
+    """The duration of the consumable template called ``name``, or None."""
+    template = next((c for c in all_consumables if c.name == name), None)
+    return template.duration if template is not None else None
+
+
 def create_effect(
     effect_type: str,
     value: Any,

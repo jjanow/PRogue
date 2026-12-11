@@ -142,6 +142,15 @@ class TestItemSerialization:
         restored = Item.from_dict(d)
         assert callable(restored.effect)
 
+    def test_from_dict_fills_missing_duration_from_template(self) -> None:
+        # Older saves stored floor and shop elixirs with duration None; drinking one crashed.
+        d = Item('Minor Strength Elixir', None, None, value=2, effect_type='boost_strength').to_dict()
+        restored = Item.from_dict(d)
+        assert restored.duration == 30
+        player = Entity(5, 5, '@', 'Hero', 100, 0, 0)
+        restored.effect(player)
+        assert player.status_comp.boosts['strength']['duration'] == 30
+
 
 class TestEquipmentSlotBonuses:
     def test_weapon_slot_damage_bonus_equals_stat_boost(self) -> None:

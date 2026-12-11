@@ -591,6 +591,7 @@ class Game:
             return Item(
                 item_template.name,
                 item_template.effect,
+                duration=getattr(item_template, "duration", None),
                 value=getattr(item_template, "value", None),
                 weight=item_template.weight,
                 effect_type=getattr(item_template, "effect_type", None),
@@ -631,6 +632,7 @@ class Game:
             return Item(
                 template.name,
                 template.effect,
+                duration=getattr(template, "duration", None),
                 value=getattr(template, "value", None),
                 weight=template.weight,
                 effect_type=getattr(template, "effect_type", None),
@@ -1571,6 +1573,7 @@ class Game:
         return Item(
             template.name,
             template.effect,
+            duration=getattr(template, "duration", None),
             value=getattr(template, "value", None),
             weight=template.weight,
             effect_type=getattr(template, "effect_type", None),
