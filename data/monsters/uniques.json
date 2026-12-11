@@ -38,6 +38,7 @@
     "archetype": "undead",
     "unique": true,
     "char": "K",
+    "strength": 75,
     "on_hit": [{"effect": "drain", "stat": "strength", "amount": 1, "chance": 0.4}],
     "resistances": {"physical": 0.25, "poison": 1.0},
     "flags": ["never_sleeps"],
