@@ -19,13 +19,14 @@ from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
+from classes import rng
 from classes.town import TownState, add_town_life
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.13'
+SAVE_VERSION = '2.14'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -56,6 +57,8 @@ EMERGENCY_SLOT = -1
 EMERGENCY_SAVE_NAME = 'crash_save.json'
 # The first version with town life: NPCs, the bank and the quest log (chunk 20).
 TOWN_SAVE_VERSION = '2.13'
+# The first version that stores the run seed and the run RNG's state (chunk 22).
+SEED_SAVE_VERSION = '2.14'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -239,6 +242,16 @@ def migrate_town(save_data: dict[str, Any]) -> None:
     save_data['town'] = None
 
 
+def migrate_seed(save_data: dict[str, Any]) -> None:
+    """A save from before ``SEED_SAVE_VERSION`` was not played from a recorded seed: ``seed``
+    becomes ``None`` (shown as unknown) and ``rng_state`` ``None`` (the RNG carries on as it is)."""
+    version = _version_tuple(save_data.get('version', '1.0'))
+    if version >= _version_tuple(SEED_SAVE_VERSION) and 'seed' in save_data and 'rng_state' in save_data:
+        return
+    save_data['seed'] = None
+    save_data['rng_state'] = None
+
+
 class SaveManager:
     def __init__(self, save_dir: str = "saves") -> None:
         self.save_dir = Path(save_dir)
@@ -415,6 +428,8 @@ class SaveManager:
             'piety': game.piety,
             'borg_used': game.borg_used,
             'town': game.town.to_dict(),
+            'seed': game.seed,
+            'rng_state': rng.state_to_json(),
         }
 
         write_json_atomic(save_file, save_data)
@@ -433,7 +448,7 @@ class SaveManager:
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
         # then the class (< 2.9), then the borg flag (< 2.10), then level themes (< 2.11),
-        # then monster ecology flags (< 2.12), then town life (< 2.13).
+        # then monster ecology flags (< 2.12), then town life (< 2.13), then the seed (< 2.14).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -445,6 +460,7 @@ class SaveManager:
         migrate_themes(save_data)
         migrate_ecology(save_data)
         migrate_town(save_data)
+        migrate_seed(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -577,6 +593,12 @@ class SaveManager:
             else:
                 refresh_offers(game)
         game.update_fov()
+        raw_seed: Any = save_data['seed']
+        game.seed = int(raw_seed) if raw_seed is not None else None
+        # Last, after everything above that may draw: a reloaded game continues the same stream.
+        raw_state: list[Any] | None = save_data['rng_state']
+        if raw_state is not None:
+            rng.setstate(rng.state_from_json(raw_state))
         return True
 
     def _serialize_level_cache(self, cache: dict[int, LevelState]) -> list[dict[str, Any]]:

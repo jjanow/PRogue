@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import curses
+import json
 import os
 import unittest
 from pathlib import Path
@@ -54,6 +55,10 @@ class TestCrashHandler(CrashTestCase):
         assert crash.save_path is not None
         self.assertTrue(crash.save_path.exists())
         self.assertIsInstance(crash.error, RuntimeError)
+
+        data = json.loads(crash.save_path.read_text())
+        self.assertEqual(data['seed'], self.game.seed)
+        self.assertIsNotNone(data['rng_state'])
 
         loaded = Game.create_minimal(24, 80, _screen())
         SaveManager(save_dir=str(self.save_dir)).load_game(loaded, EMERGENCY_SLOT)

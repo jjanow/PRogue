@@ -209,7 +209,7 @@ class TestKilledBy:
         enemy.ai_state.state = "alert"
         minimal_game.enemies.append(enemy)
         minimal_game.player.health = 1
-        with patch('random.random', return_value=0.0):
+        with patch('classes.rng.random', return_value=0.0):
             AISystem().run_action(enemy, minimal_game)
         assert minimal_game.game_over
         assert minimal_game.killed_by == "Cave Troll"
@@ -217,7 +217,7 @@ class TestKilledBy:
     def test_monster_kill_via_game_combat(self, minimal_game: Game) -> None:
         enemy = _make_enemy(minimal_game.player.x + 1, minimal_game.player.y, "Orc")
         minimal_game.player.health = 1
-        with patch('random.random', return_value=0.0):
+        with patch('classes.rng.random', return_value=0.0):
             minimal_game.combat(enemy, minimal_game.player)
         assert minimal_game.game_over
         assert minimal_game.killed_by == "Orc"
@@ -226,7 +226,7 @@ class TestKilledBy:
         px, py = minimal_game.player.x, minimal_game.player.y
         minimal_game.traps = [Trap(px + 1, py, 'dart')]
         minimal_game.player.health = 1
-        with patch('random.randint', return_value=6):
+        with patch('classes.rng.randint', return_value=6):
             minimal_game.player_move_or_attack(1, 0)
         assert minimal_game.game_over
         assert minimal_game.killed_by == "a trap"
@@ -235,7 +235,7 @@ class TestKilledBy:
         px, py = minimal_game.player.x, minimal_game.player.y
         minimal_game.traps = [Trap(px + 1, py, 'dart')]
         minimal_game.player.health = 50
-        with patch('random.randint', return_value=1):
+        with patch('classes.rng.randint', return_value=1):
             minimal_game.player_move_or_attack(1, 0)
         assert not minimal_game.game_over
 

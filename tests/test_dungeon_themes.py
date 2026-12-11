@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import json
 import random
+from classes import rng as run_rng
 import shutil
 import tempfile
 import unittest
@@ -63,7 +64,7 @@ def _reachable(grid: list[list[str]], sx: int, sy: int) -> set[tuple[int, int]]:
 
 
 def _generate(theme: Theme, depth: int, seed: int, final: bool = False) -> tuple[MapGenerator, Any]:
-    random.seed(seed)
+    run_rng.seed(seed)
     gen = MapGenerator(40, 100)
     player = Entity(0, 0, '@', 'P', 100, 0, 0)
     return gen, gen.generate_level(player, depth, final_level=final, theme=theme)
@@ -301,7 +302,7 @@ class TestThemedLevels(unittest.TestCase):
             self.assertEqual(len(openings), 1, f"seed {seed}: {openings}")
 
     def test_unthemed_generation_is_the_default_theme(self) -> None:
-        random.seed(7)
+        run_rng.seed(7)
         gen = MapGenerator(40, 100)
         gen.generate_level(Entity(0, 0, '@', 'P', 100, 0, 0), 1)
         self.assertEqual(gen.theme.id, THEME_CONFIG.default)
@@ -328,10 +329,10 @@ class TestGameThemes(unittest.TestCase):
 
     def test_theme_biases_monster_archetypes(self) -> None:
         game = _game(9, 'halls')
-        random.seed(11)
+        run_rng.seed(11)
         plain = Counter(game.get_monster_template().archetype for _ in range(600))
         game.level_theme = 'crypts'
-        random.seed(11)
+        run_rng.seed(11)
         themed = Counter(game.get_monster_template().archetype for _ in range(600))
         self.assertGreater(themed['undead'], plain['undead'] * 2)
 

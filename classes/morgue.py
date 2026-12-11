@@ -31,6 +31,7 @@ class RunRecord:
     timestamp: str
     player_class: str = ""
     borg_used: bool = False  # the borg (Ctrl+B) played the character at some point
+    seed: int | None = None  # the run seed (None: unknown, a save from before seeds)
     equipment: list[str] = field(default_factory=lambda: [])
     inventory: list[str] = field(default_factory=lambda: [])
     messages: list[str] = field(default_factory=lambda: [])
@@ -62,6 +63,11 @@ def describe_fate(record: RunRecord) -> str:
     return f"Killed by {cause} on dungeon level {record.depth}"
 
 
+def seed_text(seed: int | None) -> str:
+    """A run seed as shown to the player (``None`` is a game saved before seeds were kept)."""
+    return "unknown" if seed is None else str(seed)
+
+
 def format_morgue(record: RunRecord) -> str:
     """Render a run record as plain morgue-file text."""
     lines: list[str] = [
@@ -76,6 +82,7 @@ def format_morgue(record: RunRecord) -> str:
         f"Level:     {record.character_level}",
         f"XP:        {record.xp}",
         f"Turns:     {record.turns}",
+        f"Seed:      {seed_text(record.seed)}",
         f"Gold:      {record.gold}",
         f"Score:     {record.score}" + (" (the borg played this character)" if record.borg_used else ""),
         f"Date:      {record.timestamp}",
@@ -155,6 +162,7 @@ def record_score(
         "gold": record.gold,
         "timestamp": record.timestamp,
         "borg": record.borg_used,
+        "seed": record.seed,
     })
     scores.sort(key=_score_of, reverse=True)
     scores = scores[:max_entries]

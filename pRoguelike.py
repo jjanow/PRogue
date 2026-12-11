@@ -11,7 +11,6 @@ except ImportError as exc:
         ) from exc
     raise
 import sys
-import random
 import traceback
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +29,8 @@ os.environ.setdefault("ESCDELAY", "25")
 # Put this file's directory first on the path so 'classes' (and the data/ next to it)
 # resolve here, in a checkout and in an installed copy alike.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from classes import rng as random
 
 from classes.game import Game
 from classes.item import Equipment
@@ -260,6 +261,7 @@ def character_creation_cli() -> dict[str, Any]:
             stats[attr] = max(1, stats[attr] + bonuses.get(attr, 0))
 
     skills = choose_free_skills(cls)
+    seed = ask_seed()
 
     return {
         "name": name,
@@ -269,7 +271,16 @@ def character_creation_cli() -> dict[str, Any]:
         "class": cls.name,
         "stats": stats,
         "skills": skills,
+        "seed": seed,
     }
+
+
+def ask_seed() -> int:
+    """The run seed: what the player types (a number, or any text), a random one when blank."""
+    clear_screen()
+    print("Run seed: the same seed and character give the same dungeon.")
+    seed = random.parse_seed(input("Seed (blank for a random one): "))
+    return random.new_seed() if seed is None else seed
 
 
 def draw(stdscr: curses.window, game: Game) -> None:
@@ -520,7 +531,8 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
     curses.init_pair(9, curses.COLOR_CYAN, curses.COLOR_BLACK)
 
     height, width = stdscr.getmaxyx()
-    game = Game(height - 3, width, stdscr)
+    seed = char_data.get("seed")
+    game = Game(height - 3, width, stdscr, seed=int(seed) if seed is not None else random.new_seed())
     game.player.name = char_data.get("name", game.player.name)
     game.player.gender = char_data.get("gender", "")
     game.player.sex = char_data.get("sex", "")

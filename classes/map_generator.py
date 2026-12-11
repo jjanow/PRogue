@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import random
+from classes import rng as random
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, field

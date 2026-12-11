@@ -1,5 +1,5 @@
 """Tests for monster_loader.py — template loading and loot creation."""
-import random
+from classes import rng as run_rng
 
 import pytest
 
@@ -9,7 +9,7 @@ from classes.monster_loader import MonsterTemplate, load_monsters
 
 @pytest.fixture(autouse=True)
 def seed_random():
-    random.seed(42)
+    run_rng.seed(42)
 
 
 class TestLoadMonsters:
@@ -63,7 +63,7 @@ class TestMonsterTemplateLoot:
         if not monsters:
             pytest.skip("No monsters with loot defined")
 
-        random.seed(0)
+        run_rng.seed(0)
         for m in monsters:
             loot = m.create_loot()
             for item in loot:

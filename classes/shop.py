@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import math
-import random
+from classes import rng as random
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -313,7 +313,7 @@ def add_to_stock(stock: list[StockEntry], item: Item, count: int = 1) -> None:
 def generate_stock(kind: ShopKind, depth: int, rng: random.Random | None = None,
                    config: ShopConfig = SHOP_CONFIG) -> list[StockEntry]:
     """Fresh stock for a shop of ``kind`` at ``depth`` (nothing worth more than ``stock_value_cap``)."""
-    rng = rng or random.Random()
+    rng = rng or random.RNG
     if not kind.stock:
         return []
     cap = stock_value_cap(depth, config)

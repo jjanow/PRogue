@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import os
-import random
+from classes import rng as random
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Optional

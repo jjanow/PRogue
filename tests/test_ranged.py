@@ -93,7 +93,7 @@ def test_fire_uses_ammo_and_kills(archer: Game) -> None:
     goblin = _monster(9, 4, health=1)
     archer.enemies.append(goblin)
     # Always hit; the arrow never breaks.
-    with patch('random.random', return_value=0.0), patch('classes.ranged.BREAK_CHANCE_HIT', 0.0), \
+    with patch('classes.rng.random', return_value=0.0), patch('classes.ranged.BREAK_CHANCE_HIT', 0.0), \
          patch.object(archer, 'emit_noise', wraps=archer.emit_noise) as noise:
         archer._fire_at(9, 4)  # pyright: ignore[reportPrivateUsage]
     assert archer.quiver() == (create_ammo(_arrow()), 4)
@@ -106,14 +106,14 @@ def test_fire_uses_ammo_and_kills(archer: Game) -> None:
 def test_ammo_can_break_on_hit(archer: Game) -> None:
     goblin = _monster(9, 4, health=50)
     archer.enemies.append(goblin)
-    with patch('random.random', return_value=0.0):
+    with patch('classes.rng.random', return_value=0.0):
         archer._fire_at(9, 4)  # pyright: ignore[reportPrivateUsage]
     assert not [i for i in archer.items if i.is_ammo]
     assert any("breaks" in m for m in archer.messages)
 
 
 def test_recovered_arrow_stacks_back_into_quiver(archer: Game) -> None:
-    with patch('random.random', return_value=0.99):
+    with patch('classes.rng.random', return_value=0.99):
         archer._fire_at(archer.player.x + 3, archer.player.y)  # pyright: ignore[reportPrivateUsage]
     landed = next(i for i in archer.items if i.is_ammo)
     archer.player.x, archer.player.y = landed.x or 0, landed.y or 0
@@ -190,7 +190,7 @@ def test_dropping_ammo_drops_the_whole_stack_without_duplicating(archer: Game) -
 def test_thrown_weapon_on_floor_is_not_the_pack_entry(archer: Game) -> None:
     dagger = Equipment("Dagger", "weapon", "hands", 0, damage={'min': 1, 'max': 4})
     archer.player.add_item(dagger, 2)
-    with patch('random.random', return_value=0.99):
+    with patch('classes.rng.random', return_value=0.99):
         archer._throw_at(dagger, archer.player.x + 2, archer.player.y)  # pyright: ignore[reportPrivateUsage]
     landed = next(i for i in archer.items if i.name == "Dagger")
     assert landed is not dagger
