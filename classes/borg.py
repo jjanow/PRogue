@@ -78,13 +78,15 @@ class Borg:
         self.max_turns = max_turns
         self.turns_per_level = turns_per_level
         self.result = BorgStats(game.player.player_class, 0)
-        self._tried_unknown: set[int] = set()
+        # Remembered by id(); each dict holds the object itself so its id can't be reused by a
+        # new object while remembered (that made runs depend on memory layout).
+        self._tried_unknown: dict[int, object] = {}
         self._depth: Optional[int] = None
         self._idle = 0
         self._last: tuple[int, int, int, int, int] = (-1, -1, -1, -1, -1)
         self._level_start = 0
-        self._skipped_items: set[int] = set()
-        self._disarm_tries: dict[int, int] = {}
+        self._skipped_items: dict[int, object] = {}
+        self._disarm_tries: dict[int, tuple[object, int]] = {}
 
     # -- helpers -----------------------------------------------------------
     @property
@@ -120,7 +122,7 @@ class Borg:
         for item, _ in p.get_inventory_items():
             if (not isinstance(item, Equipment) and item.material_type in ('potion', 'scroll')
                     and id(item) not in self._tried_unknown and not self._known(item)):
-                self._tried_unknown.add(id(item))
+                self._tried_unknown[id(item)] = item
                 self._use(item)
                 return True
         return False
@@ -218,7 +220,7 @@ class Borg:
         item = here[0]
         g.pickup_item()
         if item in g.items:  # could not take it
-            self._skipped_items.add(id(item))
+            self._skipped_items[id(item)] = item
             return False
         if isinstance(item, Equipment):
             self.consider_equipping(item)
@@ -311,9 +313,9 @@ class Borg:
             if before != (self.player.x, self.player.y):
                 g.walk_to(*before)
                 return True
-            tries = self._disarm_tries.get(id(trap), 0)
+            tries = self._disarm_tries.get(id(trap), (trap, 0))[1]
             if tries < 3:
-                self._disarm_tries[id(trap)] = tries + 1
+                self._disarm_tries[id(trap)] = (trap, tries + 1)
                 g.disarm_trap(trap)
             else:  # the second move steps onto it
                 dx, dy = x - before[0], y - before[1]
@@ -369,7 +371,7 @@ class Borg:
             before = (self.player.x, self.player.y, g.turn_count)
             g.walk_to(ix, iy)
             if (self.player.x, self.player.y, g.turn_count) == before:
-                self._skipped_items.add(id(item))
+                self._skipped_items[id(item)] = item
             return None
         over_time = g.turn_count - self._level_start > self.turns_per_level
         target = None if over_time else g.find_nearest_unexplored()

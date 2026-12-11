@@ -224,3 +224,21 @@ class TestRecords:
         assert "the borg played this character" in morgue.format_morgue(record)
         rows = morgue.record_score(record, tmp_path / 'scores.json')
         assert rows[0]['borg'] is True
+
+
+class TestRememberedObjects:
+    def test_skipped_item_is_kept_alive(self) -> None:
+        """An item the bot gives up on stays referenced, so its id can't be reused by a new item
+        (which made bot runs depend on memory layout)."""
+        game = _game()
+        bot = Borg(game)
+        p = game.player
+        item = Item('Rock', 1, 0)
+        item.x, item.y = p.x, p.y
+        game.items = [item]
+        game.pickup_item = MagicMock()  # nothing is taken, so the bot gives up on it
+        assert bot.pick_up_here() is False
+        key = id(item)
+        del item
+        game.items = []
+        assert bot._skipped_items[key].name == 'Rock'  # type: ignore[attr-defined]
