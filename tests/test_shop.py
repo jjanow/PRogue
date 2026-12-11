@@ -315,7 +315,9 @@ class TestTransactions(unittest.TestCase):
         self.assertEqual(unknown, sell_price(50, 10, False))
 
     def test_unknown_enchantment_counts_as_unidentified(self) -> None:
-        eq = forge_equipment(all_equipment[0], rng=random.Random(2))
+        armour = next(e for e in all_equipment if e.slot == 'armor')  # no kind to identify
+        eq = forge_equipment(armour, rng=random.Random(2))
+        self.assertFalse(eq.enchant_known)
         self.player.add_item(eq)
         low = sell_offer(eq, 1, self.player)
         eq.enchantment = 0
