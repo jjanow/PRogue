@@ -141,7 +141,7 @@ Classes live in `data/classes.json`. An aptitude is that skill's cost multiplier
 |-------|-----|--------|-----------|--------|-------------|
 | Warrior | Crude Arming Sword, Ring Mail, Buckler and Helm; 2 Health Potions | Swords 2, Shields 1, Axes 1 | Swords, Axes, Shields 0.7; Blunt Weapons, Polearms 0.8; magic schools 1.6 | — | +1 Str, +1 Con; 60 gold |
 | Ranger | Crude Hunting Bow and 40 Arrows, Short Sword, Padded Armor, Hooded Cloak; 2 Health Potions | Archery 2, Thrown Weapons 1, Stealth 1 | Archery 0.6, Thrown Weapons 0.7, First Aid 0.7, Stealth 0.8; magic schools 1.4 | — | +1 Dex, +1 Per; 55 gold |
-| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 2, Conjuration 1 | magic schools 0.6; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding 1.5 | Magic Missile, Blink | +2 Int, +1 Wil; 50 gold |
+| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 2, Conjuration 1 | magic schools 0.6; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding 1.5 | Magic Missile, Blink, Mage Armour | +2 Int, +1 Wil; 50 gold |
 | Rogue | Two Crude Daggers (one in the off hand), Quilted Chestpiece, Hooded Cloak; Antidote, Health Potion | Stealth 2, Backstab 2, Lockpicking 2, Daggers 1, Dual Wielding 1 | Stealth, Backstab, Lockpicking, Daggers 0.6; Dual Wielding, Thrown Weapons 0.8; magic schools 1.3, Shields 1.4 | — | +2 Dex; 80 gold |
 | Cleric | Crude Holy Mace, Ring Mail, Round Shield; 2 Cure Light Wounds scrolls, 1 Minor Mana Potion | Restoration 2, Blunt Weapons 1, Shields 1 | Restoration 0.6, First Aid 0.6, Blunt Weapons 0.7, Shields 0.8; Swords, Axes, Daggers 1.3, Evocation 1.4 | Minor Healing | +2 Wil; 60 gold |
 
@@ -419,9 +419,9 @@ Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a
 
 ### Magic
 
-Spells cost mana, which refills a little every turn (faster with higher Willpower). Learn spells by reading spellbooks (shown as `?` on the floor, found like other loot): the chance to fail rises with the spell's level and falls with Intelligence and your rank in the spell's school (Conjuration, Evocation, Restoration), and a failed study destroys the book. A book for a spell you already know is kept. Elves start knowing Magic Missile and Gnomes Minor Healing; Mages start with Magic Missile and Blink, Clerics with Minor Healing.
+Spells cost mana, which refills a little every turn (faster with higher Willpower). Learn spells by reading spellbooks (shown as `?` on the floor, found like other loot): the chance to fail rises with the spell's level and falls with Intelligence and your rank in the spell's school (Conjuration, Evocation, Restoration), and a failed study destroys the book. A book for a spell you already know is kept. Elves start knowing Magic Missile and Gnomes Minor Healing; Mages start with Magic Missile, Blink and Mage Armour, Clerics with Minor Healing.
 
-Press `Z` to see your spells and pick one by letter. Self spells (healing, Blink) take effect at once; the others open the targeting cursor like firing. A **bolt** hits the first creature on its line, a **beam** hits every creature along the line up to a wall, and a **ball** flies to the aimed tile (or the first creature in the way) and bursts there, hitting everything within its radius that it can reach, you included. Spell damage counts against monster resistances (fire, cold, poison, magic). Casting takes a turn and makes noise. Spells: Magic Missile, Minor Healing, Blink, Fire Bolt, Poison Cloud, Frost Ray, Healing and Fireball (`data/spells.json`).
+Press `Z` to see your spells and pick one by letter. Self spells (healing, Blink, Mage Armour) take effect at once; the others open the targeting cursor like firing. A **bolt** hits the first creature on its line, a **beam** hits every creature along the line up to a wall, and a **ball** flies to the aimed tile (or the first creature in the way) and bursts there, hitting everything within its radius that it can reach, you included. Spell damage counts against monster resistances (fire, cold, poison, magic). Casting takes a turn and makes noise. Spells: Magic Missile, Minor Healing, Blink, Mage Armour, Fire Bolt, Poison Cloud, Frost Ray, Healing and Fireball (`data/spells.json`). Mage Armour raises your defense for 40 turns (more with Intelligence); the ward is lost if you save and reload.
 
 Some monsters cast the same spells (Will-o'-Wisps, Dark Elves, Arcane Sentinels, Liches, Mind Flayers, Fire Giants, Pit Lords and Malgareth): they need mana and a clear line, won't throw a fireball at you from point-blank range, and heal themselves when badly hurt.
 
@@ -574,7 +574,8 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New monster**: add an entry to the appropriate file in `data/monsters/` with `name`, `xp`, `gold`, `challenge_rating`, `archetype`, and optionally `items` (a list of item names from `data/items/`). Optional abilities:
   - `speed`: energy per turn (default 100 = one action per turn)
   - `ranged`: `{"damage": {"min": 1, "max": 6}, "range": 7, "ammo_name": "arrow"}`
-  - `spells`: a list of spell ids (stored; casting arrives with the magic system)
+  - `spells`: a list of spell ids the monster casts
+  - `mana`: a fixed mana pool for a caster (default: sized by its Intelligence and level)
   - `on_hit`: a list of `{"effect": "poison", "amount": 2, "duration": 5, "chance": 0.5}`; effects are `poison` (`amount` per turn for `duration` turns), `drain` (lowers `stat` by `amount`) and `steal_gold` (up to `amount`)
   - `flee_below_hp`: flee below this fraction of max health, e.g. `0.25`
   - `resistances`: e.g. `{"physical": 0.5, "poison": 1.0}` (fraction ignored; negative for a weakness)

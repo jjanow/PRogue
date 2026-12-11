@@ -27,12 +27,22 @@ listed under the development phases it arrived in, newest first.
   rebound like every other key.
 - Food is `,`, herbs `;`, scrolls `?` (spellbooks a cyan `?`), potions stay `!`.
 - `f` with nothing in sight says "No target in sight." instead of aiming at yourself.
+- The auto-player (`Ctrl+B`) plays casters better: it only casts when the spell can reach
+  its target, drinks a mana potion when it runs dry, Blinks away when badly hurt and puts up
+  Mage Armour when a monster closes in.
 
 ### Balance
 - Caves: you now see 9 tiles (was 7), so cave archers no longer shoot you from the dark.
 - Uniques turn up at most 1.5 challenge rating above a level's usual monsters (was 2.5):
   Old Mother Silkweave from depth 4, Sir Corvin from depth 9. Slay quests for them point
   one level deeper.
+- **Liches are no longer a wall at depths 8-11.** They lost Frost Ray and have a smaller mana
+  pool (20), so they throw a fireball or two and heal once rather than draining you with
+  beams; their necrotic bolt is unchanged. Close the distance: a Lich won't throw a fireball
+  at you from point-blank range. (Monster files can now set a caster's `mana`.)
+- **New spell: Mage Armour** (Conjuration, level 1, 3 mana): raises your defense for 40 turns,
+  more with Intelligence. Mages start with it; others can learn it from a Spellbook of Mage
+  Armour. The ward ends if you save and reload.
 
 ### Release hardening
 - **All your files in one per-user folder.** Saves, morgue files, the high-score table and
