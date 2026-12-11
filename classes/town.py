@@ -366,12 +366,14 @@ def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
         header = f"Millhaven notice board  (quests completed: {log.completed})"
         lines = [f"Your quests ({len(log.active)}/{quests.QUEST_CONFIG.max_active}):"]
         for i, quest in enumerate(log.active):
-            lines.append(f"  {chr(ord('A') + i)}) {quest.title()} - {quests.quest_status(game, quest)}")
+            lines.append(f"  {chr(ord('A') + i)}) {quest.title()}")
+            lines.append(f"     {quests.quest_status(game, quest)}; reward {quest.reward_text()}")
         if not log.active:
             lines.append("  none")
         lines += ["", "Notices:"]
         for i, quest in enumerate(log.offers):
-            lines.append(f"  {chr(ord('a') + i)}) {quest.title()} - reward {quest.reward_text()}")
+            lines.append(f"  {chr(ord('a') + i)}) {quest.title()}")
+            lines.append(f"     reward {quest.reward_text()}")
         if not log.offers:
             lines.append("  The board is bare; come back after your next trip below.")
         return header, lines, "a-z: take a notice   A-Z: give up a quest   Esc: leave"

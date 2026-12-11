@@ -100,6 +100,11 @@ class Quest:
             return f"Slay {self.target} (around depth {self.depth})"
         return f"Bring back {self.target} from depth {self.depth} for {self.giver}"
 
+    def short_title(self) -> str:
+        if self.kind == 'slay':
+            return f"Slay {self.target} (depth {self.depth}+)"
+        return f"Find {self.target} (depth {self.depth})"
+
     def reward_text(self) -> str:
         return f"{self.reward_gold} gold" + (" and an item" if self.reward_item else "")
 
@@ -227,15 +232,18 @@ def is_complete(game: Game, quest: Quest) -> bool:
 
 def quest_status(game: Game, quest: Quest) -> str:
     if quest.kind == 'slay':
-        return "slain, claim at the board" if is_complete(game, quest) else "hunting"
+        return "slain: claim at the board" if is_complete(game, quest) else "hunting"
     if is_complete(game, quest):
-        return "found, claim at the board"
+        return "found: claim at the board"
     return "searching"
 
 
 def active_quest_lines(game: Game) -> list[str]:
-    """One line per active quest with its status (board and character screen)."""
-    return [f"{q.title()} - {quest_status(game, q)}" for q in game.town.quests.active]
+    """Two short lines per active quest, name then status (the character screen)."""
+    lines: list[str] = []
+    for quest in game.town.quests.active:
+        lines += [quest.short_title(), f"  {quest_status(game, quest)}"]
+    return lines
 
 
 # ----------------------------------------------------------------------

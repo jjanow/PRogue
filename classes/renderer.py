@@ -671,6 +671,15 @@ class Renderer:
                 break
             stdscr.addstr(i, width // 2, line[:width // 2 - 1])
 
+        quest_row = right_start + len(equipment_lines) + 2
+        if quest_row < height:
+            stdscr.addstr(quest_row, width // 2, "Quests:", curses.color_pair(7))
+            from classes.quests import active_quest_lines
+            for i, line in enumerate(active_quest_lines(self.game) or ["none"], start=quest_row + 1):
+                if i >= height:
+                    break
+                stdscr.addstr(i, width // 2, line[:width // 2 - 1])
+
         stdscr.refresh()
 
     def draw_debug_menu(self, stdscr: curses.window) -> None:
@@ -963,6 +972,7 @@ class Renderer:
             "Borg (the computer plays; marks the run): Ctrl+B",
             "Cast a spell: Z (learn spells by reading spellbooks)",
             "Trade: walk into a shopkeeper ($); Tab switches buy/sell",
+            "Town: walk into folk to talk, the board (%) for quests, the bank (_)",
             "Look at a tile: x (Tab cycles monsters)",
             "Message log: Ctrl+P or M",
             "Rest until healed: r",
