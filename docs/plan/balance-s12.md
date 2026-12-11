@@ -134,3 +134,27 @@ first 300 turns).
 Check after the borg fix: `tools/simulate.py runs --classes Ranger --runs 12 --seed 100 --max-turns 40000`
 on the final head prints the same "Deaths by depth" as the per-run driver (d1x1 d4x1 d6x1 d7x1 d8x2 d9x5
 d11x1).
+
+## Final head (e2502e4 + docs: caves sight 9, uniques 1.5, borg stair fix), all four blocks
+
+Per class and block, the medians the lead's `simulate.py runs --classes X --runs 12 --seed S --max-turns
+40000` should reproduce exactly on this code (W/R/M/Rg/C):
+
+- seed 100: 10/9/8.5/8.5/10, mean 8.52, d1-3 3 of 60
+- seed 200: 10/9.5/7/9/11.5, mean 8.67, d1-3 7 of 60
+- seed 300: 9/9/7/9/9, mean 8.62, d1-3 4 of 60
+- seed 400: 7.5/9.5/7/9.5/11.5, mean 8.68, d1-3 5 of 60
+
+All 240: median 9, mean 8.62 (base 7.03 / 7.61 on the same blocks), d1-3 19 of 240 (base 36), no starvation.
+Killers: Lich 66, Sir Corvin 24 (all at d8-11), Eldritch Horror 15, Arcane Sentinel 15, Warforged Scout 13.
+Deaths by band: d1-3 19, d4-7 42, d8-11 153, d12+ 26.
+
+## What this says about Phase 6
+
+With the reproducible bot, base on blocks 100-400 (mean 7.03 and 7.61) is inside the 0.6 noise band of the
+pre-Phase-6 reference (7.59): Phase 6 as a whole cost little measurable depth. The class it did cost is the
+Mage (pre6 mean 6.5 on 24 runs, base 5.2 on 48), back to 6.5 on the final head. Cleric: pre6 8.8, base 8.8,
+final 10.3, so the s11 "Cleric -1.5 on chunk 18" was the noisy bot.
+
+Maze and vault levels are not over-represented among deaths: of the d4-11 deaths on the final head, maze 5
+and vault 8 of 195 (3% and 4%), against 7.5% and 4% of d4-7 levels.
