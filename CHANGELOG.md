@@ -5,6 +5,12 @@ development phases it arrived in.
 
 ## Unreleased
 
+### Monsters
+- **New undead: the Sepulchre Warden** (`Y`, depths 10-12, mostly in the crypts). A slow,
+  armoured tomb guardian that shrugs off part of every physical blow and can sap your
+  Dexterity with its grip; fire hurts it more. Liches are now about a third of crypt monsters
+  at depths 10-11 instead of almost half.
+
 ### Fixes
 - **Delete the crash save.** Manage Save Games lists the crash recovery save; delete it with
   `d`, then `c`.
