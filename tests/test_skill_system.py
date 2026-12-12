@@ -226,12 +226,13 @@ class TestHooks:
         spell = next(s for s in SPELLS.values() if s.school == 'evocation')
         novice, adept = _learner(), _learner(Evocation=5)
         assert sk.learn_fail_reduction(adept, 'evocation') == approx(0.2)
-        assert sk.spell_power_bonus(adept, 'evocation') == 2
+        assert sk.spell_power_bonus(adept, 'evocation') == 7
         assert sk.spell_power_bonus(adept, 'restoration') == 0
+        assert sk.spell_power_bonus(_learner(Restoration=5), 'restoration') == 2
         assert learn_fail_chance(10, 3) == approx(0.35)
         assert learn_fail_chance(10, 3, sk.learn_fail_reduction(adept, 'evocation')) == approx(0.15)
         rng_a, rng_b = random.Random(7), random.Random(7)
-        assert spell_power(spell, adept, rng_a) == spell_power(spell, novice, rng_b) + 2
+        assert spell_power(spell, adept, rng_a) == spell_power(spell, novice, rng_b) + 7
 
     def test_learn_spell_uses_school_rank(self) -> None:
         spell = get_spell(next(iter(SPELLS)))

@@ -72,6 +72,7 @@ class TestLoader:
         assert tester.spells == ("magic_missile",)
         assert tester.bonuses == {"strength": 1}
         assert tester.gold == 5
+        assert tester.mana_regen_bonus == 0
         assert config.get("Nobody") is None
 
     @pytest.mark.parametrize("override", [
@@ -85,6 +86,8 @@ class TestLoader:
         {"kit": ["Mithril Potato"]},
         {"kit": [{"name": "Arrow", "count": 0}]},
         {"bonuses": {"luck": 2}},
+        {"mana_regen_bonus": -0.1},
+        {"mana_regen_bonus": "NaN"},
     ])
     def test_validation_errors(self, tmp_path: Path, override: dict[str, Any]) -> None:
         with pytest.raises(ValueError):
@@ -104,6 +107,7 @@ class TestLoader:
         names = [c.name for c in cl.all_classes]
         assert names == ["Warrior", "Ranger", "Mage", "Rogue", "Cleric"]
         assert cl.CLASS_CONFIG.free_skill_picks == 1
+        assert _cls("Mage").mana_regen_bonus == 0.1
         for cls in cl.all_classes:
             assert cls.description
             for entry in cls.kit:

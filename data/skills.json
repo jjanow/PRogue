@@ -30,6 +30,7 @@
     "thrown_damage_per_rank": 0.3,
     "magic_learn_per_rank": 0.04,
     "magic_power_per_rank": 0.5,
+    "evocation_power_per_rank": 1.5,
     "lockpick_disarm_per_rank": 2,
     "shield_defense_per_rank": 0.5,
     "offhand_max_weight": 3,

@@ -3,6 +3,7 @@ from __future__ import annotations
 from classes import rng as random
 from typing import TYPE_CHECKING, Protocol
 
+from classes.class_loader import get_class
 from classes.ecs import ACTION_COST
 from classes.skill_system import FIRST_AID, practice, regen_interval
 from classes.spell_system import regenerate_mana
@@ -82,7 +83,8 @@ class TurnSystem:
             return StatusTickResult()
 
         game.turn_count += 1
-        regenerate_mana(game.player)
+        player_class = get_class(game.player.player_class)
+        regenerate_mana(game.player, bonus=player_class.mana_regen_bonus if player_class else 0.0)
 
         if game.turn_count % regen_interval(game.player) == 0:
             heal_amount = min(game.player.max_health - game.player.health, 1)

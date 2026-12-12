@@ -95,6 +95,7 @@ class SkillSettings:
     thrown_damage_per_rank: float = 0.3
     magic_learn_per_rank: float = 0.04
     magic_power_per_rank: float = 0.5
+    evocation_power_per_rank: float = 1.5
     lockpick_disarm_per_rank: float = 2.0
     shield_defense_per_rank: float = 0.5
     offhand_max_weight: int = 3
@@ -344,8 +345,9 @@ def learn_fail_reduction(entity: Entity, school: str) -> float:
 
 
 def spell_power_bonus(entity: Entity, school: str) -> int:
-    """Extra spell power from the school's rank (0.5 per rank, rounded down)."""
-    return int(SETTINGS.magic_power_per_rank * school_rank(entity, school))
+    """Extra spell power from the school's rank, rounded down."""
+    per_rank = SETTINGS.evocation_power_per_rank if school.lower() == 'evocation' else SETTINGS.magic_power_per_rank
+    return int(per_rank * school_rank(entity, school))
 
 
 def disarm_rank(entity: Entity) -> int:

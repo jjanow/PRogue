@@ -42,8 +42,9 @@
     },
     {
       "name": "Mage",
-      "description": "Spellcaster: knows Magic Missile, Blink and Mage Armour, learns spells fast, frail in melee.",
+      "description": "Spellcaster: recovers mana faster, starts with Magic Missile, Blink and Mage Armour.",
       "bonuses": {"intelligence": 2, "willpower": 1},
+      "mana_regen_bonus": 0.1,
       "gold": 50,
       "kit": [
         "Crude Dagger",

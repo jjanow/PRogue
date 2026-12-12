@@ -4,6 +4,7 @@ A class gives a starting kit (item names: equipment as ``"<Material> <Template>"
 template name in the starter material, consumables and ammo by name, each with a ``count``),
 starting skill ranks, per-skill aptitudes (``cost_multiplier`` overrides kept in
 ``SkillsComponent.aptitudes``), starting spell ids, small stat bonuses and starting gold.
+A class can also grant a per-turn mana recovery bonus.
 ``free_skill_picks`` (top level) is how many extra skills a new character picks at rank
 ``starting_rank`` besides the class skills. Unknown skills, spells, items or stats raise
 ``ValueError``.
@@ -11,6 +12,7 @@ starting skill ranks, per-skill aptitudes (``cost_multiplier`` overrides kept in
 from __future__ import annotations
 
 import json
+import math
 import os
 from classes import rng as random
 from collections.abc import Sequence
@@ -58,6 +60,7 @@ class CharacterClass:
     spells: tuple[str, ...] = ()
     bonuses: dict[str, int] = field(default_factory=lambda: dict[str, int]())
     gold: int = 0
+    mana_regen_bonus: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -168,6 +171,9 @@ def _parse_class(raw: dict[str, Any]) -> CharacterClass:
     for stat in bonuses:
         if stat not in STATS:
             raise ValueError(f"classes.json: {name} bonus to unknown stat {stat!r}")
+    mana_regen_bonus = float(raw.get('mana_regen_bonus', 0.0))
+    if not math.isfinite(mana_regen_bonus) or mana_regen_bonus < 0:
+        raise ValueError(f"classes.json: {name} mana regeneration bonus must be finite and nonnegative")
     return CharacterClass(
         name=name,
         description=str(raw.get('description', '')),
@@ -177,6 +183,7 @@ def _parse_class(raw: dict[str, Any]) -> CharacterClass:
         spells=spells,
         bonuses=bonuses,
         gold=int(raw.get('gold', 0)),
+        mana_regen_bonus=mana_regen_bonus,
     )
 
 

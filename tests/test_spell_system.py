@@ -426,7 +426,16 @@ def test_turns_regenerate_mana(mage: Game) -> None:
     mage.allow_enemy_spawning = False
     for _ in range(20):
         mage.process_turn()
-    assert 0 < mage.player.mana < mage.player.max_mana
+    assert abs(mage.player.mana - 20 * mana_regen_per_turn(mage.player.willpower)) < 1e-9
+
+
+def test_mage_recovers_extra_mana_on_player_turns(mage: Game) -> None:
+    mage.player.player_class = 'Mage'
+    mage.player.mana = 0
+    mage.allow_enemy_spawning = False
+    mage.process_turn()
+    expected = mana_regen_per_turn(mage.player.willpower) + 0.1
+    assert abs(mage.player.mana - expected) < 1e-9
 
 
 # --- monsters -------------------------------------------------------------
