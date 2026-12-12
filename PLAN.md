@@ -7,7 +7,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 | File | What's in it | When to read it |
 | --- | --- | --- |
 | [docs/plan/backlog.md](docs/plan/backlog.md) | open chunks and acceptance criteria | before starting a chunk |
-| [docs/plan/done.md](docs/plan/done.md) | finished chunks through 29 with their commits (21 in parts 1–9) | when a chunk number comes up |
+| [docs/plan/done.md](docs/plan/done.md) | finished chunks through 30 with their commits (21 in parts 1–9) | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
 | [docs/decisions.md](docs/decisions.md) | short digest of standing rules | at session start |
@@ -23,11 +23,12 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 **v0.1.0 released** (2026-12-11). CI runs on version tags. Phase 8 is complete on `main` at `f4bf59e`.
 The 30-run Phase 8 sweep put median character level within one of depth + 1 through depth 10 and median
 death depth at 11 (release 9). Chunk 21 is complete at `6cbb3cb`. The current balance baseline passes
-`python tools/simulate.py check`. 1580 tests and 12 subtests pass. Strict Pyright reports 20 existing diagnostics.
+`python tools/simulate.py check`. Chunk 30 adds borg shopping, prayer, and deliberate use of Identify (`45a45cc`).
+1600 tests and 12 subtests pass. Strict Pyright reports 20 existing diagnostics.
 
 ## Next, in order
 
-No numbered chunks are open. Later borg ideas include shopping, praying, and using Identify on purpose.
+No numbered chunks are open.
 
 ## Parked
 
@@ -39,6 +40,5 @@ None.
 
 ## Last session
 
-2026-12-11 (twenty-fourth session). The Mage recovers 0.1 extra mana per turn and Evocation grants
-1.5 power per rank (`6cbb3cb`). In 24 paired Mage trials from the starting kit, 18 reached depth 8
-within 12,000 turns, up from 2. Refreshed the 540-slice balance baseline.
+2026-12-12 (twenty-fifth session). Finished borg shopping, prayer, and deliberate use of Identify (`45a45cc`).
+The 540-slice check passed against the existing baseline, with three new Mage survivals and no new deaths.

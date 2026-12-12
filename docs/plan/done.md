@@ -505,3 +505,14 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - Verified town and dungeon round trips, arrival on the correct world tile, save migration and persistence,
   fast-travel interruption, a second data-defined dungeon, and the borg reaching depth 1. The artifact still
   wins the run when carried into Millhaven.
+
+## Borg follow-up
+
+### Chunk 30 — Borg shopping, prayer and Identify
+
+- **Built in `45a45cc`.** In town and at discovered dungeon shops, the borg buys supplies and known upgrades,
+  sells superseded gear, and pays for useful temple services. At explored altars it sacrifices superseded gear
+  if the offerings can raise its blessing chance to at least 80%, then prays. It spends known Identify scrolls
+  on unknown inventory items, favoring larger stacks.
+- Tests cover normal borg turns, stock and prices, found traps, piety and altar limits, and multi-page Identify
+  choices. All 1600 tests pass. The 540-slice balance check found three new Mage survivals and no new deaths.

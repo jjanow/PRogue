@@ -4,6 +4,20 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 25 (2026-12-12), borg shopping, prayer and Identify
+
+- **Chunk 30.** Shop for two meals and two heals, mana restoration for casters, an antidote and a known
+  Identify scroll. Buy compatible ammo below ten rounds and known equipment upgrades. Use temple services
+  for poison, low health or a known worn curse. Sell only fully identified gear that better worn gear
+  supersedes in every compatible slot. Shop on safe turns in town or at a discovered dungeon counter.
+- **Prayer.** Use explored altars reachable without crossing found traps. Pray at 80% or better blessing
+  odds. Sacrifice fully identified, superseded gear only if there is enough available to reach those odds.
+- **Identify.** Read a known scroll only if it has a target. Favor larger unknown stacks, with potions and
+  equipment ahead of other items on ties. Finding Identify by experimenting uses the same target selection.
+  Combat and incoming fire keep the borg from starting these activities.
+- **Verification.** All 1600 tests pass. The 540-slice check had three new Mage survivals and no new deaths
+  (z −1.7), passing the existing baseline.
+
 ## Session 24 (2026-12-11), Mage balance
 
 - **Chunk 21.** The Mage's class grants 0.1 extra mana per turn, on top of Willpower. Evocation grants

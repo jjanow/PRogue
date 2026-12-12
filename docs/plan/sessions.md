@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, twenty-fourth (from PLAN.md "Last session")
+
+2026-12-11 (twenty-fourth session). The Mage recovers 0.1 extra mana per turn and Evocation grants
+1.5 power per rank (`6cbb3cb`). In 24 paired Mage trials from the starting kit, 18 reached depth 8
+within 12,000 turns, up from 2. Refreshed the 540-slice balance baseline.
+
 ## Session 2026-12-11, twenty-third (from PLAN.md "Last session")
 
 2026-12-11 (twenty-third session). Fixed borg routing through dungeon shopkeepers and pursuit when a
