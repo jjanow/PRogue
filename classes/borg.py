@@ -2,7 +2,7 @@
 
 Like Angband's Borg it plays by the game's own commands: fights what it sees, heals, eats,
 cures poison, picks up and equips better gear, spends skill points, deals with found traps in
-its way, explores and takes the stairs down. It never shops, prays, forges or goes back up.
+its way, shops, prays, identifies items, explores and takes the stairs down.
 
 In the game (``knows_all=False``) it only uses item kinds the player has identified and tries an
 unknown potion or scroll when safe; the simulation harness lets it read true names
@@ -14,12 +14,14 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from classes import skill_system
+from classes import features, skill_system
 from classes.item import Equipment, Item
+from classes.item_loader import is_artifact
 from classes.monster_loader import all_monsters
+from classes.shop import Shop, buy, buy_service, sell, sell_offer
 from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits
 from classes.targeting import enemy_seen
-from classes.traps import known_trap_at
+from classes.traps import known_trap_at, safe_path
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -76,9 +78,8 @@ def _item_score(item: Equipment) -> float:
 class Borg:
     """A plain, cautious player: fights what it sees, heals when low, explores, then descends.
 
-    It never shops, prays or forges, and never goes back up. It equips a found piece when it
-    scores higher than what is worn. ``step`` plays one decision; ``run`` plays a whole run
-    (the harness).
+    It equips a found piece when it scores higher than what is worn. ``step`` plays one
+    decision; ``run`` plays a whole run (the harness).
     """
 
     def __init__(self, game: Game, knows_all: bool = False, forced_descent: bool = False,
@@ -121,11 +122,32 @@ class Borg:
         return None
 
     def _use(self, item: Item) -> None:
-        self.game.use_item(item)
-        self.game.process_turn()
-        if self.game.identify_mode:  # a scroll of Identify: the first unknown item
-            self.game.handle_identify_input(ord('a'))
-            self.game.identify_mode = False
+        g = self.game
+        g.use_item(item)
+        g.process_turn()
+        if g.identify_mode:
+            candidates = g.identify_candidates()
+            if g.game_over or not candidates:
+                g.handle_identify_input(27)
+                return
+            # One scroll can reveal an entire stack. On ties, favor potions and then gear.
+            index, (target, _) = max(enumerate(candidates), key=lambda entry: (
+                entry[1][1], entry[1][0].material_type == 'potion', isinstance(entry[1][0], Equipment),
+            ))
+            g.backpack_page, letter = divmod(index, g.items_per_page)
+            g.handle_identify_input(ord('a') + letter)
+            if isinstance(target, Equipment):
+                self.consider_equipping(target)
+
+    def identify_if_useful(self) -> bool:
+        """Read a known Identify scroll when it can reveal something in the pack."""
+        if self.knows_all:
+            return False
+        scroll = self._find(lambda item: item.effect_type == 'identify')
+        if scroll is None or not any(item is not scroll for item, _ in self.game.identify_candidates()):
+            return False
+        self._use(scroll)
+        return True
 
     def try_unknown(self) -> bool:
         """With no monster in view and health near full, use one unknown potion or scroll to
@@ -350,6 +372,82 @@ class Borg:
         near = [(i, x, y) for i, x, y in spots if g.visible[y][x] and chebyshev(p.x, p.y, x, y) <= 12]
         return min(near, key=lambda t: chebyshev(p.x, p.y, t[1], t[2])) if near else None
 
+    def _superseded_equipment(self, item: Equipment) -> bool:
+        """True when known, better equipment already fills every slot the piece could use."""
+        ident = self.game.identification
+        if not ident.is_fully_known(item) or is_artifact(item):
+            return False
+        slots = self.player._slots_for(item)  # pyright: ignore[reportPrivateUsage]
+        score = _item_score(item)
+        for slot in slots:
+            worn = slot['item']
+            if (worn is None or not ident.is_fully_known(worn) or worn.cursed
+                    or worn.slot != item.slot or worn.skill != item.skill or worn.launches != item.launches
+                    or worn.range < item.range or worn.accuracy_bonus < item.accuracy_bonus
+                    or worn.ac < item.ac or worn.defense_bonus < item.defense_bonus
+                    or _item_score(worn) <= score):
+                return False
+        return bool(slots)
+
+    def _prayer_offering(self, minimum_chance: float) -> Equipment | None:
+        """Choose expendable gear when the available offerings can make a prayer worthwhile."""
+        g = self.game
+        altar = features.FEATURES.altar
+        offerings: list[tuple[Equipment, int, int]] = []
+        for item, count in self.player.get_inventory_items():
+            if isinstance(item, Equipment) and self._superseded_equipment(item):
+                gain = features.sacrifice_piety(item, altar)
+                if gain > 0:
+                    offerings.append((item, count, gain))
+        if not offerings:
+            return None
+        potential = min(altar.max_piety, g.piety + sum(count * gain for _, count, gain in offerings))
+        if features.blessing_chance(potential, altar) < minimum_chance:
+            return None
+        item, _, _ = min(offerings, key=lambda offer: (-offer[2], offer[0].gold_value))
+        return item
+
+    def _path_to_altar(self) -> list[tuple[int, int]] | None:
+        """Shortest safe route to an explored altar that can still answer a prayer."""
+        g = self.game
+        paths: list[list[tuple[int, int]]] = []
+        for y, row in enumerate(g.map):
+            for x, tile in enumerate(row):
+                if (not g.explored[y][x] or features.feature_kind(tile, g.in_town) != 'altar'
+                        or known_trap_at(g.traps, x, y) is not None):
+                    continue
+                state = g.features.get((x, y))
+                uses = state.uses_left if state is not None else features.FEATURES.altar.prayers
+                if uses > 0 and (path := safe_path(g, (x, y))) is not None:
+                    paths.append(path)
+        return min(paths, key=len, default=None)
+
+    def pray_if_safe(self) -> bool:
+        """On a safe dungeon turn, approach an altar, make an offering or pray with good odds."""
+        g, p = self.game, self.player
+        if g.in_town or g.in_overworld:
+            return False
+        minimum_chance = 0.8
+        altar = features.FEATURES.altar
+        offering = None
+        if features.blessing_chance(g.piety, altar) < minimum_chance:
+            offering = self._prayer_offering(minimum_chance)
+            if offering is None:
+                return False
+        path = self._path_to_altar()
+        if path is None:
+            return False
+        if len(path) > 1:
+            x, y = path[1]
+            before = (p.x, p.y, g.turn_count)
+            g.player_move_or_attack(x - p.x, y - p.y)
+            return (p.x, p.y, g.turn_count) != before
+        if offering is not None:
+            features.sacrifice(g, offering)
+        else:
+            features.pray(g, p.x, p.y)
+        return True
+
     def needs_rest(self) -> bool:
         """Rest below 70% health or half mana; when hungry with no food, only below 40% health
         (resting burns food the bot does not have, so it goes looking instead)."""
@@ -358,6 +456,144 @@ class Borg:
             return p.health < p.max_health * 0.4
         low_mana = p.max_mana > 0 and p.mana < p.max_mana * 0.5
         return p.health < p.max_health * 0.7 or low_mana
+
+    def _shop_equipment_gain(self, item: Equipment) -> float:
+        """Estimate an upgrade using the same slot the player's equip command will take."""
+        ident = self.game.identification
+        if not (self.knows_all or ident.is_fully_known(item)) or item.cursed:
+            return 0.0
+        if item.launches is not None and not any(
+            i.ammo_type == item.launches and count > 0 for i, count in self.player.get_inventory_items()
+        ):
+            return 0.0
+        for slot in self.player._slots_for(item):  # pyright: ignore[reportPrivateUsage]
+            worn = slot['item']
+            if worn is None:
+                return max(1.0, _item_score(item))
+            if not (self.knows_all or ident.is_fully_known(worn)):
+                return 0.0
+            if not worn.cursed:
+                return max(0.0, _item_score(item) - _item_score(worn))
+        return 0.0
+
+    def _shop_purchase(self, shop: Shop) -> tuple[int, int, int] | None:
+        """Return the priority, price and index of an affordable purchase the borg can use."""
+        p = self.player
+        charisma, appearance = p.get_stat('charisma'), p.get_stat('appearance')
+        if shop.kind.is_temple:
+            needs = {
+                'cure_poison': p.status_comp.poisoned,
+                'heal': p.health < p.max_health * 0.5,
+                'remove_curse': any(i.curse_known and i.cursed for i in p.get_equipped_items().values()),
+            }
+            for index, service in enumerate(shop.kind.services):
+                price = shop.service_price(service, charisma, appearance)
+                if needs.get(service.effect) and price <= p.money:
+                    return 0, price, index
+            return None
+
+        supplies = {'satiate': 2, 'heal': 2, 'cure_poison': 1}
+        if not self.knows_all:
+            supplies['identify'] = 1
+        if p.known_spells:
+            supplies['restore_mana'] = 2
+        carried = dict.fromkeys(supplies, 0)
+        launcher = self.game.missile_weapon()
+        ammo_type = launcher.launches if launcher is not None else None
+        ammo_count = 0
+        for item, count in p.get_inventory_items():
+            effect = item.effect_type
+            if effect is not None and effect in carried and self._known(item):
+                carried[effect] += count
+            if ammo_type is not None and item.ammo_type == ammo_type:
+                ammo_count += count
+
+        choices: list[tuple[int, int, int]] = []
+        for index, entry in enumerate(shop.stock):
+            price = shop.price_of(entry, charisma, appearance)
+            if entry.count <= 0 or price > p.money or not self._known(entry.item):
+                continue
+            item = entry.item
+            effect = item.effect_type
+            if effect is not None and effect in supplies and carried[effect] < supplies[effect]:
+                priority = 1 if effect in ('satiate', 'heal') and carried[effect] == 0 else 3
+            elif item.is_ammo and item.ammo_type == ammo_type and ammo_count < 10:
+                priority = 2
+            elif isinstance(item, Equipment) and self._shop_equipment_gain(item) > 0:
+                priority = 2
+            else:
+                continue
+            choices.append((priority, price, index))
+        return min(choices, default=None)
+
+    def _path_to_shop(self, shop: Shop) -> list[tuple[int, int]] | None:
+        """Find a route to the counter that never deliberately steps on a found trap."""
+        g, p = self.game, self.player
+        target = (shop.x, shop.y)
+        path = g.find_path((p.x, p.y), target)
+        if path is None or not any(known_trap_at(g.traps, x, y) for x, y in path[1:]):
+            return path
+        # The trap-safe walker can't enter a shopkeeper's tile. Find a safe route to a
+        # neighboring tile, from which the ordinary bump opens the counter.
+        approaches = [
+            route for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1))
+            if 0 <= (x := shop.x + dx) < g.width and 0 <= (y := shop.y + dy) < g.height
+            and (g.is_valid_move(x, y) or (g.map[y][x] == '+' and (x, y) not in g.locked_doors))
+            and known_trap_at(g.traps, x, y) is None
+            and (route := safe_path(g, (x, y))) is not None
+        ]
+        return min(approaches, key=len) + [target] if approaches else None
+
+    def shop_if_safe(self) -> bool:
+        """Take a step toward a useful shop or make one transaction at its counter."""
+        g, p = self.game, self.player
+        if not g.shops or g.in_overworld or self.under_fire() or self.seen_enemies():
+            return False
+        choices: list[tuple[int, int, Shop, int | Equipment, list[tuple[int, int]]]] = []
+        for shop in g.shops.values():
+            if not (g.in_town or g.explored[shop.y][shop.x]):
+                continue
+            purchase = self._shop_purchase(shop)
+            if purchase is None and (shop.kind.is_temple or (
+                not g.in_town and chebyshev(p.x, p.y, shop.x, shop.y) > 1
+            )):
+                continue
+            if purchase is None:
+                surplus = max(
+                    (i for i in p.inventory if isinstance(i, Equipment) and self._superseded_equipment(i)),
+                    key=lambda i: sell_offer(i, 1, p), default=None,
+                )
+                if surplus is None or sell_offer(surplus, 1, p) <= 0:
+                    continue
+                priority, price, trade = 4, 0, surplus
+            else:
+                priority, price, trade = purchase
+            path = self._path_to_shop(shop)
+            if path is not None and len(path) >= 2:
+                choices.append((priority, price, shop, trade, path))
+        if not choices:
+            return False
+
+        _, _, shop, trade, path = min(choices, key=lambda choice: (choice[0], choice[1], len(choice[4])))
+        x, y = path[1]
+        before = (p.x, p.y, g.turn_count, g.town.talked)
+        g.player_move_or_attack(x - p.x, y - p.y)
+        if (x, y) != (shop.x, shop.y) or g.active_shop is not shop:
+            # A conversation costs no turn, but the next bump can swap places with the NPC.
+            return before != (p.x, p.y, g.turn_count, g.town.talked)
+        try:
+            if isinstance(trade, Equipment):
+                g.messages.append(sell(shop, trade, p))
+            elif shop.kind.is_temple:
+                g.messages.append(buy_service(shop, trade, p))
+            else:
+                item = shop.stock[trade].item
+                g.messages.append(buy(shop, trade, p))
+                if isinstance(item, Equipment):
+                    g.equip_item(item)
+        finally:
+            g.close_shop()
+        return True
 
     def descend(self) -> bool:
         """Walk to the known down stair and take it; False when there is none to take."""
@@ -477,10 +713,12 @@ class Borg:
                 return
             self.fight(enemies)
             return None
-        if g.in_town:
-            return self.leave_town()
         if self.eat_if_hungry() or self.cure_if_poisoned() or self.heal_if_low(0.3):
             return None
+        if g.in_town:
+            if not self.under_fire() and (self.identify_if_useful() or self.shop_if_safe()):
+                return None
+            return self.leave_town()
         if g.in_overworld:
             site = g.world.locations[g.world.primary_dungeon]
             before = (self.player.x, self.player.y)
@@ -504,12 +742,14 @@ class Borg:
         under_fire = self.under_fire()
         if under_fire:
             self.result.under_fire_steps += 1
+        elif self.pray_if_safe():
+            return None
         if self.needs_rest() and not under_fire:
             before = g.turn_count
             g.rest_until_healed()
             if g.turn_count > before:
                 return None
-        if not under_fire and self.try_unknown():
+        if not under_fire and (self.identify_if_useful() or self.shop_if_safe() or self.try_unknown()):
             return None
         spot = self.nearby_item()
         if spot is not None:

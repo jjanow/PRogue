@@ -108,6 +108,85 @@ class TestPlay:
         assert game.dungeon_level == depth + 1
 
 
+class TestBorgIdentify(TestCase):
+    def setUp(self) -> None:
+        self.game = _game()
+        self.game.enter_dungeon()
+        self.game.enemies.clear()
+        self.game.allow_enemy_spawning = False
+        self.game.player.inventory.clear()
+        self.scroll = next(item for item in all_consumables if item.effect_type == 'identify')
+        self.game.identification.identify(self.scroll)
+        self.game.player.add_item(self.scroll, 2)
+
+    def test_uses_known_scroll_on_the_larger_unknown_stack(self) -> None:
+        game = self.game
+        game.items_per_page = 1
+        one = _potion('Speed Potion')
+        stack = _potion('Greater Speed Potion')
+        for item, count in ((one, 1), (stack, 3)):
+            game.identification.known.discard(item.name)
+            game.player.add_item(item, count)
+        self.assertFalse(game.identification.is_fully_known(stack))
+        turn = game.turn_count
+
+        self.assertTrue(Borg(game).identify_if_useful())
+
+        self.assertEqual(game.player.inventory[self.scroll], 1)
+        self.assertEqual(game.turn_count, turn + 1)
+        self.assertTrue(game.identification.is_fully_known(stack))
+        self.assertFalse(game.identification.is_kind_known(one))
+        self.assertFalse(game.identify_mode)
+
+    def test_saves_scroll_with_no_target(self) -> None:
+        self.assertFalse(Borg(self.game).identify_if_useful())
+        self.assertEqual(self.game.player.inventory[self.scroll], 2)
+
+    def test_borg_turn_uses_identify_only_when_safe(self) -> None:
+        game = self.game
+        game.items.clear()
+        potion = _potion('Speed Potion')
+        game.identification.known.discard(potion.name)
+        game.player.add_item(potion)
+        game.borg = Borg(game)
+        game.messages.append('The Kobold Archer fires at you!')
+
+        game.borg_turn()
+
+        self.assertEqual(game.player.inventory[self.scroll], 2)
+        self.assertFalse(game.identification.is_kind_known(potion))
+        game.turn_count += UNDER_FIRE_TURNS
+        game.borg_turn()
+
+        self.assertEqual(game.player.inventory[self.scroll], 1)
+        self.assertTrue(game.identification.is_kind_known(potion))
+
+    def test_deliberate_use_respects_identification_knowledge(self) -> None:
+        game = self.game
+        potion = _potion('Speed Potion')
+        game.identification.known.discard(potion.name)
+        game.player.add_item(potion)
+        self.assertFalse(Borg(game, knows_all=True).identify_if_useful())
+        game.identification.known.discard(self.scroll.name)
+        self.assertFalse(Borg(game).identify_if_useful())
+        self.assertEqual(game.player.inventory[self.scroll], 2)
+
+    def test_experiment_with_an_unknown_identify_scroll_uses_the_same_targeting(self) -> None:
+        game = self.game
+        game.identification.known.discard(self.scroll.name)
+        one = _potion('Speed Potion')
+        stack = _potion('Greater Speed Potion')
+        for item, count in ((one, 1), (stack, 2)):
+            game.identification.known.discard(item.name)
+            game.player.add_item(item, count)
+
+        self.assertTrue(Borg(game).try_unknown())
+
+        self.assertTrue(game.identification.is_fully_known(stack))
+        self.assertFalse(game.identification.is_kind_known(one))
+        self.assertFalse(game.identify_mode)
+
+
 class TestKnowledge:
     def _unknown_potion(self, game: Game) -> Item:
         """Empty the pack of potions and add one potion of a kind the player does not know."""
@@ -142,6 +221,284 @@ class TestKnowledge:
         game = _game()
         game.enter_dungeon()
         assert not Borg(game, knows_all=True).try_unknown()
+
+
+class TestPrayer(TestCase):
+    def _altar_game(self, altar_x: int = 1) -> Game:
+        game = _game()
+        game.enter_dungeon()
+        game.allow_enemy_spawning = False
+        game.enemies = []
+        game.items = []
+        game.map = [['#'] * game.width for _ in range(game.height)]
+        game.explored = [[False] * game.width for _ in range(game.height)]
+        for x in range(1, 6):
+            game.map[1][x] = '.'
+            game.explored[1][x] = True
+        game.map[1][altar_x] = 'A'
+        game.player.x, game.player.y = 1, 1
+        game.traps = []
+        game.locked_doors = set()
+        game.features.clear()
+        game.invalidate_flow_field()
+        return game
+
+    def test_prays_with_favorable_odds_and_skips_a_silent_altar(self) -> None:
+        from classes.features import FEATURES, FeatureState
+
+        game = self._altar_game()
+        game.piety = FEATURES.altar.max_piety
+        game.features[(1, 1)] = FeatureState('altar', 1)
+        borg = Borg(game)
+        turn = game.turn_count
+        assert borg.pray_if_safe()
+        assert game.features[(1, 1)].uses_left == 0
+        assert game.piety == FEATURES.altar.max_piety - FEATURES.altar.piety_per_prayer
+        assert game.turn_count == turn + 1
+        assert not borg.pray_if_safe()
+        assert game.turn_count == turn + 1
+
+    def test_sacrifices_only_superseded_gear_to_reach_favorable_odds(self) -> None:
+        from classes.item import Equipment
+
+        game = self._altar_game()
+        player = game.player
+        worn = Equipment('Worn armour', 'armor', 'body', 0, ac=4)
+        spare = Equipment('Old armour', 'armor', 'body', 0, ac=2, gold_value=200)
+        second = Equipment('Spare armour', 'armor', 'body', 0, ac=1, gold_value=100)
+        better = Equipment('Better armour', 'armor', 'body', 0, ac=5, gold_value=200)
+        unknown = Equipment('Unknown armour', 'armor', 'body', 0, ac=1, gold_value=500)
+        unknown.enchant_known = False
+        player.equipment['f']['item'] = worn
+        for item in (spare, second, better, unknown):
+            player.add_item(item)
+
+        borg = Borg(game)
+        assert borg.pray_if_safe() and game.piety == 4
+        assert spare not in player.inventory
+        assert borg.pray_if_safe() and game.piety == 6
+        assert second not in player.inventory
+        assert better in player.inventory and unknown in player.inventory
+        assert player.equipment['f']['item'] is worn
+        assert borg.pray_if_safe() and game.piety == 3
+
+    def test_keeps_gear_when_offerings_alone_would_leave_low_piety(self) -> None:
+        from classes.item import Equipment
+
+        game = self._altar_game()
+        game.player.equipment['f']['item'] = Equipment('Worn armour', 'armor', 'body', 0, ac=4)
+        spare = Equipment('Old armour', 'armor', 'body', 0, ac=1, gold_value=200)
+        game.player.add_item(spare)
+        borg = Borg(game)
+        turn = game.turn_count
+        assert not borg.pray_if_safe()
+        assert spare in game.player.inventory
+        assert game.piety == 0
+        assert game.turn_count == turn
+
+    def test_keeps_a_spare_ring_while_another_ring_slot_is_empty(self) -> None:
+        from classes.item import Equipment
+
+        game = self._altar_game()
+        player = game.player
+        ring = Equipment('Spare ring', 'ring', 'finger', 0, ac=1)
+        player.equipment['k']['item'] = Equipment('Worn ring', 'ring', 'finger', 0, ac=4)
+        player.add_item(ring)
+        borg = Borg(game)
+        superseded = borg._superseded_equipment  # pyright: ignore[reportPrivateUsage]
+        assert not superseded(ring)
+        player.equipment['l']['item'] = Equipment('Other ring', 'ring', 'finger', 0, ac=3)
+        assert superseded(ring)
+
+    def test_walks_only_toward_reachable_discovered_altars(self) -> None:
+        from classes.features import FEATURES
+
+        game = self._altar_game(altar_x=4)
+        game.piety = FEATURES.altar.max_piety
+        game.explored[1][4] = False
+        borg = Borg(game)
+        assert not borg.pray_if_safe()
+        game.explored[1][4] = True
+        game.traps = [Trap(3, 1, 'dart', hidden=False)]
+        assert not borg.pray_if_safe()
+        assert game.player.x == 1
+        game.traps = []
+        for x in (2, 3, 4):
+            assert borg.pray_if_safe()
+            assert game.player.x == x
+        assert game.features.get((4, 1)) is None
+        assert borg.pray_if_safe()
+        assert game.features[(4, 1)].uses_left == FEATURES.altar.prayers - 1
+
+    def test_borg_turn_passes_up_a_prayer_while_under_fire(self) -> None:
+        from classes.features import FEATURES
+
+        game = self._altar_game()
+        game.piety = FEATURES.altar.max_piety
+        game.borg = Borg(game)
+        game.messages.append('The Goblin fires an arrow at you!')
+        game.borg_turn()
+        assert game.piety == FEATURES.altar.max_piety
+        assert (1, 1) not in game.features
+
+
+class TestShopping(TestCase):
+    def _shop_game(self, kind: str = 'general_store', *, x: int = 2, in_town: bool = False) -> Game:
+        from classes.shop import Shop
+
+        game = Game.create_minimal(5, 12, None)
+        game.in_town = in_town
+        game.allow_enemy_spawning = False
+        game.map = [['#'] * game.width for _ in range(game.height)]
+        game.visible = [[False] * game.width for _ in range(game.height)]
+        game.explored = [[False] * game.width for _ in range(game.height)]
+        game.player.x, game.player.y = 1, 1
+        game.player.money = 100
+        game.player.inventory.clear()
+        for i in range(1, x):
+            game.map[1][i] = '.'
+        game.map[1][x] = SHOPKEEPER_TILE
+        game.shops[(x, 1)] = Shop(kind, x, 1)
+        game.explored[1][x] = True
+        return game
+
+    def test_walks_to_town_shop_and_buys_two_meals(self) -> None:
+        from classes.shop import StockEntry
+        from classes.town import Npc
+
+        game = self._shop_game(x=3, in_town=True)
+        shop = game.shops[(3, 1)]
+        food = Item('Food Ration', None, effect_type='satiate', material_type='food', gold_value=10)
+        shop.stock = [StockEntry(food, 3)]
+        game.town.npcs = [Npc('Fred', 'f', 2, 1)]
+        game.borg = bot = Borg(game)
+        game.borg_turn()
+        assert (game.player.x, game.player.y) == (1, 1) and game.town.talked is not None
+        game.borg_turn()
+        assert (game.player.x, game.player.y) == (2, 1)
+        turn = game.turn_count
+        game.borg_turn()
+        game.borg_turn()
+        assert game.player.inventory[food] == 2 and shop.stock[0].count == 1
+        assert game.player.money < 100 and game.turn_count == turn
+        assert not game.shop_mode and game.active_shop is None
+        assert not bot.shop_if_safe()
+
+    def test_unknown_consumable_is_only_bought_by_harness(self) -> None:
+        from classes.shop import StockEntry
+
+        game = self._shop_game('alchemist')
+        potion = next(i for i in all_consumables if i.name == 'Health Potion')
+        game.identification.known.discard(potion.name)
+        game.shops[(2, 1)].stock = [StockEntry(potion)]
+        assert not Borg(game).shop_if_safe()
+        assert Borg(game, knows_all=True).shop_if_safe()
+        assert game.player.inventory[potion] == 1
+
+    def test_harness_leaves_identify_scrolls_in_stock(self) -> None:
+        from classes.shop import StockEntry
+
+        game = self._shop_game('magic_shop')
+        scroll = next(i for i in all_consumables if i.effect_type == 'identify')
+        game.identification.identify(scroll)
+        game.shops[(2, 1)].stock = [StockEntry(scroll)]
+        assert not Borg(game, knows_all=True).shop_if_safe()
+        assert Borg(game).shop_if_safe()
+
+    def test_buys_ammo_only_for_equipped_launcher_when_low(self) -> None:
+        from classes.item import Equipment
+        from classes.item_loader import all_ammo
+        from classes.shop import SHOP_CONFIG, StockEntry
+
+        game = self._shop_game('weaponsmith')
+        arrows = next(i for i in all_ammo if i.ammo_type == 'arrow')
+        bolts = next(i for i in all_ammo if i.ammo_type == 'bolt')
+        shop = game.shops[(2, 1)]
+        shop.stock = [StockEntry(bolts, 30), StockEntry(arrows, 30)]
+        bot = Borg(game)
+        assert not bot.shop_if_safe()
+        bow = Equipment('Bow', 'missile weapon', 'hand', 2)
+        bow.launches = 'arrow'
+        game.player.equip_item(bow)
+        game.player.money = 1000
+        assert bot.shop_if_safe()
+        assert game.player.inventory[arrows] == SHOP_CONFIG.ammo_bundle
+        assert game.player.inventory[bolts] == 0 and not bot.shop_if_safe()
+
+    def test_buys_and_equips_known_upgrade_then_sells_superseded_gear(self) -> None:
+        from classes.item import Equipment
+        from classes.shop import StockEntry
+
+        game = self._shop_game('armorer')
+        shop = game.shops[(2, 1)]
+        worn = Equipment('Old Mail', 'armor', 'body', 2, gold_value=10)
+        better = Equipment('New Mail', 'armor', 'body', 4, gold_value=30)
+        cursed = Equipment('Cursed Mail', 'armor', 'body', 100, gold_value=1)
+        cursed.cursed = True
+        shop.stock = [StockEntry(cursed), StockEntry(better)]
+        game.player.equip_item(worn)
+        bot = Borg(game)
+        assert bot.shop_if_safe()
+        assert better in game.player.get_equipped_items().values()
+        assert worn in game.player.inventory
+        assert bot.shop_if_safe()
+        assert worn not in game.player.inventory and any(entry.item is worn for entry in shop.stock)
+        assert not bot.shop_if_safe()
+
+    def test_refuses_unaffordable_gear_and_slots_blocked_by_curses(self) -> None:
+        from classes.item import Equipment
+        from classes.shop import StockEntry
+
+        game = self._shop_game('armorer')
+        better = Equipment('New Mail', 'armor', 'body', 4, gold_value=30)
+        game.shops[(2, 1)].stock = [StockEntry(better)]
+        game.player.money = 0
+        bot = Borg(game)
+        assert not bot.shop_if_safe()
+        game.player.money = 100
+        stuck = Equipment('Old Mail', 'armor', 'body', 2, gold_value=10)
+        stuck.cursed = True
+        game.player.equip_item(stuck)
+        assert not bot.shop_if_safe()
+
+    def test_temple_heals_only_when_needed(self) -> None:
+        game = self._shop_game('temple', in_town=True)
+        bot = Borg(game)
+        assert not bot.shop_if_safe()
+        game.player.health = 1
+        assert bot.shop_if_safe()
+        assert game.player.health == game.player.max_health and game.player.money < 100
+        assert not bot.shop_if_safe()
+
+    def test_dungeon_shop_requires_discovery_and_a_safe_route(self) -> None:
+        from classes.shop import StockEntry
+
+        game = self._shop_game(x=4)
+        food = Item('Food Ration', None, effect_type='satiate', material_type='food', gold_value=10)
+        game.shops[(4, 1)].stock = [StockEntry(food)]
+        bot = Borg(game)
+        game.explored[1][4] = False
+        assert not bot.shop_if_safe()
+        game.explored[1][4] = True
+        game.map[1][2] = '#'
+        assert not bot.shop_if_safe()
+        game.map[1][2] = '.'
+        game.traps = [Trap(2, 1, 'dart', hidden=False)]
+        assert not bot.shop_if_safe()
+        game.map[2][2] = '.'
+        assert bot.shop_if_safe() and (game.player.x, game.player.y) == (2, 2)
+
+    def test_shopping_waits_until_no_longer_under_fire(self) -> None:
+        from classes.shop import StockEntry
+
+        game = self._shop_game()
+        game.shops[(2, 1)].stock = [StockEntry(Item('Ration', None, effect_type='satiate', gold_value=10))]
+        bot = Borg(game)
+        game.messages.append('The Goblin fires an arrow!')
+        bot.note_fire()
+        assert not bot.shop_if_safe()
+        game.turn_count += UNDER_FIRE_TURNS
+        assert bot.shop_if_safe()
 
 
 class TestTraps:
