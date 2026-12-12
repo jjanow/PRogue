@@ -302,6 +302,14 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 
 ## Phase 7 — Balance, Polish, Release
 
+### Chunk 21 part 9 — Mage balance (s24)
+
+- **Built:** `6cbb3cb`. Mage recovers an extra 0.1 mana per player turn. Evocation adds 1.5 spell power
+  per rank, rounded down. The changes apply to current and saved characters.
+- **Verified:** 18 of 24 Mage trials reached depth 8 from the starting kit within 12,000 turns, up from 2
+  on the same seeds. In the standard 540 paired slices, Mage deaths fell from 15 to 10. Outcomes for the
+  other classes matched the pre-change runs. The refreshed baseline is in the same commit. Chunk 21 is complete.
+
 ### Chunk 21 part 8 — Borg stalls (s23)
 
 - **Built:** `39a510b`. Shopkeeper tiles block routes through the dungeon. A borg that loses sight of a
@@ -332,7 +340,7 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   depth-1 deaths 43 → 26 over 240 paired runs (5b4bda7..2739898). Baseline edc4860. Release sweep: median 9,
   mean 9.38, Lich 18 of 120 deaths. Details: `docs/decisions-log.md` (s15).
 
-### Chunk 21 — Balance pass and simulation harness (parts 1-4; still open items in backlog.md)
+### Chunk 21 — Balance pass and simulation harness (parts 1–4)
 - **Goal:** A tunable, measurable difficulty curve.
 - **Files:** new `tools/simulate.py` (headless bot runs using auto-explore + fight + descend), `data/*.json`.
 - **Changes:**
@@ -375,7 +383,7 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   runs, 10 per class, 40k-turn cap, no run capped): median death depth Warrior 9.5, Ranger 10.5, Rogue 9,
   Cleric 9, Mage 6.5; deepest 13; Shields 2-6; melee monsters kill again. Numbers and reasons:
   `docs/decisions-log.md` (s10).
-- **Still open (part 4, optional):** the Mage lags (median 6.5, deaths at d2-d9); overall median 9 is a little
+- **Findings after part 3:** the Mage lags (median 6.5, deaths at d2-d9); overall median 9 is a little
   shallow of 10-12; 1 depth-1 death in 50; Old Mother Silkweave and Sir Corvin (out-of-depth uniques) are
   frequent killers. Sweep: `python tools/simulate.py runs --classes X --seed 1 --runs 5 --max-turns 40000`
   plus `--seed 6`, ten processes (~20 min).

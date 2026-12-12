@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-11, twenty-third (from PLAN.md "Last session")
+
+2026-12-11 (twenty-third session). Fixed borg routing through dungeon shopkeepers and pursuit when a
+monster slips out of view (`39a510b`). Both targeted Mage slices reached depth 3. The balance check passed
+against the existing baseline (z +1.4).
+
 ## Session 2026-12-11, twenty-second (from PLAN.md "Last session")
 
 2026-12-11 (twenty-second session). Mind Flayers spawn with Magic Missile and 12 mana (`d550676`). In 320

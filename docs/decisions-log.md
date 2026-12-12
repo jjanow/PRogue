@@ -4,6 +4,18 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 24 (2026-12-11), Mage balance
+
+- **Chunk 21.** The Mage's class grants 0.1 extra mana per turn, on top of Willpower. Evocation grants
+  1.5 power per rank, rounded down. Conjuration and Restoration grant 0.5. The rules read the class and
+  skill ranks stored in saves.
+- **Starting kit trials.** At seeds 1–24 with a 12,000-turn cap, 2 Mages reached depth 8 before the change,
+  13 with faster mana recovery alone, and 18 with both changes. Warriors reached depth 8 in 21 trials.
+  Mages were below two mana for 42% of combat decisions before tuning and 27% with both changes.
+- **Depth slices.** Mage deaths at starting depths 1, 3, 5, 7 and 9 fell from 7 to 2 in 100 paired slices.
+  Across the 540 standard slices, Mage deaths fell from 15 to 10 on the same seeds. All outcome flips
+  were Mage slices. The check against the committed baseline passed (z −0.2), and the baseline was refreshed.
+
 ## Session 23 (2026-12-11), borg stalls
 
 - **Chunk 21.** Route through walkable terrain and unlocked doors. A shopkeeper can still be the destination

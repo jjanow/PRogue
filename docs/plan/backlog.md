@@ -15,18 +15,4 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 - Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
 - New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
 
-## Phase 7 — Balance, Polish, Release
-
-### Chunk 21 — Balance pass and simulation harness
-- **Goal:** A tunable, measurable difficulty curve.
-- **Done so far:** parts 1–8 in [done.md](done.md) (chunk 21), with part 4's sweeps in [balance-s12.md](balance-s12.md).
-  Bot median death depth 9 (mean 9.4 over 120 runs at the v0.1.0 release, s15), no starvation.
-- **How to measure (s12, user):** `python tools/simulate.py check` (about 1 minute): 540 depth slices compared
-  per seed with `tools/balance_baseline.json` by a sign test. Run it on changes that touch combat, monsters, items,
-  spawns or balance data; update the baseline (`--update-baseline`) only with a change meant to move balance, in
-  the same commit. Use `slices` to look at a few depths or classes, paired before/after on the same seeds. Full
-  `runs` sweeps only at milestones (a release), never every session.
-- **Still open:**
-  - The Mage still trails. Phase 8's 30-run sweep had a median reached depth of 5.5 for the Mage and 16 for
-    the Warrior (six seeds each). Previous sweeps also showed the Mage running dry of mana.
-  - Later borg ideas: shopping, praying, using Identify on purpose (the borg speed option is done, s18).
+No open chunks.
