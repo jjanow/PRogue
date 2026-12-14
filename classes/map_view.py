@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from functools import lru_cache
+from typing import TYPE_CHECKING, NamedTuple
 
 from classes.dungeon_themes import get_theme
 from classes.item import Equipment, Item
@@ -33,8 +34,10 @@ class Appearance:
     monster_name: str | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class MapCell:
+class MapCell(NamedTuple):
+    """One drawn cell. A named tuple: a snapshot builds one per tile every frame, and a
+    frozen dataclass is several times slower to construct."""
+
     x: int
     y: int
     appearance: Appearance
@@ -125,19 +128,25 @@ def _terrain_at(game: Game, x: int, y: int, wall_pair: int) -> Appearance:
     if not game.explored[y][x]:
         return _UNEXPLORED
     glyph = game.map[y][x]
-    if game.in_overworld:
+    context = 'world' if game.in_overworld else 'town' if game.in_town else 'dungeon'
+    locked = glyph == '+' and (x, y) in game.locked_doors
+    return _terrain_appearance(context, glyph, locked, wall_pair, game.visible[y][x])
+
+
+@lru_cache(maxsize=1024)
+def _terrain_appearance(context: str, glyph: str, locked: bool, wall_pair: int, visible: bool) -> Appearance:
+    """One shared appearance per terrain look; a map has only a few dozen, drawn every frame."""
+    if context == 'world':
         appearance = _WORLD_TERRAIN.get(glyph) or Appearance('world.unknown', glyph)
+    elif glyph == '#':
+        appearance = Appearance(f'{context}.wall', glyph, wall_pair)
+    elif locked:
+        appearance = Appearance(f'{context}.door.locked', glyph, 4)
     else:
-        context = 'town' if game.in_town else 'dungeon'
-        if glyph == '#':
-            appearance = Appearance(f'{context}.wall', glyph, wall_pair)
-        elif glyph == '+' and (x, y) in game.locked_doors:
-            appearance = Appearance(f'{context}.door.locked', glyph, 4)
-        else:
-            palette = _TOWN_TERRAIN if game.in_town else _DUNGEON_TERRAIN
-            symbol, kind, pair, bold = palette.get(glyph) or _LOCAL_TERRAIN.get(glyph, (glyph, 'unknown', 1, False))
-            appearance = Appearance(f'{context}.{kind}', symbol, pair, bold=bold)
-    return appearance if game.visible[y][x] else replace(appearance, dim=True)
+        palette = _TOWN_TERRAIN if context == 'town' else _DUNGEON_TERRAIN
+        symbol, kind, pair, bold = palette.get(glyph) or _LOCAL_TERRAIN.get(glyph, (glyph, 'unknown', 1, False))
+        appearance = Appearance(f'{context}.{kind}', symbol, pair, bold=bold)
+    return appearance if visible else replace(appearance, dim=True)
 
 
 ITEM_ICONS = {
