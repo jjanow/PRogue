@@ -115,9 +115,8 @@ def spells_from_records(raw: list[dict[str, Any]]) -> dict[str, Spell]:
 SPELLS: dict[str, Spell] = load_spells()
 
 
-def install_spells(raw: list[dict[str, Any]]) -> None:
+def install_spells(spells: dict[str, Spell]) -> None:
     """Replace the loaded spells in place, so modules that imported ``SPELLS`` see them."""
-    spells = spells_from_records(raw)
     SPELLS.clear()
     SPELLS.update(spells)
 

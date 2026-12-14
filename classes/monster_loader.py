@@ -119,9 +119,9 @@ def monsters_from_records(records: list[tuple[str, dict[str, Any]]]) -> list[Mon
     return [monster_from_record(m, owner) for owner, m in records]
 
 
-def install_monsters(records: list[tuple[str, dict[str, Any]]]) -> None:
+def install_monsters(templates: list[MonsterTemplate]) -> None:
     """Replace the loaded templates in place, so modules that imported the list see them."""
-    all_monsters[:] = monsters_from_records(records)
+    all_monsters[:] = templates
 
 
 def find_template(name: str) -> MonsterTemplate | None:

@@ -591,8 +591,18 @@ class SaveManager:
         # The run's data packs first: a missing pack raises MissingPacksError and leaves the
         # save untouched; otherwise their content is installed before anything is rebuilt.
         packs = save_packs(save_data)
+        previous = data_packs.active_content()
         data_packs.activate_for_save(packs)
+        try:
+            self._restore_game(game, save_data, version)
+        except BaseException:
+            data_packs.restore(previous)
+            raise
         game.packs = data_packs.active_refs()
+        return True
+
+    def _restore_game(self, game: Any, save_data: dict[str, Any], version: str) -> None:
+        """Fill ``game`` from loaded save data, migrating older formats first."""
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
@@ -777,7 +787,6 @@ class SaveManager:
         raw_state: list[Any] | None = save_data['rng_state']
         if raw_state is not None:
             rng.setstate(rng.state_from_json(raw_state))
-        return True
 
     def _restore_valley_map(self, game: Any) -> None:
         """Carry forward exploration and move anything buried by a new mountain to nearby terrain."""
@@ -879,8 +888,8 @@ class SaveManager:
         if raw is None:
             return migrate_identification(player)
         identification = Identification.from_dict(raw)
-        if _version_tuple(save_data.get('version', '1.0')) < _version_tuple(GEAR_SAVE_VERSION):
-            identification.extend_appearances()
+        # New materials (< 2.19) or kinds a newer version of a data pack adds get appearances.
+        identification.extend_appearances()
         return identification
 
     def _serialize_inventory(self, inventory: Counter[Item]) -> list[dict[str, Any]]:

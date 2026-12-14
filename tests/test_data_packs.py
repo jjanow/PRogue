@@ -203,6 +203,17 @@ def test_a_pack_with_errors_is_left_out_and_named(tmp_path: Path) -> None:
     ({'items/consumables.json': [{'name': 'Book', 'effect': 'learn_spell', 'value': 0, 'spell': 'nope'}]},
      "unknown spell 'nope'"),
     ({'items/swords.json': [{'name': 'Odd Sword', 'type': 'weapon', 'skill': 'Juggling'}]}, "unknown skill"),
+    ({'monsters/a.json': [{**goblin(1), 'speed': 'fast'}]}, 'speed must be a whole number'),
+    ({'monsters/a.json': [{**goblin(1), 'flags': ['teleports']}]}, 'teleports'),
+    ({'items/rings.json': [{'name': 'Odd Ring', 'type': 'ring', 'affixes': ['honed']}]}, "Invalid affix 'honed'"),
+    ({'items/artifacts.json': [{'name': 'Odd Ring', 'base_item': 'Ring', 'material_type': 'Iron',
+                                'affixes': ['honed']}]}, "Invalid affix 'honed'"),
+    ({'items/ammo.json': [{'name': 'Odd Bolt', 'type': 'misc', 'ammo_type': 'bolt', 'stack': [3]}]},
+     'stack must be [low, high]'),
+    ({'items/swords.json': [{'name': 'Odd Sword', 'type': 'weapon', 'damage': 'big'}]}, 'damage must be'),
+    ({'items/consumables.json': [{'name': 'Odd Tonic', 'effect': 'heal', 'value': 1, 'min_depth': 'deep'}]},
+     'min_depth must be a whole number'),
+    ({'materials/materials.json': [{'name': 'Odd Ore'}]}, 'power must be a number'),
     ({'monsters/a.json': {'name': 'x'}}, 'must hold a JSON list'),
     ({'monsters/a.json': [{'xp': 1}]}, "needs a text 'name'"),
     ({'dungeon_themes.json': {'default': 'maze'}}, 'unknown keys'),
@@ -241,6 +252,17 @@ def test_unsupported_pack_files_are_warned_about(tmp_path: Path) -> None:
     content = data_packs.build_content(list(installed().values()))
     assert [p.id for p in content.packs] == ['odd']
     assert any(d.level == 'warning' and 'classes.json' in d.message for d in content.diagnostics)
+
+
+def test_a_failed_activation_leaves_the_content_in_use(tmp_path: Path) -> None:
+    install_example(tmp_path)
+    content = data_packs.build_content(list(installed().values()))
+    before = snapshot()
+    with patch.object(item_loader, 'build_item_set', side_effect=ValueError('boom')), \
+            pytest.raises(ValueError, match='boom'):
+        data_packs.apply_content(content)
+    assert snapshot() == before
+    assert data_packs.active_refs() == []
 
 
 def test_activate_base_restores_the_base_game(tmp_path: Path) -> None:
@@ -342,6 +364,59 @@ def test_older_saves_load_as_base_game_runs(tmp_path: Path, mock_stdscr: MagicMo
     manager.load_game(loaded, 1)
     assert loaded.packs == [] and data_packs.active_refs() == []
     assert monster_loader.find_template('Ash Wraith') is None
+
+
+def test_a_load_that_fails_after_switching_packs_restores_the_content(
+        tmp_path: Path, mock_stdscr: MagicMock) -> None:
+    game = _modded_game(tmp_path, mock_stdscr)
+    manager = SaveManager()
+    manager.save_game(game, 1)
+    data_packs.activate_base()
+    before = snapshot()
+    loaded = Game.create_minimal(24, 80, mock_stdscr)
+    with patch.object(SaveManager, '_restore_game', side_effect=KeyError('player')), pytest.raises(KeyError):
+        manager.load_game(loaded, 1)
+    assert snapshot() == before
+    assert data_packs.active_refs() == [] and loaded.packs == []
+
+
+def test_mid_game_load_names_a_missing_pack(tmp_path: Path, mock_stdscr: MagicMock) -> None:
+    game = _modded_game(tmp_path, mock_stdscr)
+    SaveManager().save_game(game, 1)
+    shutil.rmtree(_mods(tmp_path))
+    data_packs.activate_base()
+    live = Game(24, 80, mock_stdscr, seed=3)
+    turn = live.turn_count
+    live.load_mode = True
+    live.save_slot = 1
+    live.input_handler.handle_load_input(ord('y'))
+    assert EXAMPLE_ID in live.messages[-1] and 'Failed to load game' in live.messages[-1]
+    assert live.turn_count == turn and live.packs == []
+
+
+def test_a_newer_compatible_pack_keeps_new_potions_unidentified(tmp_path: Path, mock_stdscr: MagicMock) -> None:
+    game = _modded_game(tmp_path, mock_stdscr)
+    manager = SaveManager()
+    manager.save_game(game, 1)
+    root = _mods(tmp_path) / 'ashen-wilds'
+    manifest = json.loads((root / 'pack.json').read_text())
+    manifest['version'] = '1.1.0'
+    (root / 'pack.json').write_text(json.dumps(manifest))
+    potions = json.loads((root / 'items' / 'consumables.json').read_text())
+    potions.append({'name': 'Cinder Tonic', 'effect': 'heal', 'value': 5, 'material_type': 'potion'})
+    (root / 'items' / 'consumables.json').write_text(json.dumps(potions))
+    data_packs.activate_base()
+    loaded = Game.create_minimal(24, 80, mock_stdscr)
+    manager.load_game(loaded, 1)
+    assert loaded.packs == [PackRef(EXAMPLE_ID, '1.1.0')]
+    tonic = next(c for c in item_loader.all_consumables if c.name == 'Cinder Tonic')
+    assert loaded.item_name(tonic) != 'Cinder Tonic'
+    ident = loaded.identification
+    assert ident is not None
+    old_table = json.loads(manager.slot_path(1).read_text())['identification']
+    assert all(ident.appearances[k] == v for k, v in old_table['appearances'].items())
+    assert len(set(ident.appearances[k] for k in ident.appearances if ':' not in k)) == \
+        len([k for k in ident.appearances if ':' not in k])
 
 
 def test_migrate_packs_marks_older_saves_as_base_game() -> None:

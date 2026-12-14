@@ -90,6 +90,112 @@ def load_items() -> tuple[
     return items_from_records(consumable_data, gear_data, None)
 
 
+@dataclass
+class ItemSet:
+    """Item templates built from records, with the side tables the consumables fill."""
+    consumables: list[Item]
+    equipment: list[Equipment]
+    misc: list[Item]
+    materials: list[Material]
+    spellbooks: dict[str, str]
+    min_depths: dict[str, int]
+    shop_only: set[str]
+
+    @property
+    def items(self) -> list[Item | Equipment]:
+        return [*self.consumables, *self.equipment, *self.misc]
+
+
+def build_consumable(item_data: dict[str, Any]) -> Item:
+    """One consumable template from its record."""
+    effect = create_effect(item_data['effect'], item_data['value'], item_data.get('duration', None))
+    return Item(
+        item_data['name'],
+        effect,
+        item_data.get('duration', None),
+        value=item_data.get('value'),
+        weight=item_data.get('weight', 1),
+        effect_type=item_data.get('effect'),
+        gold_value=item_data.get('gold', 10),
+        material_type=item_data.get('material_type'),
+    )
+
+
+def build_gear(item_data: dict[str, Any]) -> Item:
+    """One equipment template (a record with a slot or type other than ``misc``) or misc item."""
+    accuracy: float = item_data.get('accuracy', 0)
+    material_type: Optional[str] = item_data.get('material_type')
+    # Check for either 'slot' or 'type' field to determine if it's equipment
+    slot: Optional[str] = item_data.get('slot') or item_data.get('type')
+    if slot and slot != 'misc':
+        eq = Equipment(
+            item_data['name'],
+            slot,
+            item_data.get('body_part', 'unknown'),
+            0,
+            damage=item_data.get('damage'),
+            ac=item_data.get('ac'),
+            accuracy_bonus=accuracy,
+            weight=item_data.get('weight', 1),
+            material_type=material_type,
+            gold_value=item_data.get('gold', 50),
+        )
+        eq.launches = item_data.get('ammo_type')
+        eq.range = item_data.get('range', 0)
+        eq.skill = item_data.get('skill')
+        eq.material_group = item_data.get('material_group', MATERIAL_GROUPS.get(slot, 'metal'))
+        for affix_id in item_data.get('affixes', ()):
+            if not eq.add_affix(AFFIXES[affix_id]):
+                raise ValueError(f'Invalid affix {affix_id!r} on {eq.name}')
+        return eq
+    else:
+        effect_type = item_data.get('effect')
+        power = item_data.get('power')
+        duration = item_data.get('duration')
+        misc = Item(
+            item_data['name'],
+            create_effect(effect_type, power, duration) if effect_type else None,
+            duration=duration,
+            value=power,
+            weight=item_data.get('weight', 1),
+            effect_type=effect_type,
+            gold_value=item_data.get('gold', item_data.get('value', 0)),
+            material_type=material_type,
+        )
+        if item_data.get('ammo_type'):
+            misc.effect = None
+            misc.ammo_type = item_data['ammo_type']
+            misc.ammo_damage = item_data.get('damage', {'min': 1, 'max': 2})
+            lo, hi = item_data.get('stack', [1, 1])
+            misc.stack_range = (lo, hi)
+        return misc
+
+
+
+def build_item_set(
+    consumable_data: list[dict[str, Any]],
+    gear_data: list[dict[str, Any]],
+    materials: list[Material],
+) -> ItemSet:
+    """Build every item template without touching the loaded content."""
+    result = ItemSet([], [], [], materials, {}, {}, set())
+    for item_data in consumable_data:
+        if item_data.get('spell'):
+            result.spellbooks[item_data['name']] = str(item_data['spell'])
+        if 'min_depth' in item_data:
+            result.min_depths[item_data['name']] = int(item_data['min_depth'])
+        if item_data.get('shop_only'):
+            result.shop_only.add(item_data['name'])
+        result.consumables.append(build_consumable(item_data))
+    for item_data in gear_data:
+        item = build_gear(item_data)
+        if isinstance(item, Equipment):
+            result.equipment.append(item)
+        else:
+            result.misc.append(item)
+    return result
+
+
 def items_from_records(
     consumable_data: list[dict[str, Any]],
     gear_data: list[dict[str, Any]],
@@ -101,85 +207,17 @@ def items_from_records(
     list[Material],
     list[Item | Equipment],
 ]:
-    """Build item templates from records; ``material_data`` ``None`` reads the base materials."""
+    """Build item templates from records and fill the consumable side tables;
+    ``material_data`` ``None`` reads the base materials."""
     all_mats = load_materials() if material_data is None else materials_from_records(material_data)
-
-    consumables: list[Item] = []
+    built = build_item_set(consumable_data, gear_data, all_mats)
     spellbook_spells.clear()
+    spellbook_spells.update(built.spellbooks)
     consumable_min_depths.clear()
+    consumable_min_depths.update(built.min_depths)
     shop_only_consumables.clear()
-    for item_data in consumable_data:
-        if item_data.get('spell'):
-            spellbook_spells[item_data['name']] = str(item_data['spell'])
-        if 'min_depth' in item_data:
-            consumable_min_depths[item_data['name']] = int(item_data['min_depth'])
-        if item_data.get('shop_only'):
-            shop_only_consumables.add(item_data['name'])
-        effect = create_effect(item_data['effect'], item_data['value'], item_data.get('duration', None))
-        item = Item(
-            item_data['name'],
-            effect,
-            item_data.get('duration', None),
-            value=item_data.get('value'),
-            weight=item_data.get('weight', 1),
-            effect_type=item_data.get('effect'),
-            gold_value=item_data.get('gold', 10),
-            material_type=item_data.get('material_type'),
-        )
-        consumables.append(item)
-
-    equipment: list[Equipment] = []
-    misc_items: list[Item] = []
-    for item_data in gear_data:
-        accuracy: float = item_data.get('accuracy', 0)
-        material_type: Optional[str] = item_data.get('material_type')
-        # Check for either 'slot' or 'type' field to determine if it's equipment
-        slot: Optional[str] = item_data.get('slot') or item_data.get('type')
-        if slot and slot != 'misc':
-            eq = Equipment(
-                item_data['name'],
-                slot,
-                item_data.get('body_part', 'unknown'),
-                0,
-                damage=item_data.get('damage'),
-                ac=item_data.get('ac'),
-                accuracy_bonus=accuracy,
-                weight=item_data.get('weight', 1),
-                material_type=material_type,
-                gold_value=item_data.get('gold', 50),
-            )
-            eq.launches = item_data.get('ammo_type')
-            eq.range = item_data.get('range', 0)
-            eq.skill = item_data.get('skill')
-            eq.material_group = item_data.get('material_group', MATERIAL_GROUPS.get(slot, 'metal'))
-            for affix_id in item_data.get('affixes', ()):
-                if not eq.add_affix(AFFIXES[affix_id]):
-                    raise ValueError(f'Invalid affix {affix_id!r} on {eq.name}')
-            equipment.append(eq)
-        else:
-            effect_type = item_data.get('effect')
-            power = item_data.get('power')
-            duration = item_data.get('duration')
-            misc = Item(
-                item_data['name'],
-                create_effect(effect_type, power, duration) if effect_type else None,
-                duration=duration,
-                value=power,
-                weight=item_data.get('weight', 1),
-                effect_type=effect_type,
-                gold_value=item_data.get('gold', item_data.get('value', 0)),
-                material_type=material_type,
-            )
-            if item_data.get('ammo_type'):
-                misc.effect = None
-                misc.ammo_type = item_data['ammo_type']
-                misc.ammo_damage = item_data.get('damage', {'min': 1, 'max': 2})
-                lo, hi = item_data.get('stack', [1, 1])
-                misc.stack_range = (lo, hi)
-            misc_items.append(misc)
-
-    all_items: list[Item | Equipment] = consumables + equipment + misc_items  # type: ignore[assignment]
-    return consumables, equipment, misc_items, all_mats, all_items
+    shop_only_consumables.update(built.shop_only)
+    return built.consumables, built.equipment, built.misc, all_mats, built.items
 
 
 @dataclass(frozen=True)
@@ -199,16 +237,20 @@ def load_artifacts(path: str = _ARTIFACTS_PATH, *, caches: list[ArtifactCache] |
     return artifacts_from_records(artifact_data, caches=caches)
 
 
-def artifacts_from_records(artifact_data: list[dict[str, Any]], *, caches: list[ArtifactCache] | None = None
+def artifacts_from_records(artifact_data: list[dict[str, Any]], *, caches: list[ArtifactCache] | None = None,
+                           equipment: list[Equipment] | None = None, materials: list[Material] | None = None,
                            ) -> tuple[list[Item], set[str]]:
-    """Artifacts from records; gear artifacts are built on the loaded base items and materials."""
+    """Artifacts from records; gear artifacts are built on ``equipment`` and ``materials``
+    (by default the loaded ones)."""
+    equipment = all_equipment if equipment is None else equipment
+    materials = all_materials if materials is None else materials
     artifacts: list[Item] = []
     quest_names: set[str] = set()
     for item_data in artifact_data:
         name = item_data['name']
         if 'base_item' in item_data:
-            base = next(item for item in all_equipment if item.name == item_data['base_item'])
-            material = next(mat for mat in all_materials if mat.name == item_data['material_type'])
+            base = next(item for item in equipment if item.name == item_data['base_item'])
+            material = next(mat for mat in materials if mat.name == item_data['material_type'])
             gear = forge_equipment(base, material, enchant=False)
             gear.name = name
             gear.gold_value = item_data.get('gold', gear.gold_value)
@@ -419,16 +461,24 @@ def install_items(
     material_data: list[dict[str, Any]],
     artifact_data: list[dict[str, Any]],
 ) -> None:
-    """Replace the loaded item content in place, so modules that imported the lists see it."""
-    consumables, equipment, misc, materials, items = items_from_records(consumable_data, gear_data, material_data)
-    all_consumables[:] = consumables
-    all_equipment[:] = equipment
-    all_misc[:] = misc
-    all_materials[:] = materials
-    all_items[:] = items
-    all_ammo[:] = [item for item in misc if item.is_ammo]
+    """Replace the loaded item content in place, so modules that imported the lists see it.
+    Everything is built first: an error leaves the loaded content as it was."""
+    built = build_item_set(consumable_data, gear_data, materials_from_records(material_data))
     caches: list[ArtifactCache] = []
-    artifacts, quest_names = artifacts_from_records(artifact_data, caches=caches)
+    artifacts, quest_names = artifacts_from_records(artifact_data, caches=caches,
+                                                    equipment=built.equipment, materials=built.materials)
+    all_consumables[:] = built.consumables
+    all_equipment[:] = built.equipment
+    all_misc[:] = built.misc
+    all_materials[:] = built.materials
+    all_items[:] = built.items
+    all_ammo[:] = [item for item in built.misc if item.is_ammo]
+    spellbook_spells.clear()
+    spellbook_spells.update(built.spellbooks)
+    consumable_min_depths.clear()
+    consumable_min_depths.update(built.min_depths)
+    shop_only_consumables.clear()
+    shop_only_consumables.update(built.shop_only)
     artifact_caches[:] = caches
     all_artifacts[:] = artifacts
     quest_artifact_names.clear()

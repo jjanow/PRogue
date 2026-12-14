@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -448,9 +448,68 @@ def _names(merger: _Merger, *categories: str) -> set[str]:
     return {r.key for c in categories for r in merger.records[c]}
 
 
+_BUILD_ERRORS = (ValueError, TypeError, KeyError, AttributeError, StopIteration)
+
+# Fields the loaders read as numbers (``int`` ones must be whole numbers).
+_NUMBERS = {
+    'monster': ('challenge_rating',),
+    'consumable': ('weight', 'gold', 'duration'),
+    'gear': ('weight', 'gold', 'accuracy', 'ac', 'range', 'power', 'duration', 'value'),
+    'artifact': ('weight', 'gold'),
+    'material': ('power',),
+}
+_INTEGERS = {
+    'monster': ('xp', 'gold', 'speed', 'mana', 'health', 'strength', 'dexterity', 'constitution', 'level'),
+    'consumable': ('min_depth',),
+    'artifact': ('enchantment', 'min_depth'),
+}
+
+
+def _field_problems(record: Record) -> list[str]:
+    data = record.data
+    problems: list[str] = []
+    if record.category == 'material' and 'power' not in data:
+        problems.append("power must be a number")
+    for name in _NUMBERS.get(record.category, ()):
+        value = data.get(name)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            problems.append(f"{name} must be a number")
+    for name in _INTEGERS.get(record.category, ()):
+        value = data.get(name)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+            problems.append(f"{name} must be a whole number")
+    for name in ('damage', 'ammo_damage'):
+        span = data.get(name)
+        if span is not None and not (isinstance(span, dict) and all(
+                isinstance(span.get(k), int) for k in ('min', 'max'))):  # type: ignore[union-attr]
+            problems.append(f"{name} must be {{\"min\": whole number, \"max\": whole number}}")
+    stack = data.get('stack')
+    if stack is not None and not (isinstance(stack, list) and len(stack) == 2  # type: ignore[arg-type]
+                                  and all(isinstance(n, int) for n in stack)):  # type: ignore[union-attr]
+        problems.append("stack must be [low, high]")
+    for name in ('items', 'guaranteed_loot', 'spells', 'affixes'):
+        listed = data.get(name)
+        if listed is not None and not (isinstance(listed, list) and all(
+                isinstance(v, str) for v in listed)):  # type: ignore[union-attr]
+            problems.append(f"{name} must be a list of names")
+    return problems
+
+
+def _unknown_affixes(data: dict[str, Any], known: Mapping[str, object]) -> list[str]:
+    listed: Any = data.get('affixes', [])
+    names: list[Any] = listed if isinstance(listed, list) else []  # type: ignore[assignment]
+    return [str(a) for a in names if a not in known]
+
+
 def _validate(merger: _Merger) -> list[Diagnostic]:
-    from classes.ecs import abilities_from_dict
+    """Check every merged record by building it with the game's own loaders, then check the
+    references between records. Errors name the record's pack, file and position."""
     from classes.equipment_affixes import AFFIXES
+    from classes.item import Equipment
+    from classes.item_loader import (
+        Material, artifacts_from_records, build_consumable, build_gear, materials_from_records,
+    )
+    from classes.monster_loader import monster_from_record
     from classes.skill_system import skill_names
     from classes.spell_system import parse_spell
 
@@ -464,51 +523,69 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
     def fail(record: Record, message: str) -> None:
         errors.append(Diagnostic('error', f"{record.describe()}: {message}", record.source.pack))
 
+    def build(record: Record, builder: Callable[[dict[str, Any]], Any]) -> Any:
+        problems = _field_problems(record)
+        for problem in problems:
+            fail(record, problem)
+        if problems:
+            return None
+        try:
+            return builder(record.data)
+        except _BUILD_ERRORS as error:
+            fail(record, f"{type(error).__name__}: {error}")
+            return None
+
     for record in merger.records['monster']:
         data = record.data
+        owner = str(record.source)
+        build(record, lambda d: monster_from_record(d, owner))
         for name in [*data.get('items', []), *data.get('guaranteed_loot', [])]:
             if name not in items:
                 fail(record, f"unknown item {name!r}")
         for spell_id in data.get('spells', []):
             if spell_id not in spells:
                 fail(record, f"unknown spell {spell_id!r}")
-        if not isinstance(data.get('challenge_rating', 1), (int, float)):
-            fail(record, "challenge_rating must be a number")
-        try:
-            abilities_from_dict(data, owner=str(record.source))
-        except (ValueError, TypeError, KeyError) as error:
-            fail(record, str(error))
     for record in merger.records['consumable']:
         if 'effect' not in record.data or 'value' not in record.data:
             fail(record, "needs 'effect' and 'value'")
+        else:
+            build(record, build_consumable)
         spell_id = record.data.get('spell')
         if spell_id is not None and spell_id not in spells:
             fail(record, f"teaches unknown spell {spell_id!r}")
+    built_gear: list[Equipment] = []
     for record in merger.records['gear']:
-        for affix in record.data.get('affixes', []):
-            if affix not in AFFIXES:
-                fail(record, f"unknown affix {affix!r}")
+        unknown = _unknown_affixes(record.data, AFFIXES)
+        for affix in unknown:
+            fail(record, f"unknown affix {affix!r}")
+        if not unknown:
+            item = build(record, build_gear)
+            if isinstance(item, Equipment):
+                built_gear.append(item)
         skill = record.data.get('skill')
         if skill is not None and skill not in skills:
             fail(record, f"unknown skill {skill!r}")
+    built_materials: list[Material] = []
+    for record in merger.records['material']:
+        made = build(record, lambda d: materials_from_records([d]))
+        if made:
+            built_materials.extend(made)
     for record in merger.records['artifact']:
         base = record.data.get('base_item')
         if base is not None:
             if base not in gear:
                 fail(record, f"unknown base item {base!r}")
+                continue
             if record.data.get('material_type') not in materials:
                 fail(record, f"unknown material {record.data.get('material_type')!r}")
-        for affix in record.data.get('affixes', []):
-            if affix not in AFFIXES:
-                fail(record, f"unknown affix {affix!r}")
-    for record in merger.records['material']:
-        if not isinstance(record.data.get('power'), (int, float)):
-            fail(record, "power must be a number")
+                continue
+        unknown = _unknown_affixes(record.data, AFFIXES)
+        for affix in unknown:
+            fail(record, f"unknown affix {affix!r}")
+        if not unknown:
+            build(record, lambda d: artifacts_from_records([d], equipment=built_gear, materials=built_materials))
     for record in merger.records['spell']:
-        try:
-            parse_spell(record.data)
-        except (ValueError, TypeError, KeyError) as error:
-            fail(record, str(error))
+        build(record, parse_spell)
     errors.extend(_check_appearances(merger))
     errors.extend(_check_themes(merger))
     return errors
@@ -578,16 +655,20 @@ def build_content(packs: Sequence[PackManifest], base_dir: Path = BASE_DATA_DIR)
 
 
 def apply_content(content: Content) -> None:
-    """Install ``content`` as the game's data, replacing the loaded lists in place."""
+    """Install ``content`` as the game's data, replacing the loaded lists in place. Everything is
+    built before anything is replaced, so an error leaves the current content in use."""
     from classes import dungeon_themes, item_loader, monster_loader, spell_system
 
     def data(category: str) -> list[dict[str, Any]]:
         return [r.data for r in content.records[category]]
 
-    spell_system.install_spells(data('spell'))
+    spells = spell_system.spells_from_records(data('spell'))
+    monsters = monster_loader.monsters_from_records([(str(r.source), r.data) for r in content.records['monster']])
+    themes = dungeon_themes.parse_theme_config(content.themes)
     item_loader.install_items(data('consumable'), data('gear'), data('material'), data('artifact'))
-    monster_loader.install_monsters([(str(r.source), r.data) for r in content.records['monster']])
-    dungeon_themes.install_theme_config(dungeon_themes.parse_theme_config(content.themes))
+    spell_system.install_spells(spells)
+    monster_loader.install_monsters(monsters)
+    dungeon_themes.install_theme_config(themes)
     global _active
     _active = content
 
@@ -608,6 +689,12 @@ def activate(packs: Sequence[PackManifest]) -> Content:
     content = build_content(packs)
     apply_content(content)
     return content
+
+
+def restore(content: Content | None) -> None:
+    """Put back content saved from ``active_content()`` (``None`` is the base game)."""
+    if content is not _active:
+        apply_content(content if content is not None else build_content([]))
 
 
 def activate_base() -> None:

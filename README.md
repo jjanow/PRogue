@@ -36,7 +36,7 @@ pip install .
 progue
 ```
 
-Your files live in one per-user folder, whichever folder you start the game from: `~/.config/progue/` on Linux (or `$XDG_CONFIG_HOME/progue`), `~/Library/Application Support/PRogue` on macOS, `%APPDATA%\PRogue` on Windows. It holds `saves/`, `morgues/`, `scores.json` and `options.json`; `progue --data-dir` prints where it is. Older versions kept saves, morgues and scores in the folder the game was started from: starting the game from that folder moves them in (a file of the same name already in the per-user folder is never overwritten and the old one stays where it was; old high scores are merged in and the old table renamed `scores.json.imported`).
+Your files live in one per-user folder, whichever folder you start the game from: `~/.config/progue/` on Linux (or `$XDG_CONFIG_HOME/progue`), `~/Library/Application Support/PRogue` on macOS, `%APPDATA%\PRogue` on Windows. It holds `saves/`, `morgues/`, `scores.json`, `options.json`, and any data packs (`mods/`, `mods.json`); `progue --data-dir` prints where it is. Older versions kept saves, morgues and scores in the folder the game was started from: starting the game from that folder moves them in (a file of the same name already in the per-user folder is never overwritten and the old one stays where it was; old high scores are merged in and the old table renamed `scores.json.imported`).
 
 To uninstall, run `progue --uninstall` (or `python pRoguelike.py --uninstall` in a checkout). It lists what is in the per-user folder, asks once, deletes the folder and then runs `pip uninstall progue` for you. A plain `pip uninstall progue` leaves your saves and scores behind.
 

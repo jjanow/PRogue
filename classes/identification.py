@@ -183,12 +183,19 @@ class Identification:
     # ------------------------------------------------------------------
 
     def extend_appearances(self) -> None:
-        """Assign appearances to new material kinds while preserving all existing assignments."""
+        """Assign appearances to kinds the table lacks (new materials, or potions and scrolls a
+        newer data pack adds) while preserving all existing assignments."""
         rng = random.Random(self.seed if self.seed is not None else 0)
         kinds = identifiable_kinds()
-        for category in EQUIPMENT_CATEGORIES:
+        # Equipment first: older saves migrated with that order keep their tables.
+        for category in EQUIPMENT_CATEGORIES + CONSUMABLE_CATEGORIES:
             new_keys = [key for key in kinds[category] if key not in self.appearances]
-            used = {desc for key, desc in self.appearances.items() if key.startswith(f'{category}:')}
+            if category in EQUIPMENT_CATEGORIES:
+                used = {desc for key, desc in self.appearances.items() if key.startswith(f'{category}:')}
+            else:
+                # Consumable keys are item names; potion and scroll descriptions never overlap.
+                own = set(APPEARANCES[category].descriptions)
+                used = {desc for key, desc in self.appearances.items() if ':' not in key and desc in own}
             free = [desc for desc in APPEARANCES[category].descriptions if desc not in used]
             rng.shuffle(free)
             self.appearances.update(zip(new_keys, free))
