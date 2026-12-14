@@ -769,3 +769,10 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - **Built in `b1050bc`.** `rest_until_healed(mana_fraction=)`, `Borg.mana_reserve`/`low_mana`/`rest`,
   `needs_rest(mana=False)` in town. Mage time spent resting 60% → 35% of turns on 2 forced-descent seeds. The
   old 540-slice check read +6/-6 (z 0.0); new 100-slice baseline reproduces exactly. 1,842 tests passed.
+
+### Chunk 49 — Health resting and Constitution regen
+
+- The 3× rest multiplier also covers natural healing (`rest_regen_multiplier`); Constitution shortens the healing
+  interval (`stat_effects.constitution_regen_cut`: 1 turn per 4 Con over 10, at most 3; floor 4 with First Aid).
+- **Built in `3305f1b`.** Check +4/-2 (z +0.8), new 100-slice baseline. Resting share (2 seeds): Cleric 27% → 14%,
+  Mage 35% → 32%, Warrior 19% → 17%. 1,846 tests passed.

@@ -33,11 +33,12 @@ Chunk 46 (`8144b67`) leaves one record per base ID and makes repeats an error; n
 Chunk 47 (`6d3b712`) makes the window the default (`--terminal` for curses), falling back to the terminal when
 no window can open; `c010b4a` keeps it off other displays (`x11` when only `DISPLAY` is set).
 CI (tags and manual runs) checks on Windows and macOS that the window opens by default (`tools/ci_window_check.py`).
-Chunk 48 (`b1050bc`) speeds mana regen while resting and cuts the borg's mana rests.
+Chunks 48-49 (`b1050bc`, `3305f1b`) speed health and mana regen while resting (Con speeds healing) and cut the
+borg's mana rests.
 
 ## Next, in order
 
-Nothing planned. New chunks start at 49.
+Nothing planned. New chunks start at 50.
 
 ## Parked
 
@@ -49,7 +50,7 @@ None.
 
 ## Last session
 
-2026-12-14 (forty-sixth session). Chunk 48 (`b1050bc`): mana comes back 3× as fast while resting; the borg rests
-for mana below a small reserve, to 80%, and never in town (Mage resting 60% → 35% of turns). Regen gear was
-already in drops; a test keeps it there. The balance check is now 100 slices (about 15 s) with a new baseline;
-the change was neutral on the old 540-slice check. 1,842 tests passed; strict Pyright clean on changed code.
+2026-12-14 (forty-seventh session). Chunk 49 (`3305f1b`): the 3× rest multiplier now covers health
+(`rest_regen_multiplier`), and Constitution shortens the natural healing interval (1 turn per 4 Con over 10, at
+most 3). Mana already scaled with Willpower. Check z +0.8, new baseline. Cleric resting 27% → 14% of turns.
+1,846 tests passed; strict Pyright clean on changed code.

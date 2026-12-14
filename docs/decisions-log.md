@@ -4,6 +4,17 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 47 (2026-12-14), chunk 49: health resting and stat regen
+
+- **The rest multiplier covers health too** (user): `rest_mana_multiplier` is renamed `rest_regen_multiplier`
+  (3); a natural healing tick while resting restores 3 HP instead of 1. Gear regen is still not multiplied.
+- **Constitution speeds natural healing** (user: stat bonuses, "nothing vastly overpowering"): one turn off the
+  10-turn interval per 4 Con over 10, at most 3 (Con 18: 8 turns, +25% healing; Con 22: 7, +43%), sharing
+  First Aid's floor of 4. This keeps HP whole on screen (a fractional per-turn bonus would show decimals).
+  Mana already scaled with Willpower (0.02 + 0.005 × Wil: Wil 18 gives +57% over 10), so it is unchanged.
+- Balance check +4/-2 (z +0.8), baseline rewritten. Resting share on 2 forced-descent seeds: Cleric 27% → 14%,
+  Mage 35% → 32%, Warrior 19% → 17%.
+
 ## Session 46 (2026-12-14), chunk 48: mana resting
 
 - **Mana regenerates three times as fast while resting** (user picked this over scaling regen with max mana).

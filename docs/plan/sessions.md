@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-sixth (from PLAN.md "Last session")
+
+2026-12-14 (forty-sixth session). Chunk 48 (`b1050bc`): mana comes back 3× as fast while resting; the borg rests
+for mana below a small reserve, to 80%, and never in town (Mage resting 60% → 35% of turns). Regen gear was
+already in drops; a test keeps it there. The balance check is now 100 slices (about 15 s) with a new baseline;
+the change was neutral on the old 540-slice check. 1,842 tests passed; strict Pyright clean on changed code.
+
 ## Session 2026-12-14, forty-fifth (from PLAN.md "Last session")
 
 2026-12-14 (forty-fifth session). Open questions answered: chunk 46's baseline accepted, no chunk 48, Windows

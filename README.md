@@ -240,7 +240,7 @@ Every entity in the game (players and monsters) has eight primary stats:
 |------|--------|
 | **Strength** | Each point adds 0.5 to damage output |
 | **Dexterity** | Each point adds 0.3 to defense |
-| **Constitution** | Each point adds 0.2 to defense; starting max HP = 50 + constitution × 5 |
+| **Constitution** | Each point adds 0.2 to defense; starting max HP = 50 + constitution × 5; natural healing comes one turn sooner per 4 points over 10 (at most 3 turns sooner) |
 | **Intelligence** | Max mana (5 + Int + 2 per level past the first), spell power, and the chance to learn a spell from a book. Picking up a potion or scroll you have not identified, you may sense what kind of magic it holds ("You sense that the murky potion holds healing."): 8% per point above 10, at most 90%, rolled once per kind per game |
 | **Willpower** | Mana regeneration (0.02 + 0.005 × Wil per turn, three times that while resting), and a chance to resist stat drain from monster attacks and altar curses: 4% per point above 10, at most 60% |
 | **Charisma** | Shop prices: each point above 10 takes 3% off what you pay and adds to what you are paid (at most 30% either way) |
@@ -267,7 +267,7 @@ Defeating a monster awards its base XP multiplied by its level and divided by yo
 - You gain 6 maximum HP plus 1 for every 3 points of Constitution. You recover that many HP and carry any remaining damage forward.
 - You gain 1 speed on every fourth character level and 2 skill points every level. Spend skill points on the skill screen (`S`).
 
-Every 10 turns the player passively regenerates 1 HP (faster with First Aid). Resting (`r`) repeats turns until you are fully healed; it stops if a monster comes into view or you press a key. Mana comes back three times as fast while you rest (`rest_mana_multiplier` in `data/game.json`). Armour and jewelry found from depth 3 can carry Mending or Renewal (health each turn) and Clarity or the Wellspring (mana each turn).
+Every 10 turns the player passively regenerates 1 HP (sooner with First Aid and high Constitution, never more often than every 4 turns). Resting (`r`) repeats turns until you are fully healed; it stops if a monster comes into view or you press a key. Health and mana come back three times as fast while you rest (`rest_regen_multiplier` in `data/game.json`). Armour and jewelry found from depth 3 can carry Mending or Renewal (health each turn) and Clarity or the Wellspring (mana each turn).
 
 ### Skills
 
