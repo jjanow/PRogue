@@ -303,11 +303,11 @@ def _apply(
         elif gained:
             messages.append(f"{target.name} looks healthier.")
     elif spell.effect == 'poison':
-        amount = target.resisted('poison', power) if power > 0 else 0
-        if amount <= 0:
+        if power <= 0 or not target.resisted('poison', power):
             messages.append(f"{'You resist' if you else target.name + ' resists'} the poison.")
         else:
-            target.apply_poison(amount, max(1, spell.duration))
+            # Keep the raw potency; each poison tick applies the target's resistance.
+            target.apply_poison(power, max(1, spell.duration))
             messages.append("You are poisoned!" if you else f"{target.name} is poisoned!")
     elif spell.effect == 'ward':
         target.apply_temporary_boost(WARD_BOOST, power, max(1, spell.duration))

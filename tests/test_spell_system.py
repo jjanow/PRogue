@@ -5,12 +5,15 @@ import json
 import random
 from pathlib import Path
 from typing import Any
+from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from classes.entity import Entity
 from classes.game import Game
+from classes.item_info import describe_item
+from classes.item_loader import consumable_min_depths, consumables_for_depth
 from classes.item_loader import all_consumables, spellbook_spells
 from classes.keybindings_loader import load_keybindings
 from classes.monster_loader import all_monsters
@@ -38,6 +41,7 @@ from classes.spell_system import (
 )
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import StatusSystem
+from tests.test_save_manager import make_save_game
 
 
 def _grid() -> list[list[str]]:
@@ -323,6 +327,65 @@ def test_ward_raises_defense_for_its_duration() -> None:
     for _ in range(3):
         status.update(caster, messages)
     assert caster.ward_defense == 0 and caster.defense == base
+
+
+class TestSpellbooksInPlay(TestCase):
+    def test_every_book_teaches_a_working_spell_at_its_loot_depth(self) -> None:
+        screen = MagicMock()
+        screen.getmaxyx.return_value = (24, 80)
+        for book in (item for item in all_consumables if item.name in spellbook_spells):
+            spell = SPELLS[spellbook_spells[book.name]]
+            with self.subTest(spell=spell.id):
+                game = make_save_game(screen)
+                game.allow_enemy_spawning = False
+                game.dungeon_level = consumable_min_depths.get(book.name, 1)
+                self.assertIn(book, consumables_for_depth(game.dungeon_level))
+                self.assertIn(spell.description, describe_item(game.player, book))
+                player = game.player
+                player.inventory.clear()
+                player.known_spells = []
+                player.mana = player.max_mana = 100
+                player.health = 10
+                origin = (player.x, player.y)
+                player.add_item(book)
+                game.open_inventory()
+                with patch('classes.rng.random', return_value=0.99):
+                    game.handle_input(ord('a'))
+                self.assertEqual(player.known_spells, [spell.id])
+                self.assertNotIn(book, player.inventory)
+                game.handle_input(27)
+
+                target = _creature(8, 4, 'Target')
+                second = _creature(9, 4, 'Second target')
+                if spell.effect == 'poison':
+                    target.abilities.resistances['poison'] = 0.5
+                    second.abilities.resistances['poison'] = 1.0
+                game.enemies = [] if spell.targeting == 'self' else [target, second]
+                game.update_fov()
+                expected_power = spell_power(spell, player, _FixedRng(0.0))
+                with patch('classes.rng.randint', side_effect=_FixedRng(0.0).randint), \
+                        patch.object(game.ai_system, 'run_action'):
+                    game.handle_input(ord('Z'))
+                    game.handle_input(ord('a'))
+                    if spell.targeting != 'self':
+                        game.handle_input(9)
+                        game.handle_input(10)
+                self.assertAlmostEqual(player.mana, 100 - spell.mana_cost + mana_regen_per_turn(player.willpower))
+
+                if spell.effect == 'heal':
+                    self.assertEqual(player.health, 10 + expected_power)
+                elif spell.effect == 'ward':
+                    self.assertEqual(player.ward_defense, expected_power)
+                    self.assertEqual(player.status_comp.boosts['defense']['duration'], spell.duration - 1)
+                elif spell.effect == 'teleport':
+                    self.assertNotEqual((player.x, player.y), origin)
+                elif spell.effect == 'poison':
+                    self.assertEqual(target.status_comp.poison_turns, spell.duration - 1)
+                    self.assertEqual(target.health, target.max_health - round(expected_power / 2))
+                    self.assertFalse(second.poisoned)
+                else:
+                    self.assertLess(target.health, target.max_health)
+                    self.assertEqual(second.health < second.max_health, spell.targeting in ('beam', 'ball'))
 
 
 def test_mage_armour_is_a_self_ward() -> None:

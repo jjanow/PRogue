@@ -18,8 +18,9 @@ from classes.item import Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
-from classes.overworld import TRAVEL_PAGE_SIZE, WORLD_WALKABLE, Location, Overworld, load_overworld
+from classes.overworld import TRAVEL_PAGE_SIZE, WORLD_WALKABLE, Location, Overworld, generate_overworld, load_overworld
 from classes.item_loader import (
+    DETECT_MAGIC_RADIUS, consumables_for_depth,
     all_ammo,
     all_consumables,
     all_equipment,
@@ -150,7 +151,8 @@ class Game:
         self.explored: list[list[bool]] = []
         self.allow_enemy_spawning: bool = True
         self.game_config: GameConfig = load_game_config()
-        self._init_world_state()
+        world_seed = seed if seed is not None else random.new_seed()
+        self._init_world_state(generate_overworld(world_seed, self.game_config.overworld, load_overworld()))
         self.max_depth: int = 0
         # Shopkeepers on the current map by position (town shops, or a dungeon shop).
         self.shops: dict[tuple[int, int], Shop] = {}
@@ -248,8 +250,8 @@ class Game:
         self._init_ux_state()
         self.generate_level()
 
-    def _init_world_state(self) -> None:
-        self.world: Overworld = load_overworld()
+    def _init_world_state(self, world: Overworld) -> None:
+        self.world: Overworld = world
         self._overworld_explored: list[list[bool]] | None = None
         self._overworld_items: list[Item] = []
         self._overworld_enemies: list[Entity] = []
@@ -497,7 +499,7 @@ class Game:
         game.dungeon_level = 1
         game.allow_enemy_spawning = True
         game.game_config = load_game_config()
-        game._init_world_state()
+        game._init_world_state(load_overworld())
         game.level_theme = ''
         game.dark_rooms = set()
         game.traps = []
@@ -623,7 +625,9 @@ class Game:
             self.items.append(item)
 
     def create_random_item(self) -> Item:
-        ground_loot_pool: list[Item | Equipment] = list(all_consumables) + list(all_equipment) + list(all_ammo) * 3
+        ground_loot_pool: list[Item | Equipment] = (
+            consumables_for_depth(self.dungeon_level) + list(all_equipment) + all_ammo * 3
+        )
         item_template = random.choice(ground_loot_pool)
         if item_template.is_ammo:
             return create_ammo(item_template, random.randint(*item_template.stack_range))
@@ -863,11 +867,11 @@ class Game:
         verb = "fire" if fired else "throw"
         self.messages.append(f"You {verb} the {name}.")
         self.emit_noise(origin[0], origin[1], COMBAT_NOISE * (0.6 if fired else 0.4))
-        is_potion = item.material_type == 'potion'
+        shatters = item.material_type in ('potion', 'toxin')
         hit = False
         target = flight.target
         if target is not None:
-            if is_potion:
+            if shatters:
                 hit = True
                 self.messages.append(f"The {name} shatters on {target.name}!")
                 if item.effect is not None:
@@ -901,7 +905,7 @@ class Game:
                 self._enemy_defeated(self.player, target)
             elif target in self.enemies:
                 self.emit_noise(target.x, target.y, COMBAT_NOISE)
-        if is_potion:
+        if shatters:
             if target is None:
                 self.messages.append(f"The {name} shatters.")
         elif item.is_ammo and random.random() < (BREAK_CHANCE_HIT if hit else BREAK_CHANCE_MISS):
@@ -2954,6 +2958,10 @@ class Game:
             corridor_radius = max(corridor_radius, open_sight)
         limited_sight = player_room is None or player_room in self.dark_rooms
         doorway_reach = doorway_sight(perception)
+        light = self.player.status_comp.boosts.get('light')
+        if light:
+            corridor_radius += int(light['value'])
+            doorway_reach += int(light['value'])
         if radius is None:
             radius = corridor_radius if limited_sight else max(self.width, self.height)
         elif limited_sight:
@@ -3050,6 +3058,9 @@ class Game:
             self.messages.append(f"You examine the {item.name}.")
         elif item in self.player.inventory:
             name_before = self.item_name(item)
+            if item.effect_type is None:
+                self.messages.append(f"You can't use the {name_before}.")
+                return
             if item.effect_type == 'learn_spell':
                 self._read_spellbook(item, name_before)
                 return
@@ -3059,12 +3070,36 @@ class Game:
                 self._learn_kind(item, name_before)
                 self.start_identify()
                 return
-            effect_result = item.effect(self.player) if item.effect is not None else None
+            if item.effect_type == 'detect_magic':
+                effect_result = self._detect_magic(int(item.value or DETECT_MAGIC_RADIUS))
+            else:
+                effect_result = item.effect(self.player) if item.effect is not None else ""
             self.player.remove_item(item)
             self.messages.append(f"You used {name_before}. {effect_result}")
             self._learn_kind(item, name_before)
+            if item.effect_type == 'light':
+                self.update_fov()
         else:
             self.messages.append(f"You don't have {self.item_name(item)}")
+
+    def _detect_magic(self, radius: int) -> str:
+        """Reveal tiles containing magical items, even through walls or unexplored terrain."""
+        origin = (self.player.x, self.player.y)
+        found = 0
+        for item in self.items:
+            if item.x is None or item.y is None or chebyshev(origin, (item.x, item.y)) > radius:
+                continue
+            magic = (is_artifact(item) or item.material_type in ('potion', 'scroll', 'book')
+                     or (item.material_type == 'crystal' and item.effect_type is not None)
+                     or isinstance(item, Equipment) and (item.enchantment or item.cursed or any(
+                         affix.kind == 'enchantment' for affix in item.affixes)))
+            if magic:
+                item.seen = True
+                self.explored[item.y][item.x] = True
+                found += 1
+        return f"You sense {found} magical item{'s' if found != 1 else ''} nearby." if found else (
+            "You sense no magical items nearby."
+        )
 
     def _read_spellbook(self, book: Item, name: str) -> None:
         """Study a spellbook: learn its spell or (on a failed Int roll) lose the book."""

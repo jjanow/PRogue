@@ -11,6 +11,7 @@ from classes.entity import Entity
 from classes.game import Game
 from classes.item_loader import all_consumables, create_effect
 from classes.save_manager import SaveManager
+from classes.spell_system import SPELLS
 from classes.systems.status_system import (
     STATUS_CONFIG,
     HungerState,
@@ -462,6 +463,30 @@ class TestHudLabels(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestStatusSaveLoad(unittest.TestCase):
+    def test_active_elixirs_light_and_spell_wards_keep_their_remaining_turns(self) -> None:
+        game = make_game()
+        game.player.mana = game.player.max_mana = 50
+        player = game.player
+        for name in ('Light', 'Speed Potion', 'Minor Strength Elixir'):
+            [item] = (item for item in all_consumables if item.name == name)
+            player.add_item(item)
+            game.use_item(item)
+        game.cast_spell(SPELLS['mage_armour'], (player.x, player.y))
+        monster = Entity(9, 4, 'g', 'Target', 50, 0, 0)
+        monster.apply_temporary_boost('defense', 2, 3)
+        game.enemies.append(monster)
+        game.process_turn()
+        self.assertGreater(monster.energy_comp.energy, 0)
+        game.save_manager.save_game(game, 1)
+        loaded = make_game()
+        game.save_manager.load_game(loaded, 1)
+        self.assertEqual(loaded.player.status_comp.boosts, player.status_comp.boosts)
+        self.assertEqual(loaded.enemies[0].status_comp.boosts, monster.status_comp.boosts)
+        self.assertEqual(loaded.enemies[0].energy_comp.energy, monster.energy_comp.energy)
+        for _ in range(2):
+            loaded.process_turn()
+        self.assertEqual(loaded.enemies[0].ward_defense, 0)
+
     def test_round_trip(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             sm = SaveManager(save_dir=d)

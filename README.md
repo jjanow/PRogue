@@ -140,7 +140,7 @@ Before entering the dungeon, you create a character through a series of pre-game
 5. **Free skill pick** — besides the class skills, pick one more skill (a letter toggles one, Enter accepts) at rank 1, from the skills your class does not start with. The quick-start character gets a random race, class and free pick.
 6. **Seed** — after the free skill pick you can enter a seed (a number or any text). Leave it blank for a random one. In persistent dungeons, the seed fixes the layout at each depth, so you can share a run or reproduce a bug. With level regeneration enabled, layouts are drawn from the run's random sequence as you play. Quick Start always uses a random seed. The seed is shown on the character sheet (`@`), the end screen and in the morgue file.
 
-Every character also starts with two Food Rations. The potions and scrolls in your class kit are identified, and the kit's equipment is plain +0 and not cursed.
+Every character also starts with two Food Rations. Starting gear and consumables are identified. Starting equipment has a +0 numeric bonus and carries no curse. The Cleric's Holy Mace deals 1 extra magic damage per hit before resistance.
 
 ### Classes
 
@@ -248,9 +248,9 @@ Tiles you have seen before are shown in a dimmed color even when out of sight. I
 
 ### Millhaven Valley
 
-Every run starts beside Millhaven on a 140×40 overworld that scrolls as you move. Mountain passes cut through the northern range, wooded hills overlook a winding river, and dunes and marshes border a lake with an island. Mountains (`#`) are the only impassable overworld terrain. Trees are walkable in towns and on the overworld, and they block line of sight. Town streams use bridges.
+New runs start beside Millhaven in a valley generated from the run seed. The default 140×40 map scrolls on both axes and adjusts to the terminal as you resize it. Roads connect every town and dungeon, winding through wooded hills, mountains, and river crossings. Mountains (`#`) block movement. Trees are walkable in towns and on the overworld, and they block line of sight.
 
-Walk onto `M` to enter Millhaven, Eldercross, Saltmere, or Ridgewatch. Each town has its own shops, layout, and dropped items. The bank and quest log are shared. Walk through a town gate (`<`) to return to the world map.
+Walk onto `M` to enter a town. By default the valley has Millhaven, Eldercross, Saltmere, and Ridgewatch. Towns have their own shops, exploration, and dropped items. The bank and quest log are shared. Walk through a town gate (`<`) to return to the world map.
 
 Walk onto `O` to enter a dungeon. Rootwater Caves, the Barrowfield, Ironvein Foundry, and the Drowned Labyrinth have their own themes and depth limits. Climb `<` at depth 1 to return to that dungeon's entrance. The Hollow King's Crypt holds the quest artifact. Bring it to Millhaven to win.
 
@@ -258,11 +258,13 @@ Press `J` to choose a discovered destination by letter. In town, the menu opens 
 
 Millhaven has enclosed shops, a temple, a tavern, a bank, and a market square with the quest board. Bridges cross the stream. Open a building's door to reach the keeper (`$`) inside. Town exploration and dropped items are restored when you return.
 
+Set `width`, `height`, `town_count`, and `dungeon_count` under `overworld` in `data/game.json` to customize new runs. Dimensions must be integers of at least 4, and the valley needs at least one town and one dungeon. The combined site limit is one per 2×2 block. Settings above that limit use default counts reduced to fit. Additional sites reuse town layouts and side-dungeon themes, with their own names and visits. The same seed and settings reproduce the valley.
+
 ### Shops and Gold
 
 Gold buys things. Millhaven has a **General Store** (food, drink, ammo, healing potions and scrolls, light and identify scrolls, cloaks, boots and belts), an **Armorer**, a **Weaponsmith** (weapons, bows, ammo), an **Alchemist** (potions and scrolls), a **Magic Shop** (spellbooks, rings, amulets, magic scrolls) and the **Temple of the Dawn**. Walk into a shopkeeper to trade.
 
-- **Stock** is restocked every time you come back to town, and gets better with the deepest level you have reached: no item worth more than 150 gold + 40 per level is on the shelves. Shop equipment is plain +0 and never cursed. Potions and scrolls you have not identified are still sold under their appearance.
+- **Stock** is restocked every time you come back to town. The usual value cap is 150 gold + 40 per level of the deepest floor reached. Shop equipment is uncursed with a +0 numeric bonus. Named enchanted bases come with their usual effects, which count toward their price. Potions and scrolls you have not identified are still sold under their appearance.
 - **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma and, a little, your Appearance.
 - **Selling** pays half an item's value, a quarter for anything not fully identified (an unknown kind, or equipment whose enchantment or curse you don't know yet). You can never sell an item for as much as the shop charges for it. Artifacts can't be sold. What you sell joins the shop's stock until it restocks.
 - **The temple** heals you fully, cures poison, and lifts the curse from everything you wear; it charges nothing if there is nothing to heal, cure or uncurse.
@@ -413,19 +415,25 @@ Weapons contribute a damage bonus and an accuracy bonus. All other armor slots c
 
 **Consumables** include potions (healing, mana, attribute elixirs, antidotes, speed potions), scrolls (Cure Wounds tiers, Restore Mana, Identify, Remove Curse, Detect Magic, Light), food (Food Ration, Elven Waybread), drinks (Dwarven Ale, Wine), and herbs (Kingsfoil, Bitterroot, Mageleaf, Trollmoss, Wild Berries), gathered from herb bushes and sometimes found as loot. Attribute elixirs grant a temporary boost that wears off after a set number of turns.
 
+- **Speed** and **Greater Speed** potions grant +50 Speed for 40 turns and +100 for 60 turns, respectively. A faster player gives monsters less action energy each turn.
+- **Light** extends corridor and doorway sight by up to 3 tiles for 30 turns. **Detect Magic** marks the locations of magical floor items within 8 tiles, including through walls. You still need to identify what you find.
+- **Enchanted Lenses** hold one charge of Detect Magic. **Power Crystals** restore 12 mana once. Throw **Toxic Blood** to poison a target for 2 damage per turn for 4 turns before resistance.
+- Stronger consumables and higher-level spellbooks enter the random loot pool at the depths set in `data/items/consumables.json`. Shops and named monster drops use their own stock and loot rules.
+
 ### Materials, Modifications, and Enchantments
 
 Every piece of gear combines a base item with a material. The base sets the item's slot, weapon damage or armour class, and other properties such as a bow's range. Stronger materials raise weapon power or defense and multiply the base value. The 36 materials include metals, woods, textiles, and jewel materials. A first-floor find can be a plain Copper Dagger. Adamantine and Dragonhide come from the deep dungeon. The depth window favors common materials and occasionally rolls a few tiers higher. Shops follow the ordinary depth limit for their stock.
 
 - **Modifications** are visible when you find the item. Honed weapons deal more damage, balanced weapons hit more reliably, and reinforced armour raises defense. Coated blades poison on a hit. A piece can have more than one modification.
 - **Enchantments** begin appearing in random loot at depth 3 and are rare even at the bottom of the crypt. Weapons can burn, freeze, or deal extra magic damage on a hit. A chilled foe gains half its usual action energy and loses 4 Dexterity. Worn armour and jewelry can restore health or mana each turn, or grant extra defense. Elemental effects respect the target's resistances. You can find a piece with both modifications and an enchantment.
+- **Fixed effects** come with certain base items. Enchanted amulets and gloves recover mana. Enchanted bracers and girdles increase defense. Holy Maces and Shadow Blades deal magic damage on hit, and Poison Daggers carry a venom coating.
 - **Artifacts** are named items with fixed materials and effects. Look for them in guarded vaults, on named monsters, and in the final chambers of the four side dungeons. Reedfang is a venom-coated copper knife from Rootwater Caves. The Undertow is a chilling harpoon from the Drowned Labyrinth. The Crown of Millhaven remains the quest artifact.
 
 Examine an item with `I` and its inventory letter to see its known effects. Use Up/Down or Page Up/Page Down to scroll on a small terminal. Material and effect definitions are in `data/materials/materials.json` and `data/items/affixes.json`. Loot rates are set in `data/game.json`.
 
 ### Identification
 
-Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a table of appearances, so a Health Potion might be a "murky potion" in one game and a "milky potion" in the next; scrolls are "scroll labelled XOTH" and the like, and rings and amulets hide their material ("opal signet", "spiral pendant"). Unknown items show only their appearance in the inventory, on the floor and in messages, and the inventory hides their effects and stat bonus (`STAT ?`).
+Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a table of appearances, so a Health Potion might be a "murky potion" in one game and a "milky potion" in the next; scrolls are "scroll labelled XOTH" and the like, and rings and amulets hide their material ("opal signet", "spiral pendant"). Unknown items show their appearance in the inventory, on the floor and in messages. The inventory and examine screen show power and defense bonuses once identified.
 
 - **Using** a potion or scroll identifies its kind for the rest of the game; putting on a ring or amulet identifies its kind at once.
 - **Enchantment.** A piece can carry a named magical effect or a numeric bonus such as `+2`. Roughly one in ten ordinary dungeon finds is cursed with a penalty of −1 to −3. Identify a piece or wear it for 50 turns to learn its hidden effects and bonus.
@@ -437,7 +445,7 @@ Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a
 
 Spells cost mana, which refills a little every turn. Higher Willpower speeds up recovery, and Mages recover an additional 0.1 mana per turn. Learn spells by reading spellbooks (shown as `?` on the floor, found like other loot). The chance to fail rises with the spell's level and falls with Intelligence and your rank in the spell's school (Conjuration, Evocation, Restoration). A failed study destroys the book. A book for a spell you already know is kept. Elves start knowing Magic Missile, Gnomes and Clerics start with Minor Healing, and Mages start with Magic Missile, Blink and Mage Armour.
 
-Press `Z` to see your spells and pick one by letter. Self spells (healing, Blink, Mage Armour) take effect at once; the others open the targeting cursor like firing. A **bolt** hits the first creature on its line, a **beam** hits every creature along the line up to a wall, and a **ball** flies to the aimed tile (or the first creature in the way) and bursts there, hitting everything within its radius that it can reach, you included. Spell damage counts against monster resistances (fire, cold, poison, magic). Casting takes a turn and makes noise. Spells: Magic Missile, Minor Healing, Blink, Mage Armour, Fire Bolt, Poison Cloud, Frost Ray, Healing and Fireball (`data/spells.json`). Mage Armour raises your defense for 40 turns (more with Intelligence); the ward is lost if you save and reload.
+Press `Z` to see your spells and pick one by letter. Self spells (healing, Blink, Mage Armour) take effect at once; the others open the targeting cursor like firing. A **bolt** hits the first creature on its line, a **beam** hits every creature along the line up to a wall, and a **ball** flies to the aimed tile (or the first creature in the way) and bursts there, hitting everything within its radius that it can reach, you included. Spell damage counts against monster resistances (fire, cold, poison, magic). Poison Cloud applies poison resistance once per damage tick. Casting takes a turn and makes noise. Spells: Magic Missile, Minor Healing, Blink, Mage Armour, Fire Bolt, Poison Cloud, Frost Ray, Healing and Fireball (`data/spells.json`). Mage Armour raises your defense for 40 turns (more with Intelligence). Saving and loading preserves active wards, potion boosts and magical light with their remaining duration.
 
 Some monsters cast the same spells (Will-o'-Wisps, Dark Elves, Arcane Sentinels, Liches, Mind Flayers, Fire Giants, Pit Lords and Malgareth): they need mana and a clear line, won't throw a fireball at you from point-blank range, and heal themselves when badly hurt. Newly spawned Mind Flayers cast Magic Missile from a 12-mana pool and can drain Intelligence in melee.
 
@@ -466,6 +474,8 @@ From the main menu you can create a new character, start quickly with a random o
 Current saves also track fractional XP, unfinished stat picks, dark rooms, your overworld location and encounters, and visits to individual towns and dungeons. Saves from before the overworld load dungeon levels in the crypt and rebuild old town layouts at Millhaven's gate with the bank, quests, shop stock and floor items carried forward. Saves from the original valley carry existing exploration and floor items into the expanded map.
 
 Version 2.19 saves track equipment modifications and enchantments, ongoing burns and chills, and which artifact caches have been placed. Older gear keeps its material power, bonus, and curse. The four existing artifacts from named monsters become wearable equipment when loaded.
+
+Version 2.20 stores the valley layout and site registry. Changing the generation settings affects new runs. Saves through 2.19 keep their authored valley layout.
 
 ### Auto-explore and Auto-walk
 
@@ -569,7 +579,7 @@ PRogue/
     ├── maps/
     │   ├── town.json            # Millhaven layout and services
     │   ├── eldercross.json, saltmere.json, ridgewatch.json
-    │   └── overworld.json       # Valley terrain, town and dungeon locations, and encounters
+    │   └── overworld.json       # Legacy map, site templates, and encounters
     ├── materials/
     │   └── materials.json       # Material powers and compatible equipment groups
     ├── items/              # Equipment and consumable templates

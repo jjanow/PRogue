@@ -16,6 +16,9 @@ if TYPE_CHECKING:
 ARTIFACTS_FILENAME = 'artifacts.json'
 # Not item lists: the identification appearance table (classes/identification.py).
 APPEARANCES_FILENAME = 'appearances.json'
+DETECT_MAGIC_RADIUS = 8
+LIGHT_SIGHT_BONUS = 3
+LIGHT_DURATION = 30
 MATERIAL_GROUPS = {
     'missile weapon': 'wood', 'cloak': 'cloth', 'boots': 'cloth', 'girdle': 'cloth',
     'ring': 'jewel', 'amulet': 'jewel',
@@ -27,6 +30,7 @@ _ARTIFACTS_PATH = os.path.join(
 
 # Spellbook name -> the spell id it teaches (consumables with ``"effect": "learn_spell"``).
 spellbook_spells: dict[str, str] = {}
+consumable_min_depths: dict[str, int] = {}
 
 
 class Material:
@@ -64,9 +68,12 @@ def load_items() -> tuple[
 
     consumables: list[Item] = []
     spellbook_spells.clear()
+    consumable_min_depths.clear()
     for item_data in consumable_data:
         if item_data.get('spell'):
             spellbook_spells[item_data['name']] = str(item_data['spell'])
+        if 'min_depth' in item_data:
+            consumable_min_depths[item_data['name']] = int(item_data['min_depth'])
         effect = create_effect(item_data['effect'], item_data['value'], item_data.get('duration', None))
         item = Item(
             item_data['name'],
@@ -112,13 +119,21 @@ def load_items() -> tuple[
                 eq.range = item_data.get('range', 0)
                 eq.skill = item_data.get('skill')
                 eq.material_group = item_data.get('material_group', MATERIAL_GROUPS.get(slot, 'metal'))
+                for affix_id in item_data.get('affixes', ()):
+                    if not eq.add_affix(AFFIXES[affix_id]):
+                        raise ValueError(f'Invalid affix {affix_id!r} on {eq.name}')
                 equipment.append(eq)
             else:
-                no_effect: Callable[[Entity], None] = lambda e: None
+                effect_type = item_data.get('effect')
+                power = item_data.get('power')
+                duration = item_data.get('duration')
                 misc = Item(
                     item_data['name'],
-                    no_effect,
+                    create_effect(effect_type, power, duration) if effect_type else None,
+                    duration=duration,
+                    value=power,
                     weight=item_data.get('weight', 1),
+                    effect_type=effect_type,
                     gold_value=item_data.get('gold', item_data.get('value', 0)),
                     material_type=material_type,
                 )
@@ -186,8 +201,14 @@ def create_artifact(name: str) -> Item | None:
 
 def template_duration(name: str) -> int | None:
     """The duration of the consumable template called ``name``, or None."""
-    template = next((c for c in all_consumables if c.name == name), None)
+    template = next((c for c in all_items if c.name == name), None)
     return template.duration if template is not None else None
+
+
+def consumables_for_depth(depth: int | None) -> list[Item]:
+    """Consumables in the random floor and monster loot pools at this depth."""
+    return [item for item in all_consumables
+            if consumable_min_depths.get(item.name, 1) <= max(1, depth or 1)]
 
 
 def create_effect(
@@ -223,9 +244,10 @@ def create_effect(
     elif effect_type == 'remove_curse':
         fn = lambda e: e.remove_curse()
     elif effect_type == 'detect_magic':
-        fn = lambda e: e.detect_magic()
+        # Game.use_item resolves detection because it needs the map and floor items.
+        fn = lambda e: "No magic is detected."
     elif effect_type == 'light':
-        fn = lambda e: e.cast_light()
+        fn = lambda e: e.apply_temporary_boost('light', value or LIGHT_SIGHT_BONUS, duration or LIGHT_DURATION)
     elif effect_type == 'learn_spell':
         # Game.use_item handles spellbooks (learning needs the fail roll and messages).
         fn = lambda e: "You leaf through the book."
@@ -323,6 +345,7 @@ def forge_equipment(
     equipment.skill = template.skill
     equipment.base_item = template.base_item
     equipment.material_group = template.material_group
+    equipment.affixes = template.affixes
     if enchant:
         config = game_config.GAME_CONFIG.gear_loot
         magic_chance = config.magic_chance(depth)

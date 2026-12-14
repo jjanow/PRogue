@@ -65,7 +65,7 @@
     "damage_type": "fire",
     "power": {"min": 5, "max": 10},
     "power_scaling": 0.4,
-    "description": "A streak of flame that burns the first creature in its path."
+    "description": "Deals fire damage to the first creature in its path."
   },
   {
     "id": "poison_cloud",
@@ -81,7 +81,7 @@
     "power": {"min": 2, "max": 3},
     "power_scaling": 0.1,
     "duration": 6,
-    "description": "A burst of fumes that poisons everything around where it lands."
+    "description": "Poisons creatures in the blast, including you. Poison resistance reduces damage each turn."
   },
   {
     "id": "frost_ray",
@@ -95,7 +95,7 @@
     "damage_type": "cold",
     "power": {"min": 4, "max": 8},
     "power_scaling": 0.4,
-    "description": "A beam of cold that freezes every creature along its line."
+    "description": "Deals cold damage to every creature in its line."
   },
   {
     "id": "healing",
@@ -123,6 +123,6 @@
     "damage_type": "fire",
     "power": {"min": 6, "max": 12},
     "power_scaling": 0.5,
-    "description": "A ball of fire that bursts where it lands, burning everything nearby, you included."
+    "description": "Deals fire damage to creatures in the blast, including you."
   }
 ]

@@ -94,6 +94,7 @@
   },
   {
     "name": "Enchanted Girdle",
+    "affixes": ["minor_ward"],
     "type": "girdle",
     "body_part": "waist",
     "ac": 1,

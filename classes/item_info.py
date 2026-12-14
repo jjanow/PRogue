@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact, spellbook_spells
+from classes.shop import item_value
 from classes.spell_system import get_spell
 
 if TYPE_CHECKING:
@@ -22,15 +23,15 @@ EFFECT_TEXT: dict[str, str] = {
     'boost_dexterity': "Raises Dexterity by {value} for {duration} turns.",
     'boost_constitution': "Raises Constitution by {value} for {duration} turns.",
     'boost_intelligence': "Raises Intelligence by {value} for {duration} turns.",
-    'boost_speed': "Raises Speed by {value} for {duration} turns.",
+    'boost_speed': "Raises Speed by {value} for {duration} turns, so monsters act less often.",
     'boost_charisma': "Raises Charisma by {value} for {duration} turns.",
     'cure_poison': "Cures poison.",
     'inflict_poison': "Poisonous: {value} damage a turn for {duration} turns. Better thrown than drunk.",
     'satiate': "Eases hunger by {value}.",
     'identify': "Identifies one item in your pack.",
     'remove_curse': "Lifts the curse from your worn items.",
-    'detect_magic': "Reveals magic nearby.",
-    'light': "Lights up the area.",
+    'detect_magic': "Reveals the locations of magical items within {value} tiles, even through walls.",
+    'light': "Extends limited sight and doorway vision by up to {value} tiles for {duration} turns.",
     'poison': "Harmful: deals {value} damage.",
     'damage': "Harmful: deals {value} damage.",
 }
@@ -41,7 +42,8 @@ CATEGORY_TEXT: dict[str, str] = {
     'scroll': "A scroll: read it from the inventory.",
     'food': "Food: eat it from the inventory.",
     'herb': "A herb: eat it from the inventory.",
-    'book': "A spellbook: read it to try to learn its spell.",
+    'book': "Study it to learn the spell. It is used up even if you fail.",
+    'toxin': "A vial of poison. It shatters on impact when thrown.",
 }
 
 
@@ -113,9 +115,7 @@ def describe_item(viewer: Entity, item: Item, count: int = 1) -> list[str]:
         if is_artifact(item):
             lines.append(f'Made from {item.material_type} {item.base_item}.')
         if item.slot.startswith('ring') or item.slot == 'amulet':
-            if known and item.stat_boost:
-                lines.append(f"Grants {item.stat_boost:+g} to its stat while worn.")
-            elif not known:
+            if not known:
                 lines.append("You don't know what it does; put it on to find out.")
         lines.extend(_equipment_lines(item, known))
     elif item.is_ammo:
@@ -136,13 +136,26 @@ def describe_item(viewer: Entity, item: Item, count: int = 1) -> list[str]:
                              f"{spell.mana_cost} mana, {spell.targeting}.")
                 if spell.description:
                     lines.append(spell.description)
+                if spell.range:
+                    lines.append(f"Range {spell.range} tiles." + (
+                        f" Blast radius {spell.radius} tiles." if spell.radius else ""))
+                if spell.duration:
+                    lines.append(f"Duration {spell.duration} turns.")
         else:
             text = effect_text(item)
             if text is not None:
                 lines.append(text)
+                if item.name == 'Enchanted Lens':
+                    lines.append("It crumbles after one use.")
+                elif item.name == 'Power Crystal':
+                    lines.append("It crumbles after restoring mana once.")
+            elif item.effect_type is None and not is_artifact(item):
+                lines.append("An empty vessel sold as a trade good." if item.name == 'Phylactery' else "A trade good.")
+            elif is_artifact(item):
+                lines.append("Return it to Millhaven to complete the quest.")
     # The value would give an unidentified kind away.
     if known:
-        lines.append(f"Weight {item.weight}, worth about {_number(item.gold_value)} gold.")
+        lines.append(f"Weight {item.weight}, worth about {_number(item_value(item))} gold.")
     else:
         lines.append(f"Weight {item.weight}.")
     return lines

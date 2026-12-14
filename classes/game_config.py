@@ -96,6 +96,14 @@ class LevelUp:
 
 
 @dataclass(frozen=True)
+class OverworldConfig:
+    width: int = 140
+    height: int = 40
+    town_count: int = 4
+    dungeon_count: int = 5
+
+
+@dataclass(frozen=True)
 class GameConfig:
     final_depth: int = DEFAULT_FINAL_DEPTH
     # Monsters above ``deep_scaling_from_cr`` get ``deep_scaling_per_cr`` more health and damage
@@ -117,6 +125,7 @@ class GameConfig:
     level_up: LevelUp = field(default_factory=LevelUp)
     dark_rooms: DarkRooms = field(default_factory=DarkRooms)
     respawn: Respawn = field(default_factory=Respawn)
+    overworld: OverworldConfig = field(default_factory=OverworldConfig)
 
     def armour_weight(self, slot: str) -> float:
         return self.armour_slot_weights.get(slot, 1.0)
@@ -217,6 +226,27 @@ def _level_up(value: Any) -> LevelUp:
     )
 
 
+def _overworld(value: Any) -> OverworldConfig:
+    data = _object(value)
+    defaults = OverworldConfig()
+
+    def integer(key: str, minimum: int, default: int) -> int:
+        setting = data.get(key)
+        if type(setting) is int and setting >= minimum:
+            return setting
+        return default
+
+    width = integer('width', 4, defaults.width)
+    height = integer('height', 4, defaults.height)
+    capacity = (width // 2) * (height // 2)
+    towns = integer('town_count', 1, defaults.town_count)
+    dungeons = integer('dungeon_count', 1, defaults.dungeon_count)
+    if towns + dungeons > capacity:
+        towns = min(defaults.town_count, capacity // 2)
+        dungeons = min(defaults.dungeon_count, capacity - towns)
+    return OverworldConfig(width, height, towns, dungeons)
+
+
 def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
     """Load run-wide settings from ``data/game.json``; missing or invalid values use defaults."""
     try:
@@ -248,6 +278,7 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
         level_up=_level_up(data.get('level_up')),
         dark_rooms=_dark_rooms(data.get('dark_rooms')),
         respawn=_respawn(data.get('respawn')),
+        overworld=_overworld(data.get('overworld')),
     )
 
 

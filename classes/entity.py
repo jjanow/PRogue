@@ -752,10 +752,10 @@ class Entity:
         self.status_comp.boosts[stat] = {'value': value, 'duration': duration}
         return f"Your {stat.capitalize()} increases by {value} for {duration} turns."
 
-    def update_temporary_boosts(self) -> list[str]:
+    def update_temporary_boosts(self, elapsed: int = 1) -> list[str]:
         messages: list[str] = []
         for stat, boost in list(self.status_comp.boosts.items()):
-            boost['duration'] -= 1
+            boost['duration'] -= elapsed
             if boost['duration'] <= 0:
                 del self.status_comp.boosts[stat]
                 messages.append(f"Your {stat.capitalize()} boost wears off.")
@@ -772,6 +772,8 @@ class Entity:
 
     def apply_poison(self, damage: float, duration: int) -> str:
         """Poison for ``duration`` turns at ``damage`` HP per turn; stronger/longer values win when stacking."""
+        if self.resisted('poison', damage) == 0:
+            return "You resist the poison."
         status = self.status_comp
         status.poisoned = True
         status.poison_damage = max(status.poison_damage, float(damage))
@@ -814,12 +816,6 @@ class Entity:
         if lifted:
             return "You feel as if someone is helping you."
         return "You feel as if you need some help."
-
-    def detect_magic(self) -> str:
-        return "You sense magical auras in the area."
-
-    def cast_light(self) -> str:
-        return "The area is illuminated with magical light."
 
     # ------------------------------------------------------------------
     # Player initialisation

@@ -64,6 +64,7 @@
   },
   {
     "name": "Enchanted Amulet",
+    "affixes": ["focus"],
     "type": "amulet",
     "body_part": "neck",
     "ac": 0,

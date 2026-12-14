@@ -48,16 +48,21 @@ class TurnSystem:
         game.enemies = [e for e in game.enemies if e.health > 0]
 
         # Give every enemy their speed-based energy for this tick.
+        haste = game.player.status_comp.boosts.get('speed')
+        player_speed = game.player.speed
+        time_scale = player_speed / (player_speed + haste['value']) if haste else 1.0
         for enemy in game.enemies:
-            speed = enemy.energy_comp.speed
-            enemy.energy_comp.energy += (speed + 1) // 2 if enemy.status_comp.freeze_turns else speed
+            speed = enemy.get_stat('speed')
+            energy = (speed + 1) // 2 if enemy.status_comp.freeze_turns else speed
+            enemy.energy_comp.energy += energy * time_scale
 
         # Each enemy acts as many times as their accumulated energy allows.
         for enemy in game.enemies[:]:
             # An enemy that left the level (fled up or down the stairs) acts no more.
-            while enemy.health > 0 and enemy.energy_comp.energy >= ACTION_COST and enemy in game.enemies:
+            # Haste can yield fractional energy, so allow for rounding at the action threshold.
+            while enemy.health > 0 and enemy.energy_comp.energy + 1e-9 >= ACTION_COST and enemy in game.enemies:
                 self.ai_system.run_action(enemy, game)  # type: ignore[arg-type]
-                enemy.energy_comp.energy -= ACTION_COST
+                enemy.energy_comp.energy = max(0, enemy.energy_comp.energy - ACTION_COST)
                 if game.player.health <= 0:
                     return False
         return True
@@ -123,5 +128,6 @@ class TurnSystem:
             regenerate_from_gear(game.player)
         for enemy in game.enemies:
             enemy.status_comp.freeze_turns = max(0, enemy.status_comp.freeze_turns - 1)
+            enemy.update_temporary_boosts()
         game.update_fov()
         return result

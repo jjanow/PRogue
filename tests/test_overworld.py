@@ -5,11 +5,13 @@ import json
 import unittest
 from dataclasses import replace
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
+from classes import rng
 from classes.game import Game
+from classes.game_config import OverworldConfig, load_game_config
 from classes.item import Item
-from classes.overworld import MOUNTAIN_TILE, OVERWORLD_PATH, TREE_TILE, WATER_TILE, load_overworld
+from classes.overworld import MOUNTAIN_TILE, OVERWORLD_PATH, TREE_TILE, WATER_TILE, generate_overworld, load_overworld
 from classes.save_manager import SaveManager
 
 
@@ -25,8 +27,9 @@ class TestOverworld(unittest.TestCase):
         self.saves.save_game(self.game, 1)
         self.assertEqual(self.saves.get_save_info(1)['location'], self.game.location_name)
         loaded = Game.create_minimal(24, 80, None)
-        loaded.world = self.game.world
         self.saves.load_game(loaded, 1)
+        self.assertEqual(loaded.world, self.game.world)
+        self.assertEqual(list(loaded.world.locations), list(self.game.world.locations))
         self.game = loaded
         return loaded
 
@@ -71,10 +74,12 @@ class TestOverworld(unittest.TestCase):
         game.handle_input(ord('J'))
         self.assertTrue(game.travel_mode)
         self.assertIn(site.name, '\n'.join(game.renderer.travel_menu_lines()))
+        path = game.find_path(game.world.start, site.position, avoid_other_locations=True)
+        assert path is not None
         game.handle_input(ord('b'))
         self.assertFalse(game.travel_mode)
         self.assertEqual(game.dungeon_level, 1)
-        self.assertGreater(game.turn_count, 40)
+        self.assertEqual(game.turn_count, len(path) - 1)
         self.assertGreater(game.player.status_comp.hunger, 0)
 
     def test_fast_travel_interrupts_for_an_encounter_and_saves_it(self) -> None:
@@ -198,7 +203,8 @@ class TestOverworld(unittest.TestCase):
                 self.assertEqual((game.player.x, game.player.y), site.position)
 
     def test_revised_map_migrates_legacy_exploration_and_relocates_buried_objects(self) -> None:
-        game = self.game
+        with patch('classes.game.generate_overworld', return_value=load_overworld()):
+            game = Game(24, 80, None, seed=91)
         game.return_to_town()
         game.place_on_floor(Item('Old town marker', None), game.player.x, game.player.y)
         game.leave_location()
@@ -208,6 +214,7 @@ class TestOverworld(unittest.TestCase):
         path = self.saves.slot_path(1)
         data = json.loads(path.read_text())
         data['version'] = '2.17'
+        del data['world']
         del data['town_id']
         state = data['game_state']
         entry = state.pop('town_cache')[game.world.town_id]
@@ -241,15 +248,17 @@ class TestOverworld(unittest.TestCase):
                 entry['map'] = str(OVERWORLD_PATH.parent / entry['map'])
         data['locations']['ruin'] = {'kind': 'dungeon', 'name': 'Lonely Ruin', 'final_depth': 2}
         data['legend']['U'] = {'tile': 'O', 'tag': 'location:ruin'}
-        x, y = self.game.world.start
+        x, y = load_overworld().start
         row = data['tiles'][y]
         data['tiles'][y] = row[:x + 1] + 'U' + row[x + 2:]
         world_path.write_text(json.dumps(data), encoding='utf-8')
-        world = load_overworld(world_path)
-        with patch('classes.game.load_overworld', return_value=world):
+        world = replace(load_overworld(world_path), encounter_chances={})
+        config = replace(load_game_config(), overworld=OverworldConfig(dungeon_count=6))
+        with (patch('classes.game.load_overworld', return_value=world),
+              patch('classes.game.load_game_config', return_value=config)):
             game = Game(24, 80, None, seed=91)
             self.game = game
-            game.player_move_or_attack(1, 0)
+            game.walk_to(*game.world.locations['ruin'].position)
             self.assertEqual((game.dungeon_id, game.final_depth, game.dungeon_level), ('ruin', 2, 1))
             assert game.stairs_up_x is not None and game.stairs_up_y is not None
             game.place_on_floor(Item('Ruin marker', None), game.stairs_up_x, game.stairs_up_y)
@@ -264,7 +273,8 @@ class TestOverworld(unittest.TestCase):
             self.assertIn('Ruin marker', [item.name for item in game.items])
 
     def test_legacy_town_save_retains_items_bank_and_shop_state(self) -> None:
-        game = self.game
+        with patch('classes.game.generate_overworld', return_value=load_overworld()):
+            game = Game(24, 80, None, seed=91)
         game.return_to_town()
         game.town.bank_gold = 315
         game.place_on_floor(Item('Legacy token', None), 0, 0)
@@ -274,6 +284,7 @@ class TestOverworld(unittest.TestCase):
         path = self.saves.slot_path(1)
         data = json.loads(path.read_text())
         data['version'] = '2.14'
+        del data['world']
         path.write_text(json.dumps(data))
         loaded = Game.create_minimal(24, 80, None)
         self.saves.load_game(loaded, 1)
@@ -284,3 +295,97 @@ class TestOverworld(unittest.TestCase):
         assert loaded.town_gate is not None
         loaded.walk_to(*loaded.town_gate)
         self.assertTrue(loaded.in_overworld)
+
+    def test_generated_valleys_reproduce_without_using_gameplay_rng(self) -> None:
+        config = OverworldConfig(width=175, height=87, town_count=7, dungeon_count=9)
+        template = load_overworld()
+        state = rng.getstate()
+        valley = generate_overworld(54, config, template)
+        self.assertEqual(rng.getstate(), state)
+        self.assertEqual(valley, generate_overworld(54, config, template))
+        other = generate_overworld(13, config, template)
+        self.assertNotEqual(valley.tiles, other.tiles)
+        self.assertNotEqual([site.position for site in valley.locations.values()],
+                            [site.position for site in other.locations.values()])
+        self.assertEqual(list(valley.locations), list(other.locations))
+        for world in (valley, other, generate_overworld(1, OverworldConfig(4, 4, 2, 2), template)):
+            game = self.game
+            game.world = world
+            game.generate_level()
+            self.assertEqual((game.width, game.height), (len(world.tiles[0]), len(world.tiles)))
+            sites = list(world.locations.values())
+            self.assertEqual(len({site.position for site in sites}), len(sites))
+            self.assertEqual((sum(site.kind == 'town' for site in sites),
+                              sum(site.kind == 'dungeon' for site in sites)),
+                             (2, 2) if game.width == 4 else (7, 9))
+            for site in sites:
+                with self.subTest(site=site.id, width=game.width):
+                    self.assertIsNotNone(game.find_path(world.start, site.position, avoid_other_locations=True))
+
+    def test_large_world_scrolls_and_revisits_a_generated_town_after_resize_and_load(self) -> None:
+        config = replace(load_game_config(), overworld=OverworldConfig(256, 120, 8, 9))
+        with patch('classes.game.load_game_config', return_value=config):
+            self.game = Game(24, 80, None, seed=100)
+        game = self.game
+        game.world = replace(game.world, encounter_chances={})
+        town = game.world.locations['generated-town-5']
+        sx, sy = game.world.start
+        tx, ty = town.position
+        self.assertGreater(abs(tx - sx), 2 * 64)
+        self.assertGreater(abs(ty - sy), 2 * 14)
+        path = game.find_path((sx, sy), town.position, avoid_other_locations=True)
+        assert path is not None
+        screen = MagicMock()
+        for index, size in enumerate(((20, 64), (15, 40), (27, 80))):
+            with self.subTest(screen_size=size):
+                x, y = path[(len(path) - 2) * index // 2]
+                if (game.player.x, game.player.y) != (x, y):
+                    game.walk_to(x, y)
+                self.assertEqual((game.player.x, game.player.y), (x, y))
+                height, width = size
+                screen.getmaxyx.return_value = size
+                screen.reset_mock()
+                with patch('classes.renderer.curses.color_pair', return_value=0):
+                    game.renderer.draw(screen)
+                row, column = next(call.args[:2] for call in screen.addch.call_args_list if call.args[2] == '@')
+                self.assertEqual(column, x - max(0, min(x - width // 2, game.width - width)))
+                rows = height - 6
+                self.assertEqual(row, y - max(0, min(y - rows // 2, game.height - rows)))
+
+        game.walk_to(tx, ty)
+        self.assertEqual(game.town_id, town.id)
+        game.place_on_floor(Item('Town marker', None), game.player.x, game.player.y)
+        game = self.round_trip()  # The loader now has the default dimensions from game.json.
+        game.leave_location()
+        self.assertEqual((game.player.x, game.player.y, game.width, game.height), (tx, ty, 256, 120))
+        self.assertIn(game.world.town, game.known_destinations())
+        game.fast_travel(game.world.town)
+        self.assertEqual(game.town_id, game.world.town.id)
+        game.leave_location()
+        self.assertIn(town, game.known_destinations())
+        game.walk_to(tx, ty)
+        self.assertEqual(game.town_id, town.id)
+        self.assertIn('Town marker', [item.name for item in game.items])
+
+    def test_legacy_valley_replaces_generated_world_on_load(self) -> None:
+        world = load_overworld()
+        with patch('classes.game.generate_overworld', return_value=world):
+            legacy_game = Game(24, 80, None, seed=91)
+        site = world.locations['rootwater']
+        x, y = site.position
+        legacy_game.explored[y][x] = True
+        legacy_game.enter_dungeon(site.id)
+        self.saves.save_game(legacy_game, 1)
+        path = self.saves.slot_path(1)
+        data = json.loads(path.read_text())
+        data['version'] = '2.19'
+        del data['world']
+        path.write_text(json.dumps(data))
+
+        self.assertNotEqual(self.game.world, world)
+        self.saves.load_game(self.game, 1)
+        self.assertEqual(self.game.world, world)
+        self.game.leave_location()
+        self.assertEqual((self.game.player.x, self.game.player.y), site.position)
+        self.assertIn(site, self.game.known_destinations())
+        self.round_trip()

@@ -65,6 +65,7 @@
   },
   {
     "name": "Enchanted Bracers",
+    "affixes": ["minor_ward"],
     "type": "bracers",
     "body_part": "arms",
     "ac": 1,

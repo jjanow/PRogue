@@ -133,7 +133,7 @@ class StatusSystem:
 
     def update(self, entity: Entity, messages: list[str]) -> StatusTickResult:
         result = StatusTickResult()
-        self._tick_boosts(entity, messages)
+        messages.extend(entity.update_temporary_boosts())
         self._tick_hunger(entity, messages, result)
         self._tick_poison(entity, messages, result)
         if entity.health > 0:
@@ -143,14 +143,6 @@ class StatusSystem:
                 result.cause = 'fire'
         entity.status_comp.freeze_turns = max(0, entity.status_comp.freeze_turns - 1)
         return result
-
-    def _tick_boosts(self, entity: Entity, messages: list[str]) -> None:
-        boosts = entity.status_comp.boosts
-        for stat, boost in list(boosts.items()):
-            boost['duration'] -= 1
-            if boost['duration'] <= 0:
-                del boosts[stat]
-                messages.append(f"Your {stat.capitalize()} boost wears off.")
 
     def _tick_hunger(self, entity: Entity, messages: list[str], result: StatusTickResult) -> None:
         status = entity.status_comp

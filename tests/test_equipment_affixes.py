@@ -105,6 +105,84 @@ class TestGearInGame(TestCase):
         self.assertEqual(self.player.health, self.player.max_health)
         self.assertEqual(self.player.mana, self.player.max_mana)
 
+    def test_all_affixes_and_artifacts_work_when_used(self) -> None:
+        sources: list[tuple[Equipment, int]] = []
+        for affix in AFFIXES.values():
+            base = next(item for item in all_equipment if affix.fits(item) and not item.affixes)
+            sources.append((gear(base.name, affix.id, material=materials_for(base)[0].name), affix.min_depth))
+        cache_depths = {entry.name: entry.min_depth for entry in artifact_caches}
+        for artifact in all_artifacts:
+            item = create_artifact(artifact.name)
+            assert item is not None
+            if isinstance(item, Equipment):
+                sources.append((item, cache_depths.get(item.name, 1)))
+            else:
+                self.player.add_item(item)
+                self.game.use_item(item)
+                self.assertIn('must be returned to Millhaven', self.game.messages[-1])
+                self.assertIn(item, self.player.inventory)
+
+        for item, depth in sources:
+            with self.subTest(item=item.name, affixes=[a.id for a in item.affixes]):
+                self.game.dungeon_level = depth
+                self.player.health = self.player.mana = 1
+                restored = Equipment.from_dict(item.to_dict())
+                self.assertEqual(restored.affixes, item.affixes)
+                self.player.add_item(restored)
+                self.game.use_item(restored)
+                slot = next(key for key, slot in self.player.equipment.items() if slot['item'] is restored)
+                self.assertTrue(all(affix.text() in '\n'.join(describe_item(self.player, restored))
+                                    for affix in restored.affixes))
+
+                target = Entity(8, 4, 'o', 'Target', 500, 0, 0)
+                target.abilities.resistances['physical'] = 1.0
+                self.game.enemies = [target]
+                with patch('classes.rng.random', return_value=0.0), patch.object(self.game, 'process_turn'):
+                    if restored.slot == 'weapon':
+                        self.game.combat(self.player, target)
+                    elif restored.slot == 'missile weapon':
+                        ammo = self.game.create_ammo_for(restored)
+                        assert ammo is not None
+                        self.player.add_item(ammo)
+                        self.game._fire_at(target.x, target.y)  # pyright: ignore[reportPrivateUsage]
+
+                for affix in restored.affixes:
+                    if affix.effect == 'poison':
+                        self.assertEqual(target.status_comp.poison_damage, affix.power)
+                        self.assertEqual(target.status_comp.poison_turns, affix.turns)
+                    elif affix.effect == 'burn':
+                        self.assertEqual(target.status_comp.burn_damage, affix.power)
+                        self.assertEqual(target.status_comp.burn_turns, affix.turns)
+                    elif affix.effect == 'freeze':
+                        self.assertEqual(target.status_comp.freeze_turns, affix.turns)
+                        self.assertEqual(target.health, target.max_health - affix.power)
+                    elif affix.effect == 'arcane':
+                        self.assertEqual(target.health, target.max_health - affix.power)
+                    elif affix.effect == 'accuracy':
+                        self.assertEqual(restored.attack_accuracy, restored.accuracy_bonus + affix.power)
+                    elif affix.effect == 'damage':
+                        self.assertEqual(restored.damage_bonus, restored.stat_boost + restored.enchantment + affix.power)
+                    elif affix.effect == 'defense':
+                        self.assertGreaterEqual(restored.defense_bonus, affix.power)
+
+                self.game.enemies = []
+                from classes.spell_system import mana_regen_per_turn
+                self.game.process_turn()
+                self.assertAlmostEqual(self.player.health, 1 + restored.affix_power('health_regen')
+                                       + int(self.game.turn_count % 10 == 0))
+                self.assertAlmostEqual(self.player.mana, 1 + restored.affix_power('mana_regen')
+                                       + mana_regen_per_turn(self.player.willpower), places=4)
+                self.game.unequip_item(slot)
+
+    def test_named_gear_keeps_its_magic_when_found_or_loaded(self) -> None:
+        for template in (item for item in all_equipment if item.affixes):
+            with self.subTest(item=template.name):
+                forged = forge_equipment(template, depth=1, enchant=False)
+                self.assertEqual(forged.affixes, template.affixes)
+                old = forged.to_dict()
+                old.pop('affixes')
+                self.assertEqual(Equipment.from_dict(old).affixes, template.affixes)
+
     def test_offhand_coating_and_fire_immunity(self) -> None:
         target = Entity(6, 4, 'o', 'Target', 200, 0, 0)
         target.abilities.resistances = {'fire': 1.0}

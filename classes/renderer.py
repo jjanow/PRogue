@@ -160,13 +160,14 @@ class Renderer:
                     info.append(f"ACC {equipped.attack_accuracy:g}->{item.attack_accuracy:g}")
                 else:
                     info.append(f"ACC {item.attack_accuracy:g}")
-            if item.stat_boost and not self.game.identification.is_kind_known(item):
-                info.append("STAT ?")
-            elif item.stat_boost:
-                if equipped and equipped.stat_boost:
-                    info.append(f"STAT {equipped.stat_boost}->{item.stat_boost}")
-                else:
-                    info.append(f"STAT {item.stat_boost}")
+            ident = self.game.identification
+            if ident.is_kind_known(item) and item.enchant_known:
+                label, bonus = ('Power', item.damage_bonus) if item.is_weapon else ('Def', item.defense_bonus)
+                if equipped is not None and ident.is_kind_known(equipped) and equipped.enchant_known:
+                    previous = equipped.damage_bonus if item.is_weapon else equipped.defense_bonus
+                    info.append(f"{label} {previous:g}->{bonus:g}")
+                elif bonus:
+                    info.append(f"{label} {bonus:+g}")
             info.append(f"WT {item.weight}")
         elif not self.game.identification.is_kind_known(item):
             info.append(f"WT {item.weight}")
@@ -428,6 +429,10 @@ class Renderer:
             labels.append("Burning")
         if status.freeze_turns:
             labels.append("Chilled")
+        if 'speed' in status.boosts:
+            labels.append("Hasted")
+        if 'light' in status.boosts:
+            labels.append("Lit")
         return labels
 
     def inventory_header(self) -> str:

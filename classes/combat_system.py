@@ -140,9 +140,9 @@ class CombatSystem:
         """A fresh random consumable or piece of equipment (never the shared template itself);
         equipment gets a material for ``depth`` (``material_for_depth``)."""
         import copy
-        from classes.item_loader import all_consumables, all_equipment, forge_equipment
+        from classes.item_loader import all_equipment, consumables_for_depth, forge_equipment
         # Exclude misc items from random drops - they should only drop from monsters
-        ground_loot_pool: list[Item | Equipment] = all_consumables + all_equipment
+        ground_loot_pool: list[Item | Equipment] = consumables_for_depth(depth) + all_equipment
         template = random.choice(ground_loot_pool)
         if isinstance(template, Equipment):
             return forge_equipment(template, depth=depth)

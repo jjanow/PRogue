@@ -296,7 +296,9 @@ def _make_stock_item(rule: StockRule, cap: float, rng: random.Random, config: Sh
         window = GAME_CONFIG.loot_materials
         top = window.power_range(depth)[1] if window is not None else float('inf')
         compatible = materials_for(template)
-        materials = [m for m in compatible if m.power <= top and template.gold_value * m.value_multiplier <= cap]
+        affix_value = sum(affix.value for affix in template.affixes)
+        materials = [m for m in compatible if m.power <= top
+                     and template.gold_value * m.value_multiplier + affix_value <= cap]
         if not materials:
             materials = [min(compatible, key=lambda m: m.value_multiplier)]
         # Shop equipment is honest: plain +0, uncursed, and known to be.

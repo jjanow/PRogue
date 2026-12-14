@@ -8,6 +8,7 @@ from classes.game_config import (
     DEFAULT_FINAL_DEPTH,
     GAME_CONFIG_PATH,
     GameConfig,
+    OverworldConfig,
     Respawn,
     load_game_config,
 )
@@ -145,3 +146,20 @@ class TestRespawnConfig:
         for bad in ({"interval": 0, "chance": 1.1}, {"interval": 2.5, "chance": True}, {"interval": True}):
             path.write_text(json.dumps({"respawn": bad}))
             assert load_game_config(path).respawn == Respawn()
+
+
+class TestOverworldConfig:
+    def test_dimensions_and_site_counts_can_be_overridden(self, tmp_path: Path) -> None:
+        path = tmp_path / 'game.json'
+        path.write_text(json.dumps({'overworld': {'width': 240, 'height': 65, 'town_count': 1, 'dungeon_count': 12}}))
+        assert load_game_config(path).overworld == OverworldConfig(240, 65, 1, 12)
+
+    def test_invalid_dimensions_and_counts_use_defaults(self, tmp_path: Path) -> None:
+        path = tmp_path / 'game.json'
+        path.write_text(json.dumps({'overworld': {'width': 2, 'height': True, 'town_count': 0, 'dungeon_count': 1.5}}))
+        assert load_game_config(path).overworld == OverworldConfig()
+
+    def test_overfull_settings_fit_the_map(self, tmp_path: Path) -> None:
+        path = tmp_path / 'game.json'
+        path.write_text(json.dumps({'overworld': {'width': 4, 'height': 4, 'town_count': 500}}))
+        assert load_game_config(path).overworld == OverworldConfig(4, 4, 2, 2)

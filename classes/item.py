@@ -74,20 +74,32 @@ class Item:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Item:
-        from classes.item_loader import create_artifact
+        from classes.item_loader import (
+            DETECT_MAGIC_RADIUS, LIGHT_SIGHT_BONUS, all_misc, create_artifact, create_effect, template_duration,
+        )
         artifact = create_artifact(data['name'])
         if isinstance(artifact, Equipment):
             # Old saves held the unique monsters' artifacts as unequippable keepsakes.
             artifact.x, artifact.y = data.get('x'), data.get('y')
             artifact.quantity, artifact.seen = data.get('quantity', 1), data.get('seen', False)
             return artifact
+        effect_type = data.get('effect_type')
+        value = data.get('value')
         duration = data.get('duration')
-        if data.get('effect_type'):
-            from classes.item_loader import create_effect, template_duration
+        material_type = data.get('material_type')
+        if not effect_type:
+            # Old monster trophies may now carry a usable effect.
+            template = next((item for item in all_misc if item.name == data['name'] and item.effect_type), None)
+            if template is not None:
+                effect_type, value, duration = template.effect_type, template.value, template.duration
+                material_type = template.material_type
+        if effect_type:
             if duration is None:
                 # Older saves lost the duration of floor, shop and food consumables.
                 duration = template_duration(data['name'])
-            effect = create_effect(data['effect_type'], data.get('value'), duration)
+            if value == 1 and effect_type in ('light', 'detect_magic'):
+                value = LIGHT_SIGHT_BONUS if effect_type == 'light' else DETECT_MAGIC_RADIUS
+            effect = create_effect(effect_type, value, duration)
         else:
             effect = None
 
@@ -95,11 +107,11 @@ class Item:
             name=data['name'],
             effect=effect,
             duration=duration,
-            value=data.get('value'),
+            value=value,
             weight=data.get('weight', 1),
-            effect_type=data.get('effect_type'),
+            effect_type=effect_type,
             gold_value=data.get('gold_value', 0),
-            material_type=data.get('material_type'),
+            material_type=material_type,
         )
         item.x = data.get('x')
         item.y = data.get('y')
@@ -241,6 +253,12 @@ class Equipment(Item):
         for affix_id in data.get('affixes', []):
             if not equipment.add_affix(AFFIXES[affix_id]):
                 raise ValueError(f'Invalid affix {affix_id!r} on {equipment.name}')
+        # Named magical bases acquired before those bases had effects gain their fixed property.
+        from classes.item_loader import all_equipment
+        template = next((item for item in all_equipment if item.name == equipment.base_item), None)
+        if template is not None:
+            for affix in template.affixes:
+                equipment.add_affix(affix)
         if 'skill' in data:
             equipment.skill = data['skill']
         elif equipment.is_weapon:

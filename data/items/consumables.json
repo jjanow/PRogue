@@ -21,6 +21,7 @@
   },
   {
     "name": "Greater Health Potion",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "heal",
@@ -31,6 +32,7 @@
   },
   {
     "name": "Major Health Potion",
+    "min_depth": 6,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "heal",
@@ -61,6 +63,7 @@
   },
   {
     "name": "Greater Mana Potion",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "restore_mana",
@@ -71,6 +74,7 @@
   },
   {
     "name": "Major Mana Potion",
+    "min_depth": 6,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "restore_mana",
@@ -92,6 +96,7 @@
   },
   {
     "name": "Strength Elixir",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_strength",
@@ -103,6 +108,7 @@
   },
   {
     "name": "Greater Strength Elixir",
+    "min_depth": 6,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_strength",
@@ -125,6 +131,7 @@
   },
   {
     "name": "Dexterity Elixir",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_dexterity",
@@ -136,6 +143,7 @@
   },
   {
     "name": "Greater Dexterity Elixir",
+    "min_depth": 6,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_dexterity",
@@ -158,6 +166,7 @@
   },
   {
     "name": "Constitution Elixir",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_constitution",
@@ -169,6 +178,7 @@
   },
   {
     "name": "Greater Constitution Elixir",
+    "min_depth": 6,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_constitution",
@@ -191,6 +201,7 @@
   },
   {
     "name": "Intelligence Elixir",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_intelligence",
@@ -202,6 +213,7 @@
   },
   {
     "name": "Greater Intelligence Elixir",
+    "min_depth": 6,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_intelligence",
@@ -213,6 +225,7 @@
   },
   {
     "name": "Speed Potion",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_speed",
@@ -224,6 +237,7 @@
   },
   {
     "name": "Greater Speed Potion",
+    "min_depth": 6,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "boost_speed",
@@ -265,6 +279,7 @@
   },
   {
     "name": "Cure Critical Wounds",
+    "min_depth": 4,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "heal",
@@ -275,6 +290,7 @@
   },
   {
     "name": "Heal",
+    "min_depth": 7,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "heal",
@@ -285,6 +301,7 @@
   },
   {
     "name": "Restore Mana",
+    "min_depth": 5,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "restore_mana",
@@ -295,6 +312,7 @@
   },
   {
     "name": "Greater Restore Mana",
+    "min_depth": 8,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "restore_mana",
@@ -318,7 +336,7 @@
     "type": "consumable",
     "body_part": "inventory",
     "effect": "detect_magic",
-    "value": 1,
+    "value": 8,
     "material_type": "scroll",
     "weight": 1,
     "gold": 75
@@ -328,7 +346,8 @@
     "type": "consumable",
     "body_part": "inventory",
     "effect": "light",
-    "value": 1,
+    "value": 3,
+    "duration": 30,
     "material_type": "scroll",
     "weight": 1,
     "gold": 25
@@ -409,6 +428,7 @@
   },
   {
     "name": "Spellbook of Blink",
+    "min_depth": 2,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "learn_spell",
@@ -431,6 +451,7 @@
   },
   {
     "name": "Spellbook of Fire Bolt",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "learn_spell",
@@ -442,6 +463,7 @@
   },
   {
     "name": "Spellbook of Poison Cloud",
+    "min_depth": 3,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "learn_spell",
@@ -453,6 +475,7 @@
   },
   {
     "name": "Spellbook of Frost Ray",
+    "min_depth": 4,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "learn_spell",
@@ -464,6 +487,7 @@
   },
   {
     "name": "Spellbook of Healing",
+    "min_depth": 5,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "learn_spell",
@@ -475,6 +499,7 @@
   },
   {
     "name": "Spellbook of Fireball",
+    "min_depth": 6,
     "type": "consumable",
     "body_part": "inventory",
     "effect": "learn_spell",
