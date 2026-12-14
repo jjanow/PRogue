@@ -15,6 +15,7 @@
   },
   {
     "name": "Greaves",
+    "material_group": "metal",
     "type": "boots",
     "body_part": "feet",
     "ac": 1,
@@ -29,6 +30,7 @@
   },
   {
     "name": "Sabatons",
+    "material_group": "metal",
     "type": "boots",
     "body_part": "feet",
     "ac": 1,

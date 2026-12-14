@@ -23,7 +23,9 @@
       "opal", "agate", "jade", "garnet", "ruby", "sapphire", "topaz", "onyx", "coral",
       "pearl", "moonstone", "tiger eye", "jasper", "obsidian", "quartz", "amethyst",
       "emerald", "diamond", "granite", "ivory", "black onyx", "wooden", "twisted",
-      "engraved", "shiny", "clay"
+      "engraved", "shiny", "clay", "malachite", "hematite", "lapis", "turquoise",
+      "carnelian", "aventurine", "citrine", "mottled", "hammered", "ribbed", "filigree",
+      "fluted", "braided", "faceted", "wavy", "carved"
     ]
   },
   "amulet": {
@@ -32,7 +34,9 @@
       "circular", "spherical", "oval", "triangular", "square", "pyramidal", "hexagonal",
       "concave", "star-shaped", "crescent", "spiral", "beaded", "knotted", "rune-carved",
       "tarnished", "gleaming", "pitted", "braided", "jagged", "lacquered", "etched",
-      "scaled", "hollow", "chipped"
+      "scaled", "hollow", "chipped", "leaf-shaped", "teardrop", "shield-shaped",
+      "shell-shaped", "woven", "hammered", "glazed", "filigree", "faceted", "ribbed",
+      "polished", "frosted", "marbled", "inlaid", "scalloped", "wire-wrapped"
     ]
   }
 }

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 from classes.atomic_io import write_json_atomic
-from classes.ecs import abilities_from_dict, abilities_to_dict
+from classes.ecs import StatusEffectsComponent, abilities_from_dict, abilities_to_dict
 from classes.features import feature_states_from_list, feature_states_to_list
 from classes.game_config import GAME_CONFIG
 from classes.identification import Identification
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.18'
+SAVE_VERSION = '2.19'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -69,6 +69,7 @@ DARK_ROOMS_SAVE_VERSION = '2.16'
 # The first version with world locations and dungeon IDs (chunk 29).
 OVERWORLD_SAVE_VERSION = '2.17'
 VALLEY_SAVE_VERSION = '2.18'
+GEAR_SAVE_VERSION = '2.19'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -312,6 +313,32 @@ def migrate_valley(save_data: dict[str, Any], world: Overworld) -> None:
         cache[world.town_id] = {'explored': explored or '', 'items': items}
 
 
+def migrate_gear(save_data: dict[str, Any]) -> None:
+    """Older runs have no vault or dungeon-end artifact placements."""
+    if _version_tuple(save_data.get('version', '1.0')) < _version_tuple(GEAR_SAVE_VERSION):
+        save_data.setdefault('placed_artifacts', [])
+
+
+def _status_to_dict(status: StatusEffectsComponent) -> dict[str, int | float | bool]:
+    return {
+        'hunger': status.hunger, 'hunger_ticks': status.hunger_ticks,
+        'poisoned': status.poisoned, 'poison_turns': status.poison_turns,
+        'poison_damage': status.poison_damage, 'burn_turns': status.burn_turns,
+        'burn_damage': status.burn_damage, 'freeze_turns': status.freeze_turns,
+    }
+
+
+def _restore_status(status: StatusEffectsComponent, data: dict[str, Any]) -> None:
+    status.hunger = int(data.get('hunger', 0))
+    status.hunger_ticks = int(data.get('hunger_ticks', 0))
+    status.poisoned = bool(data.get('poisoned', False))
+    status.poison_turns = int(data.get('poison_turns', 0))
+    status.poison_damage = float(data.get('poison_damage', 0.0))
+    status.burn_turns = int(data.get('burn_turns', 0))
+    status.burn_damage = float(data.get('burn_damage', 0.0))
+    status.freeze_turns = int(data.get('freeze_turns', 0))
+
+
 class SaveManager:
     def __init__(self, save_dir: str | None = None) -> None:
         """Saves go in ``save_dir``, by default ``saves/`` in the per-user folder; the folder is
@@ -409,6 +436,7 @@ class SaveManager:
             'dungeon_level': game.dungeon_level,
             'max_depth': game.max_depth,
             'slain_uniques': sorted(game.slain_uniques),
+            'placed_artifacts': sorted(game.placed_artifacts),
             'in_town': game.in_town,
             'in_overworld': game.in_overworld,
             'town_id': game.town_id,
@@ -464,13 +492,7 @@ class SaveManager:
                 'player_class': game.player.player_class,
                 'inventory': self._serialize_inventory(game.player.inventory),
                 'equipment': self._serialize_equipment(game.player.equipment),
-                'status': {
-                    'hunger': game.player.status_comp.hunger,
-                    'hunger_ticks': game.player.status_comp.hunger_ticks,
-                    'poisoned': game.player.status_comp.poisoned,
-                    'poison_turns': game.player.status_comp.poison_turns,
-                    'poison_damage': game.player.status_comp.poison_damage,
-                },
+                'status': _status_to_dict(game.player.status_comp),
             },
             'game_state': {
                 'map': self._serialize_map(game.map),
@@ -529,7 +551,8 @@ class SaveManager:
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
         # then the class (< 2.9), then the borg flag (< 2.10), then level themes (< 2.11),
         # then monster ecology flags (< 2.12), town life (< 2.13), seed (< 2.14), relative XP
-        # and stat picks (< 2.15), dark rooms (< 2.16), and world locations (< 2.17).
+        # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
+        # (< 2.18), and composite gear (< 2.19, with item defaults in Equipment.from_dict).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -546,6 +569,7 @@ class SaveManager:
         migrate_dark_rooms(save_data)
         rebuild_town = migrate_overworld(save_data, game.world.primary_dungeon)
         migrate_valley(save_data, game.world)
+        migrate_gear(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -592,13 +616,7 @@ class SaveManager:
         game.player.equipment = self._deserialize_equipment(player_data['equipment'])
         game.player.identification = self._deserialize_identification(save_data, game.player)
 
-        status_data: dict[str, Any] = player_data.get('status', {})
-        status = game.player.status_comp
-        status.hunger = int(status_data.get('hunger', 0))
-        status.hunger_ticks = int(status_data.get('hunger_ticks', 0))
-        status.poisoned = bool(status_data.get('poisoned', False))
-        status.poison_turns = int(status_data.get('poison_turns', 0))
-        status.poison_damage = float(status_data.get('poison_damage', 0.0))
+        _restore_status(game.player.status_comp, player_data.get('status', {}))
 
         game_state: dict[str, Any] = save_data['game_state']
 
@@ -638,6 +656,7 @@ class SaveManager:
         game.dungeon_level = save_data['dungeon_level']
         game.max_depth = save_data.get('max_depth', game.dungeon_level)
         game.slain_uniques = set(save_data.get('slain_uniques', []))
+        game.placed_artifacts = set(save_data.get('placed_artifacts', []))
         game.in_town = save_data.get('in_town', False)
         game.in_overworld = save_data['in_overworld']
         game.town_id = save_data['town_id']
@@ -803,7 +822,10 @@ class SaveManager:
         raw: dict[str, Any] | None = save_data.get('identification')
         if raw is None:
             return migrate_identification(player)
-        return Identification.from_dict(raw)
+        identification = Identification.from_dict(raw)
+        if _version_tuple(save_data.get('version', '1.0')) < _version_tuple(GEAR_SAVE_VERSION):
+            identification.extend_appearances()
+        return identification
 
     def _serialize_inventory(self, inventory: Counter[Item]) -> list[dict[str, Any]]:
         serialized: list[dict[str, Any]] = []
@@ -896,9 +918,11 @@ class SaveManager:
                 'xp_reward': enemy.xp_reward,
                 'gold_reward': enemy.gold_reward,
                 'guaranteed_loot': list(enemy.guaranteed_loot),
+                'loot': self._serialize_items(enemy.loot),
                 'abilities': abilities_to_dict(enemy.abilities),
                 'inventory': self._serialize_inventory(enemy.inventory),
                 'equipment': self._serialize_equipment(enemy.equipment),
+                'status': _status_to_dict(enemy.status_comp),
                 'ai_state': {
                     'state': enemy.ai_state.state,
                     'wander_dx': enemy.ai_state.wander_dx,
@@ -924,13 +948,16 @@ class SaveManager:
                 enemy_data['base_damage'],
                 enemy_data['base_defense'],
             )
-            skip = {'x', 'y', 'char', 'name', 'max_health', 'base_damage', 'base_defense', 'inventory', 'equipment', 'ai_state', 'abilities'}
+            skip = {'x', 'y', 'char', 'name', 'max_health', 'base_damage', 'base_defense', 'inventory',
+                    'equipment', 'ai_state', 'abilities', 'loot', 'status'}
             for key, value in enemy_data.items():
                 if key not in skip:
                     setattr(enemy, key, value)
             enemy.inventory = self._deserialize_inventory(enemy_data['inventory'])
             enemy.equipment = self._deserialize_equipment(enemy_data['equipment'])
             enemy.abilities = abilities_from_dict(enemy_data.get('abilities', {}), owner=enemy.name)
+            enemy.loot = self._deserialize_items(enemy_data.get('loot', []))
+            _restore_status(enemy.status_comp, enemy_data.get('status', {}))
             ai_raw = enemy_data.get('ai_state')
             if ai_raw:
                 from classes.ecs import AIStateComponent

@@ -161,6 +161,9 @@ class StatusEffectsComponent:
     poisoned: bool = False
     poison_turns: int = 0
     poison_damage: float = 0.0
+    burn_turns: int = 0
+    burn_damage: float = 0.0
+    freeze_turns: int = 0
     hunger: int = 0
     hunger_ticks: int = 0
 

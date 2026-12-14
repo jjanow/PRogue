@@ -136,6 +136,12 @@ class StatusSystem:
         self._tick_boosts(entity, messages)
         self._tick_hunger(entity, messages, result)
         self._tick_poison(entity, messages, result)
+        if entity.health > 0:
+            damage = self._tick_burn(entity, messages, seen=True)
+            if damage:
+                result.damage += damage
+                result.cause = 'fire'
+        entity.status_comp.freeze_turns = max(0, entity.status_comp.freeze_turns - 1)
         return result
 
     def _tick_boosts(self, entity: Entity, messages: list[str]) -> None:
@@ -178,7 +184,8 @@ class StatusSystem:
         status = entity.status_comp
         if not status.poisoned:
             return
-        dmg = status.poison_damage if status.poison_damage > 0 else self.config.poison_default_damage
+        raw = status.poison_damage if status.poison_damage > 0 else self.config.poison_default_damage
+        dmg = entity.resisted('poison', raw) if entity.abilities.resistances.get('poison') else raw
         entity.health = max(0.0, entity.health - dmg)
         result.damage += dmg
         result.cause = "poison"
@@ -190,6 +197,19 @@ class StatusSystem:
             status.poison_damage = 0.0
             if entity.health > 0:
                 messages.append("The poison wears off.")
+
+    def _tick_burn(self, entity: Entity, messages: list[str], seen: bool) -> int:
+        status = entity.status_comp
+        if status.burn_turns <= 0:
+            return 0
+        damage = entity.resisted('fire', status.burn_damage)
+        entity.health = max(0, entity.health - damage)
+        status.burn_turns -= 1
+        if status.burn_turns == 0:
+            status.burn_damage = 0
+        if seen and damage:
+            messages.append(f'{entity.name} burns. (-{damage} HP)')
+        return damage
 
     def update_monster(self, monster: Entity, messages: list[str], seen: bool) -> None:
         """One turn of a monster's statuses: poison (after resistance) and the ``regenerates`` flag.
@@ -208,5 +228,7 @@ class StatusSystem:
                 status.poisoned = False
                 status.poison_turns = 0
                 status.poison_damage = 0.0
+        if monster.health > 0:
+            self._tick_burn(monster, messages, seen)
         if monster.has_flag('regenerates') and 0 < monster.health < monster.max_health:
             monster.health = min(monster.max_health, monster.health + REGEN_PER_TURN * monster.max_health + 1)

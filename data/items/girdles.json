@@ -71,6 +71,7 @@
   },
   {
     "name": "Chain Girdle",
+    "material_group": "metal",
     "type": "girdle",
     "body_part": "waist",
     "ac": 1,
@@ -78,6 +79,7 @@
   },
   {
     "name": "Plate Girdle",
+    "material_group": "metal",
     "type": "girdle",
     "body_part": "waist",
     "ac": 1,

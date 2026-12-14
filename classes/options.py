@@ -25,6 +25,7 @@ TOGGLES: tuple[tuple[str, str, str], ...] = (
     ('b', 'auto_pickup_ammo', 'Auto-pickup ammo'),
     ('c', 'tutorial_hints', 'Tutorial hints'),
     ('d', 'more_prompt', '"More" prompt when messages overflow'),
+    ('g', 'regenerate_levels', 'Regenerate levels on entry'),
 )
 
 # Delays on the options screen: (letter, attribute, label, what it times), in screen order.
@@ -65,6 +66,7 @@ class Options:
     borg_speed: int = 40  # ms the borg waits for a key before each move
     # Tutorial hints already shown (each is shown once, across runs).
     seen_hints: set[str] = field(default_factory=_empty_seen)
+    regenerate_levels: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -75,6 +77,7 @@ class Options:
             'walk_speed': self.walk_speed,
             'borg_speed': self.borg_speed,
             'seen_hints': sorted(self.seen_hints),
+            'regenerate_levels': self.regenerate_levels,
         }
 
     @classmethod
@@ -89,6 +92,7 @@ class Options:
             walk_speed=_speed_value(data.get('walk_speed'), defaults.walk_speed),
             borg_speed=_speed_value(data.get('borg_speed'), defaults.borg_speed),
             seen_hints={str(s) for s in seen} if isinstance(seen, list) else set(),  # type: ignore[misc]
+            regenerate_levels=bool(data.get('regenerate_levels', defaults.regenerate_levels)),
         )
 
     def toggle(self, letter: str) -> str | None:

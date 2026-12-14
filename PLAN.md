@@ -30,6 +30,7 @@ with passable trees, mountains as the only overworld barriers, and fast travel f
 ## Next, in order
 
 1. Chunk 33 — Seeded overworld generation with configurable dimensions and settlement and dungeon counts.
+2. Chunk 35 — Audit every magic item for working effects, accurate descriptions, and a practical use.
 
 ## Parked
 

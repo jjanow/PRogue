@@ -32,9 +32,18 @@
   "loot_materials": {
     "power_per_depth": 1.0,
     "below": 4,
-    "above": 2,
-    "lucky_chance": 0.1,
-    "lucky_bonus": 4
+    "above": 3,
+    "lucky_chance": 0.06,
+    "lucky_bonus": 3
+  },
+  "gear_loot": {
+    "mod_chance": 0.23,
+    "extra_mod_chance": 0.18,
+    "enchant_min_depth": 3,
+    "enchant_chance": 0.024,
+    "enchant_per_depth": 0.003,
+    "enchant_max_chance": 0.07,
+    "vault_artifact_chance": 0.33
   },
   "armour_slot_weights": {
     "armor": 0.8,

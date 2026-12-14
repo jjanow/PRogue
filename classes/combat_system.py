@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
 
 from classes.item import Equipment, Item
+from classes.equipment_affixes import apply_weapon_affixes
 
 
 class CombatSystem:
@@ -23,7 +24,7 @@ class CombatSystem:
         from classes import skill_system as skills
         # A launcher is no club: without a melee weapon the attacker fights unarmed.
         weapon: Optional[Equipment] = attacker.offhand_weapon if offhand else attacker.melee_weapon
-        accuracy_bonus: float = weapon.accuracy_bonus if weapon else 0
+        accuracy_bonus: float = weapon.attack_accuracy if weapon else 0
         skill_accuracy, skill_damage = skills.weapon_bonuses(attacker, weapon)
         offhand_accuracy, offhand_share = skills.offhand_modifiers(attacker) if offhand else (0.0, 1.0)
 
@@ -80,6 +81,8 @@ class CombatSystem:
             if offhand:
                 messages.extend(skills.practice(attacker, skills.DUAL_WIELDING, 'offhand_hit'))
 
+            if weapon is not None:
+                apply_weapon_affixes(weapon, defender, messages)
             if defender.health <= 0:
                 messages.append(f"{defender.name} is defeated!")
                 return True  # Enemy defeated
@@ -102,6 +105,7 @@ class CombatSystem:
         accuracy_bonus: float = 0,
         damage_bonus: float = 0,
         skill_damage: float = 0,
+        weapon: Equipment | None = None,
     ) -> tuple[bool, bool]:
         """Shoot or throw ``projectile`` at ``defender`` from ``distance`` tiles away.
 
@@ -125,6 +129,8 @@ class CombatSystem:
         dealt = defender.resisted('physical', max(1, int(raw) - defender.armor))
         defender.health -= dealt
         messages.append(f"The {projectile} hits {defender.name} for {dealt} damage.")
+        if weapon is not None:
+            apply_weapon_affixes(weapon, defender, messages)
         if defender.health <= 0:
             messages.append(f"{defender.name} is defeated!")
             return True, True

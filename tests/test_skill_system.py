@@ -468,7 +468,8 @@ class TestGameSkills:
 
         def fake(attacker: Entity, defender: Entity, damage: dict[str, int], distance: int,
                  messages: list[str], projectile: str, accuracy_bonus: float = 0,
-                 damage_bonus: float = 0, skill_damage: float = 0) -> tuple[bool, bool]:
+                 damage_bonus: float = 0, skill_damage: float = 0,
+                 weapon: Equipment | None = None) -> tuple[bool, bool]:
             seen['acc'], seen['dmg'], seen['skill_dmg'] = accuracy_bonus, damage_bonus, skill_damage
             return True, False
 
@@ -504,7 +505,8 @@ class TestGameSkills:
         javelin = _weapon("Javelin")
         hero.add_item(javelin)
         game._throw_at(javelin, 8, 4)  # pyright: ignore[reportPrivateUsage]
-        assert seen == {'acc': 2.0, 'dmg': 0, 'skill_dmg': approx(0.6)}
+        assert seen == {'acc': 2.0 + javelin.attack_accuracy, 'dmg': javelin.damage_bonus,
+                        'skill_dmg': approx(0.6)}
         assert hero.skills.progress["Thrown Weapons"] == sk.SETTINGS.gains['thrown_hit']
 
     def test_disarm_uses_and_trains_lockpicking(self, minimal_game: Game, monkeypatch: pytest.MonkeyPatch) -> None:

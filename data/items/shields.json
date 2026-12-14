@@ -57,6 +57,7 @@
   },
   {
     "name": "Barrel Lid",
+    "material_group": "wood",
     "type": "shield",
     "body_part": "hand",
     "ac": 2,

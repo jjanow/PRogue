@@ -78,8 +78,8 @@ def _equipment_lines(item: Equipment, kind_known: bool = True) -> list[str]:
         lines.append(f"Shoots {item.launches}s, range {item.range}.")
     if item.ac:
         lines.append(f"Armour class {item.ac}.")
-    if item.accuracy_bonus:
-        lines.append(f"Accuracy {item.accuracy_bonus:+g}.")
+    if item.attack_accuracy:
+        lines.append(f"Accuracy {item.attack_accuracy:+g}.")
     # An unidentified ring or amulet keeps its power (part of the bonus) hidden.
     if item.is_weapon:
         if item.enchant_known and kind_known:
@@ -88,6 +88,10 @@ def _equipment_lines(item: Equipment, kind_known: bool = True) -> list[str]:
         lines.append(f"Defense {item.defense_bonus:+g}.")
     if not item.enchant_known:
         lines.append("Its enchantment is unknown; wear it a while or identify it.")
+    for affix in item.affixes:
+        if affix.kind == 'mod' or item.enchant_known:
+            kind = 'Modification' if affix.kind == 'mod' else 'Enchantment'
+            lines.append(f'{kind} • {affix.name}. {affix.text()}')
     if item.curse_known:
         if item.cursed:
             lines.append("It is cursed: once worn, it can't be taken off until the curse is lifted.")
@@ -106,6 +110,8 @@ def describe_item(viewer: Entity, item: Item, count: int = 1) -> list[str]:
     if is_artifact(item):
         lines.append("An artifact: there is only one of these.")
     if isinstance(item, Equipment):
+        if is_artifact(item):
+            lines.append(f'Made from {item.material_type} {item.base_item}.')
         if item.slot.startswith('ring') or item.slot == 'amulet':
             if known and item.stat_boost:
                 lines.append(f"Grants {item.stat_boost:+g} to its stat while worn.")

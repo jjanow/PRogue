@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Any, Callable, Optional
 
 from classes import game_config
+from classes.equipment_affixes import AFFIXES, Affix
 
 
 class Item:
@@ -73,6 +74,13 @@ class Item:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Item:
+        from classes.item_loader import create_artifact
+        artifact = create_artifact(data['name'])
+        if isinstance(artifact, Equipment):
+            # Old saves held the unique monsters' artifacts as unequippable keepsakes.
+            artifact.x, artifact.y = data.get('x'), data.get('y')
+            artifact.quantity, artifact.seen = data.get('quantity', 1), data.get('seen', False)
+            return artifact
         duration = data.get('duration')
         if data.get('effect_type'):
             from classes.item_loader import create_effect, template_duration
@@ -138,6 +146,9 @@ class Equipment(Item):
         self.range: int = 0
         # Weapons: the skill (data/skills.json) that trains with and boosts this weapon.
         self.skill: Optional[str] = None
+        self.base_item = name
+        self.material_group = 'metal'
+        self.affixes: tuple[Affix, ...] = ()
 
     def __eq__(self, other: object) -> bool:
         return self is other
@@ -149,10 +160,26 @@ class Equipment(Item):
     def is_weapon(self) -> bool:
         return self.slot in ('weapon', 'missile weapon')
 
+    def add_affix(self, affix: Affix) -> bool:
+        """Attach a compatible effect once. Crafting can use the same checks as loot."""
+        if not affix.fits(self) or any(
+            (old.kind, old.effect) == (affix.kind, affix.effect) for old in self.affixes
+        ):
+            return False
+        self.affixes += (affix,)
+        return True
+
+    def affix_power(self, effect: str) -> float:
+        return sum(affix.power for affix in self.affixes if affix.effect == effect)
+
+    @property
+    def attack_accuracy(self) -> float:
+        return self.accuracy_bonus + self.affix_power('accuracy')
+
     # Separate bonuses allow items to affect different stats
     @property
     def damage_bonus(self) -> float:
-        return self.stat_boost + self.enchantment if self.is_weapon else 0
+        return self.stat_boost + self.enchantment + self.affix_power('damage') if self.is_weapon else 0
 
     @property
     def defense_bonus(self) -> float:
@@ -161,7 +188,7 @@ class Equipment(Item):
         if self.is_weapon:
             return 0
         weight = game_config.GAME_CONFIG.armour_weight(self.slot)
-        return round(self.stat_boost * weight + self.enchantment, 1)
+        return round(self.stat_boost * weight + self.enchantment + self.affix_power('defense'), 1)
 
     def to_dict(self) -> dict[str, Any]:
         base_dict = super().to_dict()
@@ -177,6 +204,9 @@ class Equipment(Item):
             'launches': self.launches,
             'range': self.range,
             'skill': self.skill,
+            'base_item': self.base_item,
+            'material_group': self.material_group,
+            'affixes': [affix.id for affix in self.affixes],
             'enchantment': self.enchantment,
             'cursed': self.cursed,
             'enchant_known': self.enchant_known,
@@ -205,6 +235,12 @@ class Equipment(Item):
         equipment.seen = data.get('seen', False)
         equipment.launches = data.get('launches')
         equipment.range = data.get('range', 0)
+        prefix = f'{equipment.material_type} '
+        equipment.base_item = data.get('base_item', equipment.name.removeprefix(prefix))
+        equipment.material_group = data.get('material_group', 'metal')
+        for affix_id in data.get('affixes', []):
+            if not equipment.add_affix(AFFIXES[affix_id]):
+                raise ValueError(f'Invalid affix {affix_id!r} on {equipment.name}')
         if 'skill' in data:
             equipment.skill = data['skill']
         elif equipment.is_weapon:

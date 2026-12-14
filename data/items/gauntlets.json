@@ -22,6 +22,7 @@
   },
   {
     "name": "Mitts",
+    "material_group": "cloth",
     "type": "gauntlets",
     "body_part": "hands",
     "ac": 1,
@@ -43,6 +44,7 @@
   },
   {
     "name": "Leather Gloves",
+    "material_group": "cloth",
     "type": "gauntlets",
     "body_part": "hands",
     "ac": 1,

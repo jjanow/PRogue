@@ -763,6 +763,8 @@ class Entity:
 
     def get_stat(self, stat: str) -> float:
         base_value: float = getattr(self, stat)
+        if stat == 'dexterity' and self.status_comp.freeze_turns:
+            base_value -= 4
         boosts = self.status_comp.boosts
         if stat in boosts:
             base_value += boosts[stat]['value']

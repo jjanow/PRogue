@@ -8,26 +8,46 @@
   },
   {
     "name": "Grishnak's Gilded Purse",
-    "weight": 1,
     "gold": 600,
-    "material_type": "gold"
+    "base_item": "Belt",
+    "material_type": "Boiled Leather",
+    "affixes": ["fitted", "mending"]
   },
   {
     "name": "Silkweave Shroud",
-    "weight": 1,
     "gold": 1200,
-    "material_type": "silk"
+    "base_item": "Silk Cloak",
+    "material_type": "Spider Silk",
+    "affixes": ["warding"]
   },
   {
     "name": "Corvin's Black Signet",
-    "weight": 0,
     "gold": 2500,
-    "material_type": "obsidian"
+    "base_item": "Signet",
+    "material_type": "Bloodstone",
+    "affixes": ["well"]
   },
   {
     "name": "Marksman's Brass Eye",
-    "weight": 1,
     "gold": 4000,
-    "material_type": "brass"
-  }
+    "base_item": "Torc",
+    "material_type": "Moonsilver",
+    "affixes": ["bezel_set", "warding"]
+  },
+  {"name": "Reedfang", "base_item": "Needle Knife", "material_type": "Copper", "affixes": ["venom_coat", "balanced"], "dungeon": "rootwater", "min_depth": 4},
+  {"name": "The Undertow", "base_item": "Harpoon", "material_type": "Iron", "affixes": ["balanced", "rime"], "dungeon": "drowned_labyrinth", "min_depth": 6},
+  {"name": "Gravewarden's Mantle", "base_item": "Half Mantle", "material_type": "Spider Silk", "affixes": ["reinforced", "mending"], "dungeon": "barrowfield", "min_depth": 7},
+  {"name": "The Last Rivet", "base_item": "Brigandine", "material_type": "Dark Iron", "affixes": ["riveted", "warding"], "dungeon": "ironvein", "min_depth": 10},
+  {"name": "Lantern in the Mire", "base_item": "Locket", "material_type": "Amber", "affixes": ["clarity"], "min_depth": 5},
+  {"name": "Briarheart", "base_item": "Targe", "material_type": "Ironwood", "affixes": ["reinforced", "mending"], "min_depth": 8},
+  {"name": "Cinderstring", "base_item": "Horsebow", "material_type": "Ironwood", "affixes": ["sighted", "embers"], "min_depth": 9},
+  {"name": "Ashkeeper", "base_item": "Forge Hammer", "material_type": "Cold Iron", "affixes": ["balanced", "inferno"], "min_depth": 11},
+  {"name": "Steps Between Stars", "base_item": "Fur-lined Boots", "material_type": "Spellweave", "affixes": ["fitted", "well"], "min_depth": 12},
+  {"name": "White Silence", "base_item": "Estoc", "material_type": "Mithril", "affixes": ["honed", "winter"], "min_depth": 13},
+  {"name": "The Violet Seal", "base_item": "Seal", "material_type": "Moonsilver", "affixes": ["bezel_set", "renewal"], "min_depth": 14},
+  {"name": "Gate of Midnight", "base_item": "Pavise", "material_type": "Shadowsteel", "affixes": ["braced", "bastion"], "min_depth": 16},
+  {"name": "Skybreaker", "base_item": "Partisan", "material_type": "Adamantine", "affixes": ["razor_edge", "starfire"], "min_depth": 18},
+  {"name": "Hearth of the Dragon", "base_item": "Gambeson", "material_type": "Dragonhide", "affixes": ["fitted", "renewal"], "min_depth": 19},
+  {"name": "The Far Lantern", "base_item": "Teardrop Pendant", "material_type": "Soulglass", "affixes": ["bezel_set", "well"], "min_depth": 17},
+  {"name": "Moonlit Fugue", "base_item": "Siege Crossbow", "material_type": "Ghostwood", "affixes": ["heavy_draw", "winter"], "min_depth": 16}
 ]

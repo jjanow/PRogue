@@ -36,6 +36,7 @@
   },
   {
     "name": "Leather Bracers",
+    "material_group": "cloth",
     "type": "bracers",
     "body_part": "arms",
     "ac": 1,

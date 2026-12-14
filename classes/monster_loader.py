@@ -54,7 +54,7 @@ class MonsterTemplate:
         self.abilities.flags |= ARCHETYPE_FLAGS.get(archetype, frozenset())
 
     def create_loot(self, depth: Optional[int] = None) -> list[Item]:
-        """The monster's item drops; equipment gets a material for ``depth`` (any without one)."""
+        """The monster's item drops; equipment is generated at the current dungeon depth."""
         loot: list[Item] = []
         for item_name in self.item_names:
             template = next((i for i in all_items if i.name == item_name), None)

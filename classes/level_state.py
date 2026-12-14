@@ -76,6 +76,13 @@ def settle_enemies(enemies: list[Entity], elapsed: int) -> None:
             status.poisoned = False
             status.poison_turns = 0
             status.poison_damage = 0.0
+        if status.burn_turns:
+            ticks = min(status.burn_turns, elapsed)
+            enemy.health = max(1, enemy.health - enemy.resisted('fire', status.burn_damage) * ticks)
+            status.burn_turns -= ticks
+            if status.burn_turns == 0:
+                status.burn_damage = 0.0
+        status.freeze_turns = max(0, status.freeze_turns - elapsed)
         if enemy.has_flag('regenerates'):
             enemy.health = enemy.max_health
         else:

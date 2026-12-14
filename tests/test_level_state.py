@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from classes import rng as run_rng
+from classes import quests, rng as run_rng
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -19,6 +19,7 @@ from classes.level_state import (
     return_spawn_rolls,
     settle_enemies,
 )
+from classes.options import save_options
 from classes.save_manager import SAVE_VERSION, SaveManager, migrate_level_cache
 
 Snapshot = tuple[Any, ...]
@@ -273,6 +274,102 @@ class TestStairsReturnToCachedLevel:
         game.enemies.append(_enemy(name="Unique Marker"))
         game.next_level()
         assert "Unique Marker" in game._cached_enemy_names()  # type: ignore[reportPrivateUsage]
+
+
+class TestRegeneratingLevels:
+    def test_stairs_regenerate_layout_monsters_loot_and_exploration(self, mock_stdscr: MagicMock) -> None:
+        game = Game(24, 80, mock_stdscr, seed=21)
+        game.options.regenerate_levels = True
+        game.enter_dungeon()
+        original_map, _, original_items, original_enemies, _ = _snapshot(game)
+        for row in game.explored:
+            row[:] = [True] * len(row)
+        dropped = Item('Dropped marker', None)
+        game.place_on_floor(dropped, game.player.x, game.player.y)
+
+        assert game.stairs_x is not None and game.stairs_y is not None
+        game.player.x, game.player.y = game.stairs_x, game.stairs_y
+        game.use_stairs('down')
+        assert game.dungeon_level == 2
+        lower_map = game.map
+        assert (game.player.x, game.player.y) == (game.stairs_up_x, game.stairs_up_y)
+        game.use_stairs('up')
+
+        assert game.dungeon_level == 1
+        assert (game.player.x, game.player.y) == (game.stairs_x, game.stairs_y)
+        returned_map, _, returned_items, returned_enemies, _ = _snapshot(game)
+        assert returned_map != original_map
+        assert returned_items and returned_items != original_items
+        assert returned_enemies and returned_enemies != original_enemies
+        assert game.explored == game.visible
+        assert dropped not in game.items
+        game.use_stairs('down')
+        assert game.dungeon_level == 2 and game.map != lower_map
+        assert (game.player.x, game.player.y) == (game.stairs_up_x, game.stairs_up_y)
+        assert not game.level_cache
+
+    def test_overworld_reentry_regenerates_dungeon(self, mock_stdscr: MagicMock) -> None:
+        game = Game(24, 80, mock_stdscr, seed=21)
+        game.options.regenerate_levels = True
+        site = game.world.locations[game.world.primary_dungeon]
+        game.player.x, game.player.y = site.position
+        game.use_stairs('down')
+        original_map = game.map
+        game.use_stairs('up')
+        assert game.in_overworld
+        game.use_stairs('down')
+        assert game.dungeon_level == 1 and game.map != original_map
+        assert not game.level_cache
+
+    def test_saved_floor_resumes_and_cached_floor_regenerates(self, mock_stdscr: MagicMock) -> None:
+        game = Game(24, 80, mock_stdscr, seed=21)
+        game.enter_dungeon()
+        upper_map = game.map
+        game.next_level()
+        assert game.save_manager.save_game(game, 1)
+        assert (game.dungeon_id, 1) in game.level_cache
+        game.options.regenerate_levels = True
+        assert save_options(game.options)
+
+        loaded = Game.create_minimal(24, 80, mock_stdscr)
+        assert loaded.save_manager.load_game(loaded, 1)
+        assert loaded.options.regenerate_levels
+        assert _snapshot(loaded) == _snapshot(game)
+        loaded.previous_level()
+        new_upper = _snapshot(loaded)
+        assert loaded.map != upper_map
+        assert not loaded.level_cache
+
+        assert game.save_manager.load_game(game, 1)
+        game.previous_level()
+        assert _snapshot(game) == new_upper
+        game.options.regenerate_levels = False
+        game.next_level()
+        game.previous_level()
+        assert _snapshot(game) == new_upper
+
+    def test_discarded_fetch_item_is_replaced_but_carried_item_is_kept(self, mock_stdscr: MagicMock) -> None:
+        game = Game(24, 80, mock_stdscr, seed=21)
+        quest = quests.Quest('fetch', "Pell's Lost Toolkit", 1, 50)
+        game.town.quests.active = [quest]
+        game.enter_dungeon()
+        original = next(item for item in game.items if item.name == quest.target)
+        game.next_level()
+        game.options.regenerate_levels = True
+
+        game.previous_level()
+        replacement = next(item for item in game.items if item.name == quest.target)
+        assert replacement is not original and quest.placed
+        game.next_level()
+        assert not quest.placed
+        game.previous_level()
+        token = next(item for item in game.items if item.name == quest.target)
+        game.items.remove(token)
+        game.player.add_item(token)
+        game.next_level()
+        game.previous_level()
+        assert quests.is_complete(game, quest) and quest.placed
+        assert all(item.name != quest.target for item in game.items)
 
 
 class TestLevelCacheSave:

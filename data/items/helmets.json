@@ -22,6 +22,7 @@
   },
   {
     "name": "Hood",
+    "material_group": "cloth",
     "type": "helmet",
     "body_part": "head",
     "ac": 1,

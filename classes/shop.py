@@ -21,7 +21,7 @@ from classes.item_loader import (
     all_ammo,
     all_consumables,
     all_equipment,
-    all_materials,
+    materials_for,
     create_ammo,
     forge_equipment,
     is_artifact,
@@ -208,8 +208,10 @@ def price_factor(charisma: float, appearance: float | None = None,
 def item_value(item: Item, count: int = 1, pricing: Pricing = SHOP_CONFIG.pricing) -> float:
     """What ``count`` of ``item`` are worth: its gold value, more for a known positive enchantment."""
     value = float(item.gold_value)
-    if isinstance(item, Equipment) and item.enchant_known:
-        value *= max(0.1, 1.0 + pricing.enchantment_value * item.enchantment)
+    if isinstance(item, Equipment):
+        if item.enchant_known:
+            value *= max(0.1, 1.0 + pricing.enchantment_value * item.enchantment)
+        value += sum(a.value for a in item.affixes if a.kind == 'mod' or item.enchant_known)
     return value * count
 
 
@@ -277,7 +279,8 @@ def _affordable(pool: list[Item], cap: float) -> list[Item]:
     return [min(pool, key=lambda i: i.gold_value)]
 
 
-def _make_stock_item(rule: StockRule, cap: float, rng: random.Random, config: ShopConfig) -> StockEntry | None:
+def _make_stock_item(rule: StockRule, cap: float, rng: random.Random, config: ShopConfig,
+                     depth: int) -> StockEntry | None:
     if rule.kind == 'ammo':
         pool: list[Item] = _affordable(list(all_ammo), cap)
         if not pool:
@@ -289,9 +292,13 @@ def _make_stock_item(rule: StockRule, cap: float, rng: random.Random, config: Sh
         if not equipment:
             return None
         template = rng.choice(equipment)
-        materials = [m for m in all_materials if template.gold_value * m.value_multiplier <= cap]
+        from classes.game_config import GAME_CONFIG
+        window = GAME_CONFIG.loot_materials
+        top = window.power_range(depth)[1] if window is not None else float('inf')
+        compatible = materials_for(template)
+        materials = [m for m in compatible if m.power <= top and template.gold_value * m.value_multiplier <= cap]
         if not materials:
-            materials = [min(all_materials, key=lambda m: m.value_multiplier)]
+            materials = [min(compatible, key=lambda m: m.value_multiplier)]
         # Shop equipment is honest: plain +0, uncursed, and known to be.
         return StockEntry(forge_equipment(template, rng.choice(materials), rng=rng, enchant=False))
     pool = _affordable(list(_consumable_pool(rule)), cap)
@@ -322,7 +329,7 @@ def generate_stock(kind: ShopKind, depth: int, rng: random.Random | None = None,
     weights = [rule.weight for rule in kind.stock]
     for _ in range(rng.randint(lo, max(lo, hi))):
         rule = rng.choices(kind.stock, weights=weights)[0]
-        entry = _make_stock_item(rule, cap, rng, config)
+        entry = _make_stock_item(rule, cap, rng, config, depth)
         if entry is not None:
             add_to_stock(stock, entry.item, entry.count)
     return stock

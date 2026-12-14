@@ -72,7 +72,10 @@ class BorgStats:
 def _item_score(item: Equipment) -> float:
     dmg = item.damage
     avg = (dmg.get('min', 0) + dmg.get('max', 0)) / 2 if isinstance(dmg, dict) else float(dmg or 0)
-    return avg + item.damage_bonus + item.defense_bonus + item.ac
+    # Weight ongoing recovery and damage alongside a piece's immediate combat bonuses.
+    extra = (item.affix_power('health_regen') * 20 + item.affix_power('mana_regen') * 10
+             + sum(item.affix_power(effect) for effect in ('burn', 'freeze', 'poison', 'arcane')))
+    return avg + item.damage_bonus + item.defense_bonus + item.ac + item.affix_power('accuracy') + extra
 
 
 class Borg:
@@ -383,7 +386,7 @@ class Borg:
             worn = slot['item']
             if (worn is None or not ident.is_fully_known(worn) or worn.cursed
                     or worn.slot != item.slot or worn.skill != item.skill or worn.launches != item.launches
-                    or worn.range < item.range or worn.accuracy_bonus < item.accuracy_bonus
+                    or worn.range < item.range or worn.attack_accuracy < item.attack_accuracy
                     or worn.ac < item.ac or worn.defense_bonus < item.defense_bonus
                     or _item_score(worn) <= score):
                 return False

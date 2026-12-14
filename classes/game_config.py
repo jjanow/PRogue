@@ -32,6 +32,23 @@ class LootMaterials:
 
 
 @dataclass(frozen=True)
+class GearLoot:
+    mod_chance: float = 0.23
+    extra_mod_chance: float = 0.18
+    enchant_min_depth: int = 3
+    enchant_chance: float = 0.024
+    enchant_per_depth: float = 0.003
+    enchant_max_chance: float = 0.07
+    vault_artifact_chance: float = 0.33
+
+    def magic_chance(self, depth: int) -> float:
+        if depth < self.enchant_min_depth:
+            return 0.0
+        return min(self.enchant_max_chance, self.enchant_chance
+                   + self.enchant_per_depth * (depth - self.enchant_min_depth))
+
+
+@dataclass(frozen=True)
 class FloorGold:
     """Gold piles left on the floor of each new dungeon level: ``piles_min``..``piles_max``
     piles, each worth ``per_depth_min``..``per_depth_max`` gold per level of depth."""
@@ -91,6 +108,7 @@ class GameConfig:
     monster_cr_growth: float = 1.0
     # Found equipment's material by depth; None draws from every material (``material_for_depth``).
     loot_materials: LootMaterials | None = None
+    gear_loot: GearLoot = field(default_factory=GearLoot)
     # Share of a worn piece's material power that counts as defense, by slot (missing: 1.0).
     armour_slot_weights: dict[str, float] = field(default_factory=lambda: {})
     # Gold piles on new dungeon levels (none when the setting is missing).
@@ -143,6 +161,20 @@ def _floor_gold(value: Any) -> FloorGold:
         piles_max=max(piles_min, int(_number(data.get('piles_max'), piles_min))),
         per_depth_min=per_min,
         per_depth_max=max(per_min, int(_number(data.get('per_depth_max'), per_min))),
+    )
+
+
+def _gear_loot(value: Any) -> GearLoot:
+    data = _object(value)
+    defaults = GearLoot()
+    return GearLoot(
+        mod_chance=_number(data.get('mod_chance'), defaults.mod_chance),
+        extra_mod_chance=_number(data.get('extra_mod_chance'), defaults.extra_mod_chance),
+        enchant_min_depth=int(_number(data.get('enchant_min_depth'), defaults.enchant_min_depth)),
+        enchant_chance=_number(data.get('enchant_chance'), defaults.enchant_chance),
+        enchant_per_depth=_number(data.get('enchant_per_depth'), defaults.enchant_per_depth),
+        enchant_max_chance=_number(data.get('enchant_max_chance'), defaults.enchant_max_chance),
+        vault_artifact_chance=_number(data.get('vault_artifact_chance'), defaults.vault_artifact_chance),
     )
 
 
@@ -209,6 +241,7 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
         monster_skill_per_cr=_number(data.get('monster_skill_per_cr'), 0.0),
         monster_cr_growth=_number(data.get('monster_cr_growth'), 1.0),
         loot_materials=_loot_materials(data.get('loot_materials')),
+        gear_loot=_gear_loot(data.get('gear_loot')),
         armour_slot_weights=weights,
         floor_gold=_floor_gold(data.get('floor_gold')),
         xp=_xp(data.get('xp')),

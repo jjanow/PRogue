@@ -23,7 +23,9 @@ from classes.item_loader import (
     all_ammo,
     all_consumables,
     all_equipment,
+    artifact_caches,
     create_ammo,
+    create_artifact,
     forge_equipment,
     is_artifact,
     quest_artifact_names,
@@ -35,7 +37,7 @@ from classes.level_state import (
     return_spawn_rolls,
     settle_enemies,
 )
-from curses import KEY_NPAGE, KEY_PPAGE
+from curses import KEY_DOWN, KEY_NPAGE, KEY_PPAGE, KEY_UP
 from classes.input_handler import InputHandler
 from classes.message_log import MessageLog, more_pages, plural, unread_lines, with_article
 from classes.options import Options, auto_pickup_wanted, is_gold, load_options
@@ -165,6 +167,7 @@ class Game:
         self.disarm_mode: bool = False
         # Names of uniques the player has killed this run; they never appear again.
         self.slain_uniques: set[str] = set()
+        self.placed_artifacts: set[str] = set()
         # Current townsfolk, shared bank and quests, and the open board or bank screen.
         self.town: TownState = TownState()
         self.town_menu: TownMenu | None = None
@@ -285,6 +288,7 @@ class Game:
         # Examine (I): picking an item in the inventory, then the item shown.
         self.examine_mode: bool = False
         self.examined_item: Item | None = None
+        self.examine_offset = 0
 
     @property
     def messages(self) -> MessageLog:
@@ -417,6 +421,7 @@ class Game:
         index = key - ord('a') + self.inventory_page * self.items_per_page
         if 0 <= index < len(items):
             self.examined_item = items[index][0]
+            self.examine_offset = 0
         else:
             self.messages.append("Invalid item.")
 
@@ -532,6 +537,7 @@ class Game:
         game.victory = False
         game.max_depth = 0
         game.slain_uniques = set()
+        game.placed_artifacts = set()
         game.town = TownState()
         game.town_menu = None
         game.level_cache = {}
@@ -780,8 +786,7 @@ class Game:
         if isinstance(launcher.damage, dict):
             damage['min'] = damage.get('min', 1) + launcher.damage.get('min', 0)
             damage['max'] = damage.get('max', 1) + launcher.damage.get('max', 0)
-        self._launch(ammo, (x, y), max(1, launcher.range), damage,
-                     launcher.accuracy_bonus, launcher.damage_bonus, fired=True)
+        self._launch(ammo, (x, y), max(1, launcher.range), damage, fired=True, weapon=launcher)
 
     def start_throw(self) -> None:
         if not self.player.inventory:
@@ -831,7 +836,8 @@ class Game:
         else:
             damage = {'min': 1, 'max': 2}
         reach = max(2, THROW_RANGE - item.weight // 3)
-        self._launch(item, (x, y), reach, damage, 0, 0, fired=False)
+        weapon = item if isinstance(item, Equipment) and item.slot == 'weapon' else None
+        self._launch(item, (x, y), reach, damage, fired=False, weapon=weapon)
 
     def _launch(
         self,
@@ -839,9 +845,9 @@ class Game:
         aim: tuple[int, int],
         max_range: int,
         damage: dict[str, int],
-        accuracy_bonus: float,
-        damage_bonus: float,
+        *,
         fired: bool,
+        weapon: Equipment | None = None,
     ) -> None:
         """Send ``item`` (one piece, already taken from the pack) flying towards ``aim``.
 
@@ -880,10 +886,12 @@ class Game:
                     self.messages.append(f"{target.name} is defeated!")
             else:
                 skill_accuracy, skill_damage = skill_system.ranged_bonuses(self.player, fired)
+                accuracy_bonus = weapon.attack_accuracy if weapon else 0
+                damage_bonus = weapon.damage_bonus if weapon else 0
                 hit, defeated = self.combat_system.ranged_attack(
                     self.player, target, damage, chebyshev(origin, flight.landing),
                     self.messages, name, accuracy_bonus + skill_accuracy, damage_bonus,
-                    skill_damage=skill_damage,
+                    skill_damage=skill_damage, weapon=weapon,
                 )
                 if hit:
                     skill = skill_system.ARCHERY if fired else skill_system.THROWN
@@ -1009,7 +1017,15 @@ class Game:
             self.input_handler.handle_input(key)
             return False
         if self.examined_item is not None:
-            self.examined_item = None  # any key closes the examine screen
+            if key in (KEY_UP, KEY_DOWN, KEY_PPAGE, KEY_NPAGE):
+                height, width = self.stdscr.getmaxyx() if self.stdscr is not None else (
+                    self.screen_height, self.screen_width)
+                page = max(1, height - 1)
+                limit = max(0, len(self.renderer.examine_display_lines(width)) - page)
+                step = {KEY_UP: -1, KEY_DOWN: 1, KEY_PPAGE: -page, KEY_NPAGE: page}[key]
+                self.examine_offset = max(0, min(limit, self.examine_offset + step))
+            else:
+                self.examined_item = None
         elif self.inventory_mode:
             self.input_handler.handle_inventory_input(key)
         elif self.backpack_mode:
@@ -1659,6 +1675,10 @@ class Game:
                     self._spawn_boss(room)
                 else:
                     self._spawn_treasure(room)
+                    occupied = {(item.x, item.y) for item in self.items}
+                    tiles = self._get_room_floor(room)
+                    tiles.sort(key=lambda tile: tile in occupied)
+                    self._place_artifact_cache(tiles, dungeon=self.dungeon_id)
             elif rtype == RoomType.VAULT:
                 self._spawn_vault(room)
             elif rtype == RoomType.SHOP:
@@ -1751,10 +1771,30 @@ class Game:
                 guard.ai_state.state = 'asleep'  # the vault lies undisturbed until opened
             self.enemies.append(guard)
         item_tiles = [tile for tile in tiles if tile not in guard_tiles]
+        if item_tiles and self._place_artifact_cache(item_tiles):
+            item_tiles.pop(0)
         for x, y in item_tiles[:random.randint(*VAULT_ITEMS)]:
             item = self.create_random_item()
             item.x, item.y = x, y
             self.items.append(item)
+
+    def _place_artifact_cache(self, tiles: list[tuple[int, int]], dungeon: str | None = None) -> bool:
+        """Place a depth-appropriate artifact on the first tile once per run."""
+        eligible = [entry.name for entry in artifact_caches
+                    if entry.dungeon == dungeon and entry.min_depth <= self.dungeon_level
+                    and entry.name not in self.placed_artifacts]
+        if not tiles or not eligible:
+            return False
+        if dungeon is None and random.random() >= self.game_config.gear_loot.vault_artifact_chance:
+            return False
+        name = random.choice(eligible)
+        item = create_artifact(name)
+        if item is None:
+            return False
+        item.x, item.y = tiles[0]
+        self.items.append(item)
+        self.placed_artifacts.add(name)
+        return True
 
     def _spawn_ambient(self) -> None:
         """Ambient monster and item spawning outside content rooms."""
@@ -2617,7 +2657,7 @@ class Game:
     # Persistent levels
     # ------------------------------------------------------------------
     def _travel_to(self, depth: int, via: str) -> None:
-        """Leave the current dungeon level (caching it) for ``depth``, going ``via`` 'down' or 'up'."""
+        """Leave the current dungeon level for ``depth``, going ``via`` 'down' or 'up'."""
         self._cache_current_level()
         self.dungeon_level = depth
         self._enter_depth(via)
@@ -2634,7 +2674,13 @@ class Game:
         self.locked_doors = set()
         self.noise_events = []
         self.features = {}
-        if not self._restore_cached_level(via):
+        if self.options.regenerate_levels:
+            self.trap_step_confirm = None
+            cached = self.level_cache.pop((self.dungeon_id, self.dungeon_level), None)
+            if cached is not None:
+                quests.on_level_discarded(self, cached.items)
+            self._generate_random_level(arrive_on_down_stair=via == 'up')
+        elif not self._restore_cached_level(via):
             self._generate_seeded_level(arrive_on_down_stair=via == 'up')
         message = get_theme(self.level_theme).message
         if message:
@@ -2656,8 +2702,11 @@ class Game:
             random.setstate(state)
 
     def _cache_current_level(self) -> None:
-        """Store the current dungeon level in ``level_cache`` (the town is kept separately)."""
+        """Store the current dungeon level or discard it when regeneration is enabled."""
         if self.in_town or self.dungeon_level < 1 or not self.map:
+            return
+        if self.options.regenerate_levels:
+            quests.on_level_discarded(self, self.items)
             return
         self.level_cache[(self.dungeon_id, self.dungeon_level)] = LevelState(
             map=self.map,
@@ -2993,8 +3042,12 @@ class Game:
         self.messages.append(message)
 
     def use_item(self, item: Item) -> None:
-        if item in self.player.inventory and is_artifact(item):
+        if isinstance(item, Equipment) and item in self.player.inventory:
+            self.equip_item(item)
+        elif item in self.player.inventory and item.name in quest_artifact_names:
             self.messages.append(f"You hold the {item.name} aloft. It must be returned to Millhaven.")
+        elif item in self.player.inventory and is_artifact(item):
+            self.messages.append(f"You examine the {item.name}.")
         elif item in self.player.inventory:
             name_before = self.item_name(item)
             if item.effect_type == 'learn_spell':

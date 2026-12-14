@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 from classes import morgue
 from classes.borg import UNDER_FIRE_TURNS, Borg, chebyshev
+from classes.entity import Entity
 from classes.game import Game
 from classes.item import Item
 from classes.item_loader import all_consumables
@@ -601,16 +602,15 @@ class TestPursuit(TestCase):
 
 
 class TestFighting:
-    def _adjacent_foe(self, game: Game) -> Any:
+    def _adjacent_foe(self, game: Game) -> Entity:
         game.enter_dungeon()
         p = game.player
         game.enemies = []
-        foe = game._make_enemy_from_template(game.get_monster_template(), p.x, p.y)  # pyright: ignore[reportPrivateUsage]
+        foe = Entity(p.x, p.y, 'o', 'Test foe', 10_000, 0, 0)
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
             if game.map[p.y + dy][p.x + dx] == '.':
                 foe.x, foe.y = p.x + dx, p.y + dy
                 break
-        foe.max_health = foe.health = 10_000
         game.enemies = [foe]
         return foe
 
@@ -621,7 +621,9 @@ class TestFighting:
         game.player.known_spells = ['magic_missile']
         borg = Borg(game, knows_all=True)
         mana = game.player.mana
-        borg.fight([foe])
+        # Preserve the success path independently of loot generation's RNG draws.
+        with patch('classes.rng.random', return_value=0.99):
+            borg.fight([foe])
         assert borg.result.casts == 1
         assert game.player.mana < mana
         assert foe.health < 10_000

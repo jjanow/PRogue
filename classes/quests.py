@@ -342,6 +342,15 @@ def _place_in_cached_level(game: Game, quest: Quest, rng: Optional[random.Random
     quest.placed = True
 
 
+def on_level_discarded(game: Game, items: list[Item]) -> None:
+    """Return lost fetch items to their quest depths when the floor holding them is discarded."""
+    lost = {item.name for item in items if is_quest_item(item)}
+    for quest in game.town.quests.active:
+        if quest.kind == 'fetch' and quest.target in lost and not is_complete(game, quest):
+            quest.placed = False
+            _place_in_cached_level(game, quest)
+
+
 def on_new_level(game: Game, rng: Optional[random.Random] = None) -> None:
     """A freshly generated dungeon level: place fetch items for this depth, and bring a hunted
     unique onto the first new level at or below its quest depth (unless it lives elsewhere)."""

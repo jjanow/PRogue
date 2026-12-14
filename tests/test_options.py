@@ -39,6 +39,7 @@ def test_defaults_when_the_file_is_missing(tmp_path: Path) -> None:
     opts = load_options(str(tmp_path / "none.json"))
     assert opts == Options()
     assert opts.auto_pickup_ammo and opts.auto_pickup_gold and opts.tutorial_hints and opts.more_prompt
+    assert not opts.regenerate_levels
 
 
 def test_defaults_when_the_file_is_unreadable(tmp_path: Path) -> None:
@@ -52,7 +53,7 @@ def test_defaults_when_the_file_is_unreadable(tmp_path: Path) -> None:
 def test_save_and_load_round_trip(tmp_path: Path) -> None:
     path = str(tmp_path / "sub" / "options.json")
     opts = Options(auto_pickup_gold=False, more_prompt=False, walk_speed=0, borg_speed=250,
-                   seen_hints={'welcome', 'monster'})
+                   seen_hints={'welcome', 'monster'}, regenerate_levels=True)
     assert save_options(opts, path)
     assert load_options(path) == opts
     assert json.loads(Path(path).read_text())['seen_hints'] == ['monster', 'welcome']
@@ -63,6 +64,7 @@ def test_missing_keys_keep_their_defaults(tmp_path: Path) -> None:
     path.write_text(json.dumps({'auto_pickup_ammo': False}))
     opts = load_options(str(path))
     assert not opts.auto_pickup_ammo and opts.auto_pickup_gold and opts.seen_hints == set()
+    assert not opts.regenerate_levels
 
 
 def test_bad_speeds_fall_back_to_defaults(tmp_path: Path) -> None:

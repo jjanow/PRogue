@@ -1,6 +1,7 @@
 [
   {
     "name": "Robe",
+    "material_group": "cloth",
     "type": "armor",
     "body_part": "torso",
     "ac": 1,
@@ -22,6 +23,7 @@
   },
   {
     "name": "Padded Armor",
+    "material_group": "cloth",
     "type": "armor",
     "body_part": "torso",
     "ac": 2,
@@ -50,6 +52,7 @@
   },
   {
     "name": "Quilted Chestpiece",
+    "material_group": "cloth",
     "type": "armor",
     "body_part": "torso",
     "ac": 2,

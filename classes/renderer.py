@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import curses
+from textwrap import wrap
 from typing import TYPE_CHECKING
 
 from classes.ecs import STAT_NAMES
@@ -154,11 +155,11 @@ class Renderer:
                     info.append(f"AC {equipped.ac}->{item.ac}")
                 else:
                     info.append(f"AC {item.ac}")
-            if item.accuracy_bonus:
-                if equipped and equipped.accuracy_bonus:
-                    info.append(f"ACC {equipped.accuracy_bonus}->{item.accuracy_bonus}")
+            if item.attack_accuracy:
+                if equipped and equipped.attack_accuracy:
+                    info.append(f"ACC {equipped.attack_accuracy:g}->{item.attack_accuracy:g}")
                 else:
-                    info.append(f"ACC {item.accuracy_bonus}")
+                    info.append(f"ACC {item.attack_accuracy:g}")
             if item.stat_boost and not self.game.identification.is_kind_known(item):
                 info.append("STAT ?")
             elif item.stat_boost:
@@ -415,13 +416,18 @@ class Renderer:
         stdscr.refresh()
 
     def status_labels(self) -> list[str]:
-        """HUD labels for the player's hunger state (unless Normal) and poison."""
+        """HUD labels for the player's current conditions."""
         labels: list[str] = []
         state = self.game.player.hunger_state_name
         if state != "Normal":
             labels.append(state)
         if self.game.player.poisoned:
             labels.append("Poisoned")
+        status = self.game.player.status_comp
+        if status.burn_turns:
+            labels.append("Burning")
+        if status.freeze_turns:
+            labels.append("Chilled")
         return labels
 
     def inventory_header(self) -> str:
@@ -876,16 +882,15 @@ class Renderer:
         stdscr.refresh()
 
     def options_lines(self) -> list[str]:
-        """The options screen: one line per toggle (a letter flips it), then the delays (a
-        letter opens a number prompt), then the prompt or the last change."""
+        """The options in key order, followed by the prompt or the last change."""
         game = self.game
         options = game.options
-        lines = ["Options (a letter changes one, Esc to exit; saved for every game):"]
+        entries: list[str] = []
         for letter, attr, label in TOGGLES:
-            lines.append(f"{letter}) {label}: {'on' if getattr(options, attr) else 'off'}")
+            entries.append(f"{letter}) {label}: {'on' if getattr(options, attr) else 'off'}")
         for letter, attr, label, what in SPEEDS:
-            lines.append(f"{letter}) {label}: {getattr(options, attr)} ms ({what})")
-        lines.append("")
+            entries.append(f"{letter}) {label}: {getattr(options, attr)} ms ({what})")
+        lines = ["Options (a letter changes one, Esc to exit; saved for every game):", *sorted(entries)]
         if game.speed_field is not None:
             label = next(label for _k, a, label, _w in SPEEDS if a == game.speed_field)
             lines.append(f"{label} in ms (0-{SPEED_MAX}), Enter to set, Esc to cancel: "
@@ -1167,14 +1172,18 @@ class Renderer:
     def draw_examine(self, stdscr: curses.window) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
-        lines = self.examine_lines()
-        for i, line in enumerate(lines):
-            if i >= height - 1:
-                break
-            color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
+        lines = self.examine_display_lines(width)
+        page = height - 1
+        offset = min(self.game.examine_offset, max(0, len(lines) - page))
+        for i, line in enumerate(lines[offset:offset + page]):
+            color = curses.color_pair(7) if i + offset == 0 else curses.color_pair(4)
             stdscr.addstr(i, 0, line[:width - 1], color)
-        stdscr.addstr(height - 1, 0, "Press any key to go back to the inventory."[:width - 1], curses.color_pair(7))
+        footer = "Up/Down scroll, Esc back" if len(lines) > page else "Press any key to go back."
+        stdscr.addstr(height - 1, 0, footer[:width - 1], curses.color_pair(7))
         stdscr.refresh()
+
+    def examine_display_lines(self, width: int) -> list[str]:
+        return [part for line in self.examine_lines() for part in wrap(line, max(1, width - 1)) or ['']]
 
     def draw_combat_stats_screen(self, stdscr: curses.window) -> None:
         stdscr.clear()

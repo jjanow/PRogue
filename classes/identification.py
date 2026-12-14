@@ -30,7 +30,7 @@ EQUIPMENT_CATEGORIES = ('ring', 'amulet')
 ENCHANT_REVEAL_TURNS = 50
 # Generated equipment: chance of a positive enchantment, and of being cursed
 # (cursed items always carry a negative enchantment).
-ENCHANT_CHANCE = 0.18
+ENCHANT_CHANCE = 0.015
 CURSE_CHANCE = 0.10
 MAX_ENCHANTMENT = 3
 
@@ -60,6 +60,9 @@ APPEARANCES: dict[str, AppearanceCategory] = load_appearances()
 def kind_of(item: Item) -> Optional[tuple[str, str]]:
     """``(category, kind key)`` for an item whose kind can be unknown, else ``None``."""
     if isinstance(item, Equipment):
+        from classes.item_loader import is_artifact
+        if is_artifact(item):
+            return None
         if item.slot in EQUIPMENT_CATEGORIES and item.material_type:
             return item.slot, f"{item.slot}:{item.material_type}"
         return None
@@ -93,14 +96,14 @@ def identifiable_kinds() -> dict[str, list[str]]:
     return {c: sorted(keys) for c, keys in kinds.items()}
 
 
-def roll_enchantment(rng: random.Random | None = None) -> tuple[int, bool]:
+def roll_enchantment(rng: random.Random | None = None, chance: float = ENCHANT_CHANCE) -> tuple[int, bool]:
     """``(enchantment, cursed)`` for a newly generated piece of equipment."""
     rand = rng.random if rng is not None else random.random
     randint = rng.randint if rng is not None else random.randint
     roll = rand()
     if roll < CURSE_CHANCE:
         return -randint(1, MAX_ENCHANTMENT), True
-    if roll < CURSE_CHANCE + ENCHANT_CHANCE:
+    if roll < CURSE_CHANCE + chance:
         # +1 is most common, +3 rare.
         return (1, 1, 1, 2, 2, 3)[randint(0, 5)], False
     return 0, False
@@ -110,8 +113,21 @@ def true_name(item: Item) -> str:
     """The item's full real name: enchantment, and "(cursed)" when cursed."""
     if not isinstance(item, Equipment):
         return item.name
-    name = f"{item.enchantment:+d} {item.name}"
+    name = equipment_name(item, item.name, reveal=True)
     return f"{name} (cursed)" if item.cursed else name
+
+
+def equipment_name(item: Equipment, name: str, reveal: bool) -> str:
+    """The visible modifications and, once learned, the item's enchantments."""
+    mods = [affix.name for affix in item.affixes if affix.kind == 'mod']
+    magic = [affix.name for affix in item.affixes if affix.kind == 'enchantment']
+    if mods:
+        name = f"{', '.join(mods)} {name}"
+    if reveal:
+        if magic:
+            name = f"{name} of {' and '.join(magic)}"
+        name = f'{item.enchantment:+d} {name}'
+    return name
 
 
 class Identification:
@@ -166,6 +182,17 @@ class Identification:
     # Queries
     # ------------------------------------------------------------------
 
+    def extend_appearances(self) -> None:
+        """Assign appearances to new material kinds while preserving all existing assignments."""
+        rng = random.Random(self.seed if self.seed is not None else 0)
+        kinds = identifiable_kinds()
+        for category in EQUIPMENT_CATEGORIES:
+            new_keys = [key for key in kinds[category] if key not in self.appearances]
+            used = {desc for key, desc in self.appearances.items() if key.startswith(f'{category}:')}
+            free = [desc for desc in APPEARANCES[category].descriptions if desc not in used]
+            rng.shuffle(free)
+            self.appearances.update(zip(new_keys, free))
+
     def is_kind_known(self, item: Item) -> bool:
         kind = kind_of(item)
         return kind is None or kind[1] in self.known or kind[1] not in self.appearances
@@ -196,8 +223,7 @@ class Identification:
         if not self.is_kind_known(item):
             name = self.appearance_name(item) or name
         if isinstance(item, Equipment):
-            if item.enchant_known:
-                name = f"{item.enchantment:+d} {name}"
+            name = equipment_name(item, name, reveal=item.enchant_known)
             if item.curse_known and item.cursed:
                 name = f"cursed {name}"
         return name

@@ -1,10 +1,12 @@
 from __future__ import annotations
 import json
+from dataclasses import dataclass
 from classes import rng as random
 import os
 from typing import Any, Callable, Optional, TYPE_CHECKING
 from classes.item import Item, Equipment
-from classes.identification import roll_enchantment
+from classes.equipment_affixes import AFFIXES
+from classes.identification import ENCHANT_CHANCE, roll_enchantment
 from classes import game_config
 
 if TYPE_CHECKING:
@@ -14,6 +16,10 @@ if TYPE_CHECKING:
 ARTIFACTS_FILENAME = 'artifacts.json'
 # Not item lists: the identification appearance table (classes/identification.py).
 APPEARANCES_FILENAME = 'appearances.json'
+MATERIAL_GROUPS = {
+    'missile weapon': 'wood', 'cloak': 'cloth', 'boots': 'cloth', 'girdle': 'cloth',
+    'ring': 'jewel', 'amulet': 'jewel',
+}
 _ARTIFACTS_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'items', ARTIFACTS_FILENAME
 )
@@ -24,9 +30,10 @@ spellbook_spells: dict[str, str] = {}
 
 
 class Material:
-    def __init__(self, name: str, power: float) -> None:
+    def __init__(self, name: str, power: float, groups: frozenset[str] = frozenset()) -> None:
         self.name = name
         self.power = power
+        self.groups = groups
         # Higher tier materials are worth more
         self.value_multiplier: float = power
 
@@ -36,7 +43,7 @@ def load_materials() -> list[Material]:
     materials_path = os.path.join(script_dir, '..', 'data', 'materials', 'materials.json')
     with open(materials_path, 'r') as f:
         material_data: list[dict[str, Any]] = json.load(f)
-    return [Material(m['name'], m['power']) for m in material_data]
+    return [Material(m['name'], m['power'], frozenset(m.get('groups', []))) for m in material_data]
 
 
 def load_items() -> tuple[
@@ -76,7 +83,9 @@ def load_items() -> tuple[
     equipment: list[Equipment] = []
     misc_items: list[Item] = []
     for fname in sorted(os.listdir(items_dir)):  # sorted: the same order on every machine
-        if not fname.endswith('.json') or fname in ('consumables.json', ARTIFACTS_FILENAME, APPEARANCES_FILENAME):
+        if not fname.endswith('.json') or fname in (
+            'consumables.json', ARTIFACTS_FILENAME, APPEARANCES_FILENAME, 'affixes.json',
+        ):
             continue
         path = os.path.join(items_dir, fname)
         with open(path, 'r') as file:
@@ -102,6 +111,7 @@ def load_items() -> tuple[
                 eq.launches = item_data.get('ammo_type')
                 eq.range = item_data.get('range', 0)
                 eq.skill = item_data.get('skill')
+                eq.material_group = item_data.get('material_group', MATERIAL_GROUPS.get(slot, 'metal'))
                 equipment.append(eq)
             else:
                 no_effect: Callable[[Entity], None] = lambda e: None
@@ -124,7 +134,15 @@ def load_items() -> tuple[
     return consumables, equipment, misc_items, all_mats, all_items
 
 
-def load_artifacts(path: str = _ARTIFACTS_PATH) -> tuple[list[Item], set[str]]:
+@dataclass(frozen=True)
+class ArtifactCache:
+    name: str
+    min_depth: int
+    dungeon: str | None
+
+
+def load_artifacts(path: str = _ARTIFACTS_PATH, *, caches: list[ArtifactCache] | None = None
+                   ) -> tuple[list[Item], set[str]]:
     """Load unique artifacts (never part of random loot) and the names of quest artifacts."""
     if not os.path.exists(path):
         return [], set()
@@ -133,34 +151,37 @@ def load_artifacts(path: str = _ARTIFACTS_PATH) -> tuple[list[Item], set[str]]:
     artifacts: list[Item] = []
     quest_names: set[str] = set()
     for item_data in artifact_data:
-        artifacts.append(Item(
-            item_data['name'],
-            None,
-            weight=item_data.get('weight', 1),
-            gold_value=item_data.get('gold', 0),
-            material_type=item_data.get('material_type'),
-        ))
+        name = item_data['name']
+        if 'base_item' in item_data:
+            base = next(item for item in all_equipment if item.name == item_data['base_item'])
+            material = next(mat for mat in all_materials if mat.name == item_data['material_type'])
+            gear = forge_equipment(base, material, enchant=False)
+            gear.name = name
+            gear.gold_value = item_data.get('gold', gear.gold_value)
+            gear.enchantment = int(item_data.get('enchantment', 0))
+            for affix_id in item_data.get('affixes', []):
+                if not gear.add_affix(AFFIXES[affix_id]):
+                    raise ValueError(f'Invalid affix {affix_id!r} on {name}')
+            artifacts.append(gear)
+        else:
+            artifacts.append(Item(name, None, weight=item_data.get('weight', 1),
+                                  gold_value=item_data.get('gold', 0), material_type=item_data.get('material_type')))
         if item_data.get('quest', False):
-            quest_names.add(item_data['name'])
+            quest_names.add(name)
+        if caches is not None and 'min_depth' in item_data:
+            caches.append(ArtifactCache(name, int(item_data['min_depth']), item_data.get('dungeon')))
     return artifacts, quest_names
 
 
 def is_artifact(item: Item) -> bool:
-    return any(a.name == item.name for a in all_artifacts)
+    return item.name in _artifacts_by_name
 
 
 def create_artifact(name: str) -> Item | None:
     """Return a fresh copy of the named artifact, or ``None`` if it is not defined."""
-    template = next((a for a in all_artifacts if a.name == name), None)
-    if template is None:
-        return None
-    return Item(
-        template.name,
-        None,
-        weight=template.weight,
-        gold_value=template.gold_value,
-        material_type=template.material_type,
-    )
+    from copy import copy
+    template = _artifacts_by_name.get(name)
+    return copy(template) if template is not None else None
 
 
 def template_duration(name: str) -> int | None:
@@ -223,7 +244,6 @@ def create_effect(
     all_items,
 ) = load_items()
 
-all_artifacts, quest_artifact_names = load_artifacts()
 all_ammo: list[Item] = [item for item in all_misc if item.is_ammo]
 
 
@@ -255,8 +275,7 @@ def material_for_depth(
     materials: Optional[list[Material]] = None,
     window: Optional[game_config.LootMaterials] = None,
 ) -> Material:
-    """A material for equipment found on ``depth``: uniform over the materials whose power is in
-    the depth's window (``loot_materials`` in data/game.json), every material without one."""
+    """Sample a depth's power window, weighting rolls toward the more common lower powers."""
     r = rng or random
     pool = materials if materials is not None else all_materials
     window = window if window is not None else game_config.GAME_CONFIG.loot_materials
@@ -266,10 +285,13 @@ def material_for_depth(
     low, high = window.power_range(depth, lucky)
     fitting = [m for m in pool if low <= m.power <= high]
     if not fitting:
-        # Past the strongest material: the top tier; below the weakest: the bottom tier.
-        best = max(pool, key=lambda m: m.power)
-        fitting = [best if low > best.power else min(pool, key=lambda m: m.power)]
-    return r.choice(fitting)
+        return max((m for m in pool if m.power <= high), key=lambda m: m.power,
+                   default=min(pool, key=lambda m: m.power))
+    return r.choices(fitting, weights=[1 / (1 + m.power - low) ** 0.65 for m in fitting])[0]
+
+
+def materials_for(template: Equipment) -> list[Material]:
+    return [m for m in all_materials if not m.groups or template.material_group in m.groups]
 
 
 def forge_equipment(
@@ -279,17 +301,11 @@ def forge_equipment(
     enchant: bool = True,
     depth: Optional[int] = None,
 ) -> Equipment:
-    """A new piece of equipment from ``template`` in ``material``; when omitted, a material for
-    ``depth`` (``material_for_depth``), or any material without a depth.
-
-    With ``enchant`` (the default) it gets a random enchantment, sometimes negative
-    and cursed (``roll_enchantment``), which the player does not know yet.
-    """
+    """Combine a base and material, optionally rolling depth-gated loot effects and curses."""
+    depth = max(1, depth or 1)
+    r = rng or random
     if material is None:
-        if depth is not None:
-            material = material_for_depth(depth, rng)
-        else:
-            material = rng.choice(all_materials) if rng is not None else random.choice(all_materials)
+        material = material_for_depth(depth, rng, materials_for(template))
     equipment = Equipment(
         f"{material.name} {template.name}",
         template.slot,
@@ -305,8 +321,27 @@ def forge_equipment(
     equipment.launches = template.launches
     equipment.range = template.range
     equipment.skill = template.skill
+    equipment.base_item = template.base_item
+    equipment.material_group = template.material_group
     if enchant:
-        equipment.enchantment, equipment.cursed = roll_enchantment(rng)
+        config = game_config.GAME_CONFIG.gear_loot
+        magic_chance = config.magic_chance(depth)
+        equipment.enchantment, equipment.cursed = roll_enchantment(rng, min(ENCHANT_CHANCE, magic_chance))
+        mods = 0
+        if r.random() < config.mod_chance:
+            mods = 1 + int(r.random() < config.extra_mod_chance)
+        magic = not equipment.cursed and not equipment.enchantment and r.random() < magic_chance
+        for kind in ['mod'] * mods + ['enchantment'] * int(magic):
+            available = [a for a in AFFIXES.values() if a.kind == kind and a.min_depth <= depth
+                         and a.weight > 0 and a.fits(equipment)
+                         and all((old.kind, old.effect) != (a.kind, a.effect) for old in equipment.affixes)]
+            if available:
+                equipment.add_affix(r.choices(available, weights=[a.weight for a in available])[0])
         equipment.enchant_known = False
         equipment.curse_known = False
     return equipment
+
+
+artifact_caches: list[ArtifactCache] = []
+all_artifacts, quest_artifact_names = load_artifacts(caches=artifact_caches)
+_artifacts_by_name = {item.name: item for item in all_artifacts}

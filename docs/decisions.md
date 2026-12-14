@@ -4,10 +4,12 @@ Standing rules, read at session start. The full record with reasons and numbers 
 [decisions-log.md](decisions-log.md) (grep by chunk or session); this file changes only when a standing rule does.
 
 - **Randomness:** game code draws only from the run RNG (`from classes import rng as random`); tests seed and
-  patch `classes.rng`. Nothing may depend on `id()`, memory addresses or directory order (loaders sort). A seed
-  fixes the dungeon (levels seeded per depth); saves keep the RNG state.
+  patch `classes.rng`. Nothing may depend on `id()`, memory addresses or directory order (loaders sort). Persistent
+  levels are seeded per depth. Regenerating levels draw from the run RNG, whose state is saved.
 - **Saves:** every format change bumps `SAVE_VERSION` with a migration; older saves always load.
 - **Data-driven:** balance numbers in `data/game.json`, themes in `data/dungeon_themes.json`, content in `data/`.
+- **Equipment:** depth limits material power and ordinary enchantments. Use stable IDs for physical modifications
+  and magical enchantments. Named artifacts have fixed effects and separate placements.
 - **Balance is measured, not guessed:** `python tools/simulate.py check` (about a minute) on changes to combat,
   monsters, items, spawns or balance data; a baseline update goes in the same commit as a change meant to move
   balance. Full `runs` sweeps only at milestones, not every session (user, s12).

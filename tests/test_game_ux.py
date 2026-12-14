@@ -244,6 +244,16 @@ def test_options_letters_toggle_and_save(minimal_game: Game) -> None:
     assert "b) Auto-pickup ammo: off" in minimal_game.renderer.options_lines()
 
 
+def test_options_toggle_dungeon_regeneration(minimal_game: Game) -> None:
+    minimal_game.handle_input(ord('='))
+    assert "g) Regenerate levels on entry: off" in minimal_game.renderer.options_lines()
+    minimal_game.handle_input(ord('g'))
+    assert minimal_game.options.regenerate_levels and load_options().regenerate_levels
+    assert "g) Regenerate levels on entry: on" in minimal_game.renderer.options_lines()
+    minimal_game.handle_input(ord('g'))
+    assert not minimal_game.options.regenerate_levels and not load_options().regenerate_levels
+
+
 def test_options_walking_speed_prompt_sets_and_saves(minimal_game: Game) -> None:
     minimal_game.options_mode = True
     for key in (ord('e'), ord('4'), ord('2'), 10):

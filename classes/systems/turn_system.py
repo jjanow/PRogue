@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from classes.class_loader import get_class
 from classes.ecs import ACTION_COST
+from classes.equipment_affixes import regenerate_from_gear
 from classes.skill_system import FIRST_AID, practice, regen_interval
 from classes.spell_system import regenerate_mana
 from classes.systems.ai_system import AISystem
@@ -48,7 +49,8 @@ class TurnSystem:
 
         # Give every enemy their speed-based energy for this tick.
         for enemy in game.enemies:
-            enemy.energy_comp.energy += enemy.energy_comp.speed
+            speed = enemy.energy_comp.speed
+            enemy.energy_comp.energy += (speed + 1) // 2 if enemy.status_comp.freeze_turns else speed
 
         # Each enemy acts as many times as their accumulated energy allows.
         for enemy in game.enemies[:]:
@@ -72,6 +74,7 @@ class TurnSystem:
                 and game.visible[enemy.y][enemy.x]
             )
             self.status_system.update_monster(enemy, game.messages, seen)
+            regenerate_from_gear(enemy)
             if enemy.health <= 0:
                 game.enemy_died(enemy)
 
@@ -116,5 +119,9 @@ class TurnSystem:
             self._run_enemies(game)
             game.noise_events.clear()
 
+        if game.player.health > 0:
+            regenerate_from_gear(game.player)
+        for enemy in game.enemies:
+            enemy.status_comp.freeze_turns = max(0, enemy.status_comp.freeze_turns - 1)
         game.update_fov()
         return result

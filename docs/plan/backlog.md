@@ -26,3 +26,13 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 - Done when different seeds produce different connected worlds, the same seed and settings reproduce the
   same world, site counts match the settings, and a player can cross and revisit a map that spans several
   screens horizontally and vertically.
+
+### Chunk 35 — Audit all magic items
+
+- Review every magical equipment effect, artifact, potion, scroll, and spellbook in the item data. Include
+  existing items with names or descriptions that imply a magical effect.
+- Test each effect through the normal play actions at the depths where players can acquire it. Verify the
+  outcome, target, duration, resistances, resource cost, identification text, and save behavior as applicable.
+- Fix effects that do nothing, mislead the player, or are too weak to offer a practical use. Check that rarity
+  and price reflect what each item can do, and run the balance check after tuning.
+- Done when every magic item has a working effect, an accurate description, and a useful situation in play.

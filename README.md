@@ -97,7 +97,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `d` | Drop an item (rebindable like every key) |
 | `@` | Character sheet |
 | `Ctrl+W` | Combat stats (damage and defense breakdown) |
-| `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt, e) walking speed (pause between steps when travelling or auto-exploring, default 5 ms), f) borg speed (pause between borg moves, default 40 ms); a speed letter asks for a number of milliseconds (0-1000, Enter sets it, Esc cancels). All saved in your per-user `options.json` |
+| `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt, e) walking speed (pause between steps when travelling or auto-exploring, default 5 ms), f) borg speed (pause between borg moves, default 40 ms), g) regenerate levels on entry (default off). Speed settings accept 0–1000 ms. Enter sets the value and Esc cancels. Options are saved in your per-user `options.json` |
 | `?` | In-game help (built from `data/keybindings.json`, so it shows your own keys) |
 | `Esc` | Save/load menu |
 | `Q` | Quit (asks for confirmation) |
@@ -138,7 +138,7 @@ Before entering the dungeon, you create a character through a series of pre-game
    - **Random roll** — each of the eight stats is rolled 1–20, then race and class bonuses are applied. You can reroll as many times as you want.
    - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Race and class bonuses are applied after you accept.
 5. **Free skill pick** — besides the class skills, pick one more skill (a letter toggles one, Enter accepts) at rank 1, from the skills your class does not start with. The quick-start character gets a random race, class and free pick.
-6. **Seed** — after the free skill pick you can enter a seed (a number or any text; leave it blank for a random one). The same seed and character give the same dungeon levels, so a run can be shared or a bug reproduced. Quick Start always uses a random seed. The seed is shown on the character sheet (`@`), the end screen and in the morgue file.
+6. **Seed** — after the free skill pick you can enter a seed (a number or any text). Leave it blank for a random one. In persistent dungeons, the seed fixes the layout at each depth, so you can share a run or reproduce a bug. With level regeneration enabled, layouts are drawn from the run's random sequence as you play. Quick Start always uses a random seed. The seed is shown on the character sheet (`@`), the end screen and in the morgue file.
 
 Every character also starts with two Food Rations. The potions and scrolls in your class kit are identified, and the kit's equipment is plain +0 and not cursed.
 
@@ -225,9 +225,11 @@ Traps are hidden until you find them, and only found traps are shown on the map 
 - **Known traps.** Walking into a trap you know of asks you to move again before you step on it. Auto-explore and walking to the stairs route around known traps and stop when a trap is found or goes off.
 - **Disarming (`D`).** Works on a found trap under or next to you and takes a turn. The chance rises with Dexterity against the trap's difficulty (darts are easiest, summoning traps hardest); a failed attempt sets the trap off half the time. Traps, their difficulty and the detection and disarm tuning are in `data/traps.json`.
 
-### Persistent Levels
+### Dungeon Level Persistence
 
-Every dungeon level is kept when you leave it. Taking the stairs back brings you to the same map with what you explored, the items left on the floor and the monsters still alive. Going up puts you on that level's `>`, going down on its `<`. While you were away the monsters there recovered (1 HP per 10 turns, regenerating ones fully, poison wore off) and stopped hunting you. On return, the level gets up to three respawn rolls at the configured rate, with newcomers placed behind cover away from the arrival stair. Millhaven keeps what you explored and dropped there as before. Saves hold every visited level; saves from older versions load with the other levels unvisited.
+By default, the dungeon keeps each level when you leave it. Taking the stairs back brings you to the same map with what you explored, the items left on the floor and the monsters still alive. Going up puts you on that level's `>`, going down on its `<`. While you were away, monsters healed (1 HP per 10 turns, or fully for regenerating monsters), poison wore off and they stopped hunting you. On return, the level gets up to three respawn rolls at the configured rate, with newcomers placed behind cover away from the arrival stair.
+
+To generate a fresh layout, enemies, and loot on every dungeon entry, press `=` and turn on **Regenerate levels on entry** (`g`). This applies when you go up, go down, or re-enter a dungeon from the overworld. The game discards the floor and anything you left on it when you leave. Loading a save resumes on the saved floor. Millhaven and the overworld keep their exploration and dropped items in either mode.
 
 ### Winning and Death
 
@@ -411,20 +413,22 @@ Weapons contribute a damage bonus and an accuracy bonus. All other armor slots c
 
 **Consumables** include potions (healing, mana, attribute elixirs, antidotes, speed potions), scrolls (Cure Wounds tiers, Restore Mana, Identify, Remove Curse, Detect Magic, Light), food (Food Ration, Elven Waybread), drinks (Dwarven Ale, Wine), and herbs (Kingsfoil, Bitterroot, Mageleaf, Trollmoss, Wild Berries), gathered from herb bushes and sometimes found as loot. Attribute elixirs grant a temporary boost that wears off after a set number of turns.
 
-### Materials System
+### Materials, Modifications, and Enchantments
 
-Equipment found in the dungeon is generated by combining a base item template with a material, producing names like "Steel Longsword" or "Mithril Plate". The material follows the depth: on level N it is about N power, from a few tiers below to two above, with a small chance of something better (`loot_materials` in `data/game.json`), so Mithril turns up around level 13, not on level 1. All equipment draws from one list of 20 materials in `data/materials/materials.json`, in ascending power:
+Every piece of gear combines a base item with a material. The base sets the item's slot, weapon damage or armour class, and other properties such as a bow's range. Stronger materials raise weapon power or defense and multiply the base value. The 36 materials include metals, woods, textiles, and jewel materials. A first-floor find can be a plain Copper Dagger. Adamantine and Dragonhide come from the deep dungeon. The depth window favors common materials and occasionally rolls a few tiers higher. Shops follow the ordinary depth limit for their stock.
 
-Crude → Bone → Flint → Copper → Hide → Bronze → Iron → Hardwood → Steel → Dark Iron → Silver → Cold Iron → Mithril → Moonsilver → Runic Steel → Starmetal → Shadowsteel → Adamantine → Dragonbone → Ethereal
+- **Modifications** are visible when you find the item. Honed weapons deal more damage, balanced weapons hit more reliably, and reinforced armour raises defense. Coated blades poison on a hit. A piece can have more than one modification.
+- **Enchantments** begin appearing in random loot at depth 3 and are rare even at the bottom of the crypt. Weapons can burn, freeze, or deal extra magic damage on a hit. A chilled foe gains half its usual action energy and loses 4 Dexterity. Worn armour and jewelry can restore health or mana each turn, or grant extra defense. Elemental effects respect the target's resistances. You can find a piece with both modifications and an enchantment.
+- **Artifacts** are named items with fixed materials and effects. Look for them in guarded vaults, on named monsters, and in the final chambers of the four side dungeons. Reedfang is a venom-coated copper knife from Rootwater Caves. The Undertow is a chilling harpoon from the Drowned Labyrinth. The Crown of Millhaven remains the quest artifact.
 
-The material's power (1–20) is the item's stat bonus, and the item's gold value is the template's value multiplied by that power.
+Examine an item with `I` and its inventory letter to see its known effects. Use Up/Down or Page Up/Page Down to scroll on a small terminal. Material and effect definitions are in `data/materials/materials.json` and `data/items/affixes.json`. Loot rates are set in `data/game.json`.
 
 ### Identification
 
 Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a table of appearances, so a Health Potion might be a "murky potion" in one game and a "milky potion" in the next; scrolls are "scroll labelled XOTH" and the like, and rings and amulets hide their material ("opal signet", "spiral pendant"). Unknown items show only their appearance in the inventory, on the floor and in messages, and the inventory hides their effects and stat bonus (`STAT ?`).
 
 - **Using** a potion or scroll identifies its kind for the rest of the game; putting on a ring or amulet identifies its kind at once.
-- **Enchantment.** Equipment found in the dungeon can be enchanted (+1 to +3) or cursed with a negative enchantment (−1 to −3; about one item in ten). The enchantment adds to the item's damage or defense bonus but is not shown until the item is identified or worn for 50 turns. Known enchantments show in front of the name, as in "+2 Steel Longsword".
+- **Enchantment.** A piece can carry a named magical effect or a numeric bonus such as `+2`. Roughly one in ten ordinary dungeon finds is cursed with a penalty of −1 to −3. Identify a piece or wear it for 50 turns to learn its hidden effects and bonus.
 - **Curses.** A cursed item welds itself to you when you put it on: it can't be taken off or swapped until you read a scroll of **Remove Curse**, which lifts the curse from everything you wear (the enchantment stays).
 - **Scroll of Identify.** Reading it opens a list of the unidentified items in your pack; pick one to learn its kind, enchantment and curse. `Esc` wastes the scroll.
 - Your starting kit is known. The debug menu's `r` reveals every item.
@@ -460,6 +464,8 @@ Saves are written to a temporary file first and then swapped in, so a crash or p
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete, including the crash save). Mid-game, press `Esc` to reach the save/load menu.
 
 Current saves also track fractional XP, unfinished stat picks, dark rooms, your overworld location and encounters, and visits to individual towns and dungeons. Saves from before the overworld load dungeon levels in the crypt and rebuild old town layouts at Millhaven's gate with the bank, quests, shop stock and floor items carried forward. Saves from the original valley carry existing exploration and floor items into the expanded map.
+
+Version 2.19 saves track equipment modifications and enchantments, ongoing burns and chills, and which artifact caches have been placed. Older gear keeps its material power, bonus, and curse. The four existing artifacts from named monsters become wearable equipment when loaded.
 
 ### Auto-explore and Auto-walk
 
@@ -521,11 +527,12 @@ PRogue/
 │   ├── message_log.py     # Message history: collapses repeats, keeps the last 500 lines, `-- more --` pages
 │   ├── rng.py             # The run's seeded random-number generator (all game randomness goes through it)
 │   ├── atomic_io.py       # Atomic file writes (temp file + rename) for saves, scores, morgues and options
-│   ├── options.py         # Player options (auto-pickup, hints, more prompt, walking and borg speed) in the per-user options.json
+│   ├── options.py         # Player options in the per-user options.json, including level regeneration
 │   ├── item_info.py       # Item descriptions for the examine screen
 │   ├── hints.py           # One-time tutorial hints
 │   ├── item.py            # Item and Equipment data classes; serialization to/from dict
 │   ├── item_loader.py     # Loads consumables, equipment and materials from data/; builds effect lambdas
+│   ├── equipment_affixes.py # Equipment modifications, enchantments and their runtime effects
 │   ├── identification.py  # Unidentified appearances, known item kinds, enchantment and curse rolls
 │   ├── monster_loader.py  # Loads monster templates from data/monsters/; creates loot lists
 │   ├── race_loader.py     # Loads race definitions and stat bonuses from data/races.json
@@ -564,7 +571,7 @@ PRogue/
     │   ├── eldercross.json, saltmere.json, ridgewatch.json
     │   └── overworld.json       # Valley terrain, town and dungeon locations, and encounters
     ├── materials/
-    │   └── materials.json       # The 20 material tiers (Crude → Ethereal) used for all equipment
+    │   └── materials.json       # Material powers and compatible equipment groups
     ├── items/              # Equipment and consumable templates
     │   ├── consumables.json     # Potions, scrolls, food, drinks, herbs and their effects/values
     │   ├── weapons.json         # Melee weapon templates (damage ranges, accuracy, skill)
@@ -580,7 +587,9 @@ PRogue/
     │   ├── rings.json           # Ring templates
     │   ├── amulets.json         # Amulet templates
     │   ├── misc.json            # Miscellaneous items (monster drops only, not ground loot)
-    │   ├── artifacts.json       # Unique artifacts, including the quest item (never random loot)
+    │   ├── affixes.json         # Modifications, magical effects and generation weights
+    │   ├── artifacts.json       # Fixed gear and placements for named artifacts, including the quest item
+    │   ├── equipment_expansion.json # Additional base equipment across slots
     │   └── appearances.json     # Unidentified appearances for potions, scrolls, rings and amulets
     └── monsters/           # Monster definitions grouped by archetype
         ├── humanoids.json       # Goblins, orcs, trolls, etc. (CR 0.25–4.0)
