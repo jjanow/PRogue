@@ -42,11 +42,13 @@ passed Linux X11 and native Windows smoke tests. The release matrix includes hea
 Map snapshots reuse terrain appearances, so the terminal borg is back near its pre-chunk-40 speed (`20152a0`).
 Chunk 43 (`f4aaa64`) ships 51 generated tiles at 40 and 24 px in `tiles/default/`, covering all three map contexts,
 with name, family and category fallbacks to glyphs. `tools/tiles/` rebuilds them from recorded prompts and seeds.
+Chunk 44 (`6b9d535`, `ab0e548`) adds data packs. Packs in the per-user `mods/` folder override records by ID,
+in a load order set on the Mods screen or checked with `progue --mods`. Save version 2.22 pins each save's packs.
+See [docs/modding.md](docs/modding.md).
 
 ## Next, in order
 
-1. Chunk 44 — Add installable data packs and save compatibility.
-2. Chunk 45 — Add gameplay scripting for mods.
+1. Chunk 45 — Add gameplay scripting for mods.
 
 ## Parked
 
@@ -56,9 +58,11 @@ Nothing.
 
 - Try the new tiles in play (`progue --graphics`). Say if any tile should be redone; the review frames used
   `python -m tools.tiles.review`.
+- Base data repeats six item names: five rings appear twice in `rings.json`, and two different Siege Crossbows
+  are defined. Deduplicating them changes loot odds, so it needs a balance-check baseline. Should it be done?
 
 ## Last session
 
-2026-12-14 (fortieth session). Chunk 43: generated four art batches on u2 (three seeds per tile, the zombie
-redone paler), shipped them with fallback chains and floor underlays, and checked an installed wheel, a missing
-asset and a save made without a display. 1,718 tests passed with graphics; strict Pyright clean on changed code.
+2026-12-14 (forty-first session). Chunk 44: data packs with a Mods screen, `progue --mods`, merge diagnostics,
+validation through the real loaders, an example pack and pinned save packs (2.22). 1,771 tests passed with
+pygame-ce; strict Pyright clean on changed code; `simulate.py check` identical to HEAD.

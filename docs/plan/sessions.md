@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, fortieth (from PLAN.md "Last session")
+
+2026-12-14 (fortieth session). Chunk 43: generated four art batches on u2 (three seeds per tile, the zombie
+redone paler), shipped them with fallback chains and floor underlays, and checked an installed wheel, a missing
+asset and a save made without a display. 1,718 tests passed with graphics; strict Pyright clean on changed code.
+
 ## Session 2026-12-14, thirty-ninth (from PLAN.md "Last session")
 
 2026-12-14 (thirty-ninth session). The terminal borg had become 1.7× slower since chunk 40's shared map

@@ -669,3 +669,35 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   with the floor, wall and player removed or broken fell back to glyphs with the rest drawn. Snapshot cost
   0.93 → 0.95 ms per 80×23 frame. 1,718 tests and 829 subtests passed with graphics and Pillow, 1,705 with
   13 skipped without. Strict Pyright passed for the changed code (18 older errors remain in untouched tests).
+
+### Chunk 44 — Add installable data packs and save compatibility
+
+- Discover packs in a per-user mods directory. Use a versioned manifest with a stable pack ID and version.
+  Let users enable packs and set their load order. Use the same packs in the terminal and graphical window.
+- Support additions and per-ID overrides for monsters, items, spells, and spawn tables. Resolve references after
+  applying enabled packs in order and identify the pack, file, and record in validation and conflict reports.
+  Document precedence so players can tell which definition a run will use.
+- Record the ordered gameplay pack IDs and versions in new saves. Load older saves as base-game runs.
+  When a required pack or compatible version is missing, identify it and preserve the save until the
+  player can restore the required pack setup. Include a save migration if the format changes.
+- Done when an example pack adds content and overrides existing records from outside the checkout, conflicting
+  packs produce a predictable result with a diagnostic, and a seeded modded run survives a save/load round trip
+  in either frontend. Tests also cover loading older saves and reporting a missing required pack.
+- **Built in `6b9d535` and `ab0e548`.** `classes/data_packs.py` discovers packs in `<per-user folder>/mods/`
+  (`pack.json` format 1: `id`, `version` MAJOR.MINOR.PATCH, `name`) and reads `mods.json` for the enabled
+  IDs in load order. The main menu's **6) Mods** screen (`classes/mods_menu.py`) toggles packs and moves them
+  earlier, and `progue --mods` prints the report. Both frontends share the menus.
+- Packs merge over `data/` by record ID (`name`; `id` for spells; theme ID, special levels by theme, `bands`
+  replaced whole). Every record keeps its pack, file and position. The report lists overrides and conflicts
+  (later pack wins) and names the source of every error. Each record is built with the loaders' own builders and
+  type-checked, and references are checked after merging. A pack with errors is dropped and the rest reload.
+- The content in use is swapped in place (`install_*` in the loaders, everything built first). Saves 2.22 record
+  `packs`. Loading switches to that setup or raises `MissingPacksError` naming the pack (the save is untouched,
+  and a failed load restores the earlier content). Older saves are base-game runs, and kinds added by a newer
+  compatible pack version get unidentified appearances on load.
+- Example pack `examples/packs/ashen-wilds/` (new monster, potion, spell and book, theme and special level;
+  Goblin and Dagger overrides); `docs/modding.md` is the player and author guide.
+- Verified: 1,771 tests with pygame-ce (scratch venv), including terminal and graphical modded save/load,
+  conflict order, missing and incompatible packs, and older saves. Strict Pyright was clean on the changed files.
+  `simulate.py check` was identical to HEAD. An installed wheel loaded the example pack from a scratch
+  `XDG_CONFIG_HOME`.

@@ -17,20 +17,6 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 
 ## Modding
 
-### Chunk 44 — Add installable data packs and save compatibility
-
-- Discover packs in a per-user mods directory. Use a versioned manifest with a stable pack ID and version.
-  Let users enable packs and set their load order. Use the same packs in the terminal and graphical window.
-- Support additions and per-ID overrides for monsters, items, spells, and spawn tables. Resolve references after
-  applying enabled packs in order and identify the pack, file, and record in validation and conflict reports.
-  Document precedence so players can tell which definition a run will use.
-- Record the ordered gameplay pack IDs and versions in new saves. Load older saves as base-game runs.
-  When a required pack or compatible version is missing, identify it and preserve the save until the
-  player can restore the required pack setup. Include a save migration if the format changes.
-- Done when an example pack adds content and overrides existing records from outside the checkout, conflicting
-  packs produce a predictable result with a diagnostic, and a seeded modded run survives a save/load round trip
-  in either frontend. Tests also cover loading older saves and reporting a missing required pack.
-
 ### Chunk 45 — Add gameplay scripting for mods
 
 - Choose a runtime that can ship on the supported desktop platforms. Let enabled packs declare scripts in

@@ -599,7 +599,7 @@ PRogue/
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
 │       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py  test_town.py  test_quests.py
-│       test_dungeon_themes.py  test_ecology.py
+│       test_dungeon_themes.py  test_ecology.py  test_data_packs.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
 │   ├── entity.py          # Entity class used for both the player and monsters; stat/equipment logic
@@ -631,6 +631,8 @@ PRogue/
 │   ├── race_loader.py     # Loads race definitions and stat bonuses from data/races.json
 │   ├── class_loader.py    # Character classes from data/classes.json: kit, skills, aptitudes, spells; applied at creation
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
+│   ├── data_packs.py      # Data packs: discovery, load order, merging by ID, diagnostics, activation, save checks
+│   ├── mods_menu.py       # The main menu's Mods screen: enable packs and set their load order
 │   ├── shop.py            # Shops: data/shops.json, prices (Charisma, Appearance), stock by depth, buying, selling, temple
 │   ├── town.py            # Town life: townsfolk and rumours (data/npcs.json), the bank, the board and bank screens
 │   ├── quests.py          # The quest board: slay and fetch quests (data/quests.json), completion, rewards

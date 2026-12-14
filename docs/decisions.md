@@ -11,7 +11,9 @@ Standing rules, read at session start. The full record with reasons and numbers 
 - **Data-driven:** balance numbers in `data/game.json`, themes in `data/dungeon_themes.json`, content in `data/`.
 - **Moddability:** keep game data and assets moddable wherever practical. Prefer documented, versioned formats,
   stable IDs and overrides users can install without editing PRogue's source or built-in files. Scripting is
-  part of the modding roadmap and will use a documented, versioned gameplay API.
+  part of the modding roadmap and will use a documented, versioned gameplay API. Data packs (chunk 44) override
+  records whole by ID, later pack wins, a broken pack is left out whole, and saves pin their packs
+  (`docs/modding.md`).
 - **Equipment:** depth limits material power and ordinary enchantments. Use stable IDs for physical modifications
   and magical enchantments. Named artifacts have fixed effects and separate placements.
 - **Balance is measured, not guessed:** `python tools/simulate.py check` (about a minute) on changes to combat,

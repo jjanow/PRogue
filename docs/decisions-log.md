@@ -4,6 +4,24 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 41 (2026-12-14), data packs
+
+- **Chunk 44.** Packs live in the per-user `mods/` folder and `mods.json` holds the enabled load order, outside
+  saves and options. Pack format 1: a stable lower-case `id` and a MAJOR.MINOR.PATCH `version`.
+- Overrides replace a record whole by ID (`name`; `id` for spells; theme ID), keeping its list position so
+  seeded draws stay put. New IDs go after the existing records, and the later pack wins. Item names share one
+  namespace, and an override may not change an item's kind. Packs may change monsters, items, materials,
+  spells and dungeon spawn tables (themes, special levels, whole `bands`). Appearances, affixes, classes,
+  races, maps and the rest are not read from packs yet.
+- A pack with any error is left out whole, never partly applied. Validation runs the real builders.
+- Saves record the ordered pack IDs and versions. Loading a save switches to its packs. A newer installed
+  version loads if it has the same major version and is not older. New runs use the Mods screen's setup.
+- Base data repeats six item names (five rings appear twice in `rings.json`, and `Siege Crossbow` appears in two
+  files with different stats). The pack layer keeps every copy so the base game is unchanged, and a pack
+  override replaces all copies. Cleaning the base data would move balance, so it is left for a separate change.
+- Content is swapped in place in the loader modules rather than threaded through `Game`; read
+  `dungeon_themes.THEME_CONFIG` through the module.
+
 ## Session 40 (2026-12-14), shipped tileset
 
 - **Chunk 43.** The owner approved the first-release art batches. The window ships only 40 px and 24 px tiles;
