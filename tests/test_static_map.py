@@ -37,8 +37,7 @@ def _apply_dungeon_map(game: Game) -> None:
     game.stairs_x, game.stairs_y = 10, 4
     game.map[3][3] = '<'
     game.map[4][10] = '>'
-    game._town_explored = None  # type: ignore[reportPrivateUsage]
-    game._town_items = []  # type: ignore[reportPrivateUsage]
+    game.town_cache.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -282,12 +281,12 @@ class TestGameStartsInTown:
         game = _make_town_game(mock_stdscr)
         assert any('T' in row for row in game.map)
 
-    def test_trees_are_impassable(self, mock_stdscr: MagicMock) -> None:
+    def test_trees_are_passable(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         for y, row in enumerate(game.map):
             for x, tile in enumerate(row):
                 if tile == 'T':
-                    assert game.is_valid_move(x, y) is False
+                    assert game.is_valid_move(x, y)
                     return  # found at least one
 
     def test_gate_is_valid_move(self, mock_stdscr: MagicMock) -> None:
@@ -369,16 +368,15 @@ class TestTownExploredCache:
         game.explored[7][24] = True
         game.explored[5][5] = True
         game.enter_dungeon()
-        assert game._town_explored is not None  # type: ignore[reportPrivateUsage]
+        assert game.town_cache[game.world.town_id].explored[7][24]
 
-    def test_cached_explored_is_deep_copy(self, mock_stdscr: MagicMock) -> None:
+    def test_cached_explored_is_separate_from_dungeon(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         game.explored[3][3] = True
         game.enter_dungeon()
         # Mutate the dungeon explored; the cache must not change.
         game.explored[3][3] = False
-        assert game._town_explored is not None  # type: ignore[reportPrivateUsage]
-        assert game._town_explored[3][3] is True  # type: ignore[reportPrivateUsage]
+        assert game.town_cache[game.world.town_id].explored[3][3]
 
     def test_explored_restored_on_return_to_town(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
@@ -395,12 +393,12 @@ class TestTownExploredCache:
         game.explored[2][2] = True
         game.enter_dungeon()
         game.return_to_town()
-        assert game._town_explored is None  # type: ignore[reportPrivateUsage]
+        assert not game.town_cache
 
     def test_fresh_return_without_prior_explore_does_not_crash(self, minimal_game: Game) -> None:
         """returning to town with no cached state should work fine."""
         _apply_dungeon_map(minimal_game)
-        minimal_game.return_to_town()  # _town_explored is None — no crash
+        minimal_game.return_to_town()
 
 
 # ---------------------------------------------------------------------------
@@ -415,7 +413,7 @@ class TestTownItemCache:
         sword.x, sword.y = 5, 5
         game.items.append(sword)
         game.enter_dungeon()
-        assert any(i.name == 'Town Sword' for i in game._town_items)  # type: ignore[reportPrivateUsage]
+        assert any(i.name == 'Town Sword' for i in game.town_cache[game.world.town_id].items)
 
     def test_items_cleared_in_dungeon(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
@@ -444,7 +442,7 @@ class TestTownItemCache:
         game.items.append(gem)
         game.enter_dungeon()
         game.return_to_town()
-        assert game._town_items == []  # type: ignore[reportPrivateUsage]
+        assert not game.town_cache
 
     def test_dungeon_items_do_not_appear_in_town_on_return(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
@@ -521,8 +519,7 @@ class TestSaveLoadTownState:
         sm.save_game(game, 1)
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         sm.load_game(loaded, 1)
-        assert loaded._town_explored is not None  # type: ignore[reportPrivateUsage]
-        assert loaded._town_explored[7][24] is True  # type: ignore[reportPrivateUsage]
+        assert loaded.town_cache[loaded.world.town_id].explored[7][24]
 
     def test_town_items_cache_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
@@ -535,7 +532,7 @@ class TestSaveLoadTownState:
         sm.save_game(game, 1)
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         sm.load_game(loaded, 1)
-        assert any(i.name == 'Persisted Gem' for i in loaded._town_items)  # type: ignore[reportPrivateUsage]
+        assert any(i.name == 'Persisted Gem' for i in loaded.town_cache[loaded.world.town_id].items)
 
     def test_allow_enemy_spawning_false_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
@@ -556,18 +553,18 @@ class TestSaveLoadTownState:
         sm.load_game(loaded, 1)
         assert loaded.allow_enemy_spawning is True
 
-    def test_no_town_explored_in_old_save_does_not_crash(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        """Saves that pre-date town_explored key should load without error."""
+    def test_no_town_cache_in_old_save_does_not_crash(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
+        """Saves without cached visits should load without error."""
         game = _make_town_game(mock_stdscr)
         sm = SaveManager(save_dir=str(tmp_path))
         sm.save_game(game, 1)
         # Strip the new key to simulate an old save file.
         save_file = tmp_path / "save_1.json"
         data = json.loads(save_file.read_text())
-        data['game_state'].pop('town_explored', None)
-        data['game_state'].pop('town_items', None)
+        data['version'] = '2.17'
+        data.pop('town_id')
+        data['game_state'].pop('town_cache')
         save_file.write_text(json.dumps(data))
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         sm.load_game(loaded, 1)  # must not raise
-        assert loaded._town_explored is None  # type: ignore[reportPrivateUsage]
-        assert loaded._town_items == []  # type: ignore[reportPrivateUsage]
+        assert not loaded.town_cache

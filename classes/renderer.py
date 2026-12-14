@@ -18,7 +18,10 @@ from classes.item_info import describe_item
 from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
 from classes.message_log import MORE_MARKER
 from classes.options import SPEED_MAX, SPEEDS, TOGGLES
-from classes.overworld import DUNGEON_TILE, FOREST_TILE, HILL_TILE, ROAD_TILE, TOWN_TILE, WATER_TILE
+from classes.overworld import (
+    BRIDGE_TILE as WORLD_BRIDGE_TILE, DUNGEON_TILE, FOREST_TILE, HILL_TILE, MARSH_TILE, MOUNTAIN_TILE,
+    ROAD_TILE, SAND_TILE, TOWN_TILE, TRAVEL_PAGE_SIZE, TREE_TILE, WATER_TILE,
+)
 from classes.targeting import describe_tile, enemy_seen, health_colour, project_path, shows_asleep
 
 if TYPE_CHECKING:
@@ -222,13 +225,14 @@ class Renderer:
                 attr = curses.A_NORMAL if visible else curses.A_DIM
                 cell = map_grid[my][mx]
 
-                if cell == '#':
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(wall_pair) | attr)
-                elif self.game.in_overworld:
-                    pair = {TOWN_TILE: 6, DUNGEON_TILE: 4, ROAD_TILE: 6, HILL_TILE: 4,
-                            FOREST_TILE: 8, 'T': 8, WATER_TILE: 9}.get(cell, 1)
+                if self.game.in_overworld:
+                    pair = {TOWN_TILE: 6, DUNGEON_TILE: 4, ROAD_TILE: 6, HILL_TILE: 4, MARSH_TILE: 3,
+                            FOREST_TILE: 8, TREE_TILE: 8, WATER_TILE: 9, SAND_TILE: 4,
+                            MOUNTAIN_TILE: 1, WORLD_BRIDGE_TILE: 6}.get(cell, 1)
                     bold = curses.A_BOLD if cell in (TOWN_TILE, DUNGEON_TILE) else 0
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(pair) | attr | bold)
+                elif cell == '#':
+                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(wall_pair) | attr)
                 elif cell in ('+',):
                     locked = (mx, my) in self.game.locked_doors
                     stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4 if locked else 6) | attr)
@@ -1100,10 +1104,22 @@ class Renderer:
         stdscr.refresh()
 
     def travel_menu_lines(self) -> list[str]:
-        sites = self.game.known_destinations()
-        return ['Fast travel', 'Choose a destination or press Esc.'] + [
-            f'{chr(ord("a") + index)}) {site.name}' for index, site in enumerate(sites[:26])
-        ]
+        game = self.game
+        if game.travel_local:
+            title = f'Fast travel · {game.location_name}'
+            names = [name for name, _ in game.town_travel_destinations()]
+        else:
+            title = 'Fast travel · Overworld'
+            names = [site.name for site in game.known_destinations()]
+        controls = ['Esc Back']
+        if game.in_town:
+            controls.append('Tab ' + ('Overworld' if game.travel_local else 'Town'))
+        if len(names) > TRAVEL_PAGE_SIZE:
+            controls.append('+/- Page')
+        start = game.travel_page * TRAVEL_PAGE_SIZE
+        choices = [f'{chr(97 + index)}) {name}'
+                   for index, name in enumerate(names[start:start + TRAVEL_PAGE_SIZE])]
+        return [title, '   '.join(controls), *(choices or ['No destinations discovered.'])]
 
     def draw_travel_menu(self, stdscr: curses.window) -> None:
         stdscr.clear()

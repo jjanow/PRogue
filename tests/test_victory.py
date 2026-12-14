@@ -291,6 +291,15 @@ class TestVictory:
             minimal_game.return_to_town()
         end_run.assert_called_once_with(victory=True)
 
+    def test_side_town_keeps_artifact_for_millhaven(self, minimal_game: Game) -> None:
+        minimal_game.player.add_item(_quest_artifact())
+        with patch.object(minimal_game, 'end_run') as end_run:
+            minimal_game.return_to_town('eldercross')
+            end_run.assert_not_called()
+            assert minimal_game.player_has_quest_artifact()
+            minimal_game.return_to_town()
+        end_run.assert_called_once_with(victory=True)
+
     def test_victory_sets_flags(self, minimal_game: Game) -> None:
         minimal_game.player.add_item(_quest_artifact())
         minimal_game.return_to_town()

@@ -18,7 +18,7 @@ from classes.item import Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
-from classes.overworld import WORLD_WALKABLE, Location, Overworld, load_overworld
+from classes.overworld import TRAVEL_PAGE_SIZE, WORLD_WALKABLE, Location, Overworld, load_overworld
 from classes.item_loader import (
     all_ammo,
     all_consumables,
@@ -146,8 +146,6 @@ class Game:
         self.stairs_up_y: int | None = None
         self.visible: list[list[bool]] = []
         self.explored: list[list[bool]] = []
-        self._town_explored: list[list[bool]] | None = None
-        self._town_items: list[Item] = []
         self.allow_enemy_spawning: bool = True
         self.game_config: GameConfig = load_game_config()
         self._init_world_state()
@@ -252,7 +250,11 @@ class Game:
         self._overworld_explored: list[list[bool]] | None = None
         self._overworld_items: list[Item] = []
         self._overworld_enemies: list[Entity] = []
-        self.overworld_travel_mode: bool = False
+        self.travel_mode: bool = False
+        self.travel_local: bool = False
+        self.travel_page: int = 0
+        self.town_id: str = self.world.town_id
+        self.town_cache: dict[str, town_life.TownVisit] = {}
         self.town_gate: tuple[int, int] | None = None
         self.select_dungeon(self.world.primary_dungeon)
 
@@ -268,7 +270,7 @@ class Game:
         if self.in_overworld:
             return self.world.name
         if self.in_town:
-            return self.world.town.name
+            return self.world.locations[self.town_id].name
         if self.dungeon_id == self.world.primary_dungeon:
             return f'Dungeon Level {self.dungeon_level}'
         return f'{self.world.locations[self.dungeon_id].name}, depth {self.dungeon_level}'
@@ -315,7 +317,7 @@ class Game:
             or self.examined_item is not None or self.inventory_mode or self.backpack_mode
             or self.drop_mode or self.throw_mode or self.shop_mode or self.spell_mode
             or self.skills_mode or self.identify_mode or self.feature_menu is not None
-            or self.town_menu is not None or self.overworld_travel_mode
+            or self.town_menu is not None or self.travel_mode
             or self.options_mode or self.save_load_menu_mode
             or self.help_mode or self.debug_mode or self.save_mode or self.load_mode
             or self.delete_mode or self.targeting_mode
@@ -488,8 +490,6 @@ class Game:
         game.in_town = False
         game.in_overworld = False
         game.dungeon_level = 1
-        game._town_explored = None
-        game._town_items = []
         game.allow_enemy_spawning = True
         game.game_config = load_game_config()
         game._init_world_state()
@@ -1028,7 +1028,7 @@ class Game:
             room_features.handle_feature_menu_key(self, key)
         elif self.town_menu is not None:
             town_life.handle_town_menu_key(self, key)
-        elif self.overworld_travel_mode:
+        elif self.travel_mode:
             self.handle_travel_key(key)
         elif self.character_screen_mode:
             self.input_handler.handle_character_screen_input(key)
@@ -1137,7 +1137,8 @@ class Game:
 
     def _load_town_map(self) -> None:
         loader = StaticMapLoader()
-        self.map, self.rooms, spawns, meta = loader.load(self.world.town.map_path or _TOWN_MAP_PATH)
+        self.map, self.rooms, spawns, meta = loader.load(
+            self.world.locations[self.town_id].map_path or _TOWN_MAP_PATH)
         self.town_gate = spawns.get('town_gate')
         self.level_theme = ''
         self.dark_rooms = set()
@@ -1183,7 +1184,8 @@ class Game:
         self.allow_enemy_spawning = True
         self.shops = {}
         final_level = self.is_final_depth()
-        theme = choose_theme(self.dungeon_level, final_level)
+        site_theme = self.world.locations[self.dungeon_id].theme
+        theme = get_theme(site_theme) if site_theme else choose_theme(self.dungeon_level, final_level)
         self.map, self.rooms, self.stairs_up_x, self.stairs_up_y, self.stairs_x, self.stairs_y = \
             self.map_generator.generate_level(self.player, self.dungeon_level, final_level=final_level, theme=theme)
         self.level_theme = self.map_generator.theme.id
@@ -1285,34 +1287,88 @@ class Game:
         self._overworld_enemies = self.enemies
 
     def known_destinations(self) -> list[Location]:
-        if not self.in_overworld:
+        if self.in_overworld:
+            explored = self.explored
+        elif self.in_town and self._overworld_explored is not None:
+            explored = self._overworld_explored
+        else:
             return []
         return [site for site in self.world.locations.values()
-                if self.explored[site.position[1]][site.position[0]]]
+                if explored[site.position[1]][site.position[0]]
+                and not (self.in_town and site.id == self.town_id)]
+
+    def town_travel_destinations(self) -> list[tuple[str, tuple[int, int]]]:
+        destinations = [(shop.name, point) for point, shop in self.shops.items()]
+        for y, row in enumerate(self.map):
+            for x, tile in enumerate(row):
+                if tile == BOARD_TILE:
+                    destinations.append(('Quest board', (x, y)))
+                elif tile == BANK_TILE:
+                    destinations.append(('Valley Bank', (x, y)))
+        if self.town_gate is not None:
+            destinations.insert(0, ('Town gate', self.town_gate))
+        return destinations
 
     def start_fast_travel(self) -> None:
-        if not self.in_overworld:
-            self.messages.append('Fast travel is available on the overworld.')
+        if not (self.in_overworld or self.in_town):
+            self.messages.append('Fast travel is available in towns and on the overworld.')
         elif any(enemy.health > 0 for enemy in self.enemies):
             self.messages.append('Deal with the encounter before fast traveling.')
-        elif not self.known_destinations():
+        elif not self.in_town and not self.known_destinations():
             self.messages.append('You have found no destinations yet.')
         else:
-            self.overworld_travel_mode = True
+            self.travel_mode = True
+            self.travel_local = self.in_town
+            self.travel_page = 0
 
     def handle_travel_key(self, key: int) -> None:
         if key == 27:
-            self.overworld_travel_mode = False
-        elif ord('a') <= key <= ord('z'):
-            sites = self.known_destinations()
-            index = key - ord('a')
-            if index < len(sites):
-                self.overworld_travel_mode = False
+            self.travel_mode = False
+            return
+        if key == 9 and self.in_town:
+            self.travel_local = not self.travel_local
+            self.travel_page = 0
+            return
+        local = self.town_travel_destinations() if self.travel_local else []
+        sites = [] if self.travel_local else self.known_destinations()
+        count = len(local) + len(sites)
+        if key in (ord('+'), KEY_NPAGE):
+            self.travel_page = min(self.travel_page + 1, max(0, (count - 1) // TRAVEL_PAGE_SIZE))
+        elif key in (ord('-'), KEY_PPAGE):
+            self.travel_page = max(0, self.travel_page - 1)
+        elif ord('a') <= key < ord('a') + TRAVEL_PAGE_SIZE:
+            index = self.travel_page * TRAVEL_PAGE_SIZE + key - ord('a')
+            if index >= count:
+                return
+            self.travel_mode = False
+            if self.travel_local:
+                point = local[index][1]
+                if point == self.town_gate == (self.player.x, self.player.y):
+                    self.leave_location()
+                else:
+                    self.walk_to(*point, animate=True, fast_travel=True)
+            else:
                 self.fast_travel(sites[index])
 
     def fast_travel(self, site: Location) -> None:
         if site not in self.known_destinations() or any(e.health > 0 for e in self.enemies):
             return
+        if self.in_town:
+            if self.town_gate is None:
+                return
+            before = hunger_state(self.player.status_comp.hunger)
+            if self.town_gate == (self.player.x, self.player.y):
+                self.leave_location()
+            else:
+                self.walk_to(*self.town_gate, animate=True, fast_travel=True)
+            if not self.in_overworld or self.quit or self.player.stats.pending_stat_levels:
+                return
+            after = hunger_state(self.player.status_comp.hunger)
+            if after != before and after.name in DANGEROUS_HUNGER:
+                return
+            if any(e.health > 0 for e in self.enemies):
+                self.messages.append('Deal with the encounter before fast traveling.')
+                return
         if (self.player.x, self.player.y) == site.position:
             self._enter_location(site)
         else:
@@ -1320,7 +1376,7 @@ class Game:
 
     def _enter_location(self, site: Location) -> None:
         if site.kind == 'town':
-            self.return_to_town()
+            self.return_to_town(site.id)
         else:
             self.enter_dungeon(site.id)
 
@@ -1349,15 +1405,14 @@ class Game:
         self.messages.append('You hear something following you.')
 
     def _remember_town(self) -> None:
-        self._town_explored = copy.deepcopy(self.explored)
-        self._town_items = list(self.items)
+        self.town_cache[self.town_id] = town_life.TownVisit(self.explored, self.items)
 
     def leave_location(self) -> None:
         if self.in_overworld:
             return
         if self.in_town:
             self._remember_town()
-            site = self.world.town
+            site = self.world.locations[self.town_id]
             self.messages.append(f"You leave {site.name} through the gate.")
         else:
             self._cache_current_level()
@@ -1379,14 +1434,18 @@ class Game:
         self.messages.append("You descend into the depths of the dungeon...")
         self._enter_depth('down')
 
-    def return_to_town(self) -> None:
+    def return_to_town(self, location_id: str | None = None) -> None:
+        site = self.world.locations[location_id or self.world.town_id]
+        if site.kind != 'town':
+            raise ValueError(f'{site.name} is not a town')
         if self.in_overworld:
             self._remember_overworld()
         elif self.in_town:
             self._remember_town()
         else:
             self._cache_current_level()
-        self.messages.append(f"You enter {self.world.town.name}.")
+        self.town_id = site.id
+        self.messages.append(f"You enter {site.name}.")
         self.in_town = True
         self.in_overworld = False
         self.dungeon_level = 0
@@ -1395,14 +1454,14 @@ class Game:
         self.features = {}
         self.noise_events = []
         self.generate_level()
-        if self._town_explored is not None:
-            self.explored = self._town_explored
-            self._town_explored = None
-        self.items = list(self._town_items)
-        self._town_items = []
+        visit = self.town_cache.pop(self.town_id, None)
+        if visit is not None:
+            if visit.explored:
+                self.explored = visit.explored
+            self.items = visit.items
         self._place_town_items()
         self.update_fov()
-        if self.player_has_quest_artifact():
+        if self.town_id == self.world.town_id and self.player_has_quest_artifact():
             self.messages.append("You return the artifact to Millhaven. You are victorious!")
             self.end_run(victory=True)
 
@@ -1596,7 +1655,10 @@ class Game:
             elif rtype == RoomType.TREASURE:
                 self._spawn_treasure(room)
             elif rtype == RoomType.BOSS_ARENA:
-                self._spawn_boss(room)
+                if self.dungeon_id == self.world.primary_dungeon:
+                    self._spawn_boss(room)
+                else:
+                    self._spawn_treasure(room)
             elif rtype == RoomType.VAULT:
                 self._spawn_vault(room)
             elif rtype == RoomType.SHOP:
@@ -2121,10 +2183,11 @@ class Game:
         target_pos = (x, y)
         player_pos = (self.player.x, self.player.y)
         path: list[tuple[int, int]]
-        dist, prev = ({}, {}) if self.in_overworld else self.get_flow_field()
+        town_travel = self.in_town and fast_travel
+        dist, prev = ({}, {}) if self.in_overworld or town_travel else self.get_flow_field()
         if target_pos not in dist:
-            target = type('Target', (object,), {'x': x, 'y': y})()
-            raw_path = self.find_path(self.player, target, avoid_other_locations=self.in_overworld)
+            raw_path = self.find_path(self.player, target_pos, avoid_other_locations=self.in_overworld,
+                                      avoid_town_npcs=town_travel)
             if not raw_path or len(raw_path) < 2:
                 self.messages.append("No path to destination.")
                 return False
@@ -2164,8 +2227,12 @@ class Game:
         if check_keys and self.stdscr is not None:
             self.stdscr.nodelay(True)
 
+        steps = path[1:]
+        if town_travel:
+            # Opening a door consumes a turn before the player can step through it.
+            steps = [point for point in steps for _ in range(2 if self.map[point[1]][point[0]] == '+' else 1)]
         try:
-            for step in path[1:]:
+            for step in steps:
                 if check_keys and self.stdscr is not None:
                     key = self.stdscr.getch()
                     if key != -1:
@@ -2178,6 +2245,7 @@ class Game:
                 prev_x, prev_y = self.player.x, self.player.y
                 trap_events, depth = self.trap_events, self.dungeon_level
                 was_overworld = self.in_overworld
+                closed_door = town_travel and self.map[step[1]][step[0]] == '+'
                 previous_hunger = hunger_state(self.player.status_comp.hunger) if fast_travel else None
                 self.player_move_or_attack(dx, dy)
 
@@ -2185,18 +2253,19 @@ class Game:
                     interrupted = True
                     break
 
+                if fast_travel:
+                    hunger = hunger_state(self.player.status_comp.hunger)
+                    if ((was_overworld and self.in_overworld and self.enemies)
+                            or (hunger != previous_hunger and hunger.name in DANGEROUS_HUNGER)):
+                        self.messages.append('Fast travel interrupted.')
+                        interrupted = True
+                        break
+
                 if (self.trap_events != trap_events or self.dungeon_level != depth
                         or self.in_overworld != was_overworld
                         or (self.player.x, self.player.y) not in (step, (prev_x, prev_y))):
                     interrupted = True
                     break
-
-                if fast_travel:
-                    hunger = hunger_state(self.player.status_comp.hunger)
-                    if self.enemies or (hunger != previous_hunger and hunger.name in DANGEROUS_HUNGER):
-                        self.messages.append('Fast travel interrupted.')
-                        interrupted = True
-                        break
 
                 if self.any_enemy_seen():
                     self.messages.append("Monster spotted!")
@@ -2208,6 +2277,8 @@ class Game:
                     time.sleep(self.walk_speed / 1000.0)
 
                 if (self.player.x, self.player.y) == (prev_x, prev_y):
+                    if closed_door and self.map[step[1]][step[0]] == '/':
+                        continue
                     break
                 if (self.player.x, self.player.y) == (x, y):
                     break
@@ -2679,6 +2750,7 @@ class Game:
         consider_enemies: bool = False,
         *,
         avoid_other_locations: bool = False,
+        avoid_town_npcs: bool = False,
     ) -> list[tuple[int, int]] | None:
         start_pos: tuple[int, int] = (start.x, start.y) if hasattr(start, "x") else start
         goal_pos: tuple[int, int] = (goal.x, goal.y) if hasattr(goal, "x") else goal
@@ -2695,6 +2767,8 @@ class Game:
             }
         if avoid_other_locations:
             avoid.update(site.position for site in self.world.locations.values() if site.position != goal_pos)
+        if avoid_town_npcs:
+            avoid.update((npc.x, npc.y) for npc in self.town.npcs)
 
         neighbors = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]
         close_set: set[tuple[int, int]] = set()

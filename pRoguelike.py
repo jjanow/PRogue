@@ -336,7 +336,7 @@ def _draw_screen(stdscr: curses.window, game: Game) -> None:
         game.renderer.draw_feature_menu(stdscr)
     elif game.town_menu is not None:
         game.renderer.draw_town_menu(stdscr)
-    elif game.overworld_travel_mode:
+    elif game.travel_mode:
         game.renderer.draw_travel_menu(stdscr)
     elif game.options_mode:
         game.renderer.draw_options_menu(stdscr)

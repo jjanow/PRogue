@@ -37,7 +37,7 @@ BANK_TILE = '_'
 BRIDGE_TILE = '-'
 COUNTER_TILE = '='
 INDOOR_FLOOR = ','
-WALKABLE_TILES = frozenset({'.', INDOOR_FLOOR, BRIDGE_TILE, '<', '>', '/'})
+WALKABLE_TILES = frozenset({'.', INDOOR_FLOOR, BRIDGE_TILE, '<', '>', '/', 'T'})
 RUMOUR_TOPICS = frozenset({'unique', 'trap', 'feature', 'shop', 'general'})
 
 _TAB = 9
@@ -128,7 +128,7 @@ def _no_items() -> Counter[Item]:
 
 @dataclass
 class TownState:
-    """Everything in Millhaven that outlasts a trip into the dungeon (saved)."""
+    """The current townsfolk and the shared bank and quest log (saved)."""
     npcs: list[Npc] = field(default_factory=_no_npcs)
     bank_gold: int = 0
     bank_items: Counter[Item] = field(default_factory=_no_items)
@@ -152,6 +152,12 @@ class TownState:
             _items_from_list(data.get('bank_items', [])),
             QuestLog.from_dict(data.get('quests', {})),
         )
+
+
+@dataclass
+class TownVisit:
+    explored: list[list[bool]]
+    items: list[Item]
 
 
 @dataclass
@@ -375,7 +381,7 @@ def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
         return "", [], ""
     if menu.kind == 'board':
         log = game.town.quests
-        header = f"Millhaven notice board  (quests completed: {log.completed})"
+        header = f"{game.location_name} notice board  (quests completed: {log.completed})"
         lines = [f"Your quests ({len(log.active)}/{quests.QUEST_CONFIG.max_active}):"]
         for i, quest in enumerate(log.active):
             lines.append(f"  {chr(ord('A') + i)}) {quest.title()}")
@@ -390,7 +396,7 @@ def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
             lines.append("  The board is bare; come back after your next trip below.")
         return header, lines, "a-z: take a notice   A-Z: give up a quest   Esc: leave"
     mode = "Deposit" if menu.depositing else "Withdraw"
-    header = f"Bank of Millhaven - {mode}   Carried: {game.player.money} gold   Banked: {game.town.bank_gold} gold"
+    header = f"Valley Bank - {mode}   Carried: {game.player.money} gold   Banked: {game.town.bank_gold} gold"
     start = menu.page * SHOP_PAGE_SIZE
     lines: list[str] = []
     for i, (item, count) in enumerate(_bank_list(game, menu)[start:start + SHOP_PAGE_SIZE]):

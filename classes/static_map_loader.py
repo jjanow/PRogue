@@ -23,7 +23,7 @@ class StaticMapLoader:
     Standard tile chars (same as the procedural dungeon):
       '#'  wall          '.'  floor         '+'  door
       '<'  stairs up     '>'  stairs down
-      'T'  tree (impassable, rendered green)
+      'T'  tree (walkable, blocks sight, rendered green)
       '~'  water (impassable, rendered blue)
 
     Millhaven also uses ',' for indoor floor, '-' for bridges and '=' for counters.

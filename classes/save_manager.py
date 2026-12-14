@@ -17,18 +17,19 @@ from classes.identification import Identification
 from classes.item import Item, Equipment
 from classes.level_state import LevelState
 from classes.map_generator import MapGenerator
+from classes.overworld import WORLD_WALKABLE, Overworld
 from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
 from classes import paths, rng
-from classes.town import TownState, add_town_life
+from classes.town import TownState, TownVisit, add_town_life
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.17'
+SAVE_VERSION = '2.18'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -67,6 +68,7 @@ XP_SAVE_VERSION = '2.15'
 DARK_ROOMS_SAVE_VERSION = '2.16'
 # The first version with world locations and dungeon IDs (chunk 29).
 OVERWORLD_SAVE_VERSION = '2.17'
+VALLEY_SAVE_VERSION = '2.18'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -297,6 +299,19 @@ def migrate_overworld(save_data: dict[str, Any], primary_dungeon: str) -> bool:
     return bool(save_data.get('in_town', False))
 
 
+def migrate_valley(save_data: dict[str, Any], world: Overworld) -> None:
+    """Assign the original town's exploration and items to Millhaven."""
+    if _version_tuple(save_data.get('version', '1.0')) >= _version_tuple(VALLEY_SAVE_VERSION):
+        return
+    save_data['town_id'] = world.town_id
+    state = save_data['game_state']
+    explored = state.pop('town_explored', None)
+    items = state.pop('town_items', [])
+    cache = state.setdefault('town_cache', {})
+    if explored or items:
+        cache[world.town_id] = {'explored': explored or '', 'items': items}
+
+
 class SaveManager:
     def __init__(self, save_dir: str | None = None) -> None:
         """Saves go in ``save_dir``, by default ``saves/`` in the per-user folder; the folder is
@@ -396,6 +411,7 @@ class SaveManager:
             'slain_uniques': sorted(game.slain_uniques),
             'in_town': game.in_town,
             'in_overworld': game.in_overworld,
+            'town_id': game.town_id,
             'dungeon_id': game.dungeon_id,
             'location': game.location_name,
             'allow_enemy_spawning': game.allow_enemy_spawning,
@@ -467,9 +483,11 @@ class SaveManager:
                 'dark_rooms': sorted(game.dark_rooms),
                 'visible': self._serialize_2d_array(game.visible),
                 'explored': self._serialize_2d_array(game.explored),
-                'town_explored': self._serialize_2d_array(
-                    game._town_explored) if game._town_explored else None,
-                'town_items': self._serialize_items(game._town_items),
+                'town_cache': {
+                    town_id: {'explored': self._serialize_2d_array(visit.explored),
+                              'items': self._serialize_items(visit.items)}
+                    for town_id, visit in sorted(game.town_cache.items())
+                },
                 'town_gate': game.town_gate,
                 'overworld_explored': self._serialize_2d_array(game._overworld_explored or []),
                 'overworld_items': self._serialize_items(game._overworld_items),
@@ -527,6 +545,7 @@ class SaveManager:
         migrate_xp(save_data)
         migrate_dark_rooms(save_data)
         rebuild_town = migrate_overworld(save_data, game.world.primary_dungeon)
+        migrate_valley(save_data, game.world)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -621,19 +640,17 @@ class SaveManager:
         game.slain_uniques = set(save_data.get('slain_uniques', []))
         game.in_town = save_data.get('in_town', False)
         game.in_overworld = save_data['in_overworld']
+        game.town_id = save_data['town_id']
         game.select_dungeon(save_data['dungeon_id'])
         game.allow_enemy_spawning = save_data.get('allow_enemy_spawning', True)
         game.time = game_state.get('time', 0)
 
-        raw_town_exp: str | None = game_state.get('town_explored')
-        if raw_town_exp:
-            te_rows = raw_town_exp.split('\n')
-            te_h = len(te_rows)
-            te_w = len(te_rows[0]) if te_rows else 0
-            game._town_explored = self._deserialize_2d_array(raw_town_exp, te_w, te_h)
-        else:
-            game._town_explored = None
-        game._town_items = self._deserialize_items(game_state.get('town_items', []))
+        town_cache: dict[str, TownVisit] = {}
+        for town_id, visit in game_state.get('town_cache', {}).items():
+            rows = visit['explored'].splitlines()
+            explored = self._deserialize_2d_array(visit['explored'], len(rows[0]), len(rows)) if rows else []
+            town_cache[town_id] = TownVisit(explored, self._deserialize_items(visit['items']))
+        game.town_cache = town_cache
         gate: list[int] | None = game_state.get('town_gate')
         game.town_gate = (gate[0], gate[1]) if gate is not None else None
         world_explored: str = game_state.get('overworld_explored', '')
@@ -643,7 +660,9 @@ class SaveManager:
         )
         game._overworld_items = self._deserialize_items(game_state.get('overworld_items', []))
         game._overworld_enemies = self._deserialize_enemies(game_state.get('overworld_enemies', []))
-        game.overworld_travel_mode = False
+        game.travel_mode = False
+        game.travel_local = False
+        game.travel_page = 0
         game.level_cache = self._deserialize_level_cache(save_data['level_cache'])
         game.shops = {}
         raw_shops: list[dict[str, Any]] | None = save_data['shops']
@@ -658,8 +677,11 @@ class SaveManager:
         raw_town: dict[str, Any] | None = save_data['town']
         game.town = TownState.from_dict(raw_town) if raw_town is not None else TownState()
 
+        if _version_tuple(version) < _version_tuple(VALLEY_SAVE_VERSION):
+            self._restore_valley_map(game)
         game.height = len(game.map)
         game.width = len(game.map[0]) if game.map else 0
+        game.invalidate_flow_field()
 
         if not hasattr(game, 'map_generator') or game.map_generator is None:
             game.map_generator = MapGenerator(game.screen_height, game.screen_width)
@@ -681,6 +703,37 @@ class SaveManager:
         if raw_state is not None:
             rng.setstate(rng.state_from_json(raw_state))
         return True
+
+    def _restore_valley_map(self, game: Any) -> None:
+        """Carry forward exploration and move anything buried by a new mountain to nearby terrain."""
+        world: Overworld = game.world
+        valid = {(x, y) for y, row in enumerate(world.tiles) for x, tile in enumerate(row)
+                 if tile in WORLD_WALKABLE}
+        sites = {site.position for site in world.locations.values()}
+        new_sites = sites - {world.town.position, world.locations[world.primary_dungeon].position}
+        if game.in_overworld:
+            game.map = [list(row) for row in world.tiles]
+            game.rooms = list(world.rooms)
+            explored, items, enemies = game.explored, game.items, game.enemies
+            actors = [game.player, *enemies]
+        else:
+            explored = game._overworld_explored
+            items = game._overworld_items
+            actors = game._overworld_enemies
+        for x, y in new_sites:
+            if explored and y < len(explored) and x < len(explored[y]):
+                explored[y][x] = False
+        occupied = {(actor.x, actor.y) for actor in actors}
+        for obj in [*actors, *items]:
+            if (obj.x, obj.y) in valid:
+                continue
+            x, y = obj.x, obj.y
+            if x is None or y is None:
+                x, y = world.start
+            obj.x, obj.y = min(valid - sites - occupied,
+                               key=lambda p: (max(abs(p[0] - x), abs(p[1] - y)), p[1], p[0]))
+            if obj in actors:
+                occupied.add((obj.x, obj.y))
 
     def _serialize_level_cache(self, cache: dict[tuple[str, int], LevelState]) -> list[dict[str, Any]]:
         """The levels the player has left, maps and explored grids in the compact string format."""

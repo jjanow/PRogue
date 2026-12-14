@@ -205,7 +205,7 @@ ACTION_LABELS: dict[str, str] = {
     "stairs_up": "Go up stairs",
     "walk_mode": "Walk to stairs (then < or >)",
     "auto_explore": "Auto-explore",
-    "fast_travel": "Fast travel (overworld)",
+    "fast_travel": "Fast travel (town and overworld)",
     "rest": "Rest until healed",
     "character_stats": "Character info",
     "combat_stats": "Combat stats",

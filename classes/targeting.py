@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from classes.message_log import with_article
-from classes.overworld import FOREST_TILE, HILL_TILE, ROAD_TILE, WATER_TILE
+from classes.overworld import FOREST_TILE, HILL_TILE, MARSH_TILE, MOUNTAIN_TILE, ROAD_TILE, SAND_TILE, WATER_TILE
 from classes.stat_effects import notices_sleep
 from classes.traps import known_trap_at, trap_type
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from classes.game import Game
 
 # Tiles a projected path cannot pass through ('$' is a shopkeeper).
-BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T', '$', '%', '_', '=', WATER_TILE})
+BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T', '$', '%', '_', '='})
 
 _TILE_NAMES: dict[str, str] = {
     '#': "a wall",
@@ -43,6 +43,8 @@ _TILE_NAMES: dict[str, str] = {
     HILL_TILE: 'a hill',
     ROAD_TILE: 'a road',
     WATER_TILE: 'water',
+    MARSH_TILE: 'marshland',
+    SAND_TILE: 'sand dunes',
 }
 
 SLEEP_UNKNOWN_TEXT = "too far to tell if it sleeps"
@@ -261,6 +263,8 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
         lines.append(f'{where} {site.name}. Walk onto it to enter.')
     elif game.in_overworld and game.map[y][x] == '.':
         lines.append(f'{where} grassland.')
+    elif game.in_overworld and game.map[y][x] == MOUNTAIN_TILE:
+        lines.append(f'{where} a mountain.')
     else:
         lines.append(f"{where} {tile_name(game.map[y][x], game.in_town)}.")
     return lines

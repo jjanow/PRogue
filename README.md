@@ -72,9 +72,9 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `5` / numpad centre | Wait one turn |
 | `,` | Pick up the item you are standing on; with nothing to pick up, use the altar, fountain, forge or herb bush you stand on |
 | `>` / `<` | Go down / up a dungeon staircase. `<` on depth 1 returns you to the overworld |
-| Walk onto `M` / `O` | Enter Millhaven / the crypt from the overworld |
-| Walk through Millhaven's south gate (`<`) | Return to the overworld |
-| `J` | Fast travel to a discovered overworld location |
+| Walk onto `M` / `O` | Enter a town / dungeon from the overworld |
+| Walk through a town gate (`<`) | Return to the overworld |
+| `J` | Fast travel. In town, Tab switches between local services and discovered overworld destinations |
 | `o` then a direction | Open a door (walking into a closed door also opens it; a locked door is picked or bashed, see Skills) |
 | walk into `$` | Trade with a shopkeeper (opens the shop screen) |
 | walk into a townsperson (`t`, `p`) | Hear a rumour; walk into them again at once to trade places |
@@ -246,9 +246,13 @@ Tiles you have seen before are shown in a dimmed color even when out of sight. I
 
 ### Millhaven Valley
 
-Every run starts beside Millhaven on a hand-drawn 140×40 overworld that scrolls as you move. Walk onto `M` to enter town or follow the road to `O`, the entrance to the Hollow King's Crypt. Walk through Millhaven's south gate to leave town. Climb `<` on dungeon depth 1 to return to the crypt entrance. Bringing the quest artifact into Millhaven wins the run.
+Every run starts beside Millhaven on a 140×40 overworld that scrolls as you move. Mountain passes cut through the northern range, wooded hills overlook a winding river, and dunes and marshes border a lake with an island. Mountains (`#`) are the only impassable overworld terrain. Trees are walkable in towns and on the overworld, and they block line of sight. Town streams use bridges.
 
-Every travel step takes a turn. Hunger advances and monsters can approach from behind cover, especially in woods and hills. Trees block line of sight. Press `J` to fast travel to a discovered location. Fast travel walks the route in game time and stops for an encounter or worsening hunger at Weak or below.
+Walk onto `M` to enter Millhaven, Eldercross, Saltmere, or Ridgewatch. Each town has its own shops, layout, and dropped items. The bank and quest log are shared. Walk through a town gate (`<`) to return to the world map.
+
+Walk onto `O` to enter a dungeon. Rootwater Caves, the Barrowfield, Ironvein Foundry, and the Drowned Labyrinth have their own themes and depth limits. Climb `<` at depth 1 to return to that dungeon's entrance. The Hollow King's Crypt holds the quest artifact. Bring it to Millhaven to win.
+
+Press `J` to choose a discovered destination by letter. In town, the menu opens on local services and the gate. Press Tab to switch to world destinations. Use `+` and `-` to turn pages and Esc to close. Traveling to a world destination from town leads through the gate. Every step takes a turn, and travel stops for encounters or worsening hunger at Weak or below.
 
 Millhaven has enclosed shops, a temple, a tavern, a bank, and a market square with the quest board. Bridges cross the stream. Open a building's door to reach the keeper (`$`) inside. Town exploration and dropped items are restored when you return.
 
@@ -455,7 +459,7 @@ Saves are written to a temporary file first and then swapped in, so a crash or p
 
 From the main menu you can create a new character, start quickly with a random one, load an existing save, or manage saves (view details, delete, including the crash save). Mid-game, press `Esc` to reach the save/load menu.
 
-Current saves also track fractional XP, unfinished stat picks, dark rooms, your overworld location and encounters, and visited levels by dungeon. Older dungeon saves load in the crypt with their existing rooms lit. Older town saves start at Millhaven's gate with the bank, quests, shop stock and floor items carried forward.
+Current saves also track fractional XP, unfinished stat picks, dark rooms, your overworld location and encounters, and visits to individual towns and dungeons. Saves from before the overworld load dungeon levels in the crypt and rebuild old town layouts at Millhaven's gate with the bank, quests, shop stock and floor items carried forward. Saves from the original valley carry existing exploration and floor items into the expanded map.
 
 ### Auto-explore and Auto-walk
 
@@ -556,8 +560,9 @@ PRogue/
     ├── status.json         # Hunger states and rates, poison defaults
     ├── traps.json          # Trap kinds, detection and disarm tuning, traps per level
     ├── maps/
-    │   ├── town.json            # Millhaven layout, gate, shopkeepers, quest board and bank
-    │   └── overworld.json       # Millhaven Valley terrain, location registry and encounters
+    │   ├── town.json            # Millhaven layout and services
+    │   ├── eldercross.json, saltmere.json, ridgewatch.json
+    │   └── overworld.json       # Valley terrain, town and dungeon locations, and encounters
     ├── materials/
     │   └── materials.json       # The 20 material tiers (Crude → Ethereal) used for all equipment
     ├── items/              # Equipment and consumable templates
@@ -606,8 +611,8 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
 - For a **new class**, add an entry to `classes` in `data/classes.json` with `name`, `description`, `kit` (item names with optional counts as `{"name", "count"}`, and equipment names like `"Crude Arming Sword"` or a bare template name in Crude), `skills` (starting ranks), `aptitudes` (skill cost multipliers), `spells` (spell ids), `bonuses` (stat offsets), and `gold`. Set `mana_regen_bonus` to grant extra mana per player turn. It defaults to zero. An unknown skill, spell, item or stat stops the game at load. `free_skill_picks` at the top sets how many extra skills a new character picks.
-- **New map feature or spawn point in town**: edit `data/maps/town.json`; any character can be mapped to a tile and a spawn tag in its `legend`.
-- **New dungeon entrance**: add a location to `data/maps/overworld.json` with a unique ID, name, kind `dungeon`, and optional `final_depth`. Place its symbol in `tiles` and map it to tile `O` and tag `location:<id>` in `legend`. Its levels are cached under its own ID.
+- **Town maps** use a `legend` to map symbols to terrain and service spawn tags. Add a town by registering its map filename in a `town` location in `data/maps/overworld.json` and tagging its symbol `location:<id>` with tile `M`.
+- **Dungeon entrances** use a `dungeon` location with a unique ID and name. Map its symbol to tile `O` and tag `location:<id>` in the world `legend`. Optional `final_depth` and `theme` fields select its depth limit and dungeon theme. Each dungeon caches its own levels.
 - **New dungeon theme**: add an entry to `themes` in `data/dungeon_themes.json` with `name`, `layout` (`rooms`, `caves` or `maze`), `message` (shown on arrival), and optionally `archetypes` (archetype → weight), `rooms` (room type → multiplier on its share; 0 removes it), `features` (special feature → weight), `room_max_w`/`room_max_h`, `corridor_ratio`/`room_coverage` (BSP limits), `door_rate`, `density` (wandering monsters and items), `sight_radius` (line-of-sight radius with no lit rooms; 0 for the usual rules), `wall_colour` and `vault`. Use it in a depth band (`bands`: `from`, `to`, `themes` with weights) or as a special level (`special_levels`: `theme`, `chance`, `min_depth`). Unknown keys or names stop the game at load.
 - **New trap**: add an entry to `traps` in `data/traps.json` with `id`, `name`, `effect` (`dart`, `pit`, `teleport`, `alarm` or `summon`), `min_depth`, `weight` and `difficulty`, plus what its effect uses: `damage` (`{"min", "max"}`), `poison_damage` and `poison_turns` (dart), `noise` (alarm), `summon` (`{"min", "max"}`).
 - **Rebinding a key**: change the action's list in `data/keybindings.json`.
