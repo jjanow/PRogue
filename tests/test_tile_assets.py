@@ -1,6 +1,7 @@
 """Optional checks of the packaged tile images (Pillow for the rebuild, pygame-ce for pixels)."""
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -41,13 +42,15 @@ class TileBuildTests(unittest.TestCase):
 class TileTransparencyTests(unittest.TestCase):
     def test_terrain_is_opaque_and_sprites_have_transparent_corners(self) -> None:
         import pygame
-        from tools.tiles.tilegen import assets, load_briefs
 
         with patch.dict(os.environ, {"SDL_VIDEODRIVER": "dummy"}):
             pygame.display.init()
             self.addCleanup(pygame.quit)
             pygame.display.set_mode((8, 8))
-        kinds = {tile_id: asset["kind"] for asset in assets(load_briefs()) for tile_id in asset["ids"]}
+        # Read the briefs directly: tilegen imports Pillow, which only the tile pipeline needs.
+        briefs = json.loads((ROOT / "tools" / "tiles" / "briefs.json").read_text(encoding="utf-8"))
+        kinds = {tile_id: asset["kind"] for batch in briefs["batches"] for asset in batch["assets"]
+                 for tile_id in asset["ids"]}
         for size, entries in load_tileset(TILESET / "tileset.json").items():
             atlas = pygame.image.load(TILESET / f"tiles-{size}.png").convert_alpha()
             for tile_id, entry in entries.items():
