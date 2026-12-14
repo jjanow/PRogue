@@ -13,13 +13,15 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+from math import exp
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
 from classes import features, skill_system
+from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, spellbook_spells
 from classes.monster_loader import all_monsters
-from classes.ranged import THROW_RANGE, trace_flight
+from classes.ranged import THROW_RANGE, range_factor, trace_flight
 from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer, sell_price
 from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits, learn_fail_chance
 from classes.targeting import enemy_seen
@@ -71,23 +73,57 @@ class BorgStats:
     skill_ranks: dict[str, int] = field(default_factory=lambda: {})
 
 
-def _item_score(item: Equipment, player: Entity, knows_all: bool) -> float:
-    dmg = item.damage
-    avg = (dmg.get('min', 0) + dmg.get('max', 0)) / 2 if isinstance(dmg, dict) else float(dmg or 0)
-    weights = {'health_regen': 20, 'mana_regen': 10 if player.known_spells else 1}
-    base_effects = {'accuracy', 'damage', 'defense'}
-    visible = knows_all or item.enchant_known
-    effects = sum(affix.power * weights.get(affix.effect, 1) for affix in item.affixes
-                  if (visible or affix.kind == 'mod') and affix.effect not in base_effects)
-    accuracy, damage = skill_system.weapon_bonuses(player, item)
-    score = (avg + item.damage_bonus + item.defense_bonus + item.ac + item.attack_accuracy
-             + effects + 0.5 * (accuracy + damage) + 0.25 * item.range)
-    if not visible:
-        score -= item.enchantment + sum(
-            affix.power for affix in item.affixes
-            if affix.kind == 'enchantment' and affix.effect in base_effects
-        )
-    return score
+def _average_damage(damage: dict[str, int] | int | None) -> float:
+    if isinstance(damage, dict):
+        return (damage.get('min', 0) + damage.get('max', 0)) / 2
+    return float(damage or 0)
+
+
+def _hit_chance(advantage: float) -> float:
+    # Match the combat curve against a reference foe whose defense is near unmodified attack.
+    return 1 / (1 + exp(-max(-100, min(100, advantage)) / 5))
+
+
+def _weapon_value(
+    item: Equipment | None, player: Entity, power: float, accuracy: float, magic_known: bool,
+    *, offhand: bool, ammo: Item | None,
+) -> float:
+    """Estimate damage per action, including useful turns of each on-hit effect."""
+    share = 1.0
+    if item is not None and item.slot == 'missile weapon':
+        skill_accuracy, skill_damage = skill_system.ranged_bonuses(player, fired=True)
+        # Use the same projectile and launcher dice as firing. An unloaded launcher is a fallback.
+        dice = _average_damage(item.damage) if isinstance(item.damage, dict) else 0
+        dice += _average_damage(ammo.ammo_damage if ammo and ammo.ammo_damage else {'min': 1, 'max': 2})
+        base = player.get_stat('dexterity') * 0.5
+        # Distant shots are rarer and less accurate. The borg shoots from at least two tiles away.
+        reach = sum(range_factor(distance) / (distance - 1) ** 2 for distance in range(2, max(1, item.range) + 1))
+    else:
+        skill_accuracy, skill_damage = skill_system.weapon_bonuses(player, item)
+        if offhand:
+            penalty, share = skill_system.offhand_modifiers(player)
+            skill_accuracy += penalty
+        dice = _average_damage(item.damage) if item is not None and item.damage is not None else 2
+        base = player.base_attack
+        reach = 1.0
+    chance = _hit_chance(power + accuracy + skill_accuracy - 0.5 * player.level)
+    damage = max(1, (base + dice + power + skill_damage) * share)
+    if item is not None:
+        for affix in item.affixes:
+            if affix.kind != 'mod' and not magic_known:
+                continue
+            # Delayed damage can be cut short by a kill. Repeated hits refresh the status.
+            if affix.effect in ('poison', 'burn'):
+                damage += affix.power * sum(((1 - chance) * 0.6) ** turn for turn in range(affix.turns))
+            elif affix.effect == 'freeze':
+                damage += affix.power + 0.25 * base * sum(
+                    ((1 - chance) * 0.6) ** turn for turn in range(affix.turns)
+                )
+            elif affix.effect == 'arcane':
+                damage += affix.power
+        if item.slot == 'missile weapon' and ammo is None:
+            reach *= 0.01
+    return chance * damage * reach
 
 
 class Borg:
@@ -154,7 +190,7 @@ class Borg:
             g.backpack_page, letter = divmod(index, g.items_per_page)
             g.handle_identify_input(ord('a') + letter)
             if isinstance(target, Equipment):
-                self.consider_equipping(target)
+                self.equip_from_pack()
 
     def identify_if_useful(self) -> bool:
         """Read a known Identify scroll when it can reveal something in the pack."""
@@ -510,48 +546,134 @@ class Borg:
         if item in g.items:  # could not take it
             self._skipped_items[id(item)] = item
             return False
-        if isinstance(item, Equipment):
-            self.consider_equipping(item)
+        if isinstance(item, Equipment) or item.is_ammo:
+            self.equip_from_pack()
         return True
 
-    def consider_equipping(self, item: Equipment) -> None:
-        upgrade = self._equipment_upgrade(item)
-        if upgrade is not None:
-            self.game.messages.append(self.player.equip(item, upgrade[1]))
+    def _equipment_slots(self, item: Equipment) -> list[str]:
+        """Slots available through the explicit equip command, including either ring slot."""
+        offhand = skill_system.can_dual_wield(self.player) and skill_system.is_one_handed(item)
+        return [
+            key for key, slot in self.player.equipment_comp.slots.items()
+            if slot['name'] == item.slot
+            or (item.slot == 'ring' and slot['name'].startswith('ring'))
+            or (offhand and slot['name'] == 'shield')
+        ]
 
-    def _equipment_upgrade(self, item: Equipment) -> tuple[float, str] | None:
+    def _equipment_score(self, item: Equipment | None, slot: str) -> float:
+        p = self.player
+        if item is None:
+            return _weapon_value(None, p, 0, 0, False, offhand=False, ammo=None) if slot == 'weapon' else 0
+
+        kind_known = self._known(item)
+        magic_known = self.knows_all or item.enchant_known
+        material = item.stat_boost if kind_known else 0
+        enchantment = item.enchantment if magic_known else 0
+        powers: dict[str, float] = {}
+        for affix in item.affixes:
+            if affix.kind == 'mod' or magic_known:
+                powers[affix.effect] = powers.get(affix.effect, 0) + affix.power
+        if item.is_weapon:
+            ammo = next((i for i, count in p.inventory.items()
+                         if count > 0 and i.is_ammo and i.ammo_type == item.launches), None)
+            score = _weapon_value(item, p, material + enchantment + powers.get('damage', 0),
+                                  item.accuracy_bonus + powers.get('accuracy', 0), magic_known,
+                                  offhand=slot == 'shield', ammo=ammo)
+            return score + item.ac * 0.5
+
+        defense = round(material * GAME_CONFIG.armour_weight(item.slot) + enchantment + powers.get('defense', 0), 1)
+        if slot == 'shield':
+            defense += skill_system.SETTINGS.shield_defense_per_rank * skill_system.rank(p, skill_system.SHIELDS)
+        # AC absorbs damage on a hit. Defense avoids a fraction of incoming attacks.
+        avoided_damage = max(6, p.base_attack) * (_hit_chance(defense) - 0.5)
+        recovery = 10 * powers.get('health_regen', 0)
+        if p.known_spells and p.max_mana > 0:
+            recovery += 6 * powers.get('mana_regen', 0)
+        return item.ac * 0.5 + avoided_damage + recovery
+
+    def _equipment_upgrade(self, item: Equipment, *, buying: bool = False,
+                           skip_hands: bool = False) -> tuple[float, str] | None:
         """Find the slot where the piece gives the largest improvement."""
         p = self.player
         if item.cursed and (self.knows_all or item.curse_known):
             return None
-        ammo = {i.ammo_type for i in p.inventory if i.is_ammo}
-        score = _item_score(item, p, self.knows_all)
-        slots = p._slots_for(item)  # pyright: ignore[reportPrivateUsage]
         upgrades: list[tuple[float, str]] = []
-        for key, slot in p.equipment.items():
-            worn = slot['item']
-            if not any(slot is candidate for candidate in slots) or (worn is not None and worn.cursed):
+        for key in self._equipment_slots(item):
+            slot = p.equipment_comp.slots[key]
+            name = slot['name']
+            if skip_hands and name in ('weapon', 'shield'):
                 continue
-            gain = max(1.0, score) if worn is None else score - _item_score(worn, p, self.knows_all)
-            if worn is not None and item.launches != worn.launches:
-                # A stocked launcher is more useful than one the player cannot fire.
-                if worn.launches in ammo and item.launches not in ammo:
-                    continue
-                if item.launches in ammo and worn.launches not in ammo:
-                    gain = max(1.0, score)
-            if slot['name'] == 'shield' and item.slot == 'weapon':
-                gain *= skill_system.offhand_modifiers(p)[1]
-            if gain > 0:
+            worn = slot['item']
+            if worn is item or (worn is not None and (worn.cursed or (
+                buying and not self.knows_all and not self.game.identification.is_fully_known(worn)
+            ))):
+                continue
+            score = self._equipment_score(item, name)
+            baseline = self._equipment_score(worn, name)
+            if buying:
+                for spare, count in p.inventory.items():
+                    if (count > 0 and isinstance(spare, Equipment) and key in self._equipment_slots(spare)
+                            and not (spare.cursed and (self.knows_all or spare.curse_known))):
+                        baseline = max(baseline, self._equipment_score(spare, name))
+            gain = score - baseline
+            if not buying and worn is None and not item.is_weapon and gain == 0:
+                # An empty slot lets the borg try jewellery whose material has yet to be identified.
+                gain = 1e-8
+            if gain > 1e-9:
                 upgrades.append((gain, key))
         return max(upgrades, key=lambda candidate: candidate[0], default=None)
 
+    def _hand_upgrade(self, pack: list[Equipment]) -> tuple[float, dict[str, Equipment | None]]:
+        """Find the best compatible pair, letting a worn weapon move to the other hand."""
+        slots = [(key, slot) for key, slot in self.player.equipment_comp.slots.items()
+                 if slot['name'] in ('weapon', 'shield')]
+        if len(slots) != 2:
+            return 0, {}
+        movable = [slot['item'] for _, slot in slots if slot['item'] is not None and not slot['item'].cursed]
+        candidates = [item for item in pack if not (item.cursed and (self.knows_all or item.curse_known))]
+        scores: list[list[tuple[float, Equipment | None]]] = []
+        baseline = 0.0
+        for key, slot in slots:
+            worn, name = slot['item'], slot['name']
+            current = self._equipment_score(worn, name)
+            baseline += current
+            ranked = [(current, worn)]
+            if worn is None or not worn.cursed:
+                ranked.extend((self._equipment_score(item, name), item)
+                              for item in [*movable, *candidates]
+                              if item is not worn and key in self._equipment_slots(item))
+            # Only the top two in each hand can win, because one item may occupy only one hand.
+            scores.append(sorted(ranked, key=lambda choice: choice[0], reverse=True)[:2])
+        choices = ((first_value + second_value, first, second)
+                   for first_value, first in scores[0] for second_value, second in scores[1]
+                   if first is None or first is not second)
+        best = max(choices, key=lambda choice: choice[0], default=None)
+        if best is None or best[0] <= baseline + 1e-9:
+            return 0, {}
+        value, first, second = best
+        changes = {key: item for (key, slot), item in zip(slots, (first, second)) if slot['item'] is not item}
+        return value - baseline, changes
+
     def equip_from_pack(self) -> bool:
         """Revisit equipment after learning about gear, acquiring ammo or lifting a curse."""
+        p = self.player
+        pack = [item for item, count in p.inventory.items() if count > 0 and isinstance(item, Equipment)]
+        dual_wield = skill_system.can_dual_wield(p)
         best: tuple[float, str, Equipment] | None = None
-        for item in self.player.inventory:
-            if isinstance(item, Equipment) and (upgrade := self._equipment_upgrade(item)) is not None:
+        for item in pack:
+            if (upgrade := self._equipment_upgrade(item, skip_hands=dual_wield)) is not None:
                 if best is None or upgrade[0] > best[0]:
                     best = *upgrade, item
+        if dual_wield:
+            gain, changes = self._hand_upgrade(pack)
+            if changes and (best is None or gain > best[0]):
+                for key in changes:
+                    if p.equipment_comp.slots[key]['item'] is not None:
+                        self.game.messages.append(p.unequip_item(key))
+                for key, item in changes.items():
+                    if item is not None:
+                        self.game.messages.append(p.equip(item, key))
+                return True
         if best is None:
             return False
         _, key, item = best
@@ -572,16 +694,21 @@ class Borg:
         ident = self.game.identification
         if not ident.is_fully_known(item) or is_artifact(item):
             return False
-        slots = self.player._slots_for(item)  # pyright: ignore[reportPrivateUsage]
-        score = _item_score(item, self.player, self.knows_all)
-        for slot in slots:
+        slots = self._equipment_slots(item)
+        for key in slots:
+            slot = self.player.equipment_comp.slots[key]
             worn = slot['item']
             if (worn is None or not ident.is_fully_known(worn) or worn.cursed
                     or worn.slot != item.slot or worn.skill != item.skill or worn.launches != item.launches
                     or worn.range < item.range or worn.attack_accuracy < item.attack_accuracy
+                    or worn.damage_bonus < item.damage_bonus
+                    or _average_damage(worn.damage) < _average_damage(item.damage)
+                    or (skill_system.is_one_handed(item) and not skill_system.is_one_handed(worn))
                     or worn.ac < item.ac or worn.defense_bonus < item.defense_bonus
-                    or any(worn.affix_power(a.effect) < item.affix_power(a.effect) for a in item.affixes)
-                    or _item_score(worn, self.player, self.knows_all) <= score):
+                    or any(not any(b.effect == a.effect and b.power >= a.power and b.turns >= a.turns
+                                   for b in worn.affixes) for a in item.affixes
+                           if a.effect in ('burn', 'poison', 'freeze', 'arcane', 'health_regen', 'mana_regen'))
+                    or self._equipment_score(worn, slot['name']) <= self._equipment_score(item, slot['name'])):
                 return False
         return bool(slots)
 
@@ -662,12 +789,8 @@ class Borg:
             i.ammo_type == item.launches and count > 0 for i, count in self.player.get_inventory_items()
         ):
             return 0.0
-        upgrade = self._equipment_upgrade(item)
-        if upgrade is None:
-            return 0.0
-        gain, key = upgrade
-        worn = self.player.equipment[key]['item']
-        return gain if worn is None or self.knows_all or ident.is_fully_known(worn) else 0.0
+        upgrade = self._equipment_upgrade(item, buying=True)
+        return upgrade[0] if upgrade is not None else 0.0
 
     def _shop_purchase(self, shop: Shop) -> tuple[int, int, int] | None:
         """Return the priority, price and index of an affordable purchase the borg can use."""
@@ -705,6 +828,7 @@ class Borg:
                 ammo_count += count
 
         choices: list[tuple[int, int, int]] = []
+        gear: list[tuple[float, int, int]] = []
         for index, entry in enumerate(shop.stock):
             price = shop.price_of(entry, charisma, appearance)
             if entry.count <= 0 or price > p.money or not self._known(entry.item):
@@ -721,11 +845,15 @@ class Borg:
                 priority = 3
             elif item.is_ammo and item.ammo_type == ammo_type and ammo_count < 10:
                 priority = 2
-            elif isinstance(item, Equipment) and self._shop_equipment_gain(item) > 0:
-                priority = 2
+            elif isinstance(item, Equipment) and (gain := self._shop_equipment_gain(item)) > 0:
+                gear.append((-gain, price, index))
+                continue
             else:
                 continue
             choices.append((priority, price, index))
+        if gear:
+            _, price, index = min(gear)
+            choices.append((2, price, index))
         return min(choices, default=None)
 
     def _path_to_shop(self, shop: Shop) -> list[tuple[int, int]] | None:
@@ -811,8 +939,8 @@ class Borg:
             else:
                 item = shop.stock[trade].item
                 g.messages.append(buy(shop, trade, p))
-                if isinstance(item, Equipment):
-                    self.consider_equipping(item)
+                if isinstance(item, Equipment) or item.is_ammo:
+                    self.equip_from_pack()
         finally:
             g.close_shop()
         return True

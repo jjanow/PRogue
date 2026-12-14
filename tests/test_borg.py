@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from classes import rng as run_rng
 from copy import copy
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
@@ -11,9 +12,10 @@ from unittest.mock import MagicMock, patch
 from classes import morgue
 from classes.borg import UNDER_FIRE_TURNS, Borg, chebyshev
 from classes.entity import Entity
+from classes.equipment_affixes import AFFIXES
 from classes.game import Game
 from classes.item import Equipment, Item
-from classes.item_loader import all_consumables, all_equipment, all_misc, create_artifact
+from classes.item_loader import all_consumables, all_equipment, all_misc, create_artifact, forge_equipment, materials_for
 from classes.keybindings_loader import load_keybindings
 from classes.save_manager import BORG_SAVE_VERSION, SaveManager, migrate_borg
 from classes.shop import SHOPKEEPER_TILE
@@ -237,6 +239,122 @@ class TestRecentMagic(TestCase):
         assert Borg(game).equip_from_pack()
         assert game.player.get_equipped_items()['k'] is right
         assert game.player.get_equipped_items()['l'] is new
+
+    def test_compares_material_power_accuracy_and_magic_when_picking_up_a_weapon(self) -> None:
+        game = self._arena()
+        player = game.player
+        base = next(item for item in all_equipment if item.name == 'Estoc')
+        materials = materials_for(base)
+        low = min(materials, key=lambda material: material.power)
+        high = next(material for material in materials if material.power == low.power + 2)
+        plain = forge_equipment(base, high, enchant=False)
+        improved = forge_equipment(base, low, enchant=False)
+        improved.enchantment = 1
+        assert improved.add_affix(AFFIXES['balanced'])
+        assert improved.add_affix(AFFIXES['rime'])
+        player.equip_item(plain)
+        game.place_on_floor(improved, player.x, player.y)
+
+        assert Borg(game).pick_up_here()
+        assert player.melee_weapon is improved
+
+    def test_uses_visible_mods_and_rechecks_magic_after_identification(self) -> None:
+        game = self._arena()
+        player = game.player
+        plain = Equipment('Plain sword', 'weapon', 'hand', 1, damage=6)
+        modded = Equipment('Honed sword', 'weapon', 'hand', 1, damage=6)
+        hidden = Equipment('Unknown sword', 'weapon', 'hand', 1, damage=6)
+        assert modded.add_affix(AFFIXES['honed'])
+        assert hidden.add_affix(AFFIXES['starfire'])
+        hidden.enchantment = 4
+        hidden.enchant_known = modded.enchant_known = False
+        player.equip_item(plain)
+        player.add_item(hidden)
+        player.add_item(modded)
+        bot = Borg(game)
+
+        assert bot.equip_from_pack() and player.melee_weapon is modded
+        assert not bot.equip_from_pack()
+        game.identification.identify_fully(hidden)
+        assert bot.equip_from_pack() and player.melee_weapon is hidden
+
+    def test_compares_two_stocked_launchers_using_their_projectiles(self) -> None:
+        game = self._arena()
+        player = game.player
+        bow = Equipment('Bow', 'missile weapon', 'hands', 2, damage={'min': 2, 'max': 4})
+        crossbow = Equipment('Crossbow', 'missile weapon', 'hands', 1, damage={'min': 1, 'max': 3})
+        bow.launches, crossbow.launches = 'arrow', 'bolt'
+        bow.range = crossbow.range = 8
+        arrow = Item('Arrow', None)
+        bolt = Item('Heavy bolt', None)
+        arrow.ammo_type, bolt.ammo_type = 'arrow', 'bolt'
+        bolt.ammo_damage = {'min': 9, 'max': 11}
+        player.equip_item(bow)
+        for item in (crossbow, arrow, bolt):
+            player.add_item(item)
+
+        bot = Borg(game)
+        assert bot.equip_from_pack() and game.missile_weapon() is crossbow
+        player.remove_item(bolt)
+        assert bot.equip_from_pack() and game.missile_weapon() is bow
+
+    def test_upgrades_an_occupied_offhand_and_counts_shield_skill(self) -> None:
+        game = self._arena()
+        player = game.player
+        player.skills.ranks['Dual Wielding'] = 1
+        player.skills.ranks['Shields'] = 10
+        main = Equipment('Main weapon', 'weapon', 'hand', 25, damage=10)
+        dagger = Equipment('Dagger', 'weapon', 'hand', 1, damage=2)
+        crafted = Equipment('Crafted dagger', 'weapon', 'hand', 2, damage=3)
+        assert crafted.add_affix(AFFIXES['rime'])
+        shield = Equipment('Shield', 'shield', 'arm', 8, ac=4)
+        player.equip(main, 'a')
+        player.equip(dagger, 'e')
+        player.add_item(crafted)
+        bot = Borg(game)
+
+        assert bot.equip_from_pack() and player.offhand_weapon is crafted
+        assert player.melee_weapon is main
+        player.add_item(shield)
+        assert bot.equip_from_pack() and player.worn_shield is shield
+
+    def test_reassigns_both_weapons_when_magic_is_better_in_the_offhand(self) -> None:
+        game = self._arena()
+        player = game.player
+        player.skills.ranks['Dual Wielding'] = 1
+        physical = Equipment('Physical blade', 'weapon', 'hand', 3, damage=14, accuracy_bonus=5)
+        magical = Equipment('Magical blade', 'weapon', 'hand', 3, damage=3, accuracy_bonus=5)
+        assert magical.add_affix(AFFIXES['starfire'])
+        player.equip(magical, 'a')
+        player.equip(physical, 'e')
+        physical.cursed = True
+        bot = Borg(game)
+
+        assert not bot.equip_from_pack()
+        physical.cursed = False
+        assert bot.equip_from_pack()
+        assert player.melee_weapon is physical and player.offhand_weapon is magical
+        assert physical not in player.inventory and magical not in player.inventory
+        assert not bot.equip_from_pack()
+
+    def test_prefers_longer_poison_without_discarding_it_for_raw_damage(self) -> None:
+        game = self._arena()
+        player = game.player
+        short = Equipment('Short poison', 'weapon', 'hand', 0, damage=4)
+        long = Equipment('Long poison', 'weapon', 'hand', 0, damage=4)
+        assert short.add_affix(replace(AFFIXES['venom_coat'], turns=1))
+        assert long.add_affix(AFFIXES['venom_coat'])
+        player.equip_item(short)
+        player.add_item(long)
+        bot = Borg(game)
+
+        assert bot.equip_from_pack() and player.melee_weapon is long
+        bigger = Equipment('Bigger weapon', 'weapon', 'hand', 4, damage=10)
+        assert bigger.add_affix(replace(AFFIXES['venom_coat'], power=2, turns=1))
+        player.add_item(bigger)
+        assert bot.equip_from_pack() and player.melee_weapon is bigger
+        superseded = bot._superseded_equipment  # pyright: ignore[reportPrivateUsage]
+        assert superseded(short) and not superseded(long)
 
     def test_uses_a_speed_potion_before_a_dangerous_fight_without_replacing_the_boost(self) -> None:
         game = self._arena()
@@ -804,6 +922,25 @@ class TestShopping(TestCase):
         stuck.cursed = True
         game.player.equip_item(stuck)
         assert not bot.shop_if_safe()
+
+    def test_buys_the_best_affordable_gear_upgrade_at_the_counter(self) -> None:
+        from classes.shop import StockEntry
+
+        game = self._shop_game('armorer')
+        player = game.player
+        player.money = 500
+        worn = Equipment('Old mail', 'armor', 'body', 2, ac=3)
+        cheap = Equipment('Better material', 'armor', 'body', 4, ac=3, gold_value=10)
+        composite = Equipment('Modified mail', 'armor', 'body', 2, ac=4, gold_value=20)
+        composite.enchantment = 1
+        assert composite.add_affix(AFFIXES['riveted'])
+        assert composite.add_affix(AFFIXES['warding'])
+        player.equip_item(worn)
+        game.shops[(2, 1)].stock = [StockEntry(cheap), StockEntry(composite)]
+
+        assert Borg(game).shop_if_safe()
+        assert player.get_equipped_items()['f'] is composite
+        assert game.shops[(2, 1)].stock[0].item is cheap
 
     def test_temple_heals_only_when_needed(self) -> None:
         game = self._shop_game('temple', in_town=True)
