@@ -182,9 +182,10 @@ class GraphicalDisplay(Display):
         window_size = (min(1230, max(1, desktop_width - 64)), min(900, max(1, desktop_height - 80)))
         self.surface = pygame.display.set_mode(window_size, pygame.RESIZABLE)
         pygame.display.set_caption("PRogue")
-        pygame.key.stop_text_input()
+        # Text input stays on: without it SDL leaves KEYDOWN's unicode unshifted
+        # (Shift+/ reads as "/", Shift+2 as "2"), so "?" and "@" never arrive.
+        pygame.key.start_text_input()
         pygame.key.set_repeat(REPEAT_DELAY, REPEAT_INTERVAL)
-        self.text_input: bool = False
         self.held: set[int] = set()
         self.repeat_blocked = False
         self.font = pygame.font.SysFont("consolas,dejavusansmono,menlo,monospace", 17)
@@ -243,12 +244,6 @@ class GraphicalDisplay(Display):
             self.tiles.draw_cell(self.surface, rect, cell.appearance, self.tile_size)
 
     def read_key(self, timeout: int = -1, *, text: bool = False) -> int:
-        if text != self.text_input:
-            if text:
-                pygame.key.start_text_input()
-            else:
-                pygame.key.stop_text_input()
-            self.text_input = text
         if self.pending:
             return self.pending.popleft()
         deadline = monotonic() + timeout / 1000

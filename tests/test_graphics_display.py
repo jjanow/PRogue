@@ -193,6 +193,27 @@ class GraphicsDisplayTests(unittest.TestCase):
 
         return patch.object(self.pygame.key, "get_pressed", return_value=Pressed())
 
+    def test_shifted_symbols_reach_the_game(self) -> None:
+        # SDL only shifts KEYDOWN's unicode ("?" for Shift+/) while text input is on.
+        from classes.display import NO_KEY
+        from classes.graphics_display import GraphicalDisplay
+
+        pg = self.pygame
+        with patch.object(pg.key, "start_text_input") as start, \
+                patch.object(pg.key, "stop_text_input") as stop:
+            GraphicalDisplay(40, None)
+            self.display.read_key(0, text=True)
+            self.display.read_key(0)
+        start.assert_called()
+        stop.assert_not_called()
+        pg.event.clear()
+        for key, char in ((pg.K_SLASH, "?"), (pg.K_2, "@")):
+            pg.event.post(pg.event.Event(pg.KEYDOWN, key=key, unicode=char, mod=pg.KMOD_LSHIFT))
+            pg.event.post(pg.event.Event(pg.TEXTINPUT, text=char))
+        self.assertEqual(self.display.read_key(0), ord("?"))
+        self.assertEqual(self.display.read_key(0), ord("@"))
+        self.assertEqual(self.display.read_key(0), NO_KEY)  # the TEXTINPUT copies are not keys
+
     def test_held_key_repeats_only_for_repeat_keys(self) -> None:
         pg = self.pygame
         self.display.repeat_keys = frozenset({curses.KEY_RIGHT})
