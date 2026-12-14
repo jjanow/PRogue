@@ -19,15 +19,11 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 
 See [Graphical tiles for PRogue](graphical-tiles.md) for the file touchpoints, tests and acceptance criteria.
 
-### Chunk 41 — Pilot the graphical window and u2/u3 artwork
-
-The [playable pygame-ce pilot](tiles-pilot/README.md) draws and controls the shared map with tiles generated on u2.
-Review the pilot at native scale, then confirm the art direction, tile size and first-release asset list.
-
 ### Chunk 42 — Make the window a complete play option
 
 Add the opt-in launcher and share the UI flows, turns and saves across both displays. Done when new and loaded runs
-work through the graphical entry point and both displays can open the same saves.
+work through the graphical entry point and both displays can open the same saves. Carry forward the pilot's compact
+tile size and external tileset option.
 
 ### Chunk 43 — Generate, validate and ship the approved tileset
 

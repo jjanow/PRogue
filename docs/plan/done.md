@@ -627,3 +627,13 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - All 1694 tests and 246 subtests passed. Tests cover map contexts, layer order, fog, invisibility, targeting,
   hidden item properties and seeded state. Strict Pyright passed for the changed files. All 300 compared terminal
   frames matched the previous renderer.
+
+### Chunk 41 — Pilot the graphical window and u2/u3 artwork
+
+- **Pilot built in `e46f49f`.** The pygame-ce window draws the shared map view and uses the existing input handler.
+  Linux X11 and native Windows smoke tests covered resizing, sprite drawing, and keyboard controls.
+- The owner selected 40 px after comparing four native sizes. The pilot keeps 24 px as a compact option and
+  supports replacement tilesets through a versioned JSON manifest. See the
+  [style reference and first-release art plan](tiles-pilot/README.md).
+- All 1702 tests and 269 subtests passed. Strict Pyright passed for the changed files. A custom manifest with
+  a 52 px player sprite loaded through the pilot's command line and drew with transparency.

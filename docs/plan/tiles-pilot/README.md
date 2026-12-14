@@ -7,22 +7,22 @@ python -m pip install pygame-ce==2.5.8
 python -m tools.graphics_pilot
 ```
 
-On Windows, install `windows-curses` as well. Press **F2** to switch between 16 and 24 px tiles and **F3** to
-switch between native scale and 2× nearest-neighbor zoom. Move with the arrows, keypad, or vi keys. Press
+On Windows, install `windows-curses` as well. Press **F2** to cycle through 16, 24, 32 and 40 px tiles and **F3** to
+switch between native scale and 2× nearest-neighbor zoom. The pilot opens at 40 px. Use `--tile-size 24` for
+compact play. Move with the arrows, keypad, or vi keys. Press
 **x** to look, **Tab** and **Shift+Tab** to cycle monsters, **Enter** to describe a tile, and **Esc** to cancel.
 Press Esc on the map to close the window. Ctrl+B twice starts the borg, and any gameplay key takes back control.
 The sample dungeon uses the normal movement, combat, sight, and targeting rules. Its runs are disposable.
 
 ## Review
 
-[24 px at native scale](review-24.png) · [16 px at native scale](review-16.png) ·
-[Both sizes at 2×](review-zoom.png)
+[40 px style reference](review-40.png) · [24 px at native scale](review-24.png) ·
+[16 px at native scale](review-16.png) · [16 and 24 px at 2×](review-zoom.png)
 
-Both frames show the same map and target. The room on the right is remembered and the surrounding unexplored
-cells are blank. The repeating floor and wall have matched opposing edges. At 16 px the skeleton's silhouette
-and the bottle silhouette lose detail, and the rat is harder to distinguish from the floor. The recommendation
-for owner review is **24 px** with cool slate terrain, restrained floor contrast, and saturated colors for
-interactive objects and the player. Use the 24 px frame as the candidate style reference.
+The frames show the same map and target. The room on the right is remembered and the surrounding unexplored
+cells are blank. The repeating floor and wall have matched opposing edges. At 16 px the skeleton and potion lose
+detail, and the rat is harder to distinguish from the floor. The selected **40 px** style uses cool slate
+terrain, restrained floor contrast, and saturated colors for interactive objects and the player.
 
 ## Backend
 
@@ -35,9 +35,43 @@ Smoke-tested on Linux with X11 and on native Windows on u2, both with Python 3.1
 resized from 926×570 to 710×450. Checks exercised arrows, keypad, Tab, Shift+Tab, Enter, Ctrl+B, and Escape.
 The optional unit tests also check sprite transparency, dimming, integer scaling, and render purity.
 
-## Candidate first-release art list
+## Replace tiles
 
-Review these batches in order alongside the style reference before starting production.
+Put your PNGs beside a `tileset.json` in your own folder and pass the manifest at launch.
+
+```sh
+python -m tools.graphics_pilot --tileset /path/to/my-tiles/tileset.json
+```
+
+```json
+{
+  "version": 1,
+  "sizes": {
+    "40": {
+      "player": "hero.png",
+      "dungeon.floor": {"image": "dungeon.png", "cell": [0, 0]},
+      "monster.giant_rat": "rat.png",
+      "item": "generic-item.png"
+    }
+  }
+}
+```
+
+The size key gives the tile width and height in pixels. A standalone PNG uses those dimensions.
+An atlas cell uses zero-based column and row coordinates in the declared size. Paths are relative to the
+manifest. Use alpha transparency for sprites drawn over terrain. The [built-in manifest](tileset.json) has
+more examples.
+
+Use the semantic IDs from the shared map view, such as `dungeon.door.closed`, `item.potion`, and `player`.
+An individual monster key uses `monster.` followed by its lowercased name with underscores between words.
+The `monster` and `item` keys supply category fallbacks. At each size the pilot checks the replacement pack
+first, then the built-in artwork and finally the existing glyph. Missing images, wrong-size standalone
+images, and out-of-bounds atlas cells take the same fallback path. Supply entries under both `40` and `24` if
+you want your art in both default and compact play. Additional sizes with a usable tile appear in the F2 cycle.
+
+## First-release art plan
+
+Review these batches in order against the 40 px style reference in Chunk 43.
 
 1. Dungeon terrain and navigation include the wall, floor, closed door, open door, locked door, and both stairs.
    Use the base wall art for any theme lacking a dedicated variant.
@@ -58,7 +92,7 @@ at `29a3308`. The workflow uses Z-Image-Turbo and tarn59's pixel style LoRA (Apa
 sprite cutouts. It generated 1024×1024 images with eight sampling steps. The five cutouts passed through
 proper-pixel-art 2.0.0 (MIT) before resizing.
 
-The atlases `tiles-16.png` and `tiles-24.png` use the same art and the column order below. The prompts all begin
+All four atlases use the same art and the column order below. The prompts all begin
 with the workflow trigger, “Pixel art style.”
 
 | Column | Tile | Seed | Prompt |

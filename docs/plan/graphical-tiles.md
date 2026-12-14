@@ -2,7 +2,8 @@
 
 PRogue will offer an optional graphical window alongside the default curses interface. Both will play the same runs
 using the same keyboard controls, rules and save slots. All shipped graphical artwork will be generated on u2 or u3.
-The art style, tile dimensions and final asset list are open until the pilot is reviewed in the game.
+The pilot established a 40 px default and 24 px compact option. The first-release asset plan and style reference
+are in the [pilot notes](tiles-pilot/README.md).
 
 ## 40. Share the map presentation rules
 
@@ -54,7 +55,8 @@ batches. Keep experimenting only on the assets that still need a decision.
 
 ## 42. Make the graphical window a complete play option
 
-- Expose an opt-in launch flag, proposed as `progue --graphics`, with an optional installation extra. Support it from
+- Expose an opt-in launch flag, proposed as `progue --graphics`, with an optional installation extra. Carry forward
+  the pilot's tile size selection and `--tileset` manifest override. Support the window from
   the existing launchers and installed entry point. Keep graphical imports at launch time and give a clear message
   for missing dependencies or a display that cannot open. Check both checkout and installed-wheel paths for resources.
 - Reuse the existing screen selection, menu content and input actions inside the window. Put the current direct
@@ -80,11 +82,11 @@ batches. Keep experimenting only on the assets that still need a decision.
   edge requirements, and what must be readable at normal scale. Review each batch as a contact sheet and on a map
   before accepting it. Regenerate rejected candidates using concrete feedback such as low silhouette contrast, clipped
   feet or visible joins between repeated floors.
-- Keep the approved assets and a versioned JSON manifest under a dedicated tileset directory. Use semantic IDs such
-  as `dungeon.door.locked` rather than bare glyphs. Resolve a specific asset to a category tile and then to the
-  existing glyph when an image is unavailable. Key exact monster art through the current template identity available
-  to the game, with a generic fallback for older or unrecognized monsters. Choose atlas packing only if useful after
-  measuring the candidate set. Load and cache the final sprites once, and draw just the current viewport.
+- Keep the approved assets and versioned JSON manifest under a dedicated tileset directory. Build on the pilot's
+  semantic keys, custom overrides and atlas support. Resolve specific IDs, such as `dungeon.door.locked`, to a
+  category tile where available and then to the existing glyph. Key exact monster art through template identity,
+  with a generic fallback for older or unrecognized monsters. Load and cache the final sprites once, and draw just
+  the current viewport.
 - Select release coverage using the pilot. The inventory should account for dungeon terrain and themes, overworld
   routes and sites, town terrain and services, known traps and features, player and townsfolk, monster families and
   any chosen individual monsters, and floor item categories. Give each of these an approved tile or a documented

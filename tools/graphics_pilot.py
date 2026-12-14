@@ -21,13 +21,11 @@ from classes.item_loader import all_consumables
 from classes.map_view import Appearance, snapshot_map
 from classes.monster_loader import find_template
 from classes.options import Options
+from classes.tileset import load_tileset
 
-TILE_SIZES = (16, 24)
-ART_DIR = Path(__file__).resolve().parents[1] / "docs" / "plan" / "tiles-pilot"
-ART_KEYS = (
-    "dungeon.floor", "dungeon.wall", "dungeon.door.closed", "player",
-    "Giant Rat", "Skeleton", "item.potion",
-)
+TILE_SIZES = (16, 24, 32, 40)
+DEFAULT_TILE_SIZE = 40
+BUILTIN_TILESET = Path(__file__).resolve().parents[1] / "docs" / "plan" / "tiles-pilot" / "tileset.json"
 BACKGROUND = (12, 15, 20)
 TEXT = (228, 227, 215)
 MUTED = (162, 174, 187)
@@ -127,19 +125,57 @@ def handle_key(game: Game, key: int) -> None:
 class PilotView:
     """Draw each ordered map layer, then the HUD and recent messages."""
 
-    def __init__(self) -> None:
+    def __init__(self, tileset: Path | None = None) -> None:
         self.font = pygame.font.Font(None, 22)
         self.title = pygame.font.Font(None, 29)
         self.glyph_font = pygame.font.Font(None, 19)
-        self.sprites: dict[tuple[int, str, bool], pygame.Surface] = {}
-        for size in TILE_SIZES:
-            sheet = pygame.image.load(ART_DIR / f"tiles-{size}.png").convert_alpha()
-            for col, key in enumerate(ART_KEYS):
-                sprite = sheet.subsurface((col * size, 0, size, size)).copy()
-                self.sprites[size, key, False] = sprite
+        paths = (tileset, BUILTIN_TILESET) if tileset is not None else (BUILTIN_TILESET,)
+        self.packs = tuple(self._load_sprites(path) for path in paths)
+        self.sizes = tuple(sorted({size for pack in self.packs for size, _, _ in pack} | set(TILE_SIZES)))
+
+    @staticmethod
+    def _load_sprites(manifest: Path) -> dict[tuple[int, str, bool], pygame.Surface]:
+        sprites: dict[tuple[int, str, bool], pygame.Surface] = {}
+        images: dict[Path, pygame.Surface | None] = {}
+        for size, entries in load_tileset(manifest).items():
+            for key, entry in entries.items():
+                if entry.path not in images:
+                    try:
+                        images[entry.path] = pygame.image.load(entry.path).convert_alpha()
+                    except (OSError, pygame.error):
+                        images[entry.path] = None
+                image = images[entry.path]
+                if image is None:
+                    continue
+                if entry.cell is None:
+                    if image.get_size() != (size, size):
+                        continue
+                    sprite = image
+                else:
+                    col, row = entry.cell
+                    if (col + 1) * size > image.get_width() or (row + 1) * size > image.get_height():
+                        continue
+                    sprite = image.subsurface((col * size, row * size, size, size))
+                sprites[size, key, False] = sprite
                 dimmed = sprite.copy()
                 dimmed.fill((104, 111, 127, 255), special_flags=pygame.BLEND_RGBA_MULT)
-                self.sprites[size, key, True] = dimmed
+                sprites[size, key, True] = dimmed
+        return sprites
+
+    def _sprite(self, appearance: Appearance, size: int) -> pygame.Surface | None:
+        key = appearance.tile_id
+        if appearance.monster_name is not None:
+            name = "_".join(appearance.monster_name.casefold().split())
+            keys = (f"monster.{name}", key)
+        elif key.startswith("item."):
+            keys = (key, "item")
+        else:
+            keys = (key,)
+        for pack in self.packs:
+            for candidate in keys:
+                if (sprite := pack.get((size, candidate, appearance.dim))) is not None:
+                    return sprite
+        return None
 
     def draw_cell(self, surface: pygame.Surface, rect: pygame.Rect, appearance: Appearance, size: int) -> None:
         key = appearance.tile_id
@@ -152,11 +188,11 @@ class PilotView:
         elif key == "target.path":
             pygame.draw.circle(surface, ACCENT, rect.center, max(1, rect.width // 10))
         else:
-            asset = appearance.monster_name if appearance.monster_name is not None else key
             if key in ("dungeon.door.closed", "dungeon.door.open"):
-                floor = self.sprites[size, "dungeon.floor", appearance.dim]
-                surface.blit(pygame.transform.scale(floor, rect.size), rect)
-            sprite = self.sprites.get((size, asset, appearance.dim))
+                floor = self._sprite(Appearance("dungeon.floor", ".", dim=appearance.dim), size)
+                if floor is not None:
+                    surface.blit(floor if size == rect.width else pygame.transform.scale(floor, rect.size), rect)
+            sprite = self._sprite(appearance, size)
             if sprite is not None:
                 if sprite.get_size() != rect.size:
                     sprite = pygame.transform.scale(sprite, rect.size)
@@ -214,15 +250,23 @@ class PilotView:
         surface.blit(self.font.render(controls, True, ACCENT), (PADDING, height - LINE_HEIGHT))
 
 
-def run_window(size: int) -> None:
+def run_window(size: int, tileset: Path | None = None) -> None:
     """Open the resizable sample dungeon and dispatch SDL key events."""
     pygame.display.init()
     pygame.font.init()
     try:
-        pygame.display.set_mode((926, 570), pygame.RESIZABLE)
-        pygame.display.set_caption("PRogue — Dungeon pilot")
         game = sample_dungeon()
-        view = PilotView()
+        desktop_width, desktop_height = pygame.display.get_desktop_sizes()[0]
+        preferred_width = max(926, game.width * size + 2 * PADDING)
+        preferred_height = max(570, game.height * size + MAP_TOP + FOOTER)
+        window_size = (min(preferred_width, max(1, desktop_width - 64)),
+                       min(preferred_height, max(1, desktop_height - 64)))
+        pygame.display.set_mode(window_size, pygame.RESIZABLE)
+        pygame.display.set_caption("PRogue — Dungeon pilot")
+        view = PilotView(tileset)
+        if size not in view.sizes:
+            offered = ", ".join(map(str, view.sizes))
+            raise ValueError(f"No tiles available at {size} px. Choose from {offered}.")
         scale = 1
         clock = pygame.time.Clock()
         next_borg_turn = 0
@@ -235,7 +279,7 @@ def run_window(size: int) -> None:
                     continue
                 key = cast(int, event.key)
                 if key == pygame.K_F2:
-                    size = TILE_SIZES[1] if size == TILE_SIZES[0] else TILE_SIZES[0]
+                    size = view.sizes[(view.sizes.index(size) + 1) % len(view.sizes)]
                 elif key == pygame.K_F3:
                     scale = 3 - scale
                 elif (code := translate_key(key, cast(int, event.mod), cast(str, event.unicode))) is not None:
@@ -257,11 +301,15 @@ def run_window(size: int) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tile-size", type=int, choices=TILE_SIZES, default=24)
+    parser.add_argument("--tile-size", type=int, default=DEFAULT_TILE_SIZE, help="native tile size in pixels")
+    parser.add_argument("--tileset", type=Path, help="JSON manifest for replacement tiles")
     args = parser.parse_args(argv)
+    size = cast(int, args.tile_size)
+    if size < 1:
+        parser.error("--tile-size must be positive")
     try:
-        run_window(cast(int, args.tile_size))
-    except pygame.error as exc:
+        run_window(size, cast("Path | None", args.tileset))
+    except (OSError, ValueError, pygame.error) as exc:
         parser.exit(1, f"Could not run the graphical pilot: {exc}\n")
     return 0
 

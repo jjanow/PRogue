@@ -3,12 +3,82 @@ from __future__ import annotations
 
 import curses
 from importlib.util import find_spec
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 
 @unittest.skipUnless(find_spec("pygame") is not None, "pygame-ce is optional")
 class GraphicsPilotTests(unittest.TestCase):
+    def test_default_and_compact_launch_sizes(self) -> None:
+        from tools.graphics_pilot import main
+
+        with patch("tools.graphics_pilot.run_window") as run_window:
+            self.assertEqual(main([]), 0)
+            run_window.assert_called_once_with(40, None)
+            run_window.reset_mock()
+            self.assertEqual(main(["--tile-size", "24", "--tileset", "mod.json"]), 0)
+            run_window.assert_called_once_with(24, Path("mod.json"))
+
+    def test_custom_tiles_override_builtins_and_keep_fallbacks(self) -> None:
+        import pygame
+        from classes.map_view import Appearance
+        from classes.tileset import TileImage, load_tileset
+        from tools.graphics_pilot import BACKGROUND, PilotView
+
+        custom = Path("mod.json")
+        creature = Path("creature.png")
+        rat = Path("rat.png")
+        missing = Path("missing.png")
+        broken = Path("broken.png")
+        load_image = pygame.image.load
+
+        def read_manifest(path: Path) -> dict[int, dict[str, TileImage]]:
+            if path != custom:
+                return load_tileset(path)
+            return {40: {
+                "monster": TileImage(creature),
+                "monster.giant_rat": TileImage(rat),
+                "player": TileImage(missing),
+                "item.potion": TileImage(broken, (2, 0)),
+            }}
+
+        def read_image(path: Path) -> pygame.Surface:
+            if path == missing:
+                raise FileNotFoundError(path)
+            if path not in (creature, rat, broken):
+                return load_image(path)
+            image = pygame.Surface((40, 40))
+            image.fill("magenta" if path == rat else "cyan")
+            return image
+
+        with patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}):
+            pygame.display.init()
+            self.addCleanup(pygame.quit)
+            pygame.font.init()
+            pygame.display.set_mode((926, 570))
+        original = PilotView()
+        with patch("tools.graphics_pilot.load_tileset", side_effect=read_manifest), patch(
+            "tools.graphics_pilot.pygame.image.load", side_effect=read_image,
+        ) as image_loader:
+            view = PilotView(custom)
+        self.assertEqual(image_loader.call_count, 8)  # Four built-in atlases and four replacements.
+
+        def draw(view: PilotView, appearance: Appearance) -> pygame.Surface:
+            result = pygame.Surface((40, 40))
+            result.fill(BACKGROUND)
+            view.draw_cell(result, result.get_rect(), appearance, 40)
+            return result
+
+        self.assertEqual(draw(view, Appearance("monster", "r", 3, monster_name="Giant Rat")).get_at((0, 0)),
+                         pygame.Color("magenta"))
+        self.assertEqual(draw(view, Appearance("monster", "s", 3, monster_name="Skeleton")).get_at((0, 0)),
+                         pygame.Color("cyan"))
+        for appearance in (Appearance("player", "@"), Appearance("item.potion", "!"), Appearance("item.book", "?")):
+            with self.subTest(tile=appearance.tile_id):
+                expected = pygame.image.tobytes(draw(original, appearance), "RGB")
+                self.assertEqual(pygame.image.tobytes(draw(view, appearance), "RGB"), expected)
+
     def test_translate_desktop_keys(self) -> None:
         import pygame
         from tools.graphics_pilot import translate_key

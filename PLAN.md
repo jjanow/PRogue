@@ -35,13 +35,13 @@ The borg uses Recall and more of its known magic, and keeps exploring long floor
 Chunk 38 (`f4f7c8b`) improves the borg's equipment choices for composite gear, ammunition, and dual wielding.
 Chunk 39 (`b593889`) adds category groups, filters, and sorting to the inventory, examine, and drop screens.
 Chunk 40 (`ca4bc05`) shares the viewport, terrain, visibility and targeting rules for curses and the graphical pilot.
-Chunk 41's playable pygame-ce sample compares 16 and 24 px artwork generated on u2.
+Chunk 41 ships a playable pygame-ce pilot with u2 artwork, 40 px default and 24 px compact tiles,
+and optional replacement tilesets. The [pilot notes](docs/plan/tiles-pilot/README.md) record the style and art batches.
 
 ## Next, in order
 
-1. Chunk 41 — Review the playable window and u2 artwork.
-2. Chunk 42 — Make the window a complete play option.
-3. Chunk 43 — Generate, validate and ship the approved tileset.
+1. Chunk 42 — Make the window a complete play option.
+2. Chunk 43 — Generate, validate and ship the approved tileset.
 
 ## Parked
 
@@ -49,12 +49,11 @@ Nothing.
 
 ## Open questions for the user
 
-- Review the [playable tile pilot](docs/plan/tiles-pilot/README.md) before approving the art style, native tile size
-  and first-release asset list. The pilot recommends 24 px.
+- Review the [first-release art batches](docs/plan/tiles-pilot/README.md#first-release-art-plan) before production
+  in Chunk 43.
 
 ## Last session
 
-2026-12-14 (thirty-fifth session). Built the playable dungeon pilot and generated seven sample tiles on u2.
-Compared 16 and 24 px at native scale and zoomed in. Smoke-tested Linux X11 and native Windows on u2. All 1698
-tests and 260 subtests passed. Strict Pyright reported no issues in the changed Python files. The tile style,
-size, and production asset list are ready for owner review.
+2026-12-14 (thirty-sixth session). Compared native 16, 24, 32, and 40 px tiles and selected 40 px by default,
+with 24 px for compact play. Added an external tileset manifest and recorded moddable game data and assets
+as a standing design principle. All 1702 tests and 269 subtests passed, and strict Pyright passed for the changed files.

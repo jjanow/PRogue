@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirty-fifth (from PLAN.md "Last session")
+
+2026-12-14 (thirty-fifth session). Built the playable dungeon pilot and generated seven sample tiles on u2.
+Compared 16 and 24 px at native scale and zoomed in. Smoke-tested Linux X11 and native Windows on u2. All 1698
+tests and 260 subtests passed. Strict Pyright reported no issues in the changed Python files. The tile style,
+size, and production asset list are ready for owner review.
+
 ## Session 2026-12-14, thirty-fourth (from PLAN.md "Last session")
 
 2026-12-14 (thirty-fourth session). Completed the shared map view for all three map contexts. Snapshot tests cover

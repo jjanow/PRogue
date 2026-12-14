@@ -4,6 +4,13 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 36 (2026-12-14), tile review and moddability
+
+- **Chunk 41.** The owner chose 40 px as the default native tile size and approved keeping 24 px for compact play.
+  The [40 px dungeon frame](plan/tiles-pilot/review-40.png) records the slate terrain and sprite treatment.
+- Keep game data and assets moddable wherever practical. The graphical pilot accepts an external tileset manifest
+  with semantic IDs and per-tile overrides. The full window will carry this option forward.
+
 ## Session 35 (2026-12-14), graphical dungeon pilot
 
 - **Chunk 41.** Selected pygame-ce for the pilot after checking wheel availability against the supported Python
