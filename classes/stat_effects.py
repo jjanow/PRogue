@@ -2,7 +2,8 @@
 
 Perception sets corridor sight and how far away the player can tell that a monster is
 asleep; Intelligence gives a chance to sense what an unknown potion or scroll does when
-it is picked up; Willpower gives a chance to resist stat drain. Every rule gives the
+it is picked up; Willpower gives a chance to resist stat drain; Constitution shortens the
+time between points of natural healing. Every rule gives the
 plain (pre-chunk-15) behaviour, and draws no random number, for a stat of 10, except the
 sleep range, which is new. Charisma and Appearance prices live in ``classes/shop.py``,
 trap detection in ``classes/traps.py``, spell power, max mana and mana regeneration in
@@ -32,6 +33,10 @@ SLEEP_NOTICE_MIN = 2
 DRAIN_RESIST_PER_POINT = 0.04
 DRAIN_RESIST_MAX = 0.6
 
+# Constitution: one turn off the natural healing interval per CON_REGEN_STEP points over 10,
+# at most CON_REGEN_MAX turns (Con 14: 9 turns per HP, Con 18: 8, Con 22+: 7).
+CON_REGEN_STEP = 4
+CON_REGEN_MAX = 3
 # Intelligence: chance, on picking up a potion or scroll of an unknown kind, to sense its effect.
 HINT_CHANCE_PER_POINT = 0.08
 HINT_CHANCE_MAX = 0.9
@@ -75,6 +80,11 @@ def sleep_notice_range(perception: float) -> int:
 def notices_sleep(perception: float, distance: int) -> bool:
     """True if a sleeping monster ``distance`` tiles away is seen to be asleep."""
     return distance <= sleep_notice_range(perception)
+
+
+def constitution_regen_cut(constitution: float) -> int:
+    """Turns taken off the natural healing interval by Constitution (none at 10 or below)."""
+    return max(0, min(CON_REGEN_MAX, int((constitution - STAT_BASE) // CON_REGEN_STEP)))
 
 
 def drain_resist_chance(willpower: float) -> float:

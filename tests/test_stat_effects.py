@@ -6,6 +6,7 @@ import unittest
 
 from classes.item_loader import all_consumables
 from classes.stat_effects import (
+    constitution_regen_cut,
     corridor_sight_radius,
     doorway_sight,
     drain_resist_chance,
@@ -97,3 +98,9 @@ class TestIntelligence(unittest.TestCase):
                 self.assertIsNotNone(effect_hint(item.effect_type), item.name)
         self.assertIsNone(effect_hint(None))
         self.assertIsNone(effect_hint('learn_spell'))
+
+
+class TestConstitutionRegen(unittest.TestCase):
+    def test_cut_per_four_points_capped(self) -> None:
+        for con, cut in ((3, 0), (10, 0), (13, 0), (14, 1), (18, 2), (22, 3), (40, 3)):
+            self.assertEqual(constitution_regen_cut(con), cut, con)

@@ -267,6 +267,16 @@ class TestHooks:
         assert sk.offhand_modifiers(_learner(Dual_Wielding=1)) == approx((-5.5, 0.44))
         assert sk.offhand_modifiers(_learner(Dual_Wielding=10)) == approx((-1.0, 0.8))
 
+    def test_constitution_shortens_regen_interval(self) -> None:
+        tough = _learner()
+        tough.constitution = 18
+        assert sk.regen_interval(tough) == 8
+        tough.constitution = 30
+        assert sk.regen_interval(tough) == 7  # the Constitution cut stops at 3
+        medic = _learner(First_Aid=10)
+        medic.constitution = 22
+        assert sk.regen_interval(medic) == 4  # never below the minimum
+
     def test_first_aid_regen_interval(self) -> None:
         assert sk.regen_interval(_learner()) == 10
         assert sk.regen_interval(_learner(First_Aid=1)) == 9

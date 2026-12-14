@@ -600,6 +600,6 @@ def test_resting_multiplies_mana_regen(mage: Game) -> None:
     mage.allow_enemy_spawning = False
     mage.rest_mode = True
     mage.process_turn()
-    multiplier = mage.game_config.rest_mana_multiplier
+    multiplier = mage.game_config.rest_regen_multiplier
     assert multiplier > 1
     assert abs(mage.player.mana - multiplier * mana_regen_per_turn(mage.player.willpower)) < 1e-9

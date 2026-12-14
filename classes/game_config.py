@@ -126,8 +126,8 @@ class GameConfig:
     dark_rooms: DarkRooms = field(default_factory=DarkRooms)
     respawn: Respawn = field(default_factory=Respawn)
     overworld: OverworldConfig = field(default_factory=OverworldConfig)
-    # Mana regeneration (Willpower and class bonus, not gear) is multiplied by this while resting.
-    rest_mana_multiplier: float = 1.0
+    # Natural health and mana regeneration (not gear) is multiplied by this while resting.
+    rest_regen_multiplier: float = 1.0
 
     def armour_weight(self, slot: str) -> float:
         return self.armour_slot_weights.get(slot, 1.0)
@@ -281,7 +281,7 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
         dark_rooms=_dark_rooms(data.get('dark_rooms')),
         respawn=_respawn(data.get('respawn')),
         overworld=_overworld(data.get('overworld')),
-        rest_mana_multiplier=max(1.0, _number(data.get('rest_mana_multiplier'), 1.0)),
+        rest_regen_multiplier=max(1.0, _number(data.get('rest_regen_multiplier'), 1.0)),
     )
 
 

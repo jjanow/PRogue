@@ -107,6 +107,22 @@ class TestTurnSystem:
         assert minimal_game.turn_count == 10
         assert minimal_game.player.health == 51.0
 
+    def test_resting_heals_the_rest_multiplier(self, minimal_game: Game) -> None:
+        minimal_game.player.health = 50.0
+        minimal_game.player.max_health = 100.0
+        minimal_game.turn_count = 9
+        minimal_game.rest_mode = True
+        minimal_game.turn_system.process(minimal_game)
+        assert minimal_game.player.health == 50.0 + int(minimal_game.game_config.rest_regen_multiplier) == 53.0
+
+    def test_resting_does_not_overheal(self, minimal_game: Game) -> None:
+        minimal_game.player.health = 99.0
+        minimal_game.player.max_health = 100.0
+        minimal_game.turn_count = 9
+        minimal_game.rest_mode = True
+        minimal_game.turn_system.process(minimal_game)
+        assert minimal_game.player.health == 100.0
+
     def test_no_heal_on_non_multiple_of_10(self, minimal_game: Game) -> None:
         minimal_game.player.health = 50.0
         minimal_game.player.max_health = 100.0

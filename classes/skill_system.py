@@ -19,6 +19,8 @@ import os
 from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any, Optional
 
+from classes.stat_effects import constitution_regen_cut
+
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.item import Equipment
@@ -383,8 +385,10 @@ def offhand_modifiers(entity: Entity) -> tuple[float, float]:
 
 
 def regen_interval(entity: Entity) -> int:
-    """Turns per point of natural healing: 10, minus round(0.6 × First Aid rank), at least 4."""
+    """Turns per point of natural healing: 10, minus round(0.6 × First Aid rank), minus the
+    Constitution cut (``stat_effects.constitution_regen_cut``), at least 4."""
     cut = int(round(SETTINGS.first_aid_interval_per_rank * rank(entity, FIRST_AID)))
+    cut += constitution_regen_cut(entity.get_stat('constitution'))
     return max(SETTINGS.first_aid_min_interval, SETTINGS.regen_interval - cut)
 
 

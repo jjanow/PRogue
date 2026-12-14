@@ -91,11 +91,13 @@ class TurnSystem:
 
         game.turn_count += 1
         player_class = get_class(game.player.player_class)
+        multiplier = game.game_config.rest_regen_multiplier if game.rest_mode else 1.0
         regenerate_mana(game.player, bonus=player_class.mana_regen_bonus if player_class else 0.0,
-                        multiplier=game.game_config.rest_mana_multiplier if game.rest_mode else 1.0)
+                        multiplier=multiplier)
 
         if game.turn_count % regen_interval(game.player) == 0:
-            heal_amount = min(game.player.max_health - game.player.health, 1)
+            # One point per interval, ``multiplier`` points while resting.
+            heal_amount = min(game.player.max_health - game.player.health, int(multiplier))
             game.player.health += heal_amount
             if heal_amount > 0:
                 game.messages.append(f"You feel a bit better. (+{heal_amount} HP)")
