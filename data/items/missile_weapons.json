@@ -39,19 +39,6 @@
     "skill": "Archery"
   },
   {
-    "name": "Siege Crossbow",
-    "type": "missile weapon",
-    "body_part": "hands",
-    "damage": {
-      "min": 2,
-      "max": 8
-    },
-    "weight": 8,
-    "ammo_type": "bolt",
-    "range": 10,
-    "skill": "Archery"
-  },
-  {
     "name": "Arbalest",
     "type": "missile weapon",
     "body_part": "hands",

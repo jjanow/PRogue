@@ -70,14 +70,22 @@ def test_base_content_through_the_pack_layer_matches_the_import_time_data() -> N
     assert snapshot() == before
 
 
-def test_base_duplicate_item_names_are_kept_and_overridden_everywhere(tmp_path: Path) -> None:
-    count = sum(1 for e in item_loader.all_equipment if e.name == 'Ring')
-    assert count == 2
+def test_a_pack_overrides_the_one_base_ring_record(tmp_path: Path) -> None:
+    assert sum(1 for e in item_loader.all_equipment if e.name == 'Ring') == 1
     make_pack(tmp_path, 'rings', 'rings', {'items/rings.json': [
         {'name': 'Ring', 'type': 'ring', 'body_part': 'finger', 'ac': 1, 'weight': 1}]})
     data_packs.activate(list(installed().values()))
     rings = [e for e in item_loader.all_equipment if e.name == 'Ring']
-    assert len(rings) == count and all(r.ac == 1 for r in rings)
+    assert len(rings) == 1 and rings[0].ac == 1
+
+
+def test_a_repeated_name_in_base_data_is_an_error(tmp_path: Path) -> None:
+    base = tmp_path / 'data'
+    shutil.copytree(data_packs.BASE_DATA_DIR, base)
+    rings = json.loads((base / 'items' / 'rings.json').read_text())
+    (base / 'items' / 'rings.json').write_text(json.dumps([*rings, rings[0]]))
+    with pytest.raises(ValueError, match="'Ring'.*repeats an ID"):
+        data_packs.build_content([], base_dir=base)
 
 
 @pytest.mark.parametrize('manifest, problem', [

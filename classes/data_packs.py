@@ -359,10 +359,6 @@ class _Merger:
     def add(self, record: Record, seen: set[tuple[str, str]]) -> None:
         pack = record.source.pack
         slot = (NAMESPACES[record.category], record.key)
-        if slot in seen and pack == BASE:
-            # Older base files repeat a few item names; every copy stays, as the loaders keep it.
-            self.records[record.category].append(record)
-            return
         if slot in seen:
             self.notes.append(Diagnostic('error', f"{record.describe()} repeats an ID the same pack "
                                                   f"already defines", pack))
@@ -380,7 +376,7 @@ class _Merger:
             return
         record.replaced = [*old.replaced, old.source]
         listed = self.records[record.category]
-        # Every copy of the ID is replaced, in place, so list order (and seeded draws) stays put.
+        # Replaced in place, so list order (and seeded draws) stays put.
         listed[:] = [record if r.key == record.key else r for r in listed]
         self.index[slot] = record
         self._note_override(record, old)

@@ -33,40 +33,5 @@
     "body_part": "finger",
     "ac": 0,
     "weight": 1
-  },
-  {
-    "name": "Ring",
-    "type": "ring",
-    "body_part": "finger",
-    "ac": 0,
-    "weight": 1
-  },
-  {
-    "name": "Band",
-    "type": "ring",
-    "body_part": "finger",
-    "ac": 0,
-    "weight": 1
-  },
-  {
-    "name": "Signet",
-    "type": "ring",
-    "body_part": "finger",
-    "ac": 0,
-    "weight": 1
-  },
-  {
-    "name": "Loop",
-    "type": "ring",
-    "body_part": "finger",
-    "ac": 0,
-    "weight": 1
-  },
-  {
-    "name": "Seal",
-    "type": "ring",
-    "body_part": "finger",
-    "ac": 0,
-    "weight": 1
   }
 ]
