@@ -598,3 +598,13 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - Replayed the affected save from depth 10 to 11 with the same borg instance and an expired exploration timer.
   All 1674 tests and 227 subtests passed. The 540-slice balance check passed with 13 new deaths and 24 new
   survivals against the existing baseline (z = -1.8). Strict Pyright matched the previous tree's 20 diagnostics.
+
+### Chunk 38 — Borg equipment choices
+
+- **Built in `f4f7c8b`.** The borg combines material power, base gear stats, visible physical modifications,
+  and known enchantments. It estimates weapon damage per action, including skills, hit chance, and affix
+  effects. Armour comparisons account for AC, defense, and recovery. Launcher choices use compatible projectiles.
+- Dual wielding compares main-hand, off-hand, and shield combinations. At a counter, the borg picks the
+  largest affordable gear upgrade in stock and keeps tradeoff pieces whose effects or duration it would lose.
+- All 1681 tests and 227 subtests passed. The 540-slice balance check passed with 12 new deaths and 24 new
+  survivals against the existing baseline (z = -2.0). Strict Pyright reported no new diagnostics.

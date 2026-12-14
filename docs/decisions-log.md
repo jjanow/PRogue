@@ -4,6 +4,15 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 31 (2026-12-14), borg equipment choices
+
+- **Chunk 38.** Rank weapons by expected damage per attack against a reference foe and armour by estimated
+  incoming damage avoided plus useful recovery. Discount delayed damage for early kills and status refreshes.
+  Use the player's known material and magical bonuses and the weapon's visible modifications. Compare both
+  hands together when Dual Wielding is available, keeping cursed gear in place.
+- Use the carried projectile stack when scoring a launcher. Buy known equipment only when it improves on
+  equipment the borg already has for the slot. Keep spares with a stronger or longer effect for possible use.
+
 ## Session 30 (2026-12-14), Recall and borg travel
 
 - **Chunk 37.** Stock Recall by name at every Bookseller. Its base price is 10 gold, with five scrolls

@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirtieth (from PLAN.md "Last session")
+
+2026-12-14 (thirtieth session). Completed Recall, Booksellers, and borg magic use. Fixed premature stops after
+long exploration and after opening doors on exit routes. Replayed the affected depth-10 save through the
+descent to depth 11. All 1674 tests, 227 subtests, and the 540-slice balance check pass.
+Strict Pyright reports the same 20 diagnostics as the previous commit.
+
 ## Session 2026-12-14, twenty-ninth (from PLAN.md "Last session")
 
 2026-12-14 (twenty-ninth session). Completed seeded valleys and the magic-item audit. Verified routes on

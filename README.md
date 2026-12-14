@@ -492,8 +492,11 @@ Version 2.20 stores the valley layout and site registry. Changing the generation
   to escape at critical health or bring the Crown back, and can recall to the last dungeon floor after recovering.
   It studies spellbooks it can use and picks attack spells by resistance, reach, and the foes in the area.
   It uses known consumables for recovery, useful combat boosts, curse removal, light, and detection. It also
-  identifies items, follows detected loot, and rechecks spare gear after identifying it, lifting a curse, or
-  finding compatible ammo. Set its pace with `=`, then `f`. Press `Ctrl+B`
+  identifies items and follows detected loot. When choosing gear, it compares material bonuses, visible mods,
+  known enchantments, weapon skills, and armor protection. It considers both hands together when dual-wielding,
+  values launchers by the projectiles it can fire, and accounts for recovery and effects such as poison and
+  chill. It rechecks the pack after identifying gear, lifting a curse, or finding compatible ammo.
+  Set its pace with `=`, then `f`. Press `Ctrl+B`
   twice the first time to accept marking the run as played by the borg. Any key takes control back.
   `tools/simulate.py` uses the same borg for balance runs.
 - **Walk to stairs (`w`, then `<` or `>`)** — walks to the chosen staircase with animation, once you have seen it. Any keypress interrupts either auto-movement mode.
