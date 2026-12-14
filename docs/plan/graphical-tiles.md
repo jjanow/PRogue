@@ -1,9 +1,10 @@
 # Graphical tiles for PRogue
 
-PRogue will offer an optional graphical window alongside the default curses interface. Both will play the same runs
-using the same keyboard controls, rules and save slots. All shipped graphical artwork will be generated on u2 or u3.
-The pilot established a 40 px default and 24 px compact option. The first-release asset plan and style reference
-are in the [pilot notes](tiles-pilot/README.md).
+PRogue offers an optional graphical window alongside the default curses interface. Both play the same runs
+using the same keyboard controls, rules and save slots. All shipped graphical artwork was generated on u2.
+The pilot established a 40 px default and 24 px compact option; the style reference is in the
+[pilot notes](tiles-pilot/README.md). Chunks 40 to 43 are complete (see [done.md](done.md)); the shipped tileset
+is [tiles/default](../../tiles/default/README.md).
 
 ## 40. Share the map presentation rules
 
@@ -78,6 +79,9 @@ Completed in `322b7e5`. See [verification in the completed chunk](done.md#chunk-
   installation, controls and the curses launch in `README.md`.
 
 ## 43. Generate, validate and ship the tileset
+
+Completed in `f4aaa64`. See [the completed chunk](done.md#chunk-43--generate-validate-and-ship-the-tileset).
+
 
 - Turn the approved asset list into batches of a few related tiles. Each brief gives the asset key, relevant PRogue
   content, the approved reference, exact size, view angle, allowed palette, canvas and alignment, transparency or

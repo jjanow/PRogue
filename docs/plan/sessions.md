@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirty-ninth (from PLAN.md "Last session")
+
+2026-12-14 (thirty-ninth session). The terminal borg had become 1.7× slower since chunk 40's shared map
+snapshot (2.78 → 4.82 ms per turn). Shared terrain appearances and named-tuple map cells bring it to 3.39 ms
+with the snapshot unchanged (`20152a0`). All 1696 tests passed; Pyright is not installed on this machine.
+
 ## Session 2026-12-14, thirty-eighth (from PLAN.md "Last session")
 
 2026-12-14 (thirty-eighth session). Finished the graphical play option with shared character creation, save and

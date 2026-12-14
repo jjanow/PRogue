@@ -4,6 +4,18 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 40 (2026-12-14), shipped tileset
+
+- **Chunk 43.** The owner approved the first-release art batches. The window ships only 40 px and 24 px tiles;
+  F2 offers those plus any size a replacement tileset adds (the pilot's 16 and 32 px are dropped).
+- Monster art is keyed by name, then by template archetype as `monster.family.<archetype>`, then `monster`.
+  Abominations and constructs use the generic monster. Theme walls get IDs (`dungeon.wall.<theme>`) with no
+  dedicated art yet.
+- Spent fountains and herb bushes stay plain floor in the window, matching the terminal; no display-only state.
+- Terrain sprites draw over the tile named in the manifest's `underlays`, so packs control what lies beneath.
+- The accepted generator inputs (prompts, seeds, colour ramps) and the masters are kept in the repo under
+  `tools/tiles/` so the atlases rebuild without a model host; only `tiles/default/` is packaged.
+
 ## Session 39 (2026-12-14), map snapshot speed
 
 - **Draw cost matters for the borg.** With `borg_speed` 0 the borg draws every turn, so chunk 40's per-frame

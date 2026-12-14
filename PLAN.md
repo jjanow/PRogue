@@ -40,12 +40,13 @@ and optional replacement tilesets. The [pilot notes](docs/plan/tiles-pilot/READM
 Chunk 42 (`322b7e5`) adds `progue --graphics` with shared menus, gameplay and saves. The installed window
 passed Linux X11 and native Windows smoke tests. The release matrix includes headless graphics tests.
 Map snapshots reuse terrain appearances, so the terminal borg is back near its pre-chunk-40 speed (`20152a0`).
+Chunk 43 (`f4aaa64`) ships 51 generated tiles at 40 and 24 px in `tiles/default/`, covering all three map contexts,
+with name, family and category fallbacks to glyphs. `tools/tiles/` rebuilds them from recorded prompts and seeds.
 
 ## Next, in order
 
-1. Chunk 43 — Generate, validate and ship the approved tileset.
-2. Chunk 44 — Add installable data packs and save compatibility.
-3. Chunk 45 — Add gameplay scripting for mods.
+1. Chunk 44 — Add installable data packs and save compatibility.
+2. Chunk 45 — Add gameplay scripting for mods.
 
 ## Parked
 
@@ -53,11 +54,11 @@ Nothing.
 
 ## Open questions for the user
 
-- Review the [first-release art batches](docs/plan/tiles-pilot/README.md#first-release-art-plan) before production
-  in Chunk 43.
+- Try the new tiles in play (`progue --graphics`). Say if any tile should be redone; the review frames used
+  `python -m tools.tiles.review`.
 
 ## Last session
 
-2026-12-14 (thirty-ninth session). The terminal borg had become 1.7× slower since chunk 40's shared map
-snapshot (2.78 → 4.82 ms per turn). Shared terrain appearances and named-tuple map cells bring it to 3.39 ms
-with the snapshot unchanged (`20152a0`). All 1696 tests passed; Pyright is not installed on this machine.
+2026-12-14 (fortieth session). Chunk 43: generated four art batches on u2 (three seeds per tile, the zombie
+redone paler), shipped them with fallback chains and floor underlays, and checked an installed wheel, a missing
+asset and a save made without a display. 1,718 tests passed with graphics; strict Pyright clean on changed code.

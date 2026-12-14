@@ -650,3 +650,22 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   and macOS CI matrix exercises both the base install and the graphics extra.
 - All 1,708 tests and 269 subtests passed with graphics installed. The base suite passed with 12 optional
   tests skipped. Strict Pyright passed for the changed Python code.
+
+### Chunk 43 — Generate, validate and ship the tileset
+
+- **Built in `f4aaa64`.** 51 tiles at 40 and 24 px in `tiles/default/` (packaged; 72 tile IDs, aliases share
+  cells). Four batches were generated on u2's ComfyUI (pixel-sprite workflow, local-llm `cda31eb`, unchanged
+  since `29a3308`), three seeds each, reviewed as contact sheets and on maps. The zombie was regenerated with a
+  paler prompt for contrast on the slate floor. The pilot's seven tiles reproduced from their seeds.
+- Fallbacks: monster name, `monster.family.<archetype>`, `monster`; other IDs drop their last dotted part
+  (`dungeon.wall.<theme>` reaches `dungeon.wall`); then the glyph. The manifest's `underlays` put the context
+  floor (or the counter, under a shopkeeper) beneath transparent terrain sprites. Herbs, unclassified equipment
+  and other items keep glyphs; a spent fountain or herb bush is floor, as on the terminal.
+- `tools/tiles/briefs.json` records the host, models and licences (Apache-2.0 and MIT) and every tile's IDs,
+  prompt, seed and colour ramp; `tools/tiles/masters/` holds the accepted sources and `tilegen.py build`
+  rebuilds the atlases byte for byte (tested when Pillow is present).
+- Verified: valley, town, dungeon and every-tile frames at 40 and 24 px (`tools/tiles/review.py`); a wheel
+  installed in a fresh venv and run from outside the checkout drew a save made without a display; a manifest
+  with the floor, wall and player removed or broken fell back to glyphs with the rest drawn. Snapshot cost
+  0.93 → 0.95 ms per 80×23 frame. 1,718 tests and 829 subtests passed with graphics and Pillow, 1,705 with
+  13 skipped without. Strict Pyright passed for the changed code (18 older errors remain in untouched tests).

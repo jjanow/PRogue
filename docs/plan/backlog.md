@@ -15,15 +15,6 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 - Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
 - New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
 
-## Graphical tiles
-
-See [Graphical tiles for PRogue](graphical-tiles.md) for the file touchpoints, tests and acceptance criteria.
-
-### Chunk 43 — Generate, validate and ship the approved tileset
-
-Generate the approved artwork on u2 or u3, review it in play, and package it with semantic IDs and fallbacks. Done
-when artwork and fallback coverage pass for all three map contexts in an installed build.
-
 ## Modding
 
 ### Chunk 44 — Add installable data packs and save compatibility
