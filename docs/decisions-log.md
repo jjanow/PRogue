@@ -4,6 +4,15 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 30 (2026-12-14), Recall and borg travel
+
+- **Chunk 37.** Stock Recall by name at every Bookseller. Its base price is 10 gold, with five scrolls
+  per restock. Recall chooses the nearest town by straight-line distance from the current dungeon site.
+  A return trip lands on the up stair of the last dungeon floor left, including when level regeneration
+  is enabled. Save version 2.21 records the destination.
+- **Borg.** The balance harness keeps its 2,500-turn exploration cutoff on each floor. The in-game borg
+  continues exploring reachable areas. A turn spent opening a door counts as progress toward an exit.
+
 ## Session 29 (2026-12-14), seeded valleys and magic items
 
 - **Chunk 33.** Derive the valley stream from the run seed. Keep the authored towns and side-dungeon rules

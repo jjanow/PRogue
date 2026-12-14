@@ -29,6 +29,8 @@ Composite gear, 16 new artifacts, and opt-in dungeon regeneration landed in `e68
 Chunks 33 and 35 are complete at `0f4e622`. New runs generate a connected valley from the seed and settings. Save
 format 2.20 keeps the world and active magic effects. The magic-item audit also fixed Light, Detect Magic,
 haste, and Poison Cloud, and set depth requirements for stronger random consumables and spellbooks.
+Chunk 37 (`3adc52d`) adds town Booksellers and Recall. Save version 2.21 remembers the last dungeon floor left.
+The borg uses Recall and more of its known magic, and keeps exploring long floors until it finds a route.
 
 ## Next, in order
 
@@ -44,6 +46,7 @@ None.
 
 ## Last session
 
-2026-12-14 (twenty-ninth session). Completed seeded valleys and the magic-item audit. Verified routes on
-100 generated worlds and tested travel, resizing, and save compatibility. All 1650 tests, 221 subtests, and
-540 balance slices pass. Strict Pyright reports the same 20 pre-existing diagnostics.
+2026-12-14 (thirtieth session). Completed Recall, Booksellers, and borg magic use. Fixed premature stops after
+long exploration and after opening doors on exit routes. Replayed the affected depth-10 save through the
+descent to depth 11. All 1674 tests, 227 subtests, and the 540-slice balance check pass.
+Strict Pyright reports the same 20 diagnostics as the previous commit.

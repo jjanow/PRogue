@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, twenty-ninth (from PLAN.md "Last session")
+
+2026-12-14 (twenty-ninth session). Completed seeded valleys and the magic-item audit. Verified routes on
+100 generated worlds and tested travel, resizing, and save compatibility. All 1650 tests, 221 subtests, and
+540 balance slices pass. Strict Pyright reports the same 20 pre-existing diagnostics.
+
 ## Session 2026-12-14, twenty-eighth (from PLAN.md "Last session")
 
 2026-12-14 (twenty-eighth session). Reworked equipment loot and artifacts and wrapped optional dungeon

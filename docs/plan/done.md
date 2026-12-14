@@ -582,3 +582,19 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   retains temporary boosts and banked enemy energy.
 - The 540-slice comparison with the old baseline passed with 7 new deaths and 5 new survivals (z = +0.6).
   The refreshed baseline reproduced all 540 outcomes. The combined suite passed 1650 tests and 221 subtests.
+
+## Recall and borg magic use
+
+### Chunk 37 — Recall, Booksellers, and borg travel
+
+- **Built in `3adc52d`.** Every town has a Bookseller with five Scrolls of Recall at a base price of 10 gold.
+  Reading one in a dungeon sends the player to the nearest town. Reading one outside a dungeon returns the
+  player to the up stair on the last dungeon floor they left. Save version 2.21 keeps that destination and
+  adds the Bookseller to older town saves.
+- The borg buys and uses Recall, studies usable spellbooks, and chooses magic and equipment based on the
+  situation. It uses known restorative, temporary boost, and utility items, and checks ammunition when
+  choosing a launcher. The exploration time limit applies to balance simulations. Opening a door counts as
+  progress on the way to the town gate or down stairs.
+- Replayed the affected save from depth 10 to 11 with the same borg instance and an expired exploration timer.
+  All 1674 tests and 227 subtests passed. The 540-slice balance check passed with 13 new deaths and 24 new
+  survivals against the existing baseline (z = -1.8). Strict Pyright matched the previous tree's 20 diagnostics.
