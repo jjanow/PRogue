@@ -8,8 +8,8 @@ from typing import Any
 from classes.game import Game
 from classes.game_config import FloorGold, load_game_config
 from classes.item import make_gold_pile
+from classes.map_view import item_appearance
 from classes.options import is_gold
-from classes.renderer import Renderer
 from tools import simulate
 
 
@@ -73,5 +73,5 @@ def test_auto_pickup_puts_gold_in_the_purse(minimal_game: Game) -> None:
     assert "You pick up 30 gold." in minimal_game.messages
 
 
-def test_gold_is_drawn_as_a_dollar_sign(minimal_game: Game) -> None:
-    assert Renderer(minimal_game)._icon_for(make_gold_pile(5)) == '$'  # pyright: ignore[reportPrivateUsage]
+def test_gold_is_drawn_as_a_dollar_sign() -> None:
+    assert item_appearance(make_gold_pile(5)).glyph == '$'

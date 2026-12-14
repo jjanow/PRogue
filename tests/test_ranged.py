@@ -222,6 +222,6 @@ def test_throw_menu_pages(archer: Game) -> None:
     assert archer.backpack_page == 0
 
 
-def test_ammo_has_its_own_map_icon(archer: Game) -> None:
-    from classes.renderer import AMMO_ICON
-    assert archer.renderer._icon_for(create_ammo(_arrow())) == AMMO_ICON  # pyright: ignore[reportPrivateUsage]
+def test_ammo_has_its_own_map_icon() -> None:
+    from classes.map_view import AMMO_ICON, item_appearance
+    assert item_appearance(create_ammo(_arrow())).glyph == AMMO_ICON

@@ -282,7 +282,6 @@ class TestLookCommand:
         minimal_game.handle_input(ord('l'))
         screen = MagicMock()
         screen.getmaxyx.return_value = (30, 80)
-        screen.inch.return_value = ord('.')
         with patch('curses.color_pair', return_value=0):
             minimal_game.renderer.draw(screen)
         stars = [c for c in screen.addch.call_args_list if c.args[2] == '*']
@@ -293,7 +292,6 @@ class TestSleeperHighlight:
     def _draw(self, game: Game) -> list[int]:
         screen = MagicMock()
         screen.getmaxyx.return_value = (30, 80)
-        screen.inch.return_value = ord('.')
         with patch('curses.color_pair', return_value=0):
             game.renderer.draw(screen)
         return [c.args[3] for c in screen.addch.call_args_list if c.args[2] == 'g']

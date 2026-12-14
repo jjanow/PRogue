@@ -410,9 +410,9 @@ def test_init_colours_sets_nine_pairs() -> None:
     assert sorted(c.args[0] for c in init_pair.call_args_list) == list(range(1, 10))
 
 
-def test_item_colour_marks_books(minimal_game: Game) -> None:
-    from classes.renderer import BOOK_COLOUR_PAIR, ITEM_COLOUR_PAIR, Renderer
+def test_item_colour_marks_books() -> None:
+    from classes.map_view import BOOK_COLOUR_PAIR, ITEM_COLOUR_PAIR, item_appearance
     book = next(c for c in all_consumables if c.material_type == 'book')
     potion = next(c for c in all_consumables if c.material_type == 'potion')
-    assert Renderer._item_colour(book) == BOOK_COLOUR_PAIR  # pyright: ignore[reportPrivateUsage]
-    assert Renderer._item_colour(potion) == ITEM_COLOUR_PAIR  # pyright: ignore[reportPrivateUsage]
+    assert item_appearance(book).colour_pair == BOOK_COLOUR_PAIR
+    assert item_appearance(potion).colour_pair == ITEM_COLOUR_PAIR

@@ -11,20 +11,16 @@ from classes.item_loader import is_artifact, spellbook_spells
 from classes.message_log import log_window, plural
 from classes.morgue import seed_text
 from classes.save_manager import SaveInfo
-from classes.shop import SHOP_PAGE_SIZE, SHOPKEEPER_TILE, sell_offer
-from classes.town import BANK_TILE, BOARD_TILE, BRIDGE_TILE, COUNTER_TILE, INDOOR_FLOOR
+from classes.shop import SHOP_PAGE_SIZE, sell_offer
 from classes import skill_system
-from classes.dungeon_themes import get_theme
 from classes.spell_system import get_spell
 from classes.item_info import describe_item
 from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
+from classes.map_view import snapshot_map, targeted_enemy, targeting_path
 from classes.message_log import MORE_MARKER
 from classes.options import SPEED_MAX, SPEEDS, TOGGLES
-from classes.overworld import (
-    BRIDGE_TILE as WORLD_BRIDGE_TILE, DUNGEON_TILE, FOREST_TILE, HILL_TILE, MARSH_TILE, MOUNTAIN_TILE,
-    ROAD_TILE, SAND_TILE, TOWN_TILE, TRAVEL_PAGE_SIZE, TREE_TILE, WATER_TILE,
-)
-from classes.targeting import describe_tile, enemy_seen, health_colour, project_path, shows_asleep
+from classes.overworld import TRAVEL_PAGE_SIZE
+from classes.targeting import describe_tile, health_colour
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -71,62 +67,11 @@ def draw_safely(stdscr: curses.window, draw: Callable[[curses.window], None]) ->
             pass
 
 
-ITEM_ICONS = {
-    'weapon': '/',
-    'missile weapon': '}',
-    'helmet': '^',
-    'armor': '[',
-    'cloak': 'B',
-    'shield': ')',
-    'boots': '(',
-    'bracers': '|',
-    'gauntlets': ']',
-    'girdle': ':',
-    'amulet': '"',
-    'ring (right)': '=',
-    'ring (left)': '=',
-}
-
-ARTIFACT_ICON = '&'
-BOOK_ICON = '?'
-AMMO_ICON = '{'
-# Consumables by material type; anything else is a potion-like '!'. Scrolls and
-# spellbooks share '?' (books drawn cyan, as in Angband).
-CONSUMABLE_ICONS = {
-    'potion': '!',
-    'drink': '!',
-    'scroll': '?',
-    'book': BOOK_ICON,
-    'food': ',',
-    'herb': ';',
-    'gold': '$',
-}
-DEFAULT_CONSUMABLE_ICON = '!'
-# Item colour pairs: yellow, books cyan.
-ITEM_COLOUR_PAIR = 4
-BOOK_COLOUR_PAIR = 6
-# A found trap: '^' in magenta (helmets are '^' in yellow).
-TRAP_GLYPH = '^'
-TRAP_COLOR_PAIR = 7
-
 class Renderer:
     def __init__(self, game: Game) -> None:
         self.game = game
         # The message page shown while a "more" prompt waits for a key (pRoguelike's main loop).
         self.more_page: list[str] | None = None
-
-    def _icon_for(self, item: Item) -> str:
-        if is_artifact(item):
-            return ARTIFACT_ICON
-        if isinstance(item, Equipment):
-            return ITEM_ICONS.get(item.slot, '?')
-        if item.is_ammo:
-            return AMMO_ICON
-        return CONSUMABLE_ICONS.get(item.material_type or '', DEFAULT_CONSUMABLE_ICON)
-
-    @staticmethod
-    def _item_colour(item: Item) -> int:
-        return BOOK_COLOUR_PAIR if item.material_type == 'book' and not isinstance(item, Equipment) else ITEM_COLOUR_PAIR
 
     def _format_item_stats(self, item: Item) -> str:
         info: list[str] = []
@@ -196,134 +141,21 @@ class Renderer:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
-        # Rows available for the map viewport (6 rows reserved for status + messages)
-        vp_h = max(1, height - 6)
-        vp_w = max(1, width)
-
-        map_grid = self.game.map
-        map_h = len(map_grid)
-        map_w = len(map_grid[0]) if map_grid else 0
-
-        # Camera: keep player centred, clamped to map bounds
-        px, py = self.game.player.x, self.game.player.y
-        cam_x = max(0, min(px - vp_w // 2, map_w - vp_w)) if map_w > vp_w else 0
-        cam_y = max(0, min(py - vp_h // 2, map_h - vp_h)) if map_h > vp_h else 0
-
-        # Centre the map in the viewport when it is smaller than the terminal
-        off_x = (vp_w - map_w) // 2 if map_w < vp_w else 0
-        off_y = (vp_h - map_h) // 2 if map_h < vp_h else 0
-
-        # Wall colour is the level theme's flavour (the town keeps the default).
-        wall_pair = get_theme('' if self.game.in_town else self.game.level_theme).wall_pair
-
-        for sy in range(min(vp_h, map_h)):
-            my = sy + cam_y
-            for sx in range(min(vp_w, map_w)):
-                mx = sx + cam_x
-                if not self.game.explored[my][mx]:
-                    stdscr.addch(sy + off_y, sx + off_x, ' ')
-                    continue
-
-                visible = self.game.visible[my][mx]
-                attr = curses.A_NORMAL if visible else curses.A_DIM
-                cell = map_grid[my][mx]
-
-                if self.game.in_overworld:
-                    pair = {TOWN_TILE: 6, DUNGEON_TILE: 4, ROAD_TILE: 6, HILL_TILE: 4, MARSH_TILE: 3,
-                            FOREST_TILE: 8, TREE_TILE: 8, WATER_TILE: 9, SAND_TILE: 4,
-                            MOUNTAIN_TILE: 1, WORLD_BRIDGE_TILE: 6}.get(cell, 1)
-                    bold = curses.A_BOLD if cell in (TOWN_TILE, DUNGEON_TILE) else 0
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(pair) | attr | bold)
-                elif cell == '#':
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(wall_pair) | attr)
-                elif cell in ('+',):
-                    locked = (mx, my) in self.game.locked_doors
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4 if locked else 6) | attr)
-                elif cell == '/':
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | attr)
-                elif cell == 'T':
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(8) | attr)
-                elif cell == SHOPKEEPER_TILE:
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(4) | curses.A_BOLD | attr)
-                elif cell in (BOARD_TILE, BANK_TILE) and self.game.in_town:
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | curses.A_BOLD | attr)
-                elif cell in (BRIDGE_TILE, COUNTER_TILE) and self.game.in_town:
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(6) | attr)
-                elif cell == '~':
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(9) | attr)
-                elif cell == INDOOR_FLOOR and self.game.in_town:
-                    stdscr.addch(sy + off_y, sx + off_x, '.', curses.color_pair(1) | attr)
-                else:
-                    stdscr.addch(sy + off_y, sx + off_x, cell, curses.color_pair(1) | attr)
-
-        # Found traps only; hidden ones are never drawn.
-        for trap in self.game.traps:
-            if trap.hidden or not self.game.explored[trap.y][trap.x]:
+        # Six terminal rows are reserved for the status and messages.
+        view = snapshot_map(self.game, width, height - 6)
+        for cell in view.cells:
+            appearance = cell.appearance
+            if appearance.colour_pair is None:
+                stdscr.addch(cell.y, cell.x, appearance.glyph)
                 continue
-            sy, sx = trap.y - cam_y, trap.x - cam_x
-            if not (0 <= sy < vp_h and 0 <= sx < vp_w):
-                continue
-            attr = curses.A_NORMAL if self.game.visible[trap.y][trap.x] else curses.A_DIM
-            stdscr.addch(sy + off_y, sx + off_x, TRAP_GLYPH, curses.color_pair(TRAP_COLOR_PAIR) | attr)
-
-        for item in self.game.items:
-            iy, ix = item.y, item.x
-            if iy is None or ix is None:
-                continue
-            sy, sx = iy - cam_y, ix - cam_x
-            if not (0 <= sy < vp_h and 0 <= sx < vp_w):
-                continue
-            if not (
-                self.game.visible[iy][ix]
-                or (item.seen and self.game.explored[iy][ix])
-            ):
-                continue
-            icon = self._icon_for(item)
-            attr = curses.A_NORMAL if self.game.visible[iy][ix] else curses.A_DIM
-            stdscr.addch(sy + off_y, sx + off_x, icon, curses.color_pair(self._item_colour(item)) | attr)
-
-        if self.game.in_town:
-            for npc in self.game.town.npcs:
-                sy, sx = npc.y - cam_y, npc.x - cam_x
-                if 0 <= sy < vp_h and 0 <= sx < vp_w and self.game.visible[npc.y][npc.x]:
-                    stdscr.addch(sy + off_y, sx + off_x, npc.char, curses.color_pair(6))
-
-        origin = (self.game.player.x, self.game.player.y)
-        for enemy in self.game.enemies:
-            sy, sx = enemy.y - cam_y, enemy.x - cam_x
-            if (
-                0 <= sy < vp_h
-                and 0 <= sx < vp_w
-                and enemy_seen(enemy, self.game.visible, origin)
-            ):
-                pair, bold = health_colour(enemy.health, enemy.max_health)
-                attr = curses.color_pair(pair) | (curses.A_BOLD if bold else 0)
-                if shows_asleep(enemy, self.game.player):
-                    attr |= curses.A_REVERSE
-                stdscr.addch(sy + off_y, sx + off_x, enemy.char, attr)
-
-        py_s, px_s = self.game.player.y - cam_y, self.game.player.x - cam_x
-        if 0 <= py_s < vp_h and 0 <= px_s < vp_w:
-            stdscr.addch(py_s + off_y, px_s + off_x, self.game.player.char, curses.color_pair(2))
-
-        targeting = self.game.targeting if self.game.targeting_mode else None
-        if targeting is not None:
-            def to_screen(mx: int, my: int) -> tuple[int, int] | None:
-                sy, sx = my - cam_y, mx - cam_x
-                if 0 <= sy < vp_h and 0 <= sx < vp_w and sy < map_h and sx < map_w:
-                    return sy + off_y, sx + off_x
-                return None
-
-            for tx, ty in self.targeting_path()[:-1]:
-                pos = to_screen(tx, ty)
-                if pos is not None:
-                    stdscr.addch(pos[0], pos[1], '*', curses.color_pair(6))
-            pos = to_screen(targeting.x, targeting.y)
-            if pos is not None:
-                ch = stdscr.inch(pos[0], pos[1]) & 0xFF
-                target = self.targeted_enemy()
-                pair = 4 if target is None else health_colour(target.health, target.max_health)[0]
-                stdscr.addch(pos[0], pos[1], chr(ch) if ch else ' ', curses.color_pair(pair) | curses.A_REVERSE)
+            attr = curses.color_pair(appearance.colour_pair)
+            if appearance.dim:
+                attr |= curses.A_DIM
+            if appearance.bold:
+                attr |= curses.A_BOLD
+            if appearance.reverse:
+                attr |= curses.A_REVERSE
+            stdscr.addch(cell.y, cell.x, appearance.glyph, attr)
 
         # Status bar
         health_line = f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {self.game.player.damage:.1f} | Defense: {self.game.player.defense:.1f}"
@@ -357,22 +189,10 @@ class Renderer:
         stdscr.refresh()
 
     def targeting_path(self) -> list[tuple[int, int]]:
-        """The projected path from the player to the targeting cursor (empty when not targeting)."""
-        state = self.game.targeting
-        if not self.game.targeting_mode or state is None:
-            return []
-        start = (self.game.player.x, self.game.player.y)
-        return project_path(self.game.map, start, (state.x, state.y))
+        return targeting_path(self.game)
 
     def targeted_enemy(self) -> Entity | None:
-        """The monster the player sees under the targeting cursor, if any."""
-        state = self.game.targeting
-        if not self.game.targeting_mode or state is None:
-            return None
-        origin = (self.game.player.x, self.game.player.y)
-        return next((e for e in self.game.enemies
-                     if (e.x, e.y) == (state.x, state.y) and self.game.visible[e.y][e.x]
-                     and enemy_seen(e, self.game.visible, origin)), None)
+        return targeted_enemy(self.game)
 
     def message_lines(self) -> list[str]:
         """The three lines under the HUD: a "more" page, the prompt and description when

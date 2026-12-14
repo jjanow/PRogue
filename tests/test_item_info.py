@@ -5,7 +5,6 @@ from unittest import TestCase
 from unittest.mock import MagicMock, call, patch
 
 from classes.entity import Entity
-from classes.game import Game
 from classes.identification import Identification
 from classes.item import Equipment, Item
 from classes.item_info import EFFECT_TEXT, describe_item, effect_text
@@ -13,7 +12,7 @@ from classes.item_loader import (
     all_ammo, all_consumables, consumable_min_depths, consumables_for_depth, create_ammo,
     create_effect, spellbook_spells,
 )
-from classes.renderer import AMMO_ICON, BOOK_ICON, CONSUMABLE_ICONS
+from classes.map_view import AMMO_ICON, ARTIFACT_ICON, BOOK_ICON, CONSUMABLE_ICONS, ITEM_ICONS, item_appearance
 from classes.targeting import describe_tile
 from tests.test_save_manager import make_save_game
 
@@ -112,17 +111,15 @@ def test_every_consumable_effect_has_text() -> None:
 
 # --- glyphs -----------------------------------------------------------------
 
-def test_consumable_glyphs(minimal_game: Game) -> None:
-    icon = minimal_game.renderer._icon_for  # pyright: ignore[reportPrivateUsage]
-    assert icon(_consumable('potion')) == '!'
-    assert icon(_consumable('food')) == ','
-    assert icon(_consumable('herb')) == ';'
-    assert icon(_consumable('scroll')) == '?'
-    assert icon(_consumable('book')) == BOOK_ICON
+def test_consumable_glyphs() -> None:
+    assert item_appearance(_consumable('potion')).glyph == '!'
+    assert item_appearance(_consumable('food')).glyph == ','
+    assert item_appearance(_consumable('herb')).glyph == ';'
+    assert item_appearance(_consumable('scroll')).glyph == '?'
+    assert item_appearance(_consumable('book')).glyph == BOOK_ICON
 
 
 def test_food_and_herbs_do_not_look_like_potions_or_other_things() -> None:
-    from classes.renderer import ARTIFACT_ICON, ITEM_ICONS
     from classes.targeting import _TILE_NAMES  # pyright: ignore[reportPrivateUsage]
     # Item glyphs, map tiles and features (the fountain '~' is named elsewhere).
     others = set(ITEM_ICONS.values()) | {ARTIFACT_ICON, AMMO_ICON, '~'} | set(_TILE_NAMES)

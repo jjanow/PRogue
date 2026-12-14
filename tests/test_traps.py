@@ -15,7 +15,7 @@ from classes.entity import Entity
 from classes.game import Game
 from classes.keybindings_loader import load_keybindings
 from classes.map_generator import MapGenerator
-from classes.renderer import TRAP_GLYPH
+from classes.map_view import TRAP_GLYPH
 from classes.save_manager import TRAPS_SAVE_VERSION, SaveManager, migrate_traps
 from classes.targeting import describe_tile
 from classes.traps import (

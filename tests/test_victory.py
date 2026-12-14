@@ -28,7 +28,7 @@ from classes.monster_loader import (
     load_monsters,
     spawnable_monsters,
 )
-from classes.renderer import ARTIFACT_ICON
+from classes.map_view import ARTIFACT_ICON, item_appearance
 from classes.save_manager import SaveManager
 
 
@@ -334,8 +334,8 @@ class TestVictory:
         minimal_game.use_item(art)
         assert minimal_game.player_has_quest_artifact()
 
-    def test_artifact_has_distinct_icon(self, minimal_game: Game) -> None:
-        assert minimal_game.renderer._icon_for(_quest_artifact()) == ARTIFACT_ICON  # pyright: ignore[reportPrivateUsage]
+    def test_artifact_has_distinct_icon(self) -> None:
+        assert item_appearance(_quest_artifact()).glyph == ARTIFACT_ICON
         assert ARTIFACT_ICON != '!'
 
 
