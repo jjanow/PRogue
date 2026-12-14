@@ -31,7 +31,8 @@ Chunk 45 (`04c3208`) lets packs run Python scripts against gameplay API version 
 `item_used`/`spell_cast` hooks, and per-pack state in saves (2.23). Example: `examples/packs/ember-rites/`.
 Chunk 46 (`8144b67`) leaves one record per base ID and makes repeats an error; new balance baseline.
 Chunk 47 (`6d3b712`) makes the window the default (`--terminal` for curses), falling back to the terminal when
-no window can open.
+no window can open; `c010b4a` keeps it off other displays (`x11` when only `DISPLAY` is set).
+The next release tag's CI matrix is the Windows/macOS check for chunk 47 (the only one there will be).
 
 ## Next, in order
 
@@ -43,12 +44,8 @@ Nothing.
 
 ## Open questions for the user
 
-1. Chunk 47 was checked on Linux only. Should the next release tag run the CI matrix to confirm the window
-   opens by default on Windows and macOS, and that every leg's Python (`3.x`) has a pygame-ce wheel? Or will
-   you check Windows by hand? The workflow edit was only YAML-parsed (no `actionlint` here).
-2. `simulate.py check` already missed its baseline on HEAD before this session (net -12, z -2.0), cause not
-   found. Chunk 46's new baseline absorbs it (the old one is at `50ba7b6`). Look into it, or accept it?
-3. What should come next? The backlog is empty.
+None. Answered 2026-12-14: Windows and macOS are checked only by the CI matrix at the next release tag (no
+Windows machine); chunk 46's balance baseline is accepted as is; no chunk 48 for now.
 
 ## Last session
 

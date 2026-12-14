@@ -17,6 +17,8 @@ Standing rules, read at session start. The full record with reasons and numbers 
   never ends a run; script state lives only in the pack's saved `state`.
 - **Frontends:** the graphical window is the default; `--terminal` plays in curses, and the game falls back to the
   terminal when no window can open (chunk 47). Both frontends share menus, gameplay and saves.
+- **Platforms:** Windows and macOS are checked only by the GitHub CI matrix on a release tag; what a runner
+  can't check goes unchecked (user, s45).
 - **Equipment:** depth limits material power and ordinary enchantments. Use stable IDs for physical modifications
   and magical enchantments. Named artifacts have fixed effects and separate placements.
 - **Balance is measured, not guessed:** `python tools/simulate.py check` (about a minute) on changes to combat,

@@ -4,6 +4,15 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 45 (2026-12-14): open questions answered
+
+- **Windows and macOS are checked only by GitHub runners** (user: no Windows machine; "if we can't check
+  something with a Github windows runner, it won't be checked at all"). Chunk 47's window-by-default gets its
+  Windows/macOS check from the CI matrix at the next release tag; nothing is checked there by hand.
+- **Chunk 46's balance baseline is accepted** (user). The drift `simulate.py check` showed on HEAD before
+  session 44 (net -12, z -2.0; old baseline at `50ba7b6`) is not investigated.
+- **No chunk 48 for now** (user): the backlog stays empty.
+
 ## Session 44 (2026-12-14), chunks 45-47: mod scripting, unique base IDs, window by default
 
 - **Scripting runtime is plain Python from the pack** (chunk 45). It ships everywhere the game does with no new
