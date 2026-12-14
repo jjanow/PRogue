@@ -275,3 +275,20 @@ class TestGearInGame(TestCase):
         self.assertGreater(len(lines), 9)
         self.game.handle_input(KEY_NPAGE)
         self.assertGreater(self.game.examine_offset, 0)
+
+
+class TestRegenDrops(TestCase):
+    def test_health_and_mana_regen_both_roll_on_found_gear(self) -> None:
+        """Both recovery enchantments are in the random drop pool, on armour and jewelry."""
+        for effect in ('health_regen', 'mana_regen'):
+            droppable = [a for a in AFFIXES.values() if a.effect == effect and a.kind == 'enchantment'
+                         and a.weight > 0]
+            self.assertTrue(droppable, effect)
+            slots = {slot for a in droppable for slot in a.slots}
+            self.assertTrue({'armor', 'ring', 'amulet'} <= slots, effect)
+            self.assertLessEqual(min(a.min_depth for a in droppable), 3)
+        ring = next(t for t in all_equipment if t.slot == 'ring')
+        source = rng.Random(77)
+        found = {a.effect for _ in range(6000)
+                 for a in forge_equipment(ring, depth=12, rng=source).affixes}
+        self.assertTrue({'health_regen', 'mana_regen'} <= found, found)

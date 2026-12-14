@@ -755,6 +755,27 @@ class TestRestUntilHealed:
         minimal_game.rest_until_healed()
         assert p.mana == p.max_mana
 
+    def test_rest_stops_at_the_mana_fraction(self, minimal_game: Game) -> None:
+        p = minimal_game.player
+        p.health = p.max_health
+        p.max_mana = 40
+        p.mana = 0
+        p.psi = p.max_psi
+        minimal_game.enemies.clear()
+        minimal_game.allow_enemy_spawning = False
+        minimal_game.stdscr = None
+        minimal_game.rest_until_healed(mana_fraction=0.5)
+        assert 20 <= p.mana < 21
+
+    def test_mana_fraction_already_met_does_not_rest(self, minimal_game: Game) -> None:
+        p = minimal_game.player
+        p.health = p.max_health
+        p.max_mana, p.mana = 40, 32
+        p.psi = p.max_psi
+        before = minimal_game.turn_count
+        minimal_game.rest_until_healed(mana_fraction=0.8)
+        assert minimal_game.turn_count == before
+
     def test_rest_recovers_psi(self, minimal_game: Game) -> None:
         p = minimal_game.player
         p.health = p.max_health

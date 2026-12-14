@@ -30,6 +30,7 @@ class _GameLike(Protocol):
     noise_events: list[tuple[int, int, float]]
     killed_by: str
     visible: list[list[bool]]
+    rest_mode: bool
 
     def handle_player_death(self) -> None: ...
     def spawn_from_stairs(self) -> None: ...
@@ -90,7 +91,8 @@ class TurnSystem:
 
         game.turn_count += 1
         player_class = get_class(game.player.player_class)
-        regenerate_mana(game.player, bonus=player_class.mana_regen_bonus if player_class else 0.0)
+        regenerate_mana(game.player, bonus=player_class.mana_regen_bonus if player_class else 0.0,
+                        multiplier=game.game_config.rest_mana_multiplier if game.rest_mode else 1.0)
 
         if game.turn_count % regen_interval(game.player) == 0:
             heal_amount = min(game.player.max_health - game.player.health, 1)

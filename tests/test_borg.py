@@ -10,7 +10,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from classes import morgue
-from classes.borg import UNDER_FIRE_TURNS, Borg, chebyshev
+from classes.borg import MANA_RESERVE_CASTS, REST_MANA_TARGET, UNDER_FIRE_TURNS, Borg, chebyshev
 from classes.entity import Entity
 from classes.equipment_affixes import AFFIXES
 from classes.game import Game
@@ -1321,3 +1321,52 @@ class TestRememberedObjects:
         del item
         game.items = []
         assert bot._skipped_items[key].name == 'Rock'  # type: ignore[attr-defined]
+
+
+class TestManaRest:
+    """Resting for mana starts at a small reserve, stops short of full and never happens in town."""
+
+    def _mage_alone(self, in_town: bool = False) -> tuple[Game, Borg]:
+        game = _game('Mage')
+        if not in_town:
+            game.enter_dungeon()
+            game.enemies = []
+            game.items = []
+        game.rest_until_healed = MagicMock()
+        return game, Borg(game, knows_all=True)
+
+    def test_reserve_covers_a_few_cheap_casts(self) -> None:
+        game, bot = self._mage_alone()
+        p = game.player
+        assert bot.mana_reserve() >= MANA_RESERVE_CASTS * 2  # Magic Missile costs 2
+        assert bot.mana_reserve() <= p.max_mana * REST_MANA_TARGET
+        p.mana = p.max_mana * 0.45
+        assert not bot.needs_rest()  # half mana no longer sends it to bed
+        p.mana = 1
+        assert bot.needs_rest()
+
+    def test_no_fighting_spell_means_no_mana_rest(self) -> None:
+        game = _game('Warrior')
+        p = game.player
+        p.known_spells = ['blink']
+        p.max_mana, p.mana = 20, 0
+        assert Borg(game).mana_reserve() == 0
+        assert not Borg(game).needs_rest()
+
+    def test_rests_to_the_mana_target(self) -> None:
+        game, bot = self._mage_alone()
+        game.player.mana = 0
+        bot.step()
+        game.rest_until_healed.assert_called_once_with(mana_fraction=REST_MANA_TARGET)  # type: ignore[attr-defined]
+
+    def test_town_rest_is_for_health_only(self) -> None:
+        for hurt, rests in ((False, 0), (True, 1)):
+            game, bot = self._mage_alone(in_town=True)
+            assert game.in_town
+            p = game.player
+            bot.shop_if_safe = MagicMock(return_value=False)  # type: ignore[method-assign]
+            p.mana = 0
+            if hurt:
+                p.health = p.max_health * 0.5
+            bot.step()
+            assert game.rest_until_healed.call_count == rests  # type: ignore[attr-defined]

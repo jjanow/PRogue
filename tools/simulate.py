@@ -483,8 +483,9 @@ def slice_enchantment(depth: int) -> int:
     return (depth + 1) // 6
 BASELINE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'balance_baseline.json')
 CHECK_CLASSES = ('Warrior', 'Rogue', 'Mage', 'Ranger', 'Cleric')
-CHECK_DEPTHS = (1, 3, 5, 7, 9, 11, 13, 16, 19)
-CHECK_SEEDS = tuple(range(1, 13))
+# 100 slices (user, s46: a baseline needs no more runs than that).
+CHECK_DEPTHS = (1, 5, 9, 14, 19)
+CHECK_SEEDS = tuple(range(1, 5))
 
 
 @dataclass(frozen=True)

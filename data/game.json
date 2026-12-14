@@ -12,6 +12,7 @@
   },
   "monster_skill_per_cr": 0.5,
   "monster_cr_growth": 0.55,
+  "rest_mana_multiplier": 3,
   "xp": {
     "first_level": 460,
     "per_level": 500

@@ -2517,9 +2517,16 @@ class Game:
 
         self.auto_explore_mode = False
 
-    def rest_until_healed(self) -> None:
+    def _rested(self, mana_fraction: float) -> bool:
         p = self.player
-        if p.health >= p.max_health and p.mana >= p.max_mana and p.psi >= p.max_psi:
+        return (p.health >= p.max_health and p.mana >= p.max_mana * mana_fraction - 1e-9
+                and p.psi >= p.max_psi)
+
+    def rest_until_healed(self, mana_fraction: float = 1.0) -> None:
+        """Rest until health and psi are full and mana is at least ``mana_fraction`` of its
+        maximum (full by default), or something interrupts."""
+        p = self.player
+        if self._rested(mana_fraction):
             self.messages.append("You are already fully rested.")
             return
 
@@ -2542,7 +2549,7 @@ class Game:
             while True:
                 p = self.player
 
-                if p.health >= p.max_health and p.mana >= p.max_mana and p.psi >= p.max_psi:
+                if self._rested(mana_fraction):
                     self.messages.append("You wake feeling fully rested.")
                     need_draw = True
                     break

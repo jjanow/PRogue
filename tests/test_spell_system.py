@@ -586,3 +586,20 @@ def test_current_save_is_not_migrated() -> None:
     }}
     migrate_spells(data)
     assert data['player']['known_spells'] == ['blink'] and data['player']['max_mana'] == 10
+
+
+def test_regen_multiplier_scales_willpower_and_class_regen() -> None:
+    e = _creature(0, 0)
+    e.max_mana, e.mana = 100, 0
+    regenerate_mana(e, bonus=0.1, multiplier=3)
+    assert abs(e.mana - 3 * (mana_regen_per_turn(e.get_stat('willpower')) + 0.1)) < 1e-9
+
+
+def test_resting_multiplies_mana_regen(mage: Game) -> None:
+    mage.player.mana = 0
+    mage.allow_enemy_spawning = False
+    mage.rest_mode = True
+    mage.process_turn()
+    multiplier = mage.game_config.rest_mana_multiplier
+    assert multiplier > 1
+    assert abs(mage.player.mana - multiplier * mana_regen_per_turn(mage.player.willpower)) < 1e-9

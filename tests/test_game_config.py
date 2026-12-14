@@ -163,3 +163,20 @@ class TestOverworldConfig:
         path = tmp_path / 'game.json'
         path.write_text(json.dumps({'overworld': {'width': 4, 'height': 4, 'town_count': 500}}))
         assert load_game_config(path).overworld == OverworldConfig(4, 4, 2, 2)
+
+
+class TestRestManaMultiplier:
+    def test_shipped_value_speeds_resting(self) -> None:
+        assert load_game_config().rest_mana_multiplier > 1
+
+    def test_missing_or_bad_values_are_neutral(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        for data in ({}, {"rest_mana_multiplier": "fast"}, {"rest_mana_multiplier": -2},
+                     {"rest_mana_multiplier": 0.5}):
+            path.write_text(json.dumps(data))
+            assert load_game_config(path).rest_mana_multiplier == 1.0
+
+    def test_override(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        path.write_text(json.dumps({"rest_mana_multiplier": 2.5}))
+        assert load_game_config(path).rest_mana_multiplier == 2.5

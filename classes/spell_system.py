@@ -139,10 +139,11 @@ def mana_regen_per_turn(willpower: float) -> float:
     return MANA_REGEN_BASE + MANA_REGEN_PER_WIL * max(0.0, willpower)
 
 
-def regenerate_mana(entity: Entity, bonus: float = 0.0) -> None:
-    """One turn of mana regeneration from Willpower and any class bonus."""
+def regenerate_mana(entity: Entity, bonus: float = 0.0, multiplier: float = 1.0) -> None:
+    """One turn of mana regeneration from Willpower and any class bonus, times ``multiplier``
+    (the rest multiplier while resting)."""
     if entity.mana < entity.max_mana:
-        recovered = mana_regen_per_turn(entity.get_stat('willpower')) + bonus
+        recovered = (mana_regen_per_turn(entity.get_stat('willpower')) + bonus) * multiplier
         entity.mana = min(entity.max_mana, entity.mana + recovered)
 
 

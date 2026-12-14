@@ -36,6 +36,10 @@ FAMISHED_STATES = frozenset({'Weak', 'Fainting', 'Starving'})  # eat even with m
 # After a monster shoots or casts (seen or not), the bot does not rest or try unknown items for
 # this many turns while no monster is in view: the shooter may be in the dark beyond its sight.
 UNDER_FIRE_TURNS = 15
+# Mana rests: start below 3 casts of the cheapest fighting spell or 30% of the pool, stop at 80%.
+MANA_RESERVE_CASTS = 3
+MANA_RESERVE_SHARE = 0.3
+REST_MANA_TARGET = 0.8
 LEVEL_STAT_PRIORITIES = {
     'Mage': ('intelligence', 'constitution'),
     'Ranger': ('dexterity', 'strength'),
@@ -771,14 +775,37 @@ class Borg:
             features.pray(g, p.x, p.y)
         return True
 
-    def needs_rest(self) -> bool:
-        """Rest below 70% health or half mana; when hungry with no food, only below 40% health
-        (resting burns food the bot does not have, so it goes looking instead)."""
+    def mana_reserve(self) -> float:
+        """The mana below which the bot rests: enough for ``MANA_RESERVE_CASTS`` of its cheapest
+        attack or healing spell, or ``MANA_RESERVE_SHARE`` of its maximum, whichever is more.
+        Zero when it knows no spell it casts in a fight (a racial spell it never uses)."""
+        p = self.player
+        costs = [s.mana_cost for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+                 and s.effect in ('damage', 'poison', 'heal')]
+        if not costs or p.max_mana <= 0:
+            return 0.0
+        return min(p.max_mana * REST_MANA_TARGET,
+                   max(MANA_RESERVE_CASTS * min(costs), p.max_mana * MANA_RESERVE_SHARE))
+
+    def low_mana(self) -> bool:
+        return self.player.mana < self.mana_reserve()
+
+    def needs_rest(self, mana: bool = True) -> bool:
+        """Rest below 70% health or below the mana reserve (``mana=False``: health only); when
+        hungry with no food, only below 40% health (resting burns food the bot does not have,
+        so it goes looking instead)."""
         p = self.player
         if p.hunger_state_name in HUNGRY_STATES:
             return p.health < p.max_health * 0.4
-        low_mana = p.max_mana > 0 and p.mana < p.max_mana * 0.5
-        return p.health < p.max_health * 0.7 or low_mana
+        return p.health < p.max_health * 0.7 or (mana and self.low_mana())
+
+    def rest(self) -> bool:
+        """Rest to full health and ``REST_MANA_TARGET`` of mana (full mana is rarely worth the
+        wait). Returns whether any turns passed."""
+        g = self.game
+        before = g.turn_count
+        g.rest_until_healed(mana_fraction=REST_MANA_TARGET)
+        return g.turn_count > before
 
     def _shop_equipment_gain(self, item: Equipment) -> float:
         """Buy only a known upgrade that can be equipped and used."""
@@ -1073,11 +1100,9 @@ class Borg:
                                           or self.identify_if_useful() or self.study_if_useful()
                                           or self.shop_if_safe()):
                 return None
-            if self.needs_rest() and not self.under_fire():
-                before = g.turn_count
-                g.rest_until_healed()
-                if g.turn_count > before:
-                    return None
+            # Town rests are for health only: the walk out and the dungeon's rests refill mana.
+            if self.needs_rest(mana=False) and not self.under_fire() and self.rest():
+                return None
             if self.recall_if_useful(threatened=self.under_fire()):
                 return None
             return self.leave_town()
@@ -1123,11 +1148,8 @@ class Borg:
             self.result.under_fire_steps += 1
         elif self.pray_if_safe():
             return None
-        if self.needs_rest() and not under_fire:
-            before = g.turn_count
-            g.rest_until_healed()
-            if g.turn_count > before:
-                return None
+        if self.needs_rest() and not under_fire and self.rest():
+            return None
         if not under_fire and (self.use_utility() or self.equip_from_pack() or self.identify_if_useful()
                                or self.study_if_useful() or self.shop_if_safe() or self.try_unknown()):
             return None
