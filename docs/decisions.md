@@ -13,6 +13,8 @@ Standing rules, read at session start. The full record with reasons and numbers 
   balance. Full `runs` sweeps only at milestones, not every session (user, s12).
 - **Monster fire:** a monster may shoot or cast from beyond the player's sight, never beyond its own line of
   sight (user, s17).
+- **Monster placement:** spawned monsters require cover from the player's current geometric line of sight
+  (user, s26).
 - **Ranged hit chance** uses the launcher's bonus, never the wielded melee weapon's (user, s12).
 - **Player files** (saves, morgues, `scores.json`, `options.json`) live in one per-user folder (`classes/paths.py`),
   never the working folder; `progue --uninstall` removes it (user, s14). Options are not in the save file; the

@@ -516,3 +516,16 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   on unknown inventory items, favoring larger stacks.
 - Tests cover normal borg turns, stock and prices, found traps, piety and altar limits, and multi-page Identify
   choices. All 1600 tests pass. The 540-slice balance check found three new Mage survivals and no new deaths.
+
+## Monster spawning
+
+### Chunk 31 — Configurable dungeon respawns behind cover
+
+- **Built in `bf7d099`.** `data/game.json` sets the same respawn interval and chance for time spent on
+  and away from a dungeon level. Defaults are 100 turns and 40%, while chance 0 disables replenishment.
+  Returns still get up to three rolls.
+- Monster placement uses current geometric line of sight. This covers stairs, fallback floor, pack mates,
+  new levels, encounters and summons. See the decisions log for session 26.
+- 1611 tests and 12 subtests passed. A 320-level generation check covered 64 boss arenas. The 540-slice
+  balance check passed with 6 new deaths and 15 new survivals (z = -2.0). Strict Pyright diagnostics
+  matched the previous tree.

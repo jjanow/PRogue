@@ -4,6 +4,15 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 26 (2026-12-14), monster respawns
+
+- **Chunk 31.** Reuse dungeon replenishment and its default cadence. Read `respawn.interval` and
+  `respawn.chance` from `data/game.json` for timed rolls and rolls when returning. Zero chance disables
+  both. Returning still advances surviving monsters' health and alert state.
+- Require an obstructed line from the player for every new monster, even beyond the rendered sight radius.
+  A timed spawn prefers an eligible stair and skips the roll's placement when every tile is exposed.
+  Summons arrive behind cover within six steps. Overworld trees block sight and give encounters cover.
+
 ## Session 25 (2026-12-12), borg shopping, prayer and Identify
 
 - **Chunk 30.** Shop for two meals and two heals, mana restoration for casters, an antidote and a known

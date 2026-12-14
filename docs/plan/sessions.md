@@ -2,6 +2,11 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-12, twenty-fifth (from PLAN.md "Last session")
+
+2026-12-12 (twenty-fifth session). Finished borg shopping, prayer, and deliberate use of Identify (`45a45cc`).
+The 540-slice check passed against the existing baseline, with three new Mage survivals and no new deaths.
+
 ## Session 2026-12-11, twenty-fourth (from PLAN.md "Last session")
 
 2026-12-11 (twenty-fourth session). The Mage recovers 0.1 extra mana per turn and Evocation grants
