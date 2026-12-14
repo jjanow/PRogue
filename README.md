@@ -133,7 +133,7 @@ The window tests need `pygame-ce` (installed with the game). They use SDL's dumm
 
 ### Balance check
 
-`python tools/simulate.py check` (about a minute on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1 to 19 for every class on 12 fixed seeds and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release. A pass means no large shift, not no change: reverting two balance fixes together (caves sight and unique depth) scored z 3.9 against a bar of 3, so one small tweak can pass; compare such a change with `slices` on the depths it touches.
+`python tools/simulate.py check` (about 15 seconds on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1, 5, 9, 14 and 19 for every class on 4 fixed seeds (100 slices) and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release. A pass means no large shift, not no change: reverting two balance fixes together (caves sight and unique depth) scored z 3.9 against a bar of 3, so one small tweak can pass; compare such a change with `slices` on the depths it touches.
 
 ---
 
@@ -242,7 +242,7 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Dexterity** | Each point adds 0.3 to defense |
 | **Constitution** | Each point adds 0.2 to defense; starting max HP = 50 + constitution × 5 |
 | **Intelligence** | Max mana (5 + Int + 2 per level past the first), spell power, and the chance to learn a spell from a book. Picking up a potion or scroll you have not identified, you may sense what kind of magic it holds ("You sense that the murky potion holds healing."): 8% per point above 10, at most 90%, rolled once per kind per game |
-| **Willpower** | Mana regeneration (0.02 + 0.005 × Wil per turn), and a chance to resist stat drain from monster attacks and altar curses: 4% per point above 10, at most 60% |
+| **Willpower** | Mana regeneration (0.02 + 0.005 × Wil per turn, three times that while resting), and a chance to resist stat drain from monster attacks and altar curses: 4% per point above 10, at most 60% |
 | **Charisma** | Shop prices: each point above 10 takes 3% off what you pay and adds to what you are paid (at most 30% either way) |
 | **Appearance** | Shopkeepers favour good looks: each point above 10 takes 1% off shop prices and adds to what you are paid (at most 5% either way), on top of Charisma |
 | **Perception** | Sight outside lit rooms (3 tiles at 10, one more per 4 points, 2 to 5; from a room you see one tile less down a corridor), finding traps, and telling whether a monster is asleep: you can tell it is asleep within 6 tiles at Perception 10, one more per 2 points (at least 2); farther off, look says "too far to tell if it sleeps" for a sleeping or wandering monster, and a sleeper is not highlighted |
@@ -267,7 +267,7 @@ Defeating a monster awards its base XP multiplied by its level and divided by yo
 - You gain 6 maximum HP plus 1 for every 3 points of Constitution. You recover that many HP and carry any remaining damage forward.
 - You gain 1 speed on every fourth character level and 2 skill points every level. Spend skill points on the skill screen (`S`).
 
-Every 10 turns the player passively regenerates 1 HP (faster with First Aid). Resting (`r`) repeats turns until you are fully healed; it stops if a monster comes into view or you press a key.
+Every 10 turns the player passively regenerates 1 HP (faster with First Aid). Resting (`r`) repeats turns until you are fully healed; it stops if a monster comes into view or you press a key. Mana comes back three times as fast while you rest (`rest_mana_multiplier` in `data/game.json`). Armour and jewelry found from depth 3 can carry Mending or Renewal (health each turn) and Clarity or the Wellspring (mana each turn).
 
 ### Skills
 

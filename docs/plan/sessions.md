@@ -2,6 +2,14 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-fifth (from PLAN.md "Last session")
+
+2026-12-14 (forty-fifth session). Open questions answered: chunk 46's baseline accepted, no chunk 48, Windows
+and macOS checked only on GitHub runners. Added a CI step (`tools/ci_window_check.py`); a dispatched run
+(49412309677) opened the window with the `windows` and `cocoa` drivers. The same run showed a tile test needing
+Pillow on every leg; fixed (`23d707d`). 1,830 tests passed (1,828 + 2 skipped without Pillow); strict Pyright
+clean on changed code.
+
 ## Session 2026-12-14, forty-fourth (from PLAN.md "Last session")
 
 2026-12-14 (forty-fourth session). Chunks 45-47: Python mod scripting (unsandboxed, API version 1, errors

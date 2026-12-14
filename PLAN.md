@@ -22,7 +22,7 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 ## Where we are
 
 **v0.1.0 released** (2026-12-11). CI runs on version tags. Phase 8 and chunk 21 (`6cbb3cb`) are complete.
-The balance baseline was rewritten in chunk 46 and passes `python tools/simulate.py check`.
+The balance baseline (100 slices since chunk 48) passes `python tools/simulate.py check`.
 Chunks 32-44 added the four-town valley, composite gear, generated worlds (save 2.20), Booksellers and Recall,
 borg gear choices, inventory filters, the pygame-ce window with generated tiles (`tiles/default/`, 58 tiles with
 one sign per shop kind) and data packs (`docs/modding.md`, save 2.22); details in `docs/plan/done.md`.
@@ -33,10 +33,11 @@ Chunk 46 (`8144b67`) leaves one record per base ID and makes repeats an error; n
 Chunk 47 (`6d3b712`) makes the window the default (`--terminal` for curses), falling back to the terminal when
 no window can open; `c010b4a` keeps it off other displays (`x11` when only `DISPLAY` is set).
 CI (tags and manual runs) checks on Windows and macOS that the window opens by default (`tools/ci_window_check.py`).
+Chunk 48 (`b1050bc`) speeds mana regen while resting and cuts the borg's mana rests.
 
 ## Next, in order
 
-Nothing planned. New chunks start at 48.
+Nothing planned. New chunks start at 49.
 
 ## Parked
 
@@ -48,8 +49,7 @@ None.
 
 ## Last session
 
-2026-12-14 (forty-fifth session). Open questions answered: chunk 46's baseline accepted, no chunk 48, Windows
-and macOS checked only on GitHub runners. Added a CI step (`tools/ci_window_check.py`); a dispatched run
-(49412309677) opened the window with the `windows` and `cocoa` drivers. The same run showed a tile test needing
-Pillow on every leg; fixed (`23d707d`). 1,830 tests passed (1,828 + 2 skipped without Pillow); strict Pyright
-clean on changed code.
+2026-12-14 (forty-sixth session). Chunk 48 (`b1050bc`): mana comes back 3× as fast while resting; the borg rests
+for mana below a small reserve, to 80%, and never in town (Mage resting 60% → 35% of turns). Regen gear was
+already in drops; a test keeps it there. The balance check is now 100 slices (about 15 s) with a new baseline;
+the change was neutral on the old 540-slice check. 1,842 tests passed; strict Pyright clean on changed code.

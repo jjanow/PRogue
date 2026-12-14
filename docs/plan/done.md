@@ -761,3 +761,11 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   The same run found `test_tile_assets` importing Pillow through `tilegen` on every leg; the transparency test
   now reads `briefs.json` itself (passes in a Pillow-free venv).
 
+### Chunk 48 — Less resting for mana
+
+- Mana regenerates three times as fast while resting (`rest_mana_multiplier`); the borg rests for mana only below
+  a small reserve, to 80%, and never in town; health and mana regen gear stays in the drop pool; the balance
+  check shrinks to 100 slices.
+- **Built in `b1050bc`.** `rest_until_healed(mana_fraction=)`, `Borg.mana_reserve`/`low_mana`/`rest`,
+  `needs_rest(mana=False)` in town. Mage time spent resting 60% → 35% of turns on 2 forced-descent seeds. The
+  old 540-slice check read +6/-6 (z 0.0); new 100-slice baseline reproduces exactly. 1,842 tests passed.

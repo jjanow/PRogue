@@ -4,6 +4,25 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 46 (2026-12-14), chunk 48: mana resting
+
+- **Mana regenerates three times as fast while resting** (user picked this over scaling regen with max mana).
+  `rest_mana_multiplier` 3 in `data/game.json` multiplies the Willpower and class regen only, not gear regen,
+  and only in `rest_mode` (the `r` rest), so fights are unchanged.
+- **The borg rests for mana below a reserve, not at half** (user): three casts of its cheapest damage, poison or
+  heal spell, or 30% of its pool, whichever is more (never above 80%); a character with no such spell (only Blink)
+  never rests for mana. It rests to full health and 80% mana (`REST_MANA_TARGET`), not to full mana.
+  Health rests are unchanged (below 70%, to full).
+- **The borg rests in town only for health** (user): a mana shortfall is filled on the way out and by dungeon
+  rests. Before: a Mage spent 60% of its turns resting (132 mana rests of about 109 turns over 2 forced-descent
+  runs); after: 35% (2 seeds, same probe). Warrior and Cleric rest for health and are unchanged.
+- **Regen gear was already in drops**: Mending/Renewal (health) and Clarity/Wellspring (mana) roll on armour,
+  shields, helmets and jewelry from depth 3 (Renewal 10, Wellspring 9). A test now keeps both in the pool.
+- **The balance check is 100 slices** (user: "you only need 100 runs"): 5 classes, depths 1, 5, 9, 14, 19,
+  seeds 1-4, about 15 seconds. The change was neutral on the old 540-slice check (+6/-6, z 0.0) before the
+  baseline was rewritten. With 20 slices per depth the per-depth bar (z 3.5) is hard to reach; the total bar
+  (z 3) carries the check.
+
 ## Session 45 (2026-12-14): open questions answered
 
 - **Windows and macOS are checked only by GitHub runners** (user: no Windows machine; "if we can't check

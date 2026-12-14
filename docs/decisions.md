@@ -21,7 +21,8 @@ Standing rules, read at session start. The full record with reasons and numbers 
   can't check goes unchecked (user, s45).
 - **Equipment:** depth limits material power and ordinary enchantments. Use stable IDs for physical modifications
   and magical enchantments. Named artifacts have fixed effects and separate placements.
-- **Balance is measured, not guessed:** `python tools/simulate.py check` (about a minute) on changes to combat,
+- **Balance is measured, not guessed:** `python tools/simulate.py check` (100 slices, about 15 seconds; a
+  baseline needs no more runs than that, user s46) on changes to combat,
   monsters, items, spawns or balance data; a baseline update goes in the same commit as a change meant to move
   balance. Full `runs` sweeps only at milestones, not every session (user, s12).
 - **Monster fire:** a monster may shoot or cast from beyond the player's sight, never beyond its own line of
