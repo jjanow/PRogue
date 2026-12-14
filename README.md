@@ -55,13 +55,45 @@ progue --graphics --tile-size 24
 ```
 
 From the checkout you can pass the same options to `./progue.sh`, `progue.cmd` or `python pRoguelike.py`.
-The window starts with 40 px tiles. **F2** cycles through the available native sizes and **F3** toggles 2× zoom.
+The window starts with 40 px tiles. **F2** switches between the 40 px and compact 24 px tiles (and any other size
+a replacement tileset adds) and **F3** toggles 2× zoom.
 Resize the window to change how much of the map you can see. Closing the window during a run brings up the
 quit confirmation. You can save with **Esc**, then **s**, and continue the same run in the terminal or window.
 
-Pass `--tileset /path/to/tileset.json` with `--graphics` to override tiles. The window uses the bundled sample
-tiles or the game's glyphs wherever a replacement is missing. The
-[tileset format and example](docs/plan/tiles-pilot/README.md#replace-tiles) show how to build a replacement pack.
+The bundled tileset covers dungeon terrain and features, the towns and their services, the valley, the
+player and townsfolk, monster families (with their own art for Giant Rats, Skeletons and the Hollow King) and
+floor item categories. Anything without art, such as herbs, keeps its map glyph. The
+[tileset notes](tiles/default/README.md) list the fallbacks and where the art came from.
+
+#### Replacement tiles
+
+Pass `--tileset /path/to/tileset.json` with `--graphics` to use your own tiles. Put your PNGs beside the manifest:
+
+```json
+{
+  "version": 1,
+  "sizes": {
+    "40": {
+      "player": "hero.png",
+      "dungeon.floor": {"image": "dungeon.png", "cell": [0, 0]},
+      "monster.giant_rat": "rat.png",
+      "monster.family.undead": "undead.png"
+    }
+  },
+  "underlays": {"dungeon": "dungeon.floor"}
+}
+```
+
+A size key gives the tile width and height in pixels. A standalone PNG has exactly that size; an atlas cell
+gives zero-based column and row coordinates. Paths are relative to the manifest. Tile IDs are the names the
+[bundled manifest](tiles/default/tileset.json) uses, such as `dungeon.door.locked`, `town.bank`, `world.forest`
+or `item.scroll`. A tile without art falls back step by step: an ID drops its last dotted part
+(`dungeon.wall.caves`, then `dungeon.wall`), and a monster tries `monster.<name>` (lowercase, underscores
+between words), then `monster.family.<archetype>` (`animal`, `humanoid`, `undead`, `abomination`,
+`construct`), then `monster`. Each key is looked up in your tileset first and then the bundled one, and the
+map glyph is the last resort, also when an image is missing or the wrong size. `underlays` names the tile
+drawn beneath a terrain sprite's transparent pixels, looked up the same way (here every dungeon sprite gets the
+floor). Supply both `40` and `24` entries if you play at both sizes.
 
 ### Running the tests
 
@@ -541,6 +573,8 @@ PRogue/
 ├── CHANGELOG.md           # What changed, release by release
 ├── docs/smoke-test.md     # Manual install-and-play checklist (Linux)
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
+├── tiles/default/         # The bundled tileset: tileset.json and the 40 px and 24 px atlases
+├── tools/tiles/           # Tile generation, review renders and the atlas build (development only)
 ├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, duels, levels, shops, altar, skills, spells
 ├── tools/balance_baseline.json # The `check` baseline: every slice's outcome on the fixed seeds
 ├── tests/                 # Unit tests, one file per module, e.g.

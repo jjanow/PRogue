@@ -23,7 +23,7 @@ class GraphicsPilotTests(unittest.TestCase):
     def test_custom_tiles_override_builtins_and_keep_fallbacks(self) -> None:
         import pygame
         from classes.map_view import Appearance
-        from classes.tileset import TileImage, load_tileset
+        from classes.tileset import TileImage, load_tileset, load_underlays
         from tools.graphics_pilot import BACKGROUND, PilotView
 
         custom = Path("mod.json")
@@ -58,11 +58,16 @@ class GraphicsPilotTests(unittest.TestCase):
             pygame.font.init()
             pygame.display.set_mode((926, 570))
         original = PilotView()
+        def read_underlays(path: Path) -> dict[str, str]:
+            return {} if path == custom else load_underlays(path)
+
         with patch("classes.graphics_display.load_tileset", side_effect=read_manifest), patch(
+            "classes.graphics_display.load_underlays", side_effect=read_underlays,
+        ), patch(
             "classes.graphics_display.pygame.image.load", side_effect=read_image,
         ) as image_loader:
             view = PilotView(custom)
-        self.assertEqual(image_loader.call_count, 8)  # Four built-in atlases and four replacements.
+        self.assertEqual(image_loader.call_count, 6)  # Two built-in atlases and four replacements.
 
         def draw(view: PilotView, appearance: Appearance) -> pygame.Surface:
             result = pygame.Surface((40, 40))

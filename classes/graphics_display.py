@@ -13,14 +13,14 @@ import pygame
 
 from classes.display import CLOSE_WINDOW, NO_KEY, TEXT_INPUT_BASE, Display
 from classes.map_view import Appearance, snapshot_map
-from classes.tileset import load_tileset
+from classes.tileset import fallback_keys, load_tileset, load_underlays
 
 if TYPE_CHECKING:
     from classes.game import Game
 
-TILE_SIZES = (16, 24, 32, 40)
+TILE_SIZES = (24, 40)
 DEFAULT_TILE_SIZE = 40
-BUILTIN_TILESET = Path(__file__).resolve().parents[1] / "docs" / "plan" / "tiles-pilot" / "tileset.json"
+BUILTIN_TILESET = Path(__file__).resolve().parents[1] / "tiles" / "default" / "tileset.json"
 BACKGROUND = (12, 15, 20)
 TEXT = (228, 227, 215)
 MUTED = (162, 174, 187)
@@ -61,13 +61,22 @@ def translate_key(key: int, modifiers: int, text: str) -> int | None:
 
 
 class TileView:
-    """Load and draw the pilot artwork and glyph fallbacks."""
+    """Load the tileset once and draw map cells, falling back from specific art to glyphs."""
 
     def __init__(self, tileset: Path | None = None) -> None:
         self.glyph_font = pygame.font.Font(None, 19)
         paths = (tileset, BUILTIN_TILESET) if tileset is not None else (BUILTIN_TILESET,)
         self.packs = tuple(self._load_sprites(path) for path in paths)
+        # A replacement pack's underlays win over the built-in ones key by key.
+        self.underlays: dict[str, str] = {}
+        for path in reversed(paths):
+            self.underlays.update(load_underlays(path))
         self.sizes = tuple(sorted({size for pack in self.packs for size, _, _ in pack} | set(TILE_SIZES)))
+        self.translucent: set[int] = set()
+        for pack in self.packs:
+            for sprite in pack.values():
+                if pygame.mask.from_surface(sprite, 254).count() < sprite.get_width() * sprite.get_height():
+                    self.translucent.add(id(sprite))
 
     @staticmethod
     def _load_sprites(manifest: Path) -> dict[tuple[int, str, bool], pygame.Surface]:
@@ -98,20 +107,27 @@ class TileView:
                 sprites[size, key, True] = dimmed
         return sprites
 
-    def _sprite(self, appearance: Appearance, size: int) -> pygame.Surface | None:
-        key = appearance.tile_id
-        if appearance.monster_name is not None:
-            name = "_".join(appearance.monster_name.casefold().split())
-            keys = (f"monster.{name}", key)
-        elif key.startswith("item."):
-            keys = (key, "item")
-        else:
-            keys = (key,)
+    def _find(self, keys: tuple[str, ...], size: int, dim: bool) -> pygame.Surface | None:
         for pack in self.packs:
             for candidate in keys:
-                if (sprite := pack.get((size, candidate, appearance.dim))) is not None:
+                if (sprite := pack.get((size, candidate, dim))) is not None:
                     return sprite
         return None
+
+    def _sprite(self, appearance: Appearance, size: int) -> pygame.Surface | None:
+        keys = fallback_keys(appearance.tile_id, appearance.monster_name, appearance.monster_family)
+        return self._find(keys, size, appearance.dim)
+
+    def _underlay(self, tile_id: str, size: int, dim: bool, depth: int = 0) -> list[pygame.Surface]:
+        """The tiles drawn beneath a transparent terrain sprite, bottom first."""
+        key = next((self.underlays[k] for k in fallback_keys(tile_id) if k in self.underlays), None)
+        if key is None or key == tile_id or depth > 2:
+            return []
+        sprite = self._find(fallback_keys(key), size, dim)
+        if sprite is None:
+            return []
+        below = self._underlay(key, size, dim, depth + 1) if id(sprite) in self.translucent else []
+        return [*below, sprite]
 
     def draw_cell(self, surface: pygame.Surface, rect: pygame.Rect, appearance: Appearance, size: int) -> None:
         key = appearance.tile_id
@@ -124,15 +140,15 @@ class TileView:
         elif key == "target.path":
             pygame.draw.circle(surface, ACCENT, rect.center, max(1, rect.width // 10))
         else:
-            if key in ("dungeon.door.closed", "dungeon.door.open"):
-                floor = self._sprite(Appearance("dungeon.floor", ".", dim=appearance.dim), size)
-                if floor is not None:
-                    surface.blit(floor if size == rect.width else pygame.transform.scale(floor, rect.size), rect)
             sprite = self._sprite(appearance, size)
             if sprite is not None:
-                if sprite.get_size() != rect.size:
-                    sprite = pygame.transform.scale(sprite, rect.size)
-                surface.blit(sprite, rect)
+                layers = [sprite]
+                if id(sprite) in self.translucent and key.split(".")[0] in ("dungeon", "town", "world"):
+                    layers = [*self._underlay(key, size, appearance.dim), sprite]
+                for layer in layers:
+                    if layer.get_size() != rect.size:
+                        layer = pygame.transform.scale(layer, rect.size)
+                    surface.blit(layer, rect)
             else:
                 if appearance.dim:
                     colour = (colour[0] // 2, colour[1] // 2, colour[2] // 2)

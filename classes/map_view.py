@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from classes.dungeon_themes import get_theme
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact
+from classes.monster_loader import find_template
 from classes.overworld import (
     BRIDGE_TILE as WORLD_BRIDGE_TILE, DUNGEON_TILE, FOREST_TILE, HILL_TILE, MARSH_TILE,
     MOUNTAIN_TILE, ROAD_TILE, SAND_TILE, TOWN_TILE, TREE_TILE, WATER_TILE,
@@ -32,6 +33,7 @@ class Appearance:
     bold: bool = False
     reverse: bool = False
     monster_name: str | None = None
+    monster_family: str | None = None
 
 
 class MapCell(NamedTuple):
@@ -124,22 +126,27 @@ _DUNGEON_TERRAIN = {
 _UNEXPLORED = Appearance('unexplored', ' ', None)
 
 
-def _terrain_at(game: Game, x: int, y: int, wall_pair: int) -> Appearance:
+def _terrain_at(game: Game, x: int, y: int, wall_pair: int, theme: str) -> Appearance:
     if not game.explored[y][x]:
         return _UNEXPLORED
     glyph = game.map[y][x]
     context = 'world' if game.in_overworld else 'town' if game.in_town else 'dungeon'
     locked = glyph == '+' and (x, y) in game.locked_doors
-    return _terrain_appearance(context, glyph, locked, wall_pair, game.visible[y][x])
+    return _terrain_appearance(context, glyph, locked, wall_pair, theme, game.visible[y][x])
 
 
 @lru_cache(maxsize=1024)
-def _terrain_appearance(context: str, glyph: str, locked: bool, wall_pair: int, visible: bool) -> Appearance:
-    """One shared appearance per terrain look; a map has only a few dozen, drawn every frame."""
+def _terrain_appearance(context: str, glyph: str, locked: bool, wall_pair: int, theme: str,
+                        visible: bool) -> Appearance:
+    """One shared appearance per terrain look; a map has only a few dozen, drawn every frame.
+
+    Dungeon walls carry the level's theme (``dungeon.wall.caves``) so a tileset can give a theme
+    its own wall and fall back to ``dungeon.wall``."""
     if context == 'world':
         appearance = _WORLD_TERRAIN.get(glyph) or Appearance('world.unknown', glyph)
     elif glyph == '#':
-        appearance = Appearance(f'{context}.wall', glyph, wall_pair)
+        wall = f'{context}.wall.{theme}' if context == 'dungeon' and theme else f'{context}.wall'
+        appearance = Appearance(wall, glyph, wall_pair)
     elif locked:
         appearance = Appearance(f'{context}.door.locked', glyph, 4)
     else:
@@ -197,6 +204,26 @@ def item_appearance(item: Item) -> Appearance:
     return Appearance(f'item.{kind}', CONSUMABLE_ICONS.get(material, '!'), pair)
 
 
+@lru_cache(maxsize=256)
+def monster_family(name: str) -> str | None:
+    """The archetype of the monster template called ``name`` (``None`` for an unknown name)."""
+    template = find_template(name)
+    return template.archetype if template is not None else None
+
+
+def tile_ids() -> frozenset[str]:
+    """Every tile ID ``snapshot_map`` can emit, apart from per-monster keys and theme walls."""
+    ids = {'player', 'npc', 'monster', 'trap.found', 'target.path', 'target.cursor', 'unexplored',
+           'world.unknown', 'item.artifact', 'item.ammo', 'item.equipment', 'item.other', 'item.ring'}
+    ids.update(appearance.tile_id for appearance in _WORLD_TERRAIN.values())
+    for context, palette in (('town', _TOWN_TERRAIN), ('dungeon', _DUNGEON_TERRAIN)):
+        ids.update({f'{context}.wall', f'{context}.door.locked', f'{context}.unknown'})
+        ids.update(f'{context}.{kind}' for _, kind, _, _ in (*palette.values(), *_LOCAL_TERRAIN.values()))
+    ids.update(f"item.{slot.replace(' ', '_')}" for slot in ITEM_ICONS if not slot.startswith('ring'))
+    ids.update(f'item.{kind}' for kind in CONSUMABLE_ICONS)
+    return frozenset(ids)
+
+
 def targeting_path(game: Game) -> list[tuple[int, int]]:
     state = game.targeting if game.targeting_mode else None
     if state is None:
@@ -220,9 +247,10 @@ def snapshot_map(game: Game, width: int, height: int) -> MapView:
     player = game.player
     origin = (player.x, player.y)
     view = Viewport.for_map(width, height, map_width, map_height, *origin)
-    wall_pair = get_theme('' if game.in_town else game.level_theme).wall_pair
+    theme = get_theme('' if game.in_town else game.level_theme)
+    wall_pair, theme_id = theme.wall_pair, ('' if game.in_town or not game.level_theme else theme.id)
     cells = [
-        MapCell(view.x + dx, view.y + dy, _terrain_at(game, view.map_x + dx, view.map_y + dy, wall_pair))
+        MapCell(view.x + dx, view.y + dy, _terrain_at(game, view.map_x + dx, view.map_y + dy, wall_pair, theme_id))
         for dy in range(view.height) for dx in range(view.width)
     ]
 
@@ -251,7 +279,8 @@ def snapshot_map(game: Game, width: int, height: int) -> MapView:
         if pos is not None and enemy_seen(enemy, game.visible, origin):
             pair, bold = health_colour(enemy.health, enemy.max_health)
             appearance = Appearance('monster', enemy.char, pair, bold=bold,
-                                    reverse=shows_asleep(enemy, player), monster_name=enemy.name)
+                                    reverse=shows_asleep(enemy, player), monster_name=enemy.name,
+                                    monster_family=monster_family(enemy.name))
             cells.append(MapCell(*pos, appearance))
 
     if (pos := view.position(*origin)) is not None:

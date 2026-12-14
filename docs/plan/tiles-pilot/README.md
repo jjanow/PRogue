@@ -1,5 +1,9 @@
 # Chunk 41 tile pilot
 
+This page records the chunk 41 pilot. Chunk 43 shipped the full tileset in
+[tiles/default](../../../tiles/default/README.md), which the pilot window now draws. The pilot's own
+manifest and 16 to 40 px atlases are kept here as the review record.
+
 Run the review dungeon from a checkout with Python 3.10 or newer.
 
 ```sh
@@ -7,7 +11,7 @@ python -m pip install pygame-ce==2.5.8
 python -m tools.graphics_pilot
 ```
 
-On Windows, install `windows-curses` as well. Press **F2** to cycle through 16, 24, 32 and 40 px tiles and **F3** to
+On Windows, install `windows-curses` as well. Press **F2** to switch between 40 and 24 px tiles and **F3** to
 switch between native scale and 2× nearest-neighbor zoom. The pilot opens at 40 px. Use `--tile-size 24` for
 compact play. Move with the arrows, keypad, or vi keys. Press
 **x** to look, **Tab** and **Shift+Tab** to cycle monsters, **Enter** to describe a tile, and **Esc** to cancel.
@@ -59,8 +63,8 @@ python -m tools.graphics_pilot --tileset /path/to/my-tiles/tileset.json
 
 The size key gives the tile width and height in pixels. A standalone PNG uses those dimensions.
 An atlas cell uses zero-based column and row coordinates in the declared size. Paths are relative to the
-manifest. Use alpha transparency for sprites drawn over terrain. The [built-in manifest](tileset.json) has
-more examples.
+manifest. Use alpha transparency for sprites drawn over terrain. The [pilot manifest](tileset.json) has
+more examples, and the main README documents the current format.
 
 Use the semantic IDs from the shared map view, such as `dungeon.door.closed`, `item.potion`, and `player`.
 An individual monster key uses `monster.` followed by its lowercased name with underscores between words.

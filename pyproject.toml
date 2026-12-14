@@ -35,5 +35,5 @@ include-package-data = false
 [tool.setuptools.package-data]
 progue = [
     "data/*.json", "data/*/*.json",
-    "docs/plan/tiles-pilot/tileset.json", "docs/plan/tiles-pilot/tiles-*.png",
+    "tiles/*/tileset.json", "tiles/*/*.png", "tiles/*/*.md",
 ]

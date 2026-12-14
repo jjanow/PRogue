@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import cast
 
@@ -13,8 +14,34 @@ class TileImage:
     cell: tuple[int, int] | None = None
 
 
+@lru_cache(maxsize=4096)
+def fallback_keys(tile_id: str, monster_name: str | None = None, monster_family: str | None = None) -> tuple[str, ...]:
+    """The keys to try for a tile, most specific first; the glyph is the last resort.
+
+    A monster tries ``monster.<name>`` (lowercase, underscores between words), then
+    ``monster.family.<archetype>``, then ``monster``. Any other ID drops its last dotted part
+    until none is left, so ``dungeon.door.locked`` falls back to ``dungeon.door``.
+    """
+    if monster_name is not None:
+        keys = [f"monster.{'_'.join(monster_name.casefold().split())}"]
+        if monster_family:
+            keys.append(f"monster.family.{monster_family}")
+        return (*keys, "monster")
+    parts = tile_id.split(".")
+    return tuple(".".join(parts[:end]) for end in range(len(parts), 0, -1))
+
+
 def load_tileset(manifest: Path) -> dict[int, dict[str, TileImage]]:
     """Read native tile sizes, semantic IDs, and image paths relative to the manifest."""
+    return load_manifest(manifest)[0]
+
+
+def load_underlays(manifest: Path) -> dict[str, str]:
+    """Read the optional map from tile keys to the key drawn beneath their transparent pixels."""
+    return load_manifest(manifest)[1]
+
+
+def load_manifest(manifest: Path) -> tuple[dict[int, dict[str, TileImage]], dict[str, str]]:
     with manifest.open(encoding="utf-8") as source:
         data: object = json.load(source)
     document = cast(dict[str, object], data) if isinstance(data, dict) else {}
@@ -46,4 +73,9 @@ def load_tileset(manifest: Path) -> dict[int, dict[str, TileImage]]:
                 raise ValueError(f"{manifest}: expected a relative image path for {tile_id}")
             entries[tile_id] = TileImage(manifest.parent / path, cell)
         result[size] = entries
-    return result
+    raw_underlays = document.get("underlays", {})
+    if not isinstance(raw_underlays, dict) or not all(
+            isinstance(key, str) and isinstance(value, str) and value
+            for key, value in cast(dict[object, object], raw_underlays).items()):
+        raise ValueError(f"{manifest}: expected underlays to map tile keys to tile keys")
+    return result, dict(cast(dict[str, str], raw_underlays))

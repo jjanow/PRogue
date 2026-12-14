@@ -1,0 +1,1025 @@
+{
+ "version": 1,
+ "sizes": {
+  "40": {
+   "dungeon.altar": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     3
+    ]
+   },
+   "dungeon.door": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "dungeon.door.closed": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "dungeon.door.locked": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     0
+    ]
+   },
+   "dungeon.door.open": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     0
+    ]
+   },
+   "dungeon.floor": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     0
+    ]
+   },
+   "dungeon.forge": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     3
+    ]
+   },
+   "dungeon.fountain": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     3
+    ]
+   },
+   "dungeon.herb_bush": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     3
+    ]
+   },
+   "dungeon.shopkeeper": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     4
+    ]
+   },
+   "dungeon.stair.down": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     0
+    ]
+   },
+   "dungeon.stair.up": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     0
+    ]
+   },
+   "dungeon.tree": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     6
+    ]
+   },
+   "dungeon.wall": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     0
+    ]
+   },
+   "item.ammo": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     2
+    ]
+   },
+   "item.amulet": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     3
+    ]
+   },
+   "item.armor": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.artifact": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     3
+    ]
+   },
+   "item.book": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     2
+    ]
+   },
+   "item.boots": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.bracers": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.cloak": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.drink": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     2
+    ]
+   },
+   "item.food": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     2
+    ]
+   },
+   "item.gauntlets": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.girdle": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.gold": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     2
+    ]
+   },
+   "item.helmet": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.missile_weapon": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     2
+    ]
+   },
+   "item.potion": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     2
+    ]
+   },
+   "item.ring": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     3
+    ]
+   },
+   "item.scroll": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     2
+    ]
+   },
+   "item.shield": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.weapon": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     2
+    ]
+   },
+   "monster": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     1
+    ]
+   },
+   "monster.family.animal": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     1
+    ]
+   },
+   "monster.family.humanoid": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     1
+    ]
+   },
+   "monster.family.undead": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     1
+    ]
+   },
+   "monster.giant_rat": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     1
+    ]
+   },
+   "monster.malgareth_the_hollow_king": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     1
+    ]
+   },
+   "monster.skeleton": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     1
+    ]
+   },
+   "npc": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     1
+    ]
+   },
+   "player": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     0
+    ]
+   },
+   "town.bank": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     4
+    ]
+   },
+   "town.bridge": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     5
+    ]
+   },
+   "town.counter": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     4
+    ]
+   },
+   "town.door": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "town.door.closed": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "town.door.locked": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     0
+    ]
+   },
+   "town.door.open": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     0
+    ]
+   },
+   "town.dungeon_entrance": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     4
+    ]
+   },
+   "town.floor": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     3
+    ]
+   },
+   "town.gate": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     4
+    ]
+   },
+   "town.indoor_floor": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     4
+    ]
+   },
+   "town.quest_board": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     4
+    ]
+   },
+   "town.shopkeeper": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     4
+    ]
+   },
+   "town.tree": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     6
+    ]
+   },
+   "town.wall": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     4
+    ]
+   },
+   "town.water": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     5
+    ]
+   },
+   "trap.found": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     3
+    ]
+   },
+   "world.bridge": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     5
+    ]
+   },
+   "world.dungeon": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     4
+    ]
+   },
+   "world.forest": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     5
+    ]
+   },
+   "world.grass": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     5
+    ]
+   },
+   "world.hill": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     5
+    ]
+   },
+   "world.marsh": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     5
+    ]
+   },
+   "world.mountain": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     6
+    ]
+   },
+   "world.road": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     5
+    ]
+   },
+   "world.sand": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     5
+    ]
+   },
+   "world.town": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     6
+    ]
+   },
+   "world.tree": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     6
+    ]
+   },
+   "world.water": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     5
+    ]
+   }
+  },
+  "24": {
+   "dungeon.altar": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     3
+    ]
+   },
+   "dungeon.door": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "dungeon.door.closed": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "dungeon.door.locked": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     0
+    ]
+   },
+   "dungeon.door.open": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     0
+    ]
+   },
+   "dungeon.floor": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     0
+    ]
+   },
+   "dungeon.forge": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     3
+    ]
+   },
+   "dungeon.fountain": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     3
+    ]
+   },
+   "dungeon.herb_bush": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     3
+    ]
+   },
+   "dungeon.shopkeeper": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     4
+    ]
+   },
+   "dungeon.stair.down": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     0
+    ]
+   },
+   "dungeon.stair.up": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     0
+    ]
+   },
+   "dungeon.tree": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     6
+    ]
+   },
+   "dungeon.wall": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     0
+    ]
+   },
+   "item.ammo": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     2
+    ]
+   },
+   "item.amulet": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     3
+    ]
+   },
+   "item.armor": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.artifact": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     3
+    ]
+   },
+   "item.book": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     2
+    ]
+   },
+   "item.boots": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.bracers": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.cloak": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.drink": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     2
+    ]
+   },
+   "item.food": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     2
+    ]
+   },
+   "item.gauntlets": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.girdle": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.gold": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     2
+    ]
+   },
+   "item.helmet": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.missile_weapon": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     2
+    ]
+   },
+   "item.potion": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     2
+    ]
+   },
+   "item.ring": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     3
+    ]
+   },
+   "item.scroll": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     2
+    ]
+   },
+   "item.shield": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     2
+    ]
+   },
+   "item.weapon": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     2
+    ]
+   },
+   "monster": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     1
+    ]
+   },
+   "monster.family.animal": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     1
+    ]
+   },
+   "monster.family.humanoid": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     1
+    ]
+   },
+   "monster.family.undead": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     1
+    ]
+   },
+   "monster.giant_rat": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     1
+    ]
+   },
+   "monster.malgareth_the_hollow_king": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     1
+    ]
+   },
+   "monster.skeleton": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     1
+    ]
+   },
+   "npc": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     1
+    ]
+   },
+   "player": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     0
+    ]
+   },
+   "town.bank": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     4
+    ]
+   },
+   "town.bridge": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     5
+    ]
+   },
+   "town.counter": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     4
+    ]
+   },
+   "town.door": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "town.door.closed": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "town.door.locked": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     0
+    ]
+   },
+   "town.door.open": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     0
+    ]
+   },
+   "town.dungeon_entrance": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     4
+    ]
+   },
+   "town.floor": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     3
+    ]
+   },
+   "town.gate": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     4
+    ]
+   },
+   "town.indoor_floor": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     4
+    ]
+   },
+   "town.quest_board": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     4
+    ]
+   },
+   "town.shopkeeper": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     4
+    ]
+   },
+   "town.tree": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     6
+    ]
+   },
+   "town.wall": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     4
+    ]
+   },
+   "town.water": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     5
+    ]
+   },
+   "trap.found": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     3
+    ]
+   },
+   "world.bridge": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     5
+    ]
+   },
+   "world.dungeon": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     4
+    ]
+   },
+   "world.forest": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     5
+    ]
+   },
+   "world.grass": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     5
+    ]
+   },
+   "world.hill": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     5
+    ]
+   },
+   "world.marsh": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     5
+    ]
+   },
+   "world.mountain": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     6
+    ]
+   },
+   "world.road": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     5
+    ]
+   },
+   "world.sand": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     5
+    ]
+   },
+   "world.town": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     6
+    ]
+   },
+   "world.tree": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     6
+    ]
+   },
+   "world.water": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     5
+    ]
+   }
+  }
+ },
+ "underlays": {
+  "dungeon": "dungeon.floor",
+  "town": "town.floor",
+  "town.shopkeeper": "town.counter",
+  "town.bank": "town.indoor_floor",
+  "world": "world.grass",
+  "world.dungeon": "world.grass"
+ }
+}

@@ -123,7 +123,7 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.assertEqual(game.turn_count, 0)
         self.assertEqual(rng.getstate(), expected_rng)
         self.assertNotEqual(self.display.getmaxyx(), original_size)
-        self.assertEqual((self.display.tile_size, self.display.zoom), (16, 2))
+        self.assertEqual((self.display.tile_size, self.display.zoom), (24, 2))
 
     def test_list_page_sizes_use_display_rows_and_reflow_after_resize(self) -> None:
         pg = self.pygame

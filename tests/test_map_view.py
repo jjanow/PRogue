@@ -58,7 +58,7 @@ class TestMapView(TestCase):
 
         dungeon = terrain()
         self.assertEqual([tile.tile_id for tile in dungeon[:4]],
-                         ['dungeon.wall', 'dungeon.fountain', 'dungeon.stair.up', 'dungeon.stair.down'])
+                         ['dungeon.wall.caves', 'dungeon.fountain', 'dungeon.stair.up', 'dungeon.stair.down'])
         self.assertEqual(dungeon[0].colour_pair, get_theme('caves').wall_pair)
         self.assertEqual(dungeon[5:7], [Appearance('dungeon.door.locked', '+', 4),
                                         Appearance('dungeon.door.open', '/', 6)])
@@ -107,7 +107,8 @@ class TestMapView(TestCase):
         layer = _layers(snapshot_map(game, 6, 3), 2, 1)
         self.assertEqual([tile.tile_id for tile in layer],
                          ['town.floor', 'trap.found', 'item.potion', 'npc', 'monster', 'player', 'target.cursor'])
-        self.assertEqual(layer[-3], Appearance('monster', 'g', 2, bold=True, reverse=True, monster_name='Goblin'))
+        self.assertEqual(layer[-3], Appearance('monster', 'g', 2, bold=True, reverse=True, monster_name='Goblin',
+                                               monster_family='humanoid'))
         self.assertEqual(layer[-1], Appearance('target.cursor', '@', 2, reverse=True))
 
         screen = MagicMock()

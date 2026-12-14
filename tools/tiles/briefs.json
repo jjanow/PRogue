@@ -1,0 +1,645 @@
+{
+ "version": 1,
+ "generator": {
+  "host": "u2",
+  "workflow": "local-llm comfy/workflows/pixel-sprite.json",
+  "revision": "cda31eb (workflow unchanged since 29a3308)",
+  "models": {
+   "z_image_turbo_bf16": "Apache-2.0",
+   "qwen_3_4b text encoder": "Apache-2.0",
+   "ae VAE": "Apache-2.0",
+   "pixel_art_style_z_image_turbo LoRA (tarn59)": "Apache-2.0",
+   "BiRefNet v1 cut-out": "MIT",
+   "proper-pixel-art 2.0.0 (sprites)": "MIT"
+  },
+  "size": "1024x1024",
+  "steps": 8
+ },
+ "batches": [
+  {
+   "name": "Dungeon terrain and navigation",
+   "assets": [
+    {
+     "key": "dungeon_floor",
+     "kind": "terrain",
+     "ids": [
+      "dungeon.floor"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of dark charcoal slate flagstones for a medieval dungeon, directly overhead, low contrast, the entire frame is flat floor, tiny muted cracks, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4101,
+     "ramp": [
+      "#1b2028",
+      "#414752"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "dungeon_wall",
+     "kind": "terrain",
+     "ids": [
+      "dungeon.wall"
+     ],
+     "prompt": "An edge-to-edge square seamless top-down dungeon wall texture, chunky cool blue-gray stone blocks, flat stone masonry graphic, balanced dark outlines, cooler and visibly lighter than black dungeon floor, no objects, no border, simple few colors suited to a 24-pixel video game tile.",
+     "seed": 4102,
+     "ramp": [
+      "#293b4a",
+      "#65879b"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "door_closed",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.door.closed",
+      "dungeon.door",
+      "town.door.closed",
+      "town.door"
+     ],
+     "prompt": "Single closed medieval dungeon door sprite, head-on at a slightly high angle, warm burnt orange oak planks, thick charcoal iron frame and tiny gold latch, big simple shapes for a 24 pixel game tile. Isolated centered full object on pure white, no floor, no shadow, no text.",
+     "seed": 4103,
+     "accepted": true
+    },
+    {
+     "key": "door_open",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.door.open",
+      "town.door.open"
+     ],
+     "prompt": "Single open medieval doorway sprite, head-on at a slightly high angle, a thick charcoal iron door frame with the warm burnt orange oak door swung fully open against one side, dark empty passage in the middle, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4301,
+     "accepted": true
+    },
+    {
+     "key": "door_locked",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.door.locked",
+      "town.door.locked"
+     ],
+     "prompt": "Single closed medieval dungeon door sprite, head-on at a slightly high angle, warm burnt orange oak planks crossed by heavy charcoal iron bands, a big bright brass padlock in the middle, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4312,
+     "accepted": true
+    },
+    {
+     "key": "stair_down",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.stair.down"
+     ],
+     "prompt": "Single tiny game sprite of a square stone stairwell opening in the floor with gray steps descending into deep black darkness, seen from directly overhead, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4323,
+     "accepted": true
+    },
+    {
+     "key": "stair_up",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.stair.up"
+     ],
+     "prompt": "Single tiny game sprite of a short flight of pale gray stone stairs rising upward toward the viewer, three-quarter overhead view, lit light steps, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4332,
+     "accepted": true
+    }
+   ]
+  },
+  {
+   "name": "Actors",
+   "assets": [
+    {
+     "key": "player",
+     "kind": "sprite",
+     "ids": [
+      "player"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a brave human adventurer in a teal hooded cloak with a bright cream face and small iron sword, short compact silhouette, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including boots, isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4104,
+     "accepted": true
+    },
+    {
+     "key": "townsfolk",
+     "kind": "sprite",
+     "ids": [
+      "npc"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a friendly medieval villager in a plain brown tunic and green apron with a straw hat, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4401,
+     "accepted": true
+    },
+    {
+     "key": "giant_rat",
+     "kind": "sprite",
+     "ids": [
+      "monster.giant_rat"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a giant copper-brown rat crawling left, long pink tail curled close to its body, pale tan ears and snout, strong charcoal outline, squat broad silhouette, few colors, readable at 24 pixels. Entire creature isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4105,
+     "height": 0.85,
+     "accepted": true
+    },
+    {
+     "key": "skeleton",
+     "kind": "sprite",
+     "ids": [
+      "monster.skeleton"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a menacing upright ivory skeleton with dark eye sockets and a small rusty shield, strong dark outline, compact skull and body, big simple pixel shapes readable at 24 pixels. Entire creature including feet, centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4106,
+     "accepted": true
+    },
+    {
+     "key": "humanoid",
+     "kind": "sprite",
+     "ids": [
+      "monster.family.humanoid"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a snarling green-skinned goblin raider in a ragged red tunic holding a crude rusty dagger, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4412,
+     "accepted": true
+    },
+    {
+     "key": "undead",
+     "kind": "sprite",
+     "ids": [
+      "monster.family.undead"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a shambling rotting zombie with pale sickly light green skin, a bright bone-white face and torn tan rags and outstretched arms, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4424,
+     "accepted": true
+    },
+    {
+     "key": "beast",
+     "kind": "sprite",
+     "ids": [
+      "monster.family.animal"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a snarling gray wolf facing left, bared white fangs, bushy tail, squat four-legged silhouette, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4432,
+     "height": 0.85,
+     "accepted": true
+    },
+    {
+     "key": "monster",
+     "kind": "sprite",
+     "ids": [
+      "monster"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a hunched purple horned shadow fiend with glowing yellow eyes and long claws, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4441,
+     "accepted": true
+    },
+    {
+     "key": "hollow_king",
+     "kind": "sprite",
+     "ids": [
+      "monster.malgareth_the_hollow_king"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a towering undead lich king in a tattered crimson robe, bone-white skull face with glowing cyan eyes, a jagged gold crown and a dark staff, imposing silhouette, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4453,
+     "accepted": true
+    }
+   ]
+  },
+  {
+   "name": "Floor items and features",
+   "assets": [
+    {
+     "key": "potion",
+     "kind": "sprite",
+     "ids": [
+      "item.potion",
+      "item.drink"
+     ],
+     "prompt": "Single tiny item sprite of a bright magenta potion in a round purple glass bottle with a short neck and yellow cork, three-quarter overhead view, bright ivory glint, strong charcoal outline, compact bold shapes readable at 16 pixels. Entire bottle centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4107,
+     "width": 0.55,
+     "accepted": true
+    },
+    {
+     "key": "scroll",
+     "kind": "sprite",
+     "ids": [
+      "item.scroll"
+     ],
+     "prompt": "Single tiny item sprite of a rolled cream parchment scroll tied with a red ribbon, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4502,
+     "width": 0.7,
+     "accepted": true
+    },
+    {
+     "key": "book",
+     "kind": "sprite",
+     "ids": [
+      "item.book"
+     ],
+     "prompt": "Single tiny item sprite of a closed thick spellbook with a deep blue leather cover and a gold rune on the front, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4512,
+     "width": 0.7,
+     "accepted": true
+    },
+    {
+     "key": "food",
+     "kind": "sprite",
+     "ids": [
+      "item.food"
+     ],
+     "prompt": "Single tiny item sprite of a round golden-brown loaf of bread with a wedge of yellow cheese, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4521,
+     "width": 0.7,
+     "accepted": true
+    },
+    {
+     "key": "gold",
+     "kind": "sprite",
+     "ids": [
+      "item.gold"
+     ],
+     "prompt": "Single tiny item sprite of a small pile of shiny gold coins, three-quarter overhead view, bright yellow and warm orange, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4533,
+     "width": 0.7,
+     "accepted": true
+    },
+    {
+     "key": "ammo",
+     "kind": "sprite",
+     "ids": [
+      "item.ammo"
+     ],
+     "prompt": "Single tiny item sprite of a small bundle of three wooden arrows with gray iron tips and white feather fletching lying diagonally, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4541,
+     "width": 0.75,
+     "accepted": true
+    },
+    {
+     "key": "weapon",
+     "kind": "sprite",
+     "ids": [
+      "item.weapon",
+      "item.missile_weapon"
+     ],
+     "prompt": "Single tiny item sprite of a steel short sword with a brown leather grip and a brass crossguard lying diagonally, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4551,
+     "width": 0.75,
+     "accepted": true
+    },
+    {
+     "key": "armour",
+     "kind": "sprite",
+     "ids": [
+      "item.armor",
+      "item.helmet",
+      "item.shield",
+      "item.cloak",
+      "item.boots",
+      "item.bracers",
+      "item.gauntlets",
+      "item.girdle"
+     ],
+     "prompt": "Single tiny item sprite of a steel chainmail shirt with short sleeves and a brown leather collar laid flat, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4563,
+     "width": 0.75,
+     "accepted": true
+    },
+    {
+     "key": "jewellery",
+     "kind": "sprite",
+     "ids": [
+      "item.ring",
+      "item.amulet"
+     ],
+     "prompt": "Single tiny item sprite of a gold ring set with a large glittering red ruby, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4573,
+     "width": 0.55,
+     "accepted": true
+    },
+    {
+     "key": "artifact",
+     "kind": "sprite",
+     "ids": [
+      "item.artifact"
+     ],
+     "prompt": "Single tiny item sprite of a glowing ornate golden relic amulet with a large radiant cyan gem and a bright magical aura, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4582,
+     "width": 0.7,
+     "accepted": true
+    },
+    {
+     "key": "trap",
+     "kind": "sprite",
+     "ids": [
+      "trap.found"
+     ],
+     "prompt": "Single tiny game sprite of a rusty iron spiked pressure plate trap set into the floor with sharp steel spikes, seen from above, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4593,
+     "width": 0.8,
+     "accepted": true
+    },
+    {
+     "key": "altar",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.altar"
+     ],
+     "prompt": "Single tiny game sprite of a white marble altar block with a golden holy symbol and two lit candles, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4602,
+     "accepted": true
+    },
+    {
+     "key": "fountain",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.fountain"
+     ],
+     "prompt": "Single tiny game sprite of a round gray stone fountain basin filled with bright sparkling blue water and a small spout, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4611,
+     "accepted": true
+    },
+    {
+     "key": "forge",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.forge"
+     ],
+     "prompt": "Single tiny game sprite of a blacksmith forge, a dark iron anvil beside a stone hearth with glowing orange coals, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4622,
+     "accepted": true
+    },
+    {
+     "key": "herb_bush",
+     "kind": "sprite",
+     "ids": [
+      "dungeon.herb_bush"
+     ],
+     "prompt": "Single tiny game sprite of a small leafy green herb bush with bright red berries and little white flowers, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4633,
+     "accepted": true
+    }
+   ]
+  },
+  {
+   "name": "Town and valley",
+   "assets": [
+    {
+     "key": "town_floor",
+     "kind": "terrain",
+     "ids": [
+      "town.floor"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of worn warm gray cobblestone town street, directly overhead, the entire frame is flat cobbles, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4701,
+     "ramp": [
+      "#2e2a26",
+      "#6b6257"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "town_indoor_floor",
+     "kind": "terrain",
+     "ids": [
+      "town.indoor_floor"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of brown wooden floorboards running horizontally, directly overhead, the entire frame is flat floor planks, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4712,
+     "ramp": [
+      "#2f2117",
+      "#7a5636"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "town_wall",
+     "kind": "terrain",
+     "ids": [
+      "town.wall"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of a sturdy sandstone brick building wall, large tan bricks with dark mortar, directly overhead, the entire frame is flat brick masonry, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4721,
+     "ramp": [
+      "#3f352c",
+      "#a08d74"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "counter",
+     "kind": "terrain",
+     "ids": [
+      "town.counter"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of a polished light oak shop counter top, wide horizontal boards, directly overhead, the entire frame is flat smooth wood, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4731,
+     "ramp": [
+      "#4a3220",
+      "#b08452"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "gate",
+     "kind": "sprite",
+     "ids": [
+      "town.gate"
+     ],
+     "prompt": "Single tiny game sprite of a tall wooden town gate with an arched stone frame and open iron-banded doors, head-on at a slightly high angle, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4743,
+     "accepted": true
+    },
+    {
+     "key": "dungeon_entrance",
+     "kind": "sprite",
+     "ids": [
+      "town.dungeon_entrance",
+      "world.dungeon"
+     ],
+     "prompt": "Single tiny game sprite of a dark cave entrance in a pile of gray boulders with black darkness inside, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4752,
+     "accepted": true
+    },
+    {
+     "key": "shopkeeper",
+     "kind": "sprite",
+     "ids": [
+      "town.shopkeeper",
+      "dungeon.shopkeeper"
+     ],
+     "prompt": "Single tiny game sprite, three-quarter overhead view of a cheerful plump merchant with a short beard, a maroon vest and a gold coin purse, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
+     "seed": 4761,
+     "accepted": true
+    },
+    {
+     "key": "quest_board",
+     "kind": "sprite",
+     "ids": [
+      "town.quest_board"
+     ],
+     "prompt": "Single tiny game sprite of a wooden notice board on two posts covered with pinned cream paper notices, head-on at a slightly high angle, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4772,
+     "accepted": true
+    },
+    {
+     "key": "bank",
+     "kind": "sprite",
+     "ids": [
+      "town.bank"
+     ],
+     "prompt": "Single tiny game sprite of a heavy iron-bound wooden treasure chest with a gold lock, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4782,
+     "width": 0.8,
+     "accepted": true
+    },
+    {
+     "key": "grass",
+     "kind": "terrain",
+     "ids": [
+      "world.grass"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of short green meadow grass with tiny darker tufts, directly overhead, the entire frame is flat grass, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4801,
+     "ramp": [
+      "#1d3320",
+      "#4f7a3e"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "road",
+     "kind": "terrain",
+     "ids": [
+      "world.road"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of a packed light brown dirt road with small pebbles, directly overhead, the entire frame is flat dirt, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4811,
+     "ramp": [
+      "#3b2f22",
+      "#8a7150"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "bridge",
+     "kind": "terrain",
+     "ids": [
+      "world.bridge",
+      "town.bridge"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of weathered wooden bridge planks running vertically with dark gaps, directly overhead, the entire frame is flat planks, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4822,
+     "ramp": [
+      "#3a2a1c",
+      "#9a7448"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "water",
+     "kind": "terrain",
+     "ids": [
+      "world.water",
+      "town.water"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of deep blue lake water with small light ripples, directly overhead, the entire frame is flat water, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4831,
+     "ramp": [
+      "#10263a",
+      "#3c78a0"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "sand",
+     "kind": "terrain",
+     "ids": [
+      "world.sand"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of pale yellow beach sand with faint ripples, directly overhead, the entire frame is flat sand, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4841,
+     "ramp": [
+      "#6b5a3a",
+      "#c9b07a"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "marsh",
+     "kind": "terrain",
+     "ids": [
+      "world.marsh"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of a murky green swamp with dark water pools between reed clumps, directly overhead, the entire frame is flat marsh, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4852,
+     "ramp": [
+      "#1a2820",
+      "#5a6e45"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "hill",
+     "kind": "terrain",
+     "ids": [
+      "world.hill"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of rolling grassy hills with olive green mounds and dark hollows, directly overhead, the entire frame is flat hills, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4861,
+     "ramp": [
+      "#263a1f",
+      "#7d8f52"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "forest",
+     "kind": "terrain",
+     "ids": [
+      "world.forest"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of a dense forest canopy seen from above, round dark green treetops packed together, directly overhead, the entire frame is treetops, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4873,
+     "ramp": [
+      "#0f2210",
+      "#3f6e35"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "mountain",
+     "kind": "terrain",
+     "ids": [
+      "world.mountain"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of jagged gray mountain rock ridges and crags seen from above, directly overhead, the entire frame is bare rock, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 4881,
+     "ramp": [
+      "#33363d",
+      "#a0a6ae"
+     ],
+     "accepted": true
+    },
+    {
+     "key": "tree",
+     "kind": "sprite",
+     "ids": [
+      "world.tree",
+      "town.tree",
+      "dungeon.tree"
+     ],
+     "prompt": "Single tiny game sprite of one round leafy green oak tree with a short brown trunk, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4891,
+     "accepted": true
+    },
+    {
+     "key": "town_site",
+     "kind": "sprite",
+     "ids": [
+      "world.town"
+     ],
+     "prompt": "Single tiny game sprite of a small medieval village, three cottages with red tiled roofs and a little stone tower, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 4901,
+     "accepted": true
+    }
+   ]
+  }
+ ]
+}
