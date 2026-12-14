@@ -34,14 +34,13 @@ Chunk 37 (`3adc52d`) adds town Booksellers and Recall. Save version 2.21 remembe
 The borg uses Recall and more of its known magic, and keeps exploring long floors until it finds a route.
 Chunk 38 (`f4f7c8b`) improves the borg's equipment choices for composite gear, ammunition, and dual wielding.
 Chunk 39 (`b593889`) adds category groups, filters, and sorting to the inventory, examine, and drop screens.
-Chunks 40–43 plan the optional graphical window and locally generated tiles.
+Chunk 40 (`ca4bc05`) shares the viewport, terrain, visibility and targeting rules for curses and the graphical pilot.
 
 ## Next, in order
 
-1. Chunk 40 — Share the map presentation rules.
-2. Chunk 41 — Pilot the graphical window and u2/u3 artwork.
-3. Chunk 42 — Make the window a complete play option.
-4. Chunk 43 — Generate, validate and ship the approved tileset.
+1. Chunk 41 — Pilot the graphical window and u2/u3 artwork.
+2. Chunk 42 — Make the window a complete play option.
+3. Chunk 43 — Generate, validate and ship the approved tileset.
 
 ## Parked
 
@@ -53,6 +52,6 @@ Nothing.
 
 ## Last session
 
-2026-12-14 (thirty-third session). Planned an optional graphical window with shared controls, visibility and saves.
-All shipped graphical artwork will come from u2 or u3. The playable pilot will guide the choice of style, tile size
-and asset list. Plan links, chunk numbers and formatting verified.
+2026-12-14 (thirty-fourth session). Completed the shared map view for all three map contexts. Snapshot tests cover
+viewport edges, visibility, targeting, unidentified items and seeded state. All 1694 tests and 246 subtests passed.
+Strict Pyright found no issues in the changed Python files. All 300 compared terminal frames matched.

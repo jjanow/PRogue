@@ -39,7 +39,9 @@ Your files live in one per-user folder, whichever folder you start the game from
 
 To uninstall, run `progue --uninstall` (or `python pRoguelike.py --uninstall` in a checkout). It lists what is in the per-user folder, asks once, deletes the folder and then runs `pip uninstall progue` for you. A plain `pip uninstall progue` leaves your saves and scores behind.
 
-Run the game in a terminal that supports `curses` and is at least 80 columns wide. Resizing the window while playing is fine; below 40×10 the game shows "Terminal too small" and waits until the window is bigger.
+Run the game in a terminal that supports `curses`. An 80-column by 29-row terminal fits the full dungeon and HUD.
+The map centers where it fits and scrolls to follow you where it extends past the available space. You can resize
+while playing. Below 40×10 the game displays "Terminal too small" and waits for a larger window.
 
 ### Running the tests
 
@@ -519,11 +521,11 @@ PRogue/
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
 ├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, duels, levels, shops, altar, skills, spells
 ├── tools/balance_baseline.json # The `check` baseline: every slice's outcome on the fixed seeds
-├── tests/                 # Unit tests (1484 tests), one file per module, e.g.
+├── tests/                 # Unit tests, one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
 │   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py
-│   ├── test_keybindings_loader.py  test_map_generator.py  test_message_log.py
+│   ├── test_keybindings_loader.py  test_map_generator.py  test_map_view.py  test_message_log.py
 │   ├── test_level_state.py  test_monster_loader.py  test_morgue.py
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
@@ -540,7 +542,8 @@ PRogue/
 │   ├── traps.py           # Hidden traps: types from data/traps.json, detection, search, disarm, effects
 │   ├── level_state.py     # Persistent levels: cached LevelState, catch-up for turns spent away
 │   ├── static_map_loader.py # Loads hand-made maps (the town) from data/maps/
-│   ├── renderer.py        # All curses drawing: map, items, enemies, HUD, look cursor, menus, screens
+│   ├── map_view.py        # Shared viewport, terrain, occupants and targeting presentation
+│   ├── renderer.py        # Curses drawing for the map, HUD and menus
 │   ├── input_handler.py   # Key-to-action dispatch for movement, menus, targeting and game commands
 │   ├── keybindings_loader.py # Loads data/keybindings.json over built-in defaults
 │   ├── spell_system.py    # Magic: spell data, mana, learning from spellbooks, bolt/beam/ball casting

@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirty-third (from PLAN.md "Last session")
+
+2026-12-14 (thirty-third session). Planned an optional graphical window with shared controls, visibility and saves.
+All shipped graphical artwork will come from u2 or u3. The playable pilot will guide the choice of style, tile size
+and asset list. Plan links, chunk numbers and formatting verified.
+
 ## Session 2026-12-14, thirty-second (from PLAN.md "Last session")
 
 2026-12-14 (thirty-second session). Organized the pack into categories with filters and three sort orders.

@@ -617,3 +617,13 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   category, visible name, or stack size. Item letters match the displayed page after filtering or resizing.
 - Verified the inventory and drop flow in a 40×10 curses terminal. All 1687 tests, 241 subtests, and the
   540-slice balance check passed. Strict Pyright diagnostics matched the previous tree.
+
+## Graphical tiles
+
+### Chunk 40 — Share the map presentation rules
+
+- **Built in `ca4bc05`.** Curses draws from the shared map view for the overworld, towns and dungeons. The view
+  carries semantic tile IDs, glyphs and display styles for the viewport, with generic item appearances.
+- All 1694 tests and 246 subtests passed. Tests cover map contexts, layer order, fog, invisibility, targeting,
+  hidden item properties and seeded state. Strict Pyright passed for the changed files. All 300 compared terminal
+  frames matched the previous renderer.
