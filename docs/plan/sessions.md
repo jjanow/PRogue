@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirty-second (from PLAN.md "Last session")
+
+2026-12-14 (thirty-second session). Organized the pack into categories with filters and three sort orders.
+Inventory, examine, and drop share the display order and fit item letters to the terminal height. All 1687
+tests, 241 subtests, and the 540-slice balance check pass. Strict Pyright diagnostics match the previous tree.
+
 ## Session 2026-12-14, thirty-first (from PLAN.md "Last session")
 
 2026-12-14 (thirty-first session). Completed the borg gear comparison update. It weighs visible mods, material

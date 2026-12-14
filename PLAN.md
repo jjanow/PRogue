@@ -7,6 +7,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 | File | What's in it | When to read it |
 | --- | --- | --- |
 | [docs/plan/backlog.md](docs/plan/backlog.md) | open chunks and acceptance criteria | before starting a chunk |
+| [docs/plan/graphical-tiles.md](docs/plan/graphical-tiles.md) | graphical window, tile generation and release checks | chunks 40–43 |
 | [docs/plan/done.md](docs/plan/done.md) | finished chunks and their commits | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
@@ -33,10 +34,14 @@ Chunk 37 (`3adc52d`) adds town Booksellers and Recall. Save version 2.21 remembe
 The borg uses Recall and more of its known magic, and keeps exploring long floors until it finds a route.
 Chunk 38 (`f4f7c8b`) improves the borg's equipment choices for composite gear, ammunition, and dual wielding.
 Chunk 39 (`b593889`) adds category groups, filters, and sorting to the inventory, examine, and drop screens.
+Chunks 40–43 plan the optional graphical window and locally generated tiles.
 
 ## Next, in order
 
-No queued chunks.
+1. Chunk 40 — Share the map presentation rules.
+2. Chunk 41 — Pilot the graphical window and u2/u3 artwork.
+3. Chunk 42 — Make the window a complete play option.
+4. Chunk 43 — Generate, validate and ship the approved tileset.
 
 ## Parked
 
@@ -44,10 +49,10 @@ Nothing.
 
 ## Open questions for the user
 
-None.
+- Review the in-game tile pilot before choosing the art style, native tile size and first-release asset list.
 
 ## Last session
 
-2026-12-14 (thirty-second session). Organized the pack into categories with filters and three sort orders.
-Inventory, examine, and drop share the display order and fit item letters to the terminal height. All 1687
-tests, 241 subtests, and the 540-slice balance check pass. Strict Pyright diagnostics match the previous tree.
+2026-12-14 (thirty-third session). Planned an optional graphical window with shared controls, visibility and saves.
+All shipped graphical artwork will come from u2 or u3. The playable pilot will guide the choice of style, tile size
+and asset list. Plan links, chunk numbers and formatting verified.

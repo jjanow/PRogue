@@ -15,4 +15,26 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 - Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
 - New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
 
-No open chunks.
+## Graphical tiles
+
+See [Graphical tiles for PRogue](graphical-tiles.md) for the file touchpoints, tests and acceptance criteria.
+
+### Chunk 40 — Share the map presentation rules
+
+Extract the viewport, map layers and player-visible information into a shared view. Done when curses renders the same
+map with the same controls and the view is covered by seeded, visibility and layer-order tests.
+
+### Chunk 41 — Pilot the graphical window and u2/u3 artwork
+
+Prove that a desktop window can draw and control the shared map using a small sample of tiles generated on u2 or u3.
+Done when the in-game pilot is ready for a choice of art direction, tile size and first-release asset list.
+
+### Chunk 42 — Make the window a complete play option
+
+Add the opt-in launcher and share the UI flows, turns and saves across both displays. Done when new and loaded runs
+work through the graphical entry point and both displays can open the same saves.
+
+### Chunk 43 — Generate, validate and ship the approved tileset
+
+Generate the approved artwork on u2 or u3, review it in play, and package it with semantic IDs and fallbacks. Done
+when artwork and fallback coverage pass for all three map contexts in an installed build.

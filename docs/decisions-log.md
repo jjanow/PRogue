@@ -4,6 +4,13 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 33 (2026-12-14), graphical tiles plan
+
+- **Chunks 40–43.** Add an optional graphical window alongside the default curses interface. Share play rules,
+  keyboard controls, player-visible map information and saves between both displays.
+- Generate all shipped graphical artwork on u2 or u3. Choose the art style, native tile size and release asset
+  list after reviewing a playable sample. See the [graphical tiles plan](plan/graphical-tiles.md).
+
 ## Session 32 (2026-12-14), inventory organization
 
 - **Chunk 39.** Group the pack by category by default and alphabetize by the player's visible item name.
