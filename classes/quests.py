@@ -370,7 +370,10 @@ def on_new_level(game: Game, rng: Optional[random.Random] = None) -> None:
             template = next((m for m in all_monsters if m.name == quest.target), None)
             if template is None:
                 continue
-            x, y = r.choice(tiles)
+            hidden = game.monster_spawn_tiles(tiles)
+            if not hidden:
+                continue
+            x, y = r.choice(hidden)
             tiles.remove((x, y))
             game.enemies.append(game._make_unique(template, x, y))  # pyright: ignore[reportPrivateUsage]
             present.add(quest.target)

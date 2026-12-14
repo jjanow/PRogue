@@ -44,7 +44,7 @@
       {"effect": "boost_dexterity", "value": 2, "duration": 50, "weight": 1, "message": "You feel nimble."},
       {"effect": "inflict_poison", "value": 1, "duration": 10, "weight": 2, "message": "The water is foul!"},
       {"effect": "gold", "value": 20, "weight": 1, "message": "You find coins at the bottom of the basin."},
-      {"effect": "summon", "value": 1, "weight": 1, "message": "Something climbs out of the water!"}
+      {"effect": "summon", "value": 1, "weight": 1, "message": "The water churns ominously."}
     ]
   },
   "forge": {

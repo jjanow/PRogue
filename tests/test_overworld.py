@@ -95,6 +95,13 @@ class TestOverworld(unittest.TestCase):
         game.leave_location()
         self.assertEqual([enemy.name for enemy in game.enemies], ['Giant Rat'])
 
+    def test_encounter_spawns_behind_cover(self) -> None:
+        game = self.game
+        game.world = replace(game.world, encounter_chances={':': 1}, encounter_monsters=('Giant Rat',))
+        game._roll_overworld_encounter()  # pyright: ignore[reportPrivateUsage]
+        [enemy] = game.enemies
+        self.assertFalse(game.has_line_of_sight(game.player.x, game.player.y, enemy.x, enemy.y))
+
     def test_second_data_defined_dungeon_keeps_its_own_levels(self) -> None:
         world_path = self.saves.save_dir / 'world.json'
         data = json.loads(OVERWORLD_PATH.read_text(encoding='utf-8'))

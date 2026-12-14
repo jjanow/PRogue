@@ -31,7 +31,6 @@ from classes.item_loader import (
 )
 from classes.game_config import GameConfig, load_game_config
 from classes.level_state import (
-    RETURN_SPAWN_CHANCE,
     LevelState,
     return_spawn_rolls,
     settle_enemies,
@@ -1326,7 +1325,7 @@ class Game:
             self.enter_dungeon(site.id)
 
     def _roll_overworld_encounter(self) -> None:
-        """Roll for one encounter on a travel step and place it within sight."""
+        """Roll for one encounter on a travel step and place it behind nearby cover."""
         if self.enemies or not self.world.encounter_monsters:
             return
         px, py = self.player.x, self.player.y
@@ -1335,9 +1334,10 @@ class Game:
             return
         distance, _ = self.get_flow_field()
         radius = self.world.sight_radius
-        spots = [(x, y) for (x, y), steps in distance.items()
-                 if 3 <= steps <= radius and self.world.at((x, y)) is None
-                 and self.has_line_of_sight(px, py, x, y)]
+        spots = self.monster_spawn_tiles(
+            (x, y) for (x, y), steps in distance.items()
+            if 3 <= steps <= radius and self.world.at((x, y)) is None
+        )
         if not spots:
             return
         template = find_template(random.choice(self.world.encounter_monsters))
@@ -1346,7 +1346,7 @@ class Game:
         enemy = self._make_enemy_from_template(template, *random.choice(spots))
         enemy.ai_state.state = 'alert'
         self.enemies.append(enemy)
-        self.messages.append(f'You encounter {with_article(enemy.name)}.')
+        self.messages.append('You hear something following you.')
 
     def _remember_town(self) -> None:
         self._town_explored = copy.deepcopy(self.explored)
@@ -1478,12 +1478,12 @@ class Game:
         if not candidates:
             return
         template = random.choice(candidates)
-        tiles = [
+        tiles = self.monster_spawn_tiles(
             (x, y)
             for room in self.rooms
             for x, y in self._get_room_floor(room)
             if not self._in_arrival_zone(x, y)
-        ]
+        )
         if not tiles:
             return
         x, y = random.choice(tiles)
@@ -1496,12 +1496,11 @@ class Game:
         if template is None or self.player_has_quest_artifact():
             return
         rx, ry, rw, rh = room
-        tiles = self._get_room_floor(room)
+        tiles = self.monster_spawn_tiles(self._get_room_floor(room))
         if not tiles:
-            fallback = self.get_random_floor()
-            if fallback is None:
+            tiles = self.monster_spawn_tiles()
+            if not tiles:
                 return
-            tiles = [fallback]
         cx, cy = rx + rw // 2, ry + rh // 2
         x, y = min(tiles, key=lambda t: abs(t[0] - cx) + abs(t[1] - cy))
         self.enemies.append(self._make_unique(template, x, y))
@@ -1551,19 +1550,14 @@ class Game:
             if (dx or dy)
         ]
         random.shuffle(spots)
-        for x, y in spots:
-            if wanted == 0:
-                break
-            if (
-                0 <= y < self.height and 0 <= x < self.width
-                and self.map[y][x] == '.'
-                and not any((e.x, e.y) == (x, y) for e in self.enemies)
-                and not self._in_arrival_zone(x, y)
-            ):
-                mate = self._make_enemy_from_template(template, x, y)
-                mate.ai_state.state = leader.ai_state.state
-                self.enemies.append(mate)
-                wanted -= 1
+        tiles = self.monster_spawn_tiles(
+            (x, y) for x, y in spots if 0 <= y < self.height and 0 <= x < self.width
+            and self.map[y][x] == '.' and not self._in_arrival_zone(x, y)
+        )
+        for x, y in tiles[:wanted]:
+            mate = self._make_enemy_from_template(template, x, y)
+            mate.ai_state.state = leader.ai_state.state
+            self.enemies.append(mate)
 
     def _get_room_floor(
         self, room: tuple[int, int, int, int]
@@ -1662,7 +1656,7 @@ class Game:
         template = self.get_monster_template()
         count = random.randint(2, 4)
         # Open layouts (caves) can put a den chamber right next to the arrival point.
-        tiles = [t for t in self._get_room_floor(room) if not self._in_arrival_zone(*t)]
+        tiles = self.monster_spawn_tiles(t for t in self._get_room_floor(room) if not self._in_arrival_zone(*t))
         random.shuffle(tiles)
         for x, y in tiles[:count]:
             self.enemies.append(self._make_enemy_from_template(template, x, y))
@@ -1676,7 +1670,7 @@ class Game:
             self.items.append(item)
 
     def _spawn_tension(self, room: tuple[int, int, int, int]) -> None:
-        tiles = [t for t in self._get_room_floor(room) if not self._in_arrival_zone(*t)]
+        tiles = self.monster_spawn_tiles(t for t in self._get_room_floor(room) if not self._in_arrival_zone(*t))
         random.shuffle(tiles)
         count = max(2, min(5, len(tiles) // 5))
         for x, y in tiles[:count]:
@@ -1688,12 +1682,14 @@ class Game:
         tiles = self._get_room_floor(room)
         random.shuffle(tiles)
         guards = max(3, min(VAULT_MAX_GUARDS, len(tiles) // 3))
-        for x, y in tiles[:guards]:
+        guard_tiles = self.monster_spawn_tiles(tiles)[:guards]
+        for x, y in guard_tiles:
             guard = self._make_enemy(x, y)
             if not guard.has_flag('never_sleeps'):
                 guard.ai_state.state = 'asleep'  # the vault lies undisturbed until opened
             self.enemies.append(guard)
-        for x, y in tiles[guards:guards + random.randint(*VAULT_ITEMS)]:
+        item_tiles = [tile for tile in tiles if tile not in guard_tiles]
+        for x, y in item_tiles[:random.randint(*VAULT_ITEMS)]:
             item = self.create_random_item()
             item.x, item.y = x, y
             self.items.append(item)
@@ -1728,13 +1724,12 @@ class Game:
         item_budget = int(len(traversable) // 35 * density)
 
         # Corridor tiles + empty/special room tiles for monsters
-        monster_tiles = [
+        monster_tiles = self.monster_spawn_tiles(
             (x, y) for (x, y) in traversable
             if self.map[y][x] == '.'
             and (x, y) not in content_room_tiles
-            and not any(e.x == x and e.y == y for e in self.enemies)
             and not self._in_arrival_zone(x, y)
-        ]
+        )
         random.shuffle(monster_tiles)
         for x, y in monster_tiles[:monster_budget]:
             if any((e.x, e.y) == (x, y) for e in self.enemies):
@@ -1784,23 +1779,51 @@ class Game:
             material_type=template.material_type,
         )
 
+    def monster_spawn_tiles(
+        self, candidates: Iterable[tuple[int, int]] | None = None
+    ) -> list[tuple[int, int]]:
+        """Free, walkable candidates behind cover from the player's current position."""
+        if candidates is None:
+            candidates = ((x, y) for y, row in enumerate(self.map)
+                          for x, tile in enumerate(row) if tile == '.')
+        px, py = self.player.x, self.player.y
+        occupied = {(e.x, e.y) for e in self.enemies} | {(px, py)}
+        return [(x, y) for x, y in candidates if (x, y) not in occupied
+                and self.is_valid_move(x, y) and not self.has_line_of_sight(px, py, x, y)]
+
+    def summon_monsters(
+        self, count: int, shuffle: Callable[[list[tuple[int, int]]], None] = random.shuffle
+    ) -> int:
+        """Summon up to ``count`` hunting monsters within six steps, behind cover."""
+        distance, _ = self.get_flow_field()
+        tiles = self.monster_spawn_tiles((x, y) for (x, y), steps in distance.items()
+                                         if steps <= 6 and self.map[y][x] == '.')
+        shuffle(tiles)
+        for x, y in tiles[:count]:
+            enemy = self._make_enemy(x, y)
+            enemy.ai_state.state = 'alert'
+            self.enemies.append(enemy)
+        return min(count, len(tiles))
+
     def spawn_enemies(self, num_enemies: int) -> None:
         for _ in range(num_enemies):
-            pos = self.get_random_floor()
-            if not pos:
+            tiles = self.monster_spawn_tiles()
+            if not tiles:
                 break
-            x, y = pos
+            x, y = random.choice(tiles)
             template = self.get_monster_template()
             enemy = self._make_enemy_from_template(template, x, y)
             self.enemies.append(enemy)
             self._spawn_pack_mates(enemy, template)
 
     def spawn_from_stairs(self) -> None:
-        """A wandering monster (and its pack) arrives by a stair: on a stair or a floor tile next
-        to one, out of the player's view; with no such tile, on a random floor tile. It arrives awake."""
-        spot = self._stair_entry_spot() or self.get_random_floor()
+        """Bring in an awake wandering monster (and its pack) behind cover, preferably by a stair."""
+        spot = self._stair_entry_spot()
         if spot is None:
-            return
+            tiles = self.monster_spawn_tiles()
+            if not tiles:
+                return
+            spot = random.choice(tiles)
         template = self.get_monster_template()
         enemy = self._make_enemy_from_template(template, *spot)
         enemy.ai_state.state = "idle"
@@ -1814,18 +1837,16 @@ class Game:
             if x is not None and y is not None
         ]
         random.shuffle(stairs)
-        taken = {(e.x, e.y) for e in self.enemies} | {(self.player.x, self.player.y)}
         for sx, sy in stairs:
             around = [(sx + dx, sy + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
             random.shuffle(around)
-            for x, y in [(sx, sy), *around]:
-                if (
-                    0 <= y < self.height and 0 <= x < self.width
-                    and (self.map[y][x] == '.' or (x, y) == (sx, sy))
-                    and (x, y) not in taken
-                    and not self.visible[y][x]
-                ):
-                    return x, y
+            tiles = self.monster_spawn_tiles(
+                (x, y) for x, y in [(sx, sy), *around]
+                if 0 <= y < self.height and 0 <= x < self.width
+                and (self.map[y][x] == '.' or (x, y) == (sx, sy))
+            )
+            if tiles:
+                return tiles[0]
         return None
 
     def drop_carried(self, enemy: Entity) -> None:
@@ -2613,9 +2634,11 @@ class Game:
         self.invalidate_flow_field()
         elapsed = self.turn_count - state.left_turn
         settle_enemies(self.enemies, elapsed)
-        for _ in range(return_spawn_rolls(elapsed)):
-            if random.random() < RETURN_SPAWN_CHANCE:
-                self._spawn_away_from_player()
+        respawn = self.game_config.respawn
+        if respawn.chance > 0:
+            for _ in range(return_spawn_rolls(elapsed, respawn.interval)):
+                if random.random() < respawn.chance:
+                    self._spawn_away_from_player()
         self.update_fov()
         return True
 
@@ -2634,14 +2657,7 @@ class Game:
 
     def _spawn_away_from_player(self) -> None:
         """One level-appropriate monster on a free floor tile outside the arrival zone."""
-        tiles = [
-            (x, y)
-            for y in range(self.height)
-            for x in range(self.width)
-            if self.map[y][x] == '.'
-            and not self._in_arrival_zone(x, y)
-            and not any(e.x == x and e.y == y for e in self.enemies)
-        ]
+        tiles = [t for t in self.monster_spawn_tiles() if not self._in_arrival_zone(*t)]
         if tiles:
             x, y = random.choice(tiles)
             self.enemies.append(self._make_enemy(x, y))
@@ -2796,7 +2812,7 @@ class Game:
             if x != prev_x and y != prev_y and (x, y) != (x2, y2):
                 if self.map[prev_y][x] == '#' and self.map[y][prev_x] == '#':
                     return False
-            if (x, y) != (x2, y2) and self.map[y][x] in ('#', '+'):
+            if (x, y) != (x2, y2) and self.map[y][x] in ('#', '+', 'T'):
                 return False
             prev_x, prev_y = x, y
         return True

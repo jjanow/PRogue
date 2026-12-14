@@ -12,6 +12,7 @@ from classes.systems.status_system import StatusSystem, StatusTickResult
 
 if TYPE_CHECKING:
     from classes.entity import Entity
+    from classes.game_config import GameConfig
     from classes.item import Item
 
 
@@ -22,6 +23,7 @@ class _GameLike(Protocol):
     @property
     def messages(self) -> list[str]: ...
     turn_count: int
+    game_config: GameConfig
     last_spawn_turn: int
     allow_enemy_spawning: bool
     noise_events: list[tuple[int, int, float]]
@@ -33,10 +35,6 @@ class _GameLike(Protocol):
     def update_fov(self, radius: int | None = None) -> None: ...
     def enemy_died(self, enemy: Entity) -> None: ...
     def item_name(self, item: Item) -> str: ...
-
-
-_SPAWN_CHECK_INTERVAL = 100
-_SPAWN_CHANCE = 0.40
 
 
 class TurnSystem:
@@ -93,9 +91,11 @@ class TurnSystem:
                 game.messages.append(f"You feel a bit better. (+{heal_amount} HP)")
                 game.messages.extend(practice(game.player, FIRST_AID, 'first_aid_heal'))
 
-        if game.allow_enemy_spawning and game.turn_count - game.last_spawn_turn >= _SPAWN_CHECK_INTERVAL:
+        respawn = game.game_config.respawn
+        if (game.allow_enemy_spawning and respawn.chance > 0
+                and game.turn_count - game.last_spawn_turn >= respawn.interval):
             game.last_spawn_turn = game.turn_count
-            if random.random() < _SPAWN_CHANCE:
+            if random.random() < respawn.chance:
                 game.spawn_from_stairs()
 
         for item in game.items:

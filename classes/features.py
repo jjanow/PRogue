@@ -432,29 +432,12 @@ def apply_outcome(game: Game, outcome: Outcome, rng: Optional[random.Random] = N
         setattr(player, stat, max(1, before - max(1, int(outcome.value))))
         result = f"(-{before - int(getattr(player, stat))} {stat.capitalize()})"
     elif effect == 'summon':
-        result = _summon(game, max(1, int(outcome.value)), r)
+        summoned = game.summon_monsters(max(1, int(outcome.value)), r.shuffle)
+        if summoned == 1:
+            result = "You hear something approach."
+        elif summoned > 1:
+            result = "You hear several creatures approach."
     return ' '.join(part for part in (outcome.message, result) if part)
-
-
-def _summon(game: Game, count: int, rng: random.Random | Any) -> str:
-    """Put ``count`` level-appropriate monsters, awake, next to the player."""
-    px, py = game.player.x, game.player.y
-    free = [
-        (px + dx, py + dy)
-        for dy in (-1, 0, 1) for dx in (-1, 0, 1)
-        if (dx or dy) and game.is_valid_move(px + dx, py + dy)
-        and not any(e.x == px + dx and e.y == py + dy for e in game.enemies)
-    ]
-    rng.shuffle(free)
-    names: list[str] = []
-    for x, y in free[:count]:
-        enemy = game._make_enemy(x, y)  # pyright: ignore[reportPrivateUsage]
-        enemy.ai_state.state = 'alert'
-        game.enemies.append(enemy)
-        names.append(enemy.name)
-    if not names:
-        return ''
-    return f"{with_article(names[0]).capitalize()} appears!" if len(names) == 1 else f"{len(names)} monsters appear!"
 
 
 def feature_here(game: Game) -> Optional[tuple[int, int, str]]:

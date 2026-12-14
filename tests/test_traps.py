@@ -297,14 +297,20 @@ class TestTrapEffects:
 
     def test_summon_brings_alert_monsters_nearby(self, minimal_game: Game) -> None:
         px, py = minimal_game.player.x, minimal_game.player.y
+        minimal_game.map[4][7] = '#'
         with patch('classes.traps.random.randint', return_value=3):
             trigger_trap(minimal_game, Trap(px, py, 'summon'))
         assert len(minimal_game.enemies) == 3
         for enemy in minimal_game.enemies:
-            assert max(abs(enemy.x - px), abs(enemy.y - py)) <= 2
+            assert minimal_game.get_flow_field()[0][(enemy.x, enemy.y)] <= 6
+            assert not minimal_game.has_line_of_sight(px, py, enemy.x, enemy.y)
             assert enemy.ai_state.state == 'alert'
             assert (enemy.x, enemy.y) != (px, py)
         assert len({(e.x, e.y) for e in minimal_game.enemies}) == 3
+
+    def test_summon_skips_when_there_is_no_cover(self, minimal_game: Game) -> None:
+        trigger_trap(minimal_game, Trap(minimal_game.player.x, minimal_game.player.y, 'summon'))
+        assert not minimal_game.enemies
 
     def test_known_trap_needs_a_second_step(self, minimal_game: Game) -> None:
         px, py = minimal_game.player.x, minimal_game.player.y

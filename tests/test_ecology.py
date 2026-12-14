@@ -348,6 +348,7 @@ class TestStairArrivals:
     def test_arrival_on_or_next_to_a_stair(self, minimal_game: Game) -> None:
         minimal_game.map[3][3] = '<'
         minimal_game.map[4][10] = '>'
+        minimal_game.map[4][8] = '#'
         minimal_game.enemies = []
         minimal_game.spawn_from_stairs()
         assert minimal_game.enemies
@@ -357,27 +358,48 @@ class TestStairArrivals:
             for sx, sy in ((3, 3), (10, 4))
         ]
         assert min(near) <= 1
+        assert (first.x, first.y) == (10, 4)
         assert first.ai_state.state == 'idle'
 
-    def test_arrival_avoids_seen_stairs(self, minimal_game: Game) -> None:
+    def test_arrival_avoids_visible_stairs_with_stale_fov(self, minimal_game: Game) -> None:
         minimal_game.map[3][3] = '<'
         minimal_game.map[4][10] = '>'
-        minimal_game.enemies = []
-        for y in range(1, 6):
-            for x in range(1, 6):
-                minimal_game.visible[y][x] = True  # the up stair and all around it are in view
-        assert minimal_game._stair_entry_spot() is not None  # pyright: ignore[reportPrivateUsage]
+        minimal_game.map[4][8] = '#'
+        assert not any(map(any, minimal_game.visible))
         for _ in range(10):
             spot = minimal_game._stair_entry_spot()  # pyright: ignore[reportPrivateUsage]
             assert spot is not None
             assert max(abs(spot[0] - 10), abs(spot[1] - 4)) <= 1
 
-    def test_falls_back_when_every_stair_is_seen(self, minimal_game: Game) -> None:
-        minimal_game.visible = [[True] * minimal_game.width for _ in range(minimal_game.height)]
-        minimal_game.enemies = []
+    def test_falls_back_to_hidden_floor_when_stairs_are_visible(self, minimal_game: Game) -> None:
+        minimal_game.stairs_x = minimal_game.stairs_y = None
+        minimal_game.map[3][3] = '<'
+        minimal_game.map[4][8] = '+'
         assert minimal_game._stair_entry_spot() is None  # pyright: ignore[reportPrivateUsage]
         minimal_game.spawn_from_stairs()
         assert minimal_game.enemies
+        px, py = minimal_game.player.x, minimal_game.player.y
+        assert all(not minimal_game.has_line_of_sight(px, py, e.x, e.y) for e in minimal_game.enemies)
+
+    def test_skips_open_room_even_when_caches_show_no_visible_tiles(self, minimal_game: Game) -> None:
+        assert not any(map(any, minimal_game.visible))
+        minimal_game.spawn_from_stairs()
+        assert not minimal_game.enemies
+
+    def test_pack_mates_stay_behind_cover(self, minimal_game: Game) -> None:
+        minimal_game.rooms = []
+        for y in range(3, 6):
+            minimal_game.map[y][12] = '.'
+        minimal_game.map[4][9] = '#'
+        minimal_game.stairs_x, minimal_game.stairs_y = 11, 4
+        minimal_game.map[4][11] = '>'
+        wolf = find_template('Wolf')
+        assert wolf is not None
+        with patch.object(Game, 'get_monster_template', return_value=wolf), \
+                patch('classes.rng.randint', return_value=3):
+            minimal_game.spawn_from_stairs()
+        assert len(minimal_game.enemies) > 1
+        assert all(e.y == 4 and e.x in (11, 12) for e in minimal_game.enemies)
 
     def test_turn_system_spawns_from_stairs(self, minimal_game: Game) -> None:
         minimal_game.turn_count = 99

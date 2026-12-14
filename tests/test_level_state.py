@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from classes import rng as run_rng
 from pathlib import Path
 from typing import Any
@@ -9,12 +10,12 @@ from unittest.mock import MagicMock, patch
 
 from classes.entity import Entity
 from classes.game import Game
+from classes.game_config import Respawn
 from classes.item import Equipment, Item
 from classes.item_loader import all_equipment, all_materials, forge_equipment
 from classes.level_state import (
     MAX_RETURN_SPAWNS,
     RETURN_HEAL_TURNS_PER_HP,
-    RETURN_SPAWN_INTERVAL,
     return_spawn_rolls,
     settle_enemies,
 )
@@ -68,14 +69,14 @@ def _dungeon_game(mock_stdscr: MagicMock, depth: int = 1) -> Game:
 
 class TestReturnSpawnRolls:
     def test_no_rolls_for_short_absence(self) -> None:
-        assert return_spawn_rolls(0) == 0
-        assert return_spawn_rolls(RETURN_SPAWN_INTERVAL - 1) == 0
+        assert return_spawn_rolls(0, 5) == 0
+        assert return_spawn_rolls(4, 5) == 0
 
     def test_one_roll_per_interval(self) -> None:
-        assert return_spawn_rolls(2 * RETURN_SPAWN_INTERVAL) == 2
+        assert return_spawn_rolls(10, 5) == 2
 
     def test_capped(self) -> None:
-        assert return_spawn_rolls(100 * RETURN_SPAWN_INTERVAL) == MAX_RETURN_SPAWNS
+        assert return_spawn_rolls(500, 5) == MAX_RETURN_SPAWNS
 
 
 class TestSettleEnemies:
@@ -215,13 +216,13 @@ class TestStairsReturnToCachedLevel:
 
     def test_elapsed_turns_heal_monsters_and_may_spawn(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)
+        game.game_config = replace(game.game_config, respawn=Respawn(interval=2, chance=1))
         game.enemies.append(_enemy(health=1, max_health=30))
         wounded = game.enemies[-1]
         count = len(game.enemies)
         game.next_level()
-        game.turn_count += 10 * RETURN_SPAWN_INTERVAL
-        with patch('classes.game.random.random', return_value=0.0):
-            game.previous_level()
+        game.turn_count += 300
+        game.previous_level()
         assert wounded.health == 30
         assert len(game.enemies) == count + MAX_RETURN_SPAWNS
 
@@ -229,12 +230,35 @@ class TestStairsReturnToCachedLevel:
         game = _dungeon_game(mock_stdscr)
         old = set(map(id, game.enemies))
         game.next_level()
-        game.turn_count += 10 * RETURN_SPAWN_INTERVAL
+        game.turn_count += 10 * game.game_config.respawn.interval
         with patch('classes.game.random.random', return_value=0.0):
             game.previous_level()
         new = [e for e in game.enemies if id(e) not in old]
         assert new
         assert not any(game._in_arrival_zone(e.x, e.y) for e in new)  # type: ignore[reportPrivateUsage]
+        assert all(not game.has_line_of_sight(game.player.x, game.player.y, e.x, e.y) for e in new)
+
+    def test_return_uses_configured_rate(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        game.game_config = replace(game.game_config, respawn=Respawn(interval=4, chance=1))
+        game.next_level()
+        game.turn_count += 8
+        with patch.object(Game, '_spawn_away_from_player') as spawn:
+            game.previous_level()
+        assert spawn.call_count == 2
+
+    def test_return_with_zero_chance_still_settles_enemies(self, mock_stdscr: MagicMock) -> None:
+        game = _dungeon_game(mock_stdscr)
+        game.game_config = replace(game.game_config, respawn=Respawn(interval=1, chance=0))
+        wounded = _enemy(health=5)
+        game.enemies.append(wounded)
+        game.next_level()
+        game.turn_count += 10
+        with patch('classes.game.random.random') as roll, patch.object(Game, '_spawn_away_from_player') as spawn:
+            game.previous_level()
+        roll.assert_not_called()
+        spawn.assert_not_called()
+        assert wounded.health == 6
 
     def test_debug_descend_caches_current_level_at_its_depth(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)

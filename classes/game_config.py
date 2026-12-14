@@ -52,6 +52,13 @@ class DarkRooms:
 
 
 @dataclass(frozen=True)
+class Respawn:
+    """One chance to replenish monsters per interval of turns."""
+    interval: int = 100
+    chance: float = 0.40
+
+
+@dataclass(frozen=True)
 class XP:
     """XP needed to advance from a level, with a linear increase after level one."""
 
@@ -91,6 +98,7 @@ class GameConfig:
     xp: XP = field(default_factory=XP)
     level_up: LevelUp = field(default_factory=LevelUp)
     dark_rooms: DarkRooms = field(default_factory=DarkRooms)
+    respawn: Respawn = field(default_factory=Respawn)
 
     def armour_weight(self, slot: str) -> float:
         return self.armour_slot_weights.get(slot, 1.0)
@@ -146,6 +154,18 @@ def _dark_rooms(value: Any) -> DarkRooms:
     )
 
 
+def _respawn(value: Any) -> Respawn:
+    data = _object(value)
+    defaults = Respawn()
+    interval: Any = data.get('interval')
+    if isinstance(interval, bool) or not isinstance(interval, int) or interval < 1:
+        interval = defaults.interval
+    chance: Any = data.get('chance')
+    if isinstance(chance, bool) or not isinstance(chance, (int, float)) or not 0 <= chance <= 1:
+        chance = defaults.chance
+    return Respawn(interval=interval, chance=float(chance))
+
+
 def _xp(value: Any) -> XP:
     data = _object(value)
     defaults = XP()
@@ -194,6 +214,7 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
         xp=_xp(data.get('xp')),
         level_up=_level_up(data.get('level_up')),
         dark_rooms=_dark_rooms(data.get('dark_rooms')),
+        respawn=_respawn(data.get('respawn')),
     )
 
 

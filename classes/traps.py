@@ -415,28 +415,10 @@ def _alarm(game: Game, trap: Trap, ttype: TrapType) -> None:
             enemy.ai_state.state = 'alert'
 
 
-def _summon(game: Game, ttype: TrapType, radius: int = 2) -> None:
-    px, py = game.player.x, game.player.y
-    occupied = {(e.x, e.y) for e in game.enemies}
-    tiles = [
-        (x, y)
-        for y in range(py - radius, py + radius + 1)
-        for x in range(px - radius, px + radius + 1)
-        if 0 <= y < game.height and 0 <= x < game.width
-        and game.map[y][x] == '.'
-        and (x, y) != (px, py)
-        and (x, y) not in occupied
-    ]
-    random.shuffle(tiles)
+def _summon(game: Game, ttype: TrapType) -> None:
     count = random.randint(ttype.summon_min, max(ttype.summon_min, ttype.summon_max))
-    summoned = 0
-    for x, y in tiles[:count]:
-        enemy = game._make_enemy(x, y)  # pyright: ignore[reportPrivateUsage]
-        enemy.ai_state.state = 'alert'
-        game.enemies.append(enemy)
-        summoned += 1
-    if summoned:
-        game.messages.append("Monsters appear out of thin air!")
+    if game.summon_monsters(count):
+        game.messages.append("You hear monsters rushing toward you!")
     else:
         game.messages.append("Something howls in the distance, but nothing comes.")
 

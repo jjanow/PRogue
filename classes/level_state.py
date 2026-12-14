@@ -18,10 +18,7 @@ if TYPE_CHECKING:
 
 # Monsters heal 1 HP per this many turns the player spent away (the player's own rate).
 RETURN_HEAL_TURNS_PER_HP = 10
-# One ambient spawn roll per this many turns away, at RETURN_SPAWN_CHANCE each,
-# at most MAX_RETURN_SPAWNS rolls (matches the live spawn check in TurnSystem).
-RETURN_SPAWN_INTERVAL = 100
-RETURN_SPAWN_CHANCE = 0.40
+# Cap the number of respawn rolls made at once when returning to a level.
 MAX_RETURN_SPAWNS = 3
 
 
@@ -54,11 +51,11 @@ class LevelState:
     dark_rooms: set[tuple[int, int, int, int]] = field(default_factory=lambda: set[tuple[int, int, int, int]]())
 
 
-def return_spawn_rolls(elapsed: int) -> int:
+def return_spawn_rolls(elapsed: int, interval: int) -> int:
     """How many ambient spawn rolls a level gets for ``elapsed`` turns without the player."""
     if elapsed <= 0:
         return 0
-    return min(MAX_RETURN_SPAWNS, elapsed // RETURN_SPAWN_INTERVAL)
+    return min(MAX_RETURN_SPAWNS, elapsed // interval)
 
 
 def settle_enemies(enemies: list[Entity], elapsed: int) -> None:

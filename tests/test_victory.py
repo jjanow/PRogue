@@ -198,6 +198,7 @@ class TestFinalDepth:
             assert idx is not None
             rx, ry, rw, rh = minimal_game.rooms[idx]
             assert rx <= boss.x < rx + rw and ry <= boss.y < ry + rh
+            assert not minimal_game.has_line_of_sight(minimal_game.player.x, minimal_game.player.y, boss.x, boss.y)
             assert set(boss.guaranteed_loot) & quest_artifact_names
             assert boss.ai_state.state != "asleep"
 
@@ -231,6 +232,7 @@ class TestFinalDepth:
     def test_boss_falls_back_when_arena_full(self, minimal_game: Game) -> None:
         run_rng.seed(0)
         minimal_game.enemies.clear()
+        minimal_game.map[4][8] = '#'
         with patch.object(minimal_game, '_get_room_floor', return_value=[]):
             minimal_game._spawn_boss((2, 2, 10, 5))  # pyright: ignore[reportPrivateUsage]
         assert _boss(minimal_game) is not None

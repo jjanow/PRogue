@@ -8,6 +8,7 @@ from classes.game_config import (
     DEFAULT_FINAL_DEPTH,
     GAME_CONFIG_PATH,
     GameConfig,
+    Respawn,
     load_game_config,
 )
 
@@ -128,3 +129,19 @@ class TestMonsterSkillAndArmour:
         cfg = load_game_config(path)
         assert cfg.armour_weight('ring') == 1.0
         assert cfg.armour_weight('helmet') == 0.5
+
+
+class TestRespawnConfig:
+    def test_default_rate(self) -> None:
+        assert load_game_config().respawn == GameConfig().respawn == Respawn(interval=100, chance=0.4)
+
+    def test_loads_custom_rate_and_accepts_zero_chance(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        path.write_text(json.dumps({"respawn": {"interval": 7, "chance": 0}}))
+        assert load_game_config(path).respawn == Respawn(interval=7, chance=0)
+
+    def test_invalid_values_use_defaults(self, tmp_path: Path) -> None:
+        path = tmp_path / "game.json"
+        for bad in ({"interval": 0, "chance": 1.1}, {"interval": 2.5, "chance": True}, {"interval": True}):
+            path.write_text(json.dumps({"respawn": bad}))
+            assert load_game_config(path).respawn == Respawn()

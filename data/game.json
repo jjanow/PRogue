@@ -25,6 +25,10 @@
     "from_depth": 5,
     "chance_per_depth": 0.12
   },
+  "respawn": {
+    "interval": 100,
+    "chance": 0.4
+  },
   "loot_materials": {
     "power_per_depth": 1.0,
     "below": 4,

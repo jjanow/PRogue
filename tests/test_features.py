@@ -320,14 +320,13 @@ class TestApplyOutcome:
         apply_outcome(minimal_game, Outcome('drain', 1, value=2, stat='strength'), rng)
         assert p.strength == 8
 
-    def test_summon_puts_awake_monster_next_to_player(self, minimal_game: Game) -> None:
-        minimal_game.enemies = []
+    def test_summon_puts_awake_monster_behind_cover(self, minimal_game: Game) -> None:
+        minimal_game.map[4][8] = '#'
         msg = apply_outcome(minimal_game, Outcome('summon', 1, value=1))
-        assert len(minimal_game.enemies) == 1
-        enemy = minimal_game.enemies[0]
-        assert max(abs(enemy.x - minimal_game.player.x), abs(enemy.y - minimal_game.player.y)) == 1
+        [enemy] = minimal_game.enemies
+        assert not minimal_game.has_line_of_sight(minimal_game.player.x, minimal_game.player.y, enemy.x, enemy.y)
         assert enemy.ai_state.state == 'alert'
-        assert "appears" in msg
+        assert "approach" in msg
 
 
 # ----------------------------------------------------------------------

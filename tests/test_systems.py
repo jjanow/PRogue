@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 from unittest.mock import patch
 
 from classes.entity import Entity
 from classes.game import Game
+from classes.game_config import Respawn
 from classes.item import Item
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import StatusSystem
@@ -121,13 +123,12 @@ class TestTurnSystem:
         assert minimal_game.player.health == 100.0
 
     def test_spawns_enemy_when_interval_and_chance_met(self, minimal_game: Game) -> None:
+        minimal_game.map[4][8] = '#'
         initial = len(minimal_game.enemies)
         minimal_game.turn_count = 99
         minimal_game.last_spawn_turn = 0
-        # Force random.random() to return 0.0, which is < _SPAWN_CHANCE (0.40)
         with patch('classes.systems.turn_system.random.random', return_value=0.0):
             minimal_game.turn_system.process(minimal_game)
-        # After process: turn_count=100, 100-0=100 >= 100 and chance met → spawn
         assert len(minimal_game.enemies) > initial
 
     def test_does_not_spawn_before_100_turn_gap(self, minimal_game: Game) -> None:
@@ -153,10 +154,28 @@ class TestTurnSystem:
         initial = len(minimal_game.enemies)
         minimal_game.turn_count = 99
         minimal_game.last_spawn_turn = 0
-        # Force random.random() to return 1.0, which is >= _SPAWN_CHANCE → no spawn
-        with patch('classes.systems.turn_system.random.random', return_value=1.0):
+        with patch('classes.systems.turn_system.random.random', return_value=0.5), \
+                patch.object(Game, 'spawn_from_stairs') as spawn:
             minimal_game.turn_system.process(minimal_game)
+        spawn.assert_not_called()
         assert len(minimal_game.enemies) == initial
+
+    def test_custom_respawn_cadence(self, minimal_game: Game) -> None:
+        minimal_game.game_config = replace(minimal_game.game_config, respawn=Respawn(interval=2, chance=1))
+        with patch.object(Game, 'spawn_from_stairs') as spawn:
+            minimal_game.turn_system.process(minimal_game)
+            spawn.assert_not_called()
+            minimal_game.turn_system.process(minimal_game)
+            spawn.assert_called_once()
+        assert minimal_game.last_spawn_turn == 2
+
+    def test_zero_chance_disables_respawn_rolls(self, minimal_game: Game) -> None:
+        minimal_game.game_config = replace(minimal_game.game_config, respawn=Respawn(interval=1, chance=0))
+        with patch('classes.systems.turn_system.random.random') as roll, \
+                patch.object(Game, 'spawn_from_stairs') as spawn:
+            minimal_game.turn_system.process(minimal_game)
+        roll.assert_not_called()
+        spawn.assert_not_called()
 
     def test_floor_items_at_player_position_messaged(self, minimal_game: Game) -> None:
         fn: Callable[[Entity], Any] = lambda e: None
