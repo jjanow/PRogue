@@ -58,8 +58,8 @@ class GraphicsPilotTests(unittest.TestCase):
             pygame.font.init()
             pygame.display.set_mode((926, 570))
         original = PilotView()
-        with patch("tools.graphics_pilot.load_tileset", side_effect=read_manifest), patch(
-            "tools.graphics_pilot.pygame.image.load", side_effect=read_image,
+        with patch("classes.graphics_display.load_tileset", side_effect=read_manifest), patch(
+            "classes.graphics_display.pygame.image.load", side_effect=read_image,
         ) as image_loader:
             view = PilotView(custom)
         self.assertEqual(image_loader.call_count, 8)  # Four built-in atlases and four replacements.

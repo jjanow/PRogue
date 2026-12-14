@@ -1,6 +1,5 @@
 from __future__ import annotations
 import copy
-import curses
 import heapq
 from classes import rng as random
 import sys
@@ -11,6 +10,7 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
+from classes.display import Screen, as_display
 from classes.ecs import STAT_NAMES
 from classes.entity import Entity
 from classes.identification import Identification, kind_of, true_name
@@ -54,6 +54,7 @@ from classes.spell_system import Spell, ball_hits, cast as resolve_cast, get_spe
 from classes.shop import (
     BOOKSHOP_ID,
     SHOP_CONFIG,
+    SHOP_PAGE_SIZE,
     SHOPKEEPER_TILE,
     TOWN_SHOP_TAG_PREFIX,
     Shop,
@@ -112,7 +113,7 @@ _FlowField = tuple[
 
 
 class Game:
-    def __init__(self, height: int, width: int, stdscr: curses.window | None, seed: int | None = None,
+    def __init__(self, height: int, width: int, stdscr: Screen | None, seed: int | None = None,
                  *, start_in_town: bool = False) -> None:
         # The run seed: given, the run RNG is seeded with it first, so everything below (the
         # identification table included) follows from it; None leaves the RNG as it is.
@@ -121,7 +122,7 @@ class Game:
         self.seed: int | None = seed
         self.height: int = height
         self.width: int = width
-        self.stdscr: curses.window | None = stdscr
+        self.stdscr: Screen | None = stdscr
         if stdscr is not None:
             self.screen_height: int
             self.screen_width: int
@@ -220,6 +221,7 @@ class Game:
         self.borg_confirm: bool = False
         self.options_mode: bool = False
         self.help_mode: bool = False
+        self.help_offset: int = 0
         # Options screen number prompt: the delay being typed (an Options attribute, None when
         # no prompt is open), the digits so far, and the last change's message.
         self.speed_field: str | None = None
@@ -418,6 +420,37 @@ class Game:
             return
         self.examine_mode = not self.examine_mode
 
+    def menu_page_size(self, limit: int, reserved_rows: int) -> int:
+        """Fit page rows to the current display and keep headless page limits."""
+        if self.stdscr is None:
+            return limit
+        return max(1, min(limit, self.stdscr.getmaxyx()[0] - reserved_rows))
+
+    @property
+    def pack_page_size(self) -> int:
+        return self.menu_page_size(self.items_per_page, 3)
+
+    @property
+    def shop_page_size(self) -> int:
+        return self.menu_page_size(SHOP_PAGE_SIZE, 4)
+
+    @property
+    def travel_page_size(self) -> int:
+        return self.menu_page_size(TRAVEL_PAGE_SIZE, 2)
+
+    def resize_menus(self) -> None:
+        """Reflow the visible list and reset its letter assignments when row counts change."""
+        if self.stdscr is None:
+            return
+        height, width = self.stdscr.getmaxyx()
+        if height != self.screen_height:
+            self.backpack_page = 0
+            self.shop_page = 0
+            self.travel_page = 0
+            if self.town_menu is not None:
+                self.town_menu.page = 0
+        self.screen_height, self.screen_width = height, width
+
     def inventory_pages(self, height: int | None = None) -> list[InventoryRows]:
         """Build the pack pages used for drawing and resolving item letters."""
         if height is None:
@@ -465,7 +498,7 @@ class Game:
         return self.options.walk_speed
 
     @classmethod
-    def create_minimal(cls, height: int, width: int, stdscr: curses.window | None) -> Game:
+    def create_minimal(cls, height: int, width: int, stdscr: Screen | None) -> Game:
         """Create a minimal game instance for loading saves without generating content."""
         game = cls.__new__(cls)
         game._fov_cache = None
@@ -552,6 +585,7 @@ class Game:
         game.options_mode = False
         game.options = load_options()
         game.help_mode = False
+        game.help_offset = 0
         game.speed_field = None
         game.speed_input = ""
         game.options_status = ""
@@ -572,7 +606,7 @@ class Game:
         game.start_time = time.time()
         game._flow_field = None
         game._doorless_flow_field = None
-        game.noise_events: list[tuple[int, int, float]] = []
+        game.noise_events = []
         game.targeting_mode = False
         game.targeting = None
         game.message_log_mode = False
@@ -802,14 +836,14 @@ class Game:
             self.throw_mode = False
             return
         if key in (ord('+'), ord('='), KEY_NPAGE):
-            self.backpack_page = min(self.backpack_page + 1, max(0, (len(items) - 1) // self.items_per_page))
+            self.backpack_page = min(self.backpack_page + 1, max(0, (len(items) - 1) // self.pack_page_size))
             return
         if key in (ord('-'), KEY_PPAGE):
             self.backpack_page = max(0, self.backpack_page - 1)
             return
-        if not 97 <= key <= 122:
+        if not ord('a') <= key < ord('a') + self.pack_page_size:
             return
-        index = key - 97 + self.backpack_page * self.items_per_page
+        index = key - 97 + self.backpack_page * self.pack_page_size
         self.throw_mode = False
         if not 0 <= index < len(items):
             self.messages.append("Invalid item.")
@@ -1102,7 +1136,7 @@ class Game:
 
     def handle_backpack_input(self, key: int) -> None:
         inventory_items = self.player.get_inventory_items()
-        max_pages = (len(inventory_items) - 1) // self.items_per_page
+        max_pages = (len(inventory_items) - 1) // self.pack_page_size
 
         if key == 27:
             self.backpack_mode = False
@@ -1110,22 +1144,22 @@ class Game:
             self.backpack_page = min(self.backpack_page + 1, max_pages)
         elif key in [ord('-'), KEY_PPAGE]:
             self.backpack_page = max(0, self.backpack_page - 1)
-        elif 97 <= key <= 122:
+        elif ord('a') <= key < ord('a') + self.pack_page_size:
             self.use_backpack_item(chr(key))
 
-    def draw(self, stdscr: curses.window) -> None:
+    def draw(self, stdscr: Screen) -> None:
         self.renderer.draw(stdscr)
 
-    def draw_inventory(self, stdscr: curses.window) -> None:
+    def draw_inventory(self, stdscr: Screen) -> None:
         self.renderer.draw_inventory(stdscr)
 
-    def draw_character_screen(self, stdscr: curses.window) -> None:
+    def draw_character_screen(self, stdscr: Screen) -> None:
         self.renderer.draw_character_screen(stdscr)
 
-    def draw_equipment_screen(self, stdscr: curses.window) -> None:
+    def draw_equipment_screen(self, stdscr: Screen) -> None:
         self.renderer.draw_equipment_screen(stdscr)
 
-    def draw_drop_interface(self, stdscr: curses.window) -> None:
+    def draw_drop_interface(self, stdscr: Screen) -> None:
         self.renderer.draw_inventory(stdscr)
 
     def generate_level(self) -> None:
@@ -1333,12 +1367,13 @@ class Game:
         local = self.town_travel_destinations() if self.travel_local else []
         sites = [] if self.travel_local else self.known_destinations()
         count = len(local) + len(sites)
+        page_size = self.travel_page_size
         if key in (ord('+'), KEY_NPAGE):
-            self.travel_page = min(self.travel_page + 1, max(0, (count - 1) // TRAVEL_PAGE_SIZE))
+            self.travel_page = min(self.travel_page + 1, max(0, (count - 1) // page_size))
         elif key in (ord('-'), KEY_PPAGE):
             self.travel_page = max(0, self.travel_page - 1)
-        elif ord('a') <= key < ord('a') + TRAVEL_PAGE_SIZE:
-            index = self.travel_page * TRAVEL_PAGE_SIZE + key - ord('a')
+        elif ord('a') <= key < ord('a') + page_size:
+            index = self.travel_page * page_size + key - ord('a')
             if index >= count:
                 return
             self.travel_mode = False
@@ -2142,7 +2177,7 @@ class Game:
 
     def use_backpack_item(self, item_key: str) -> None:
         inventory_items = self.player.get_inventory_items()
-        index = ord(item_key) - ord('a') + self.backpack_page * self.items_per_page
+        index = ord(item_key) - ord('a') + self.backpack_page * self.pack_page_size
         if 0 <= index < len(inventory_items):
             item, _ = inventory_items[index]
             if isinstance(item, Equipment):
@@ -2265,73 +2300,66 @@ class Game:
             path = safe
 
         interrupted = False
-        draw_steps = animate and not fast_travel and self.stdscr is not None and self.walk_speed > 0
-        check_keys = animate and self.stdscr is not None
-
-        if check_keys and self.stdscr is not None:
-            self.stdscr.nodelay(True)
+        display = as_display(self.stdscr) if animate and self.stdscr is not None else None
+        draw_steps = display is not None and not fast_travel and self.walk_speed > 0
+        delay = 0
 
         steps = path[1:]
         if town_travel:
             # Opening a door consumes a turn before the player can step through it.
             steps = [point for point in steps for _ in range(2 if self.map[point[1]][point[0]] == '+' else 1)]
-        try:
-            for step in steps:
-                if check_keys and self.stdscr is not None:
-                    key = self.stdscr.getch()
-                    if key != -1:
-                        curses.ungetch(key)
-                        interrupted = True
-                        break
+        for step in steps:
+            if display is not None and display.interrupted(
+                lambda: self.renderer.draw(display), delay=delay, keep_key=True,
+            ):
+                interrupted = True
+                break
 
-                dx = step[0] - self.player.x
-                dy = step[1] - self.player.y
-                prev_x, prev_y = self.player.x, self.player.y
-                trap_events, depth = self.trap_events, self.dungeon_level
-                was_overworld = self.in_overworld
-                closed_door = town_travel and self.map[step[1]][step[0]] == '+'
-                previous_hunger = hunger_state(self.player.status_comp.hunger) if fast_travel else None
-                self.player_move_or_attack(dx, dy)
+            dx = step[0] - self.player.x
+            dy = step[1] - self.player.y
+            prev_x, prev_y = self.player.x, self.player.y
+            trap_events, depth = self.trap_events, self.dungeon_level
+            was_overworld = self.in_overworld
+            closed_door = town_travel and self.map[step[1]][step[0]] == '+'
+            previous_hunger = hunger_state(self.player.status_comp.hunger) if fast_travel else None
+            self.player_move_or_attack(dx, dy)
 
-                if self.quit or self.player.stats.pending_stat_levels:
+            if self.quit or self.player.stats.pending_stat_levels:
+                interrupted = True
+                break
+
+            if fast_travel:
+                hunger = hunger_state(self.player.status_comp.hunger)
+                if ((was_overworld and self.in_overworld and self.enemies)
+                        or (hunger != previous_hunger and hunger.name in DANGEROUS_HUNGER)):
+                    self.messages.append('Fast travel interrupted.')
                     interrupted = True
                     break
 
-                if fast_travel:
-                    hunger = hunger_state(self.player.status_comp.hunger)
-                    if ((was_overworld and self.in_overworld and self.enemies)
-                            or (hunger != previous_hunger and hunger.name in DANGEROUS_HUNGER)):
-                        self.messages.append('Fast travel interrupted.')
-                        interrupted = True
-                        break
+            if (self.trap_events != trap_events or self.dungeon_level != depth
+                    or self.in_overworld != was_overworld
+                    or (self.player.x, self.player.y) not in (step, (prev_x, prev_y))):
+                interrupted = True
+                break
 
-                if (self.trap_events != trap_events or self.dungeon_level != depth
-                        or self.in_overworld != was_overworld
-                        or (self.player.x, self.player.y) not in (step, (prev_x, prev_y))):
-                    interrupted = True
-                    break
+            if self.any_enemy_seen():
+                self.messages.append("Monster spotted!")
+                interrupted = True
+                break
 
-                if self.any_enemy_seen():
-                    self.messages.append("Monster spotted!")
-                    interrupted = True
-                    break
+            if draw_steps and display is not None:
+                self.renderer.draw(display)
+                delay = self.walk_speed
 
-                if draw_steps and self.stdscr is not None:
-                    self.renderer.draw(self.stdscr)
-                    time.sleep(self.walk_speed / 1000.0)
+            if (self.player.x, self.player.y) == (prev_x, prev_y):
+                if closed_door and self.map[step[1]][step[0]] == '/':
+                    continue
+                break
+            if (self.player.x, self.player.y) == (x, y):
+                break
 
-                if (self.player.x, self.player.y) == (prev_x, prev_y):
-                    if closed_door and self.map[step[1]][step[0]] == '/':
-                        continue
-                    break
-                if (self.player.x, self.player.y) == (x, y):
-                    break
-        finally:
-            if check_keys and self.stdscr is not None:
-                self.stdscr.nodelay(False)
-
-        if animate and not draw_steps and self.stdscr is not None:
-            self.renderer.draw(self.stdscr)
+        if display is not None and not draw_steps:
+            self.renderer.draw(display)
 
         return interrupted
 
@@ -2468,8 +2496,7 @@ class Game:
         self.messages.append("You begin to rest...")
         self.rest_mode = True
 
-        if self.stdscr:
-            self.stdscr.nodelay(True)
+        display = as_display(self.stdscr) if self.stdscr is not None else None
 
         try:
             last_health = p.health
@@ -2491,12 +2518,10 @@ class Game:
                     need_draw = True
                     break
 
-                if self.stdscr:
-                    key = self.stdscr.getch()
-                    if key != -1:
-                        self.messages.append("Rest interrupted.")
-                        need_draw = True
-                        break
+                if display is not None and display.interrupted(lambda: self.renderer.draw(display)):
+                    self.messages.append("Rest interrupted.")
+                    need_draw = True
+                    break
 
                 health_before = p.health
 
@@ -2522,16 +2547,14 @@ class Game:
                     last_psi = p.psi
                     last_msg_version = self.messages.version
 
-                if self.stdscr and need_draw:
-                    self.renderer.draw(self.stdscr)
+                if display is not None and need_draw:
+                    self.renderer.draw(display)
                     need_draw = False
 
-            if self.stdscr and need_draw:
-                self.renderer.draw(self.stdscr)
+            if display is not None and need_draw:
+                self.renderer.draw(display)
         finally:
             self.rest_mode = False
-            if self.stdscr:
-                self.stdscr.nodelay(False)
 
     def exit_game(self) -> None:
         try:
@@ -2553,8 +2576,7 @@ class Game:
 
     def wait_for_key(self) -> None:
         if self.stdscr:
-            self.stdscr.nodelay(False)
-            self.stdscr.getch()
+            as_display(self.stdscr).read_key()
         else:
             try:
                 input()
@@ -3170,14 +3192,14 @@ class Game:
             self.messages.append("The scroll's magic fades unused.")
             return
         if key in (ord('+'), ord('='), KEY_NPAGE):
-            self.backpack_page = min(self.backpack_page + 1, max(0, (len(items) - 1) // self.items_per_page))
+            self.backpack_page = min(self.backpack_page + 1, max(0, (len(items) - 1) // self.pack_page_size))
             return
         if key in (ord('-'), KEY_PPAGE):
             self.backpack_page = max(0, self.backpack_page - 1)
             return
-        if not 97 <= key <= 122:
+        if not ord('a') <= key < ord('a') + self.pack_page_size:
             return
-        index = key - 97 + self.backpack_page * self.items_per_page
+        index = key - 97 + self.backpack_page * self.pack_page_size
         if not 0 <= index < len(items):
             return
         item, _ = items[index]

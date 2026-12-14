@@ -626,10 +626,10 @@ def feature_menu_lines(game: Game) -> list[str]:
     if menu is None:
         return []
     items = feature_menu_items(game)
-    start = game.backpack_page * game.items_per_page
+    start = game.backpack_page * game.pack_page_size
     worn = {id(i) for i in _worn_equipment(game)}
     lines: list[str] = []
-    for i, (item, count) in enumerate(items[start:start + game.items_per_page]):
+    for i, (item, count) in enumerate(items[start:start + game.pack_page_size]):
         key = chr(ord('a') + i)
         name = game.item_name(item)
         if menu.kind == 'forge' and isinstance(item, Equipment):
@@ -651,7 +651,7 @@ def handle_feature_menu_key(game: Game, key: int, rng: Optional[random.Random] =
         game.feature_menu = None
         return
     if key in PAGE_DOWN_KEYS:
-        game.backpack_page = min(game.backpack_page + 1, max(0, (len(items) - 1) // game.items_per_page))
+        game.backpack_page = min(game.backpack_page + 1, max(0, (len(items) - 1) // game.pack_page_size))
         return
     if key in PAGE_UP_KEYS:
         game.backpack_page = max(0, game.backpack_page - 1)
@@ -660,9 +660,9 @@ def handle_feature_menu_key(game: Game, key: int, rng: Optional[random.Random] =
         game.feature_menu = None
         pray(game, menu.x, menu.y, rng)
         return
-    if not ord('a') <= key <= ord('z'):
+    if not ord('a') <= key < ord('a') + game.pack_page_size:
         return
-    index = key - ord('a') + game.backpack_page * game.items_per_page
+    index = key - ord('a') + game.backpack_page * game.pack_page_size
     if not 0 <= index < len(items):
         return
     item = items[index][0]

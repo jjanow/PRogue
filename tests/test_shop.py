@@ -516,10 +516,10 @@ def test_shop_screen_pages(town_game: Game) -> None:
     shop.stock = [StockEntry(_plain_equipment()) for _ in range(30)]
     town_game.open_shop(shop)
     _h, lines, _help = town_game.renderer.shop_screen_lines()
-    assert len(lines) == 26
+    assert len(lines) == town_game.screen_height - 4 == 20
     town_game.handle_input(ord('+'))
     _h, lines, _help = town_game.renderer.shop_screen_lines()
-    assert len(lines) == 4 and town_game.shop_page == 1
+    assert len(lines) == 10 and town_game.shop_page == 1
     town_game.player.money = 10_000
     town_game.handle_input(ord('a'))
     assert len(shop.stock) == 29

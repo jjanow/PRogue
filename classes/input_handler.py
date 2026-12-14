@@ -8,7 +8,7 @@ from classes.keybindings_loader import Keybindings, load_keybindings
 from classes.message_log import clamp_offset, plural
 from classes.options import save_options, speed_option
 from classes.save_manager import EMERGENCY_SLOT
-from classes.shop import SHOP_PAGE_SIZE, buy, buy_service, sell
+from classes.shop import buy, buy_service, sell
 from classes.targeting import cycle_target, move_cursor
 
 _ENTER_KEYS = (10, 13, curses.KEY_ENTER)
@@ -96,27 +96,32 @@ class InputHandler:
             game.shop_page = 0
             return
         total = len(game.player.inventory) if game.shop_selling else len(shop.stock)
-        last_page = max(0, (total - 1) // SHOP_PAGE_SIZE)
+        page_size = game.shop_page_size
+        if shop.kind.is_temple:
+            total = len(shop.kind.services)
+        last_page = max(0, (total - 1) // page_size)
         if key in (curses.KEY_NPAGE, ord('+'), ord('=')):
             game.shop_page = min(game.shop_page + 1, last_page)
             return
         if key in (curses.KEY_PPAGE, ord('-')):
             game.shop_page = max(0, game.shop_page - 1)
             return
-        if not ord('a') <= key <= ord('z'):
+        if not ord('a') <= key < ord('a') + page_size:
             return
-        index = key - ord('a') + game.shop_page * SHOP_PAGE_SIZE
+        index = key - ord('a') + game.shop_page * page_size
         player = game.player
         if shop.kind.is_temple:
-            game.messages.append(buy_service(shop, key - ord('a'), player))
+            game.messages.append(buy_service(shop, index, player))
         elif game.shop_selling:
             items = player.get_inventory_items()
             if 0 <= index < len(items):
                 game.messages.append(sell(shop, items[index][0], player))
         else:
             game.messages.append(buy(shop, index, player))
+        if shop.kind.is_temple:
+            return
         total = len(player.inventory) if game.shop_selling else len(shop.stock)
-        game.shop_page = min(game.shop_page, max(0, (total - 1) // SHOP_PAGE_SIZE))
+        game.shop_page = min(game.shop_page, max(0, (total - 1) // page_size))
 
     def handle_input(self, key: int) -> bool:
         if self.game.targeting_mode:
@@ -314,6 +319,7 @@ class InputHandler:
             return
         if key in self.kb.help:
             self.game.help_mode = True
+            self.game.help_offset = 0
             return
 
         movement_keys = self.direction_keys()
@@ -491,8 +497,16 @@ class InputHandler:
             game.speed_input = game.speed_input[:-1]
 
     def handle_help_input(self, key: int) -> None:
+        game = self.game
         if key in (27, ord('q')):
-            self.game.help_mode = False
+            game.help_mode = False
+        elif key in (curses.KEY_UP, curses.KEY_DOWN, curses.KEY_PPAGE, curses.KEY_NPAGE):
+            height, width = game.stdscr.getmaxyx() if game.stdscr is not None else (
+                game.screen_height, game.screen_width)
+            page = max(1, height - 2)
+            end = max(0, len(game.renderer.help_screen_lines(width)) - 1 - page)
+            step = {curses.KEY_UP: -1, curses.KEY_DOWN: 1, curses.KEY_PPAGE: -page, curses.KEY_NPAGE: page}
+            game.help_offset = max(0, min(end, game.help_offset + step[key]))
 
     def handle_debug_input(self, key: int) -> None:
         # Handle debug menu options

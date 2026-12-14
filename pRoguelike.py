@@ -1,4 +1,5 @@
 from __future__ import annotations
+import argparse
 import os
 
 try:
@@ -14,14 +15,8 @@ import sys
 import traceback
 from datetime import datetime
 from pathlib import Path
+from textwrap import wrap
 from typing import Any
-
-# Windows compatibility: use msvcrt for single key input
-if os.name == 'nt':
-    import msvcrt
-else:
-    import tty
-    import termios
 
 # Reduce the delay for detecting an isolated ESC key press.
 os.environ.setdefault("ESCDELAY", "25")
@@ -33,6 +28,8 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from classes import paths
 from classes import rng as random
 
+from classes.display import CLOSE_WINDOW, NO_KEY, TEXT_INPUT_BASE, Display, Screen, TerminalDisplay, as_display
+from classes.ecs import STAT_NAMES
 from classes.game import Game
 from classes.hints import check_hints
 from classes.race_loader import Race, all_races
@@ -51,134 +48,137 @@ from classes.class_loader import (
 from classes.save_manager import EMERGENCY_SLOT, SaveManager, SaveInfo
 from classes.renderer import draw_safely, terminal_too_small
 
-def clear_screen() -> None:
-    """Clear the terminal screen."""
-    os.system('cls' if os.name == 'nt' else 'clear')
+ENTER_KEYS = (10, 13, curses.KEY_ENTER)
+
+class MenuClosed(Exception):
+    """The window was closed outside an active run."""
 
 
-def get_single_key() -> str:
-    """Wait for a single keypress and return the pressed character."""
-    if os.name == 'nt':
-        ch = msvcrt.getch()
-        if ch in b"\x00\xe0":
-            ch = msvcrt.getch()
-        return ch.decode("utf-8", errors="ignore")
-    else:
-        fd = sys.stdin.fileno()
-        old_settings = termios.tcgetattr(fd)
-        try:
-            tty.setraw(fd)
-            ch = sys.stdin.read(1)
-        finally:
-            termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
-        return ch
+def draw_menu(screen: Screen, lines: list[str], page: int = 0) -> None:
+    screen.clear()
+    height, width = screen.getmaxyx()
+    capacity = height - 2
+    if len(lines) > height:
+        end = len(lines) - 2
+        page = min(page, end // capacity)
+        start = 1 + page * capacity
+        lines = [lines[0], *lines[start:start + capacity]]
+        screen.addstr(height - 1, 0, "Page Up / Page Down to scroll"[:width - 1])
+    for row, line in enumerate(lines):
+        screen.addstr(row, 0, line[:width - 1])
+    screen.refresh()
 
 
-def choose_option_single_click(prompt: str, options: list[str]) -> str:
-    """Display options and return the selected one using a single key press."""
+def menu_key(display: Display, lines: list[str]) -> int:
+    """Draw a menu and read a key, scrolling long menus without changing their shortcuts."""
+    page = 0
     while True:
-        clear_screen()
-        print(prompt)
-        for idx, opt in enumerate(options, 1):
-            print(f"  {idx}) {opt}")
-        ch = get_single_key()
-        if ch.isdigit():
-            sel = int(ch) - 1
-            if 0 <= sel < len(options):
-                clear_screen()
-                return options[sel]
+        rows, _ = display.getmaxyx()
+        draw_safely(display, lambda screen: draw_menu(screen, lines, page))
+        key = display.read_key()
+        if key == CLOSE_WINDOW:
+            raise MenuClosed
+        if key == curses.KEY_RESIZE:
+            display.resize()
+        elif not terminal_too_small(display):
+            if len(lines) > rows and key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
+                last = (len(lines) - 2) // (rows - 2)
+                page = max(0, min(last, page + (1 if key == curses.KEY_NPAGE else -1)))
+            else:
+                return key
 
 
-def point_buy_curses(
-    stdscr: curses.window,
+def menu_text(display: Display, title: str, prompt: str) -> str:
+    """Enter a name, gender or seed in either display."""
+    value = ""
+    while True:
+        _, width = display.getmaxyx()
+        tail = max(0, width - len(prompt) - 2)
+        lines = [title, "", f"{prompt}{value[-tail:] if tail else ''}_"]
+        draw_safely(display, lambda screen: draw_menu(screen, lines))
+        key = display.read_key(text=True)
+        if key == CLOSE_WINDOW:
+            raise MenuClosed
+        if key == curses.KEY_RESIZE:
+            display.resize()
+        elif not terminal_too_small(display):
+            if key in ENTER_KEYS:
+                return value
+            if key in (8, 127, curses.KEY_BACKSPACE):
+                value = value[:-1]
+            elif key >= TEXT_INPUT_BASE:
+                value += chr(key - TEXT_INPUT_BASE)
+
+
+def choose_option(display: Display, prompt: str, options: list[str]) -> int:
+    lines = [prompt, "", *(f"  {idx}) {name}" for idx, name in enumerate(options, 1))]
+    while True:
+        choice = menu_key(display, lines) - ord('1')
+        if 0 <= choice < len(options):
+            return choice
+
+
+def point_buy(
+    display: Display,
     stats: dict[str, int],
-    race_bonuses: dict[str, int],
-    total_points: int = 20,
+    bonuses: dict[str, int],
+    remaining: int = 20,
 ) -> dict[str, int]:
-    curses.curs_set(0)
-    attributes: list[str] = list(stats.keys())
+    attributes = list(stats)
     selected = 0
-    remaining = total_points
-    def draw_point_buy(screen: curses.window) -> None:
-        screen.clear()
-        screen.addstr(0, 0, "Point Buy - Arrows adjust, Enter to accept")
+    while True:
+        lines = ["Point Buy - Arrows adjust, Enter accepts"]
         for idx, attr in enumerate(attributes):
             marker = "->" if idx == selected else "  "
-            base: int = stats[attr]
-            bonus: int = race_bonuses.get(attr, 0)
-            total: int = max(1, base + bonus)
-            screen.addstr(idx + 2, 0,
-                          f"{marker} {attr.title():<12}: {base:2d} {bonus:+2d} = {total:2d}")
-        screen.addstr(len(attributes) + 3, 0, f"Remaining Points: {remaining:2d}")
-        screen.refresh()
-
-    while True:
-        draw_safely(stdscr, draw_point_buy)
-        key: int = stdscr.getch()
-        if key == curses.KEY_RESIZE:
-            _handle_resize(stdscr)
-        elif key == curses.KEY_UP:
+            base = stats[attr]
+            bonus = bonuses.get(attr, 0)
+            total = max(1, base + bonus)
+            lines.append(f"{marker} {attr.title():<12}: {base:2d} {bonus:+2d} = {total:2d}")
+        lines.append(f"Remaining points: {remaining}")
+        key = menu_key(display, lines)
+        attr = attributes[selected]
+        if key == curses.KEY_UP:
             selected = (selected - 1) % len(attributes)
         elif key == curses.KEY_DOWN:
             selected = (selected + 1) % len(attributes)
-        elif key == curses.KEY_RIGHT:
-            if remaining > 0 and stats[attributes[selected]] < 20:
-                stats[attributes[selected]] += 1
-                remaining -= 1
-        elif key == curses.KEY_LEFT:
-            if stats[attributes[selected]] > 1:
-                stats[attributes[selected]] -= 1
-                remaining += 1
-        elif key in (10, 13):
-            break
-    return stats
+        elif key == curses.KEY_RIGHT and remaining > 0 and stats[attr] < 20:
+            stats[attr] += 1
+            remaining -= 1
+        elif key == curses.KEY_LEFT and stats[attr] > 1:
+            stats[attr] -= 1
+            remaining += 1
+        elif key in ENTER_KEYS:
+            return stats
 
 
-def choose_class() -> CharacterClass:
-    """Pick a class with a single key; each line shows its description."""
-    while True:
-        clear_screen()
-        print("Choose Class:")
-        for idx, cls in enumerate(all_classes, 1):
-            print(f"  {idx}) {cls.name:<8} {cls.description}")
-        ch = get_single_key()
-        if ch.isdigit():
-            sel = int(ch) - 1
-            if 0 <= sel < len(all_classes):
-                clear_screen()
-                return all_classes[sel]
-
-
-def choose_free_skills(cls: CharacterClass) -> list[str]:
-    """Pick ``free_skill_picks`` extra skills (rank ``starting_rank`` each) with letter keys,
-    from the skills ``cls`` does not start with."""
+def choose_free_skills(display: Display, cls: CharacterClass) -> list[str]:
+    """Pick extra skills with letter keys from the ones the class does not start with."""
     names = free_pick_options(cls)
     picks = min(CLASS_CONFIG.free_skill_picks, len(names))
     chosen: list[str] = []
     while picks > 0:
-        clear_screen()
         class_skills = ", ".join(f"{name} {rank}" for name, rank in cls.skills.items())
-        print(f"{cls.name} skills: {class_skills}")
-        print(f"Choose {picks} more skill(s) at rank {SKILL_SETTINGS.starting_rank} "
-              "(a letter toggles a skill, Enter accepts):")
+        lines = [
+            f"{cls.name} skills: {class_skills}",
+            f"Choose {picks} more at rank {SKILL_SETTINGS.starting_rank}. Letters toggle, Enter accepts.",
+            f"Chosen: {len(chosen)}/{picks}",
+        ]
         for idx, name in enumerate(names):
             mark = "*" if name in chosen else " "
             desc = SKILL_CONFIG.skills[name].description
-            print(f"  {chr(97 + idx)}) [{mark}] {name:<15} {desc}")
-        print(f"Chosen: {len(chosen)}/{picks}")
-        ch = get_single_key()
-        if ch in ("\r", "\n"):
-            if len(chosen) == picks:
-                break
-            continue
-        index = ord(ch.lower()) - 97 if len(ch) == 1 else -1
+            lines.append(f"  {chr(97 + idx)}) [{mark}] {name:<15} {desc}")
+        key = menu_key(display, lines)
+        if key in ENTER_KEYS and len(chosen) == picks:
+            break
+        if ord('A') <= key <= ord('Z'):
+            key += ord('a') - ord('A')
+        index = key - ord('a')
         if 0 <= index < len(names):
             name = names[index]
             if name in chosen:
                 chosen.remove(name)
             elif len(chosen) < picks:
                 chosen.append(name)
-    clear_screen()
     return chosen
 
 
@@ -190,93 +190,48 @@ def combined_bonuses(race: Race, cls: CharacterClass) -> dict[str, int]:
     return bonuses
 
 
-def character_creation_cli() -> dict[str, Any]:
-    """Simple command line character creation before launching curses."""
-    clear_screen()
-    print("=== Character Creation ===")
-    name = input("Name: ")
-    clear_screen()
-    gender = input("Gender: ")
-    clear_screen()
-    sex_options = ["Male", "Female", "Other"]
-    sex = choose_option_single_click("Choose Sex:", sex_options)
-    clear_screen()
-
-    race_name = choose_option_single_click(
-        "Choose Race:", [r.name for r in all_races]
-    )
-    race: Race = next(r for r in all_races if r.name == race_name)
-    clear_screen()
-
-    cls = choose_class()
+def character_creation(display: Display) -> dict[str, Any]:
+    """Use the same character creation flow in the terminal and window."""
+    name = menu_text(display, "Character Creation", "Name: ")
+    gender = menu_text(display, "Character Creation", "Gender: ")
+    sexes = ["Male", "Female", "Other"]
+    sex = sexes[choose_option(display, "Choose Sex", sexes)]
+    race = all_races[choose_option(display, "Choose Race", [race.name for race in all_races])]
+    cls = all_classes[choose_option(display, "Choose Class", [f"{c.name:<8} {c.description}" for c in all_classes])]
     bonuses = combined_bonuses(race, cls)
 
-    attributes = [
-        "strength",
-        "dexterity",
-        "constitution",
-        "intelligence",
-        "willpower",
-        "charisma",
-        "appearance",
-        "perception",
-    ]
+    methods = ["Choose stat generation", "", "  r) Random roll", "  p) Point buy"]
+    while (method := menu_key(display, methods)) not in map(ord, "rRpP"):
+        pass
 
-    clear_screen()
-    print("Choose stat generation:")
-    print("  r) Random roll")
-    print("  p) Point buy")
-    while True:
-        method = get_single_key().lower()
-        if method in ("r", "p"):
-            break
-
-    stats: dict[str, int] = {}
-    if method.startswith("r"):
+    if method in (ord('p'), ord('P')):
+        base_stats = point_buy(display, dict.fromkeys(STAT_NAMES, 10), bonuses)
+    else:
         while True:
-            clear_screen()
-            base_stats = {attr: random.randint(1, 20) for attr in attributes}
-            stats = {}
-            print("Rolled stats (base + race and class bonus = total):")
-            for attr in attributes:
-                base = base_stats[attr]
+            base_stats = {attr: random.randint(1, 20) for attr in STAT_NAMES}
+            lines = ["Rolled stats (base + race and class bonus = total)"]
+            for attr, base in base_stats.items():
                 bonus = bonuses.get(attr, 0)
                 total = max(1, base + bonus)
-                stats[attr] = total
-                print(f"  {attr.title():<12}: {base:2d} + {bonus:+2d} = {total:2d}")
-            print("Press 'r' to reroll or any other key to accept")
-            choice = get_single_key().lower()
-            if choice != "r":
-                clear_screen()
+                lines.append(f"  {attr.title():<12}: {base:2d} {bonus:+2d} = {total:2d}")
+            lines.append("Press r to reroll or another key to accept")
+            if menu_key(display, lines) not in (ord('r'), ord('R')):
                 break
-    else:
-        stats = {attr: 10 for attr in attributes}
-        stats = wrapper(point_buy_curses, stats, bonuses, 20)
 
-        for attr in attributes:
-            stats[attr] = max(1, stats[attr] + bonuses.get(attr, 0))
-
-    skills = choose_free_skills(cls)
-    seed = ask_seed()
-
+    skills = choose_free_skills(display, cls)
+    seed = random.parse_seed(menu_text(
+        display, "The same seed and character give the same dungeon.", "Seed (blank for a random one): ",
+    ))
     return {
         "name": name,
         "gender": gender,
         "sex": sex,
         "race": race.name,
         "class": cls.name,
-        "stats": stats,
+        "stats": {attr: max(1, base + bonuses.get(attr, 0)) for attr, base in base_stats.items()},
         "skills": skills,
-        "seed": seed,
+        "seed": random.new_seed() if seed is None else seed,
     }
-
-
-def ask_seed() -> int:
-    """The run seed: what the player types (a number, or any text), a random one when blank."""
-    clear_screen()
-    print("Run seed: the same seed and character give the same dungeon.")
-    seed = random.parse_seed(input("Seed (blank for a random one): "))
-    return random.new_seed() if seed is None else seed
 
 
 # Keys that turn a "more" page; Esc skips the rest. Any other key also skips the rest and
@@ -284,26 +239,31 @@ def ask_seed() -> int:
 MORE_KEYS = (ord(' '), 10, 13, curses.KEY_ENTER)
 
 
-def _show_more(stdscr: curses.window, game: Game) -> None:
-    """Page through messages that did not fit under the HUD, a "-- more --" page at a
-    time (Space or Enter for the next page, Esc skips the rest; the whole log stays in
-    the message log screen)."""
+def _show_more(stdscr: Screen, game: Game) -> None:
+    """Page through new messages without losing the next gameplay key."""
+    display = as_display(stdscr)
     pages = game.take_more_pages()
     try:
         for page in pages:
             game.renderer.more_page = page
-            draw_safely(stdscr, game.renderer.draw)
-            key = stdscr.getch()
+            while True:
+                draw_safely(stdscr, game.renderer.draw)
+                key = display.read_key()
+                if key != curses.KEY_RESIZE:
+                    break
+                display.resize()
+                if terminal_too_small(display):
+                    return
             if key in MORE_KEYS:
                 continue
-            if key not in (27, -1):
-                curses.ungetch(key)
+            if key not in (27, NO_KEY):
+                display.put_back(key)
             break
     finally:
         game.renderer.more_page = None
 
 
-def _draw_screen(stdscr: curses.window, game: Game) -> None:
+def _draw_screen(stdscr: Screen, game: Game) -> None:
     """Draw the screen for the current mode (the map unless a menu or screen is open)."""
     if game.player.stats.pending_stat_levels and game.borg is None:
         game.renderer.draw_level_stats(stdscr)
@@ -351,20 +311,6 @@ def _draw_screen(stdscr: curses.window, game: Game) -> None:
         game.renderer.draw_delete_screen(stdscr)
     else:
         game.renderer.draw(stdscr)
-
-
-def _handle_resize(stdscr: curses.window) -> None:
-    """After ``KEY_RESIZE``: pick up the new size; the next frame redraws and re-clamps the viewport.
-
-    ncurses has already resized the screen; PDCurses (windows-curses) needs ``resize_term(0, 0)``."""
-    try:
-        if os.name == 'nt' and hasattr(curses, "resize_term"):
-            curses.resize_term(0, 0)
-        if hasattr(curses, "update_lines_cols"):
-            curses.update_lines_cols()
-    except curses.error:
-        pass
-    stdscr.clear()
 
 
 class GameCrashed(Exception):
@@ -419,7 +365,7 @@ def write_crash_report(game: Game, error: BaseException) -> tuple[Path | None, P
     return save_path, log_file
 
 
-def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
+def _run_main_loop(stdscr: Screen, game: Game) -> bool:
     """Run the main game loop.
 
     Returns ``True`` when the run ended (death or victory) so the caller can
@@ -427,59 +373,74 @@ def _run_main_loop(stdscr: curses.window, game: Game) -> bool:
     game writes an emergency save and a traceback log and raises ``GameCrashed``.
     """
     try:
-        return _play(stdscr, game)
+        return _play(as_display(stdscr), game)
     except Exception as error:
         save_path, log_path = write_crash_report(game, error)
         raise GameCrashed(save_path, log_path, error) from error
 
 
-def _play(stdscr: curses.window, game: Game) -> bool:
-    while True:
-        if game.on_map_screen():
-            _show_more(stdscr, game)
-        draw_safely(stdscr, lambda screen: _draw_screen(screen, game))
+def _play(display: Display, game: Game) -> bool:
+    closing = False
+    previous_prompt = None
+    while not game.quit:
+        if closing and game.confirm_prompt is not None:
+            _, width = display.getmaxyx()
+            lines = [*wrap(game.confirm_prompt.question, max(1, width - 1)), "", "y) Quit    n) Keep playing"]
+            draw_safely(display, lambda screen: draw_menu(screen, lines))
+        else:
+            if game.on_map_screen():
+                _show_more(display, game)
+            draw_safely(display, lambda screen: _draw_screen(screen, game))
 
-        if game.quit:
-            break
-
-        if game.borg is not None:
-            # The borg plays: any key takes back control, else it makes one decision a frame.
-            stdscr.timeout(game.options.borg_speed)
-            key: int = stdscr.getch()
-            stdscr.timeout(-1)
-            if key == curses.KEY_RESIZE:
-                _handle_resize(stdscr)
-            elif key != -1:
-                game.stop_borg("You take back control.")
-            elif not terminal_too_small(stdscr):
-                game.borg_turn()
+        timeout = game.options.borg_speed if game.borg is not None else -1
+        key = display.read_key(timeout)
+        if key == CLOSE_WINDOW:
+            if not closing:
+                if game.borg is not None:
+                    game.stop_borg("You take back control.")
+                previous_prompt = game.confirm_prompt
+                game.input_handler.handle_quit()
+                closing = True
             continue
-
-        key = stdscr.getch()
         if key == curses.KEY_RESIZE:
-            _handle_resize(stdscr)
+            display.resize()
+            game.resize_menus()
             continue
-        if terminal_too_small(stdscr):
-            continue  # the game is hidden behind the notice: no blind moves
+        if terminal_too_small(display):
+            continue  # the game is hidden behind the resize notice
+        if closing:
+            game.handle_confirm_key(key)
+            if game.quit:
+                display.put_back(CLOSE_WINDOW)
+            else:
+                game.confirm_prompt = previous_prompt
+            closing = False
+            continue
+        if game.borg is not None:
+            if key == NO_KEY:
+                game.borg_turn()
+            else:
+                game.stop_borg("You take back control.")
+            continue
+
         if not game.player.stats.pending_stat_levels and game.debug_mode and key == 27:
             game.debug_mode = False
         elif game.handle_input(key):
             break
 
-        if game.quit:
-            break
-        if game.on_map_screen() and game.confirm_prompt is None:
+        if not game.quit and game.on_map_screen() and game.confirm_prompt is None:
             check_hints(game)
 
     if game.game_over:
-        stdscr.nodelay(False)
-        draw_safely(stdscr, game.renderer.draw_end_screen)
         while True:
-            key = stdscr.getch()
+            draw_safely(display, game.renderer.draw_end_screen)
+            key = display.read_key()
             if key == curses.KEY_RESIZE:
-                _handle_resize(stdscr)
-                draw_safely(stdscr, game.renderer.draw_end_screen)
-            elif key in (10, 13, curses.KEY_ENTER, 27):
+                display.resize()
+            elif key in (*ENTER_KEYS, 27):
+                break
+            elif key == CLOSE_WINDOW:
+                display.put_back(key)
                 break
     return game.game_over
 
@@ -500,12 +461,10 @@ def init_colours() -> None:
     curses.init_pair(9, curses.COLOR_CYAN, curses.COLOR_BLACK)
 
 
-def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
-    init_colours()
-
-    height, width = stdscr.getmaxyx()
+def main(display: Display, char_data: dict[str, Any]) -> bool:
+    height, width = display.getmaxyx()
     seed = char_data.get("seed")
-    game = Game(height - 3, width, stdscr, seed=int(seed) if seed is not None else random.new_seed())
+    game = Game(height - 3, width, display, seed=int(seed) if seed is not None else random.new_seed())
     game.player.name = char_data.get("name", game.player.name)
     game.player.gender = char_data.get("gender", "")
     game.player.sex = char_data.get("sex", "")
@@ -526,338 +485,202 @@ def main(stdscr: curses.window, char_data: dict[str, Any]) -> bool:
         apply_starting_magic(game.player, race_spells)
         apply_starting_skills(game.player, free_picks)
 
-    return _run_main_loop(stdscr, game)
+    return _run_main_loop(display, game)
 
 
 def deletable_save(save_manager: SaveManager, choice: str) -> tuple[int, SaveInfo] | None:
     """The slot and info of the existing save the Manage Saves delete menu key ``choice``
-    names: ``1``-``9`` a slot, ``c`` the crash save (``EMERGENCY_SLOT``); ``None`` for any
+    names: ``1``-``9`` or ``0`` a slot, ``c`` the crash save (``EMERGENCY_SLOT``); ``None`` for any
     other key or an empty slot."""
     if choice.lower() == "c":
         slot = EMERGENCY_SLOT
-    elif choice.isdigit() and 1 <= int(choice) <= save_manager.max_slots:
-        slot = int(choice)
+    elif choice in '1234567890' and len(choice) == 1:
+        slot = 10 if choice == '0' else int(choice)
+        if slot > save_manager.max_slots:
+            return None
     else:
         return None
     info = save_manager.get_save_info(slot)
     return (slot, info) if info['exists'] else None
 
 
-def main_menu(notes: list[str] | None = None) -> None:
-    """The text-mode main menu: new character, load, manage saves, quick start. ``notes``
-    (files moved into the per-user folder) are shown under the menu the first time."""
-    pending = list(notes or [])
-    def show_intro_menu() -> str:
-        """Show the main intro menu with options to create, load, or manage saves."""
-        while True:
-            clear_screen()
-            print("=== PRogue - A Python Roguelike ===")
-            print()
-            print("Choose an option:")
-            print("  1) Create New Character")
-            print("  2) Load Existing Save")
-            print("  3) Manage Save Games")
-            print("  4) Quit")
-            print("  5) Quick Start (Random Character)")
-            print()
-            for note in pending:
-                print(note)
-            if pending:
-                print()
-                pending.clear()
+def generate_random_character() -> dict[str, Any]:
+    """Generate a fully randomized character without any prompts."""
+    _first_names: list[str] = [
+        "Aric", "Bran", "Cael", "Dorn", "Eryn", "Fael", "Gorn", "Hael",
+        "Idris", "Jorn", "Kael", "Lorn", "Mira", "Nael", "Oren", "Pell",
+        "Rael", "Sera", "Tael", "Urik", "Vael", "Wren", "Xael", "Yorn",
+        "Zael", "Aldric", "Brynn", "Caius", "Delia", "Eamon",
+    ]
+    _sex_options: list[str] = ["Male", "Female", "Other"]
+    name = random.choice(_first_names)
+    sex = random.choice(_sex_options)
+    gender = sex
+    race: Race = random.choice(all_races)
+    cls: CharacterClass = random.choice(all_classes)
 
-            choice = get_single_key()
+    base_stats: dict[str, int] = {attr: random.randint(1, 20) for attr in STAT_NAMES}
+    stats: dict[str, int] = apply_class_bonuses({
+        attr: max(1, base_stats[attr] + race.bonuses.get(attr, 0))
+        for attr in STAT_NAMES
+    }, cls)
 
-            if choice == "1":
-                return "create"
-            elif choice == "2":
-                return "load"
-            elif choice == "3":
-                return "manage"
-            elif choice == "4":
-                return "quit"
-            elif choice == "5":
-                return "random"
+    return {
+        "name": name,
+        "gender": gender,
+        "sex": sex,
+        "race": race.name,
+        "class": cls.name,
+        "stats": stats,
+        "skills": random_free_picks(cls),
+    }
 
-    def generate_random_character() -> dict[str, Any]:
-        """Generate a fully randomized character without any prompts."""
-        _first_names: list[str] = [
-            "Aric", "Bran", "Cael", "Dorn", "Eryn", "Fael", "Gorn", "Hael",
-            "Idris", "Jorn", "Kael", "Lorn", "Mira", "Nael", "Oren", "Pell",
-            "Rael", "Sera", "Tael", "Urik", "Vael", "Wren", "Xael", "Yorn",
-            "Zael", "Aldric", "Brynn", "Caius", "Delia", "Eamon",
-        ]
-        _sex_options: list[str] = ["Male", "Female", "Other"]
-        _attributes: list[str] = [
-            "strength", "dexterity", "constitution", "intelligence",
-            "willpower", "charisma", "appearance", "perception",
-        ]
+def _save_choice(display: Display, manager: SaveManager, *, delete: bool = False) -> tuple[int, SaveInfo] | None:
+    lines = ["Delete Save Game" if delete else "Load Game", ""]
+    saves = manager.get_all_save_info()
+    crash = manager.get_save_info(EMERGENCY_SLOT)
+    for save in saves:
+        if save["exists"]:
+            lines.append(f"  {save['slot'] % 10}) {_save_description(save)}")
+    if crash["exists"]:
+        lines.append(f"  c) Crash recovery save: {_save_description(crash)}")
+    if len(lines) == 2:
+        menu_key(display, [*lines, "No save games found.", "", "Press any key to return."])
+        return None
+    lines.extend(["", "Esc returns to the main menu."])
+    while (key := menu_key(display, lines)) != 27:
+        if 0 <= key <= 127 and (chosen := deletable_save(manager, chr(key))) is not None:
+            return chosen
+    return None
 
-        name = random.choice(_first_names)
-        sex = random.choice(_sex_options)
-        gender = sex
-        race: Race = random.choice(all_races)
-        cls: CharacterClass = random.choice(all_classes)
 
-        base_stats: dict[str, int] = {attr: random.randint(1, 20) for attr in _attributes}
-        stats: dict[str, int] = apply_class_bonuses({
-            attr: max(1, base_stats[attr] + race.bonuses.get(attr, 0))
-            for attr in _attributes
-        }, cls)
+def _save_description(save: SaveInfo) -> str:
+    return (f"{save['character_name']} - Level {save['player_level']} ({save['location']})"
+            f"  {save['timestamp']}")
 
-        return {
-            "name": name,
-            "gender": gender,
-            "sex": sex,
-            "race": race.name,
-            "class": cls.name,
-            "stats": stats,
-            "skills": random_free_picks(cls),
-        }
 
-    def show_load_menu() -> int | None:
-        """Show menu to select a save slot to load."""
-        save_manager = SaveManager()
-        saves = save_manager.get_all_save_info()
-
-        while True:
-            clear_screen()
-            print("=== Load Game ===")
-            print()
-
-            crash_save = save_manager.get_save_info(EMERGENCY_SLOT)
-            available_saves: list[SaveInfo] = []
-            for save in saves:
-                if save['exists']:
-                    available_saves.append(save)
-                    print(f"  {save['slot']}) {save['character_name']} - Level {save['player_level']} ({save['location']})")
-                    print(f"      Last played: {save['timestamp']}")
-                    print()
-
-            if crash_save['exists']:
-                print(f"  c) Crash recovery save: {crash_save['character_name']} - "
-                      f"Level {crash_save['player_level']} ({crash_save['location']})")
-                print(f"      Saved: {crash_save['timestamp']}")
-                print()
-
-            if not available_saves and not crash_save['exists']:
-                print("  No save games found.")
-                print()
-                print("Press any key to return to main menu...")
-                get_single_key()
-                return None
-
-            print("  0) Return to main menu")
-            print()
-            print("Select a save slot to load:")
-
-            choice = get_single_key()
-            if choice == "0":
-                return None
-            if choice.lower() == "c" and crash_save['exists']:
-                return EMERGENCY_SLOT
-
-            if choice.isdigit():
-                slot = int(choice)
-                if 1 <= slot <= 10:
-                    save_info = save_manager.get_save_info(slot)
-                    if save_info['exists']:
-                        return slot
-
-            print("Invalid selection. Press any key to continue...")
-            get_single_key()
-
-    def show_manage_menu() -> None:
-        """Show menu to manage save games (delete, view details)."""
-        save_manager = SaveManager()
-
-        while True:
-            saves = save_manager.get_all_save_info()
-            clear_screen()
-            print("=== Manage Save Games ===")
-            print()
-
-            for save in saves:
-                if save['exists']:
-                    print(f"  {save['slot']}) {save['character_name']} - Level {save['player_level']} ({save['location']})")
-                    print(f"      Last played: {save['timestamp']}")
-                    print(f"      Playtime: {save['playtime']} seconds")
-                    print()
-                else:
-                    print(f"  {save['slot']}) Empty slot")
-                    print()
-
-            crash_save = save_manager.get_save_info(EMERGENCY_SLOT)
-            if crash_save['exists']:
-                print(f"  c) Crash recovery save: {crash_save['character_name']} - "
-                      f"Level {crash_save['player_level']} ({crash_save['location']})")
-                print(f"      Saved: {crash_save['timestamp']}")
-                print()
-
-            print("Options:")
-            print("  d) Delete a save game")
-            print("  0) Return to main menu")
-            print()
-
-            choice = get_single_key().lower()
-
-            if choice == "0":
-                return
-            elif choice == "d":
-                show_delete_menu(save_manager, saves)
-
-    def show_delete_menu(save_manager: SaveManager, saves: list[SaveInfo]) -> None:
-        """Show menu to delete a save game."""
-        while True:
-            clear_screen()
-            print("=== Delete Save Game ===")
-            print()
-
-            existing_saves = [save for save in saves if save['exists']]
-            crash_save = save_manager.get_save_info(EMERGENCY_SLOT)
-
-            if not existing_saves and not crash_save['exists']:
-                print("No save games to delete.")
-                print()
-                print("Press any key to continue...")
-                get_single_key()
-                return
-
-            for save in existing_saves:
-                print(f"  {save['slot']}) {save['character_name']} - Level {save['player_level']}")
-            if crash_save['exists']:
-                print(f"  c) Crash recovery save: {crash_save['character_name']} - "
-                      f"Level {crash_save['player_level']}")
-
-            print()
-            print("  0) Cancel")
-            print()
-            print("Select a save to delete:")
-
-            choice = get_single_key()
-            if choice == "0":
-                return
-
-            chosen = deletable_save(save_manager, choice)
-            if chosen is not None:
-                slot, save_info = chosen
-                clear_screen()
-                print(f"Are you sure you want to delete {save_info['character_name']}?")
-                print("This action cannot be undone!")
-                print()
-                print("  y) Yes, delete")
-                print("  n) No, cancel")
-                print()
-
-                confirm = get_single_key().lower()
-                if confirm == "y":
-                    try:
-                        save_manager.delete_save(slot)
-                        print("Save game deleted successfully!")
-                    except Exception as e:
-                        print(f"Error deleting save: {e}")
-                    print()
-                    print("Press any key to continue...")
-                    get_single_key()
-                return
-
-            print("Invalid selection. Press any key to continue...")
-            get_single_key()
-
-    def load_existing_game(slot: int) -> None:
-        """Load an existing game from a save slot."""
-        def run_loaded_game(stdscr: curses.window) -> None:
-            init_colours()
-
-            height, width = stdscr.getmaxyx()
-            game = Game.create_minimal(height - 3, width, stdscr)
-
-            save_manager = SaveManager()
-            try:
-                save_manager.load_game(game, slot)
-            except Exception as e:
-                def draw_load_error(screen: curses.window) -> None:
-                    screen.clear()
-                    screen.addstr(0, 0, f"Error loading save: {e}"[:max(0, width - 1)])
-                    screen.addstr(2, 0, "Press any key to return to main menu..."[:max(0, width - 1)])
-                    screen.refresh()
-
-                draw_safely(stdscr, draw_load_error)
-                while stdscr.getch() == curses.KEY_RESIZE:
-                    _handle_resize(stdscr)
-                    draw_safely(stdscr, draw_load_error)
-                return
-            # A crash save plays on as its own slot (death deletes it); the in-game save
-            # menu starts with no slot picked.
-            game.save_slot = None if slot == EMERGENCY_SLOT else slot
-            game.active_save_slot = slot
-            _run_main_loop(stdscr, game)
-
-        wrapper(run_loaded_game)
-
-    # Main program loop
+def _manage_saves(display: Display) -> None:
+    manager = SaveManager()
     while True:
-        choice = show_intro_menu()
-
-        if choice == "random":
-            char_data = generate_random_character()
-            print(f"Starting as {char_data['name']} the {char_data['race']} {char_data['class']}...")
-
-            def run(stdscr: curses.window) -> bool:
-                return main(stdscr, char_data)
-
-            if wrapper(run):
-                continue
-            print("Thanks for playing!")
-            break
-
-        elif choice == "create":
-            char_data = character_creation_cli()
-
-            def run(stdscr: curses.window) -> bool:
-                return main(stdscr, char_data)
-
-            if wrapper(run):
-                continue
-            print("Thanks for playing!")
-            break
-
-        elif choice == "load":
-            slot = show_load_menu()
-            if slot is not None:
-                load_existing_game(slot)
-
-        elif choice == "manage":
-            show_manage_menu()
-
-        elif choice == "quit":
-            print("Thanks for playing!")
-            break
+        lines = ["Manage Save Games", ""]
+        for save in manager.get_all_save_info():
+            label = f"{_save_description(save)}  [{save['playtime']} s]" if save["exists"] else "Empty slot"
+            lines.append(f"  {save['slot'] % 10}) {label}")
+        crash = manager.get_save_info(EMERGENCY_SLOT)
+        if crash["exists"]:
+            lines.append(f"  c) Crash recovery save: {_save_description(crash)}")
+        key = menu_key(display, [*lines, "", "d) Delete a save game   Esc or 0) Return"])
+        if key in (27, ord('0')):
+            return
+        if key not in (ord('d'), ord('D')):
+            continue
+        chosen = _save_choice(display, manager, delete=True)
+        if chosen is None:
+            continue
+        slot, save = chosen
+        key = menu_key(display, [f"Delete {save['character_name']}? This action cannot be undone.",
+                                 "", "y) Delete   n) Cancel"])
+        if key in (ord('y'), ord('Y')):
+            try:
+                manager.delete_save(slot)
+                message = "Save game deleted."
+            except Exception as error:
+                message = f"Error deleting save: {error}"
+            menu_key(display, [message, "", "Press any key to continue."])
 
 
-USAGE = """usage: progue [--uninstall | --data-dir | --help]
+def load_existing_game(display: Display, slot: int) -> None:
+    height, width = display.getmaxyx()
+    game = Game.create_minimal(height - 3, width, display)
+    try:
+        game.save_manager.load_game(game, slot)
+    except Exception as error:
+        menu_key(display, [f"Error loading save: {error}", "", "Press any key to return to the main menu."])
+        return
+    game.save_slot = None if slot == EMERGENCY_SLOT else slot
+    game.active_save_slot = slot
+    _run_main_loop(display, game)
 
-  (no option)   play
-  --data-dir    print the folder that holds saves, morgues, scores and options
-  --uninstall   delete that folder and uninstall the progue package (asks first)"""
+
+def main_menu(display: Display, notes: list[str] | None = None) -> None:
+    lines = [
+        "PRogue", "",
+        "  1) Create New Character",
+        "  2) Load Existing Save",
+        "  3) Manage Save Games",
+        "  4) Quit",
+        "  5) Quick Start (Random Character)",
+    ]
+    pending = ["", *notes] if notes else []
+    try:
+        while True:
+            choice = menu_key(display, lines + pending)
+            pending = []
+            if choice in (ord('4'), 27):
+                return
+            if choice in (ord('1'), ord('5')):
+                character = character_creation(display) if choice == ord('1') else generate_random_character()
+                if not main(display, character):
+                    return
+            elif choice == ord('2'):
+                chosen = _save_choice(display, SaveManager())
+                if chosen is not None:
+                    load_existing_game(display, chosen[0])
+            elif choice == ord('3'):
+                _manage_saves(display)
+    except MenuClosed:
+        return
+
+
+def run_terminal(window: curses.window, notes: list[str]) -> None:
+    init_colours()
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
+    main_menu(TerminalDisplay(window), notes)
+
+
+def run_graphics(size: int, tileset: Path | None, notes: list[str]) -> None:
+    try:
+        from classes.graphics_display import GraphicalDisplay, close_graphics, pygame
+    except ImportError as error:
+        raise SystemExit('Graphical play requires pygame-ce. Install it with pip install "progue[graphics]".') from error
+    try:
+        try:
+            display = GraphicalDisplay(size, tileset)
+        except (OSError, ValueError, pygame.error) as error:
+            raise SystemExit(f"Could not open the PRogue window: {error}") from error
+        main_menu(display, notes)
+    finally:
+        close_graphics()
 
 
 def run_game(argv: list[str] | None = None) -> None:
-    """Console entry point (``progue``): the main menu, plus the crash report once the
-    terminal is restored. Files an older version left in the working directory are moved
-    into the per-user folder first."""
-    args = sys.argv[1:] if argv is None else argv
-    if args:
-        if args == ['--uninstall']:
-            sys.exit(paths.uninstall())
-        if args == ['--data-dir']:
-            print(paths.DATA_DIR)
-            return
-        print(USAGE)
-        sys.exit(0 if args[0] in ('-h', '--help') else 2)
+    """Console entry point for both displays."""
+    parser = argparse.ArgumentParser(prog="progue", description="Play PRogue in the terminal or a graphical window.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--graphics", action="store_true", help="open the graphical window (requires pygame-ce)")
+    modes.add_argument("--data-dir", action="store_true", help="print the per-user data folder")
+    modes.add_argument("--uninstall", action="store_true", help="delete user data and uninstall PRogue (asks first)")
+    parser.add_argument("--tile-size", type=int, help="native tile size in pixels (default 40, compact 24)")
+    parser.add_argument("--tileset", type=Path, help="JSON manifest for replacement tiles")
+    args = parser.parse_args(argv)
+    if not args.graphics and (args.tile_size is not None or args.tileset is not None):
+        parser.error("--tile-size and --tileset require --graphics")
+    if args.tile_size is not None and args.tile_size < 1:
+        parser.error("--tile-size must be positive")
+    if args.uninstall:
+        sys.exit(paths.uninstall())
+    if args.data_dir:
+        print(paths.DATA_DIR)
+        return
     notes = paths.import_legacy_files()
     try:
-        main_menu(notes)
+        if args.graphics:
+            run_graphics(args.tile_size or 40, args.tileset, notes)
+        else:
+            wrapper(run_terminal, notes)
     except GameCrashed as crash:
         print(crash.report(), file=sys.stderr)
         sys.exit(1)

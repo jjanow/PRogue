@@ -17,6 +17,9 @@ classifiers = [
     "Topic :: Games/Entertainment :: Role-Playing",
 ]
 
+[project.optional-dependencies]
+graphics = ["pygame-ce>=2.5.8,<3"]
+
 [project.scripts]
 progue = "progue.pRoguelike:run_game"
 
@@ -30,4 +33,7 @@ packages = ["progue", "progue.classes", "progue.classes.systems"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-progue = ["data/*.json", "data/*/*.json"]
+progue = [
+    "data/*.json", "data/*/*.json",
+    "docs/plan/tiles-pilot/tileset.json", "docs/plan/tiles-pilot/tiles-*.png",
+]

@@ -152,7 +152,7 @@ def test_run_game_rejects_unknown_options(capsys: Any) -> None:
     import pRoguelike
     with pytest.raises(SystemExit) as stop:
         pRoguelike.run_game(['--bogus'])
-    assert stop.value.code == 2 and '--uninstall' in capsys.readouterr().out
+    assert stop.value.code == 2 and '--uninstall' in capsys.readouterr().err
     with pytest.raises(SystemExit) as stop:
         pRoguelike.run_game(['--help'])
     assert stop.value.code == 0

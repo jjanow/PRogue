@@ -270,6 +270,7 @@ class TestEndScreen:
 class TestMainLoopReturnsToMenu:
     def test_game_over_shows_end_screen_and_returns_true(self, minimal_game: Game) -> None:
         import pRoguelike
+        from classes.display import TerminalDisplay
         minimal_game.end_run()
         screen = MagicMock()
         screen.getmaxyx.return_value = (24, 80)
@@ -278,7 +279,9 @@ class TestMainLoopReturnsToMenu:
                 patch.object(minimal_game.renderer, 'draw_end_screen') as end_screen:
             result = pRoguelike._run_main_loop(screen, minimal_game)  # pyright: ignore[reportPrivateUsage]
         assert result is True
-        end_screen.assert_called_once_with(screen)
+        end_screen.assert_called_once()
+        display = end_screen.call_args.args[0]
+        assert isinstance(display, TerminalDisplay) and display.window is screen
 
     def test_plain_quit_returns_false(self, minimal_game: Game) -> None:
         import pRoguelike

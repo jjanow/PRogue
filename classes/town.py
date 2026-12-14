@@ -22,7 +22,7 @@ from curses import KEY_NPAGE, KEY_PPAGE
 from classes import quests
 from classes.quests import QuestLog
 from classes.item import Equipment, Item
-from classes.shop import SHOP_CONFIG, SHOP_PAGE_SIZE
+from classes.shop import SHOP_CONFIG
 from classes.static_map_loader import StaticMapLoader
 from classes.traps import TRAP_CONFIG
 
@@ -356,22 +356,23 @@ def handle_town_menu_key(game: Game, key: int) -> None:
         game.messages.append(deposit_gold(game) if menu.depositing else withdraw_gold(game))
         return
     entries = _bank_list(game, menu)
-    last_page = max(0, (len(entries) - 1) // SHOP_PAGE_SIZE)
+    page_size = game.shop_page_size
+    last_page = max(0, (len(entries) - 1) // page_size)
     if key in _PAGE_DOWN:
         menu.page = min(menu.page + 1, last_page)
         return
     if key in _PAGE_UP:
         menu.page = max(0, menu.page - 1)
         return
-    if not ord('a') <= key <= ord('z'):
+    if not ord('a') <= key < ord('a') + page_size:
         return
-    index = key - ord('a') + menu.page * SHOP_PAGE_SIZE
+    index = key - ord('a') + menu.page * page_size
     if not 0 <= index < len(entries):
         return
     item = entries[index][0]
     game.messages.append(deposit_item(game, item) if menu.depositing else withdraw_item(game, item))
     remaining = len(_bank_list(game, menu))
-    menu.page = min(menu.page, max(0, (remaining - 1) // SHOP_PAGE_SIZE))
+    menu.page = min(menu.page, max(0, (remaining - 1) // page_size))
 
 
 def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
@@ -397,9 +398,9 @@ def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
         return header, lines, "a-z: take a notice   A-Z: give up a quest   Esc: leave"
     mode = "Deposit" if menu.depositing else "Withdraw"
     header = f"Valley Bank - {mode}   Carried: {game.player.money} gold   Banked: {game.town.bank_gold} gold"
-    start = menu.page * SHOP_PAGE_SIZE
+    start = menu.page * game.shop_page_size
     lines: list[str] = []
-    for i, (item, count) in enumerate(_bank_list(game, menu)[start:start + SHOP_PAGE_SIZE]):
+    for i, (item, count) in enumerate(_bank_list(game, menu)[start:start + game.shop_page_size]):
         name = game.item_name(item)
         lines.append(f"{chr(ord('a') + i)}) {name}" + (f" x{count}" if count > 1 else ""))
     if not lines:

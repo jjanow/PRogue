@@ -4,15 +4,14 @@
 
 PRogue is a traditional roguelike game written in Python using the `curses` library for terminal rendering. The game features procedurally generated dungeons, turn-based combat, a deep equipment and materials system, and multi-level dungeon crawling. It is under active development.
 
-An optional desktop window with graphical map tiles is in development. Play the
-[graphical dungeon pilot](docs/plan/tiles-pilot/README.md) from a checkout with 40 px tiles by default, a compact
-24 px option, and support for replacement tilesets.
+PRogue also runs in an optional graphical window with map tiles and the same keyboard controls, menus and saves.
 
 ---
 
 ## Getting Started
 
-Ensure Python 3 is installed. On **Windows**, install the optional `windows-curses` package first. On **macOS** and **Linux** the standard `curses` module is already included:
+Use Python 3.10 or newer. On **Windows**, install `windows-curses` to run directly from a checkout.
+The standard Python distribution includes `curses` on **macOS** and **Linux**.
 
 ```bash
 pip install windows-curses
@@ -45,6 +44,25 @@ Run the game in a terminal that supports `curses`. An 80-column by 29-row termin
 The map centers where it fits and scrolls to follow you where it extends past the available space. You can resize
 while playing. Below 40×10 the game displays "Terminal too small" and waits for a larger window.
 
+### Graphical window
+
+Install the graphics extra and pass `--graphics` to open the window.
+
+```bash
+python -m pip install ".[graphics]"
+progue --graphics
+progue --graphics --tile-size 24
+```
+
+From the checkout you can pass the same options to `./progue.sh`, `progue.cmd` or `python pRoguelike.py`.
+The window starts with 40 px tiles. **F2** cycles through the available native sizes and **F3** toggles 2× zoom.
+Resize the window to change how much of the map you can see. Closing the window during a run brings up the
+quit confirmation. You can save with **Esc**, then **s**, and continue the same run in the terminal or window.
+
+Pass `--tileset /path/to/tileset.json` with `--graphics` to override tiles. The window uses the bundled sample
+tiles or the game's glyphs wherever a replacement is missing. The
+[tileset format and example](docs/plan/tiles-pilot/README.md#replace-tiles) show how to build a replacement pack.
+
 ### Running the tests
 
 The test suite requires `pytest`:
@@ -60,6 +78,8 @@ pytest
 pytest -v
 pytest tests/test_combat_system.py
 ```
+
+Install the graphics extra to include the window tests. They use SDL's dummy video driver and need no desktop.
 
 ### Balance check
 
@@ -513,7 +533,7 @@ Version 2.20 stores the valley layout and site registry. Changing the generation
 
 ```
 PRogue/
-├── pRoguelike.py          # Entry point: main menu, character creation, curses bootstrap
+├── pRoguelike.py          # Entry point, shared main menu, character creation and play loop
 ├── README.md
 ├── pytest.ini             # Test runner configuration
 ├── pyrightconfig.json     # Pyright strict type checking

@@ -187,7 +187,7 @@ class Borg:
             index, (target, _) = max(enumerate(candidates), key=lambda entry: (
                 entry[1][1], entry[1][0].material_type == 'potion', isinstance(entry[1][0], Equipment),
             ))
-            g.backpack_page, letter = divmod(index, g.items_per_page)
+            g.backpack_page, letter = divmod(index, g.pack_page_size)
             g.handle_identify_input(ord('a') + letter)
             if isinstance(target, Equipment):
                 self.equip_from_pack()

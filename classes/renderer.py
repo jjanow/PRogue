@@ -4,6 +4,15 @@ import curses
 from textwrap import wrap
 from typing import TYPE_CHECKING
 
+from classes.display import (
+    MIN_TERMINAL_COLS as MIN_TERMINAL_COLS,
+    MIN_TERMINAL_ROWS as MIN_TERMINAL_ROWS,
+    Display,
+    Screen,
+    as_display,
+    screen_colour,
+    terminal_too_small as terminal_too_small,
+)
 from classes.ecs import STAT_NAMES
 from classes.inventory_view import Category, INVENTORY_LIST_START
 from classes.item import Equipment, Item
@@ -11,15 +20,14 @@ from classes.item_loader import is_artifact, spellbook_spells
 from classes.message_log import log_window, plural
 from classes.morgue import seed_text
 from classes.save_manager import SaveInfo
-from classes.shop import SHOP_PAGE_SIZE, sell_offer
+from classes.shop import sell_offer
 from classes import skill_system
 from classes.spell_system import get_spell
 from classes.item_info import describe_item
 from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
-from classes.map_view import snapshot_map, targeted_enemy, targeting_path
+from classes.map_view import targeted_enemy, targeting_path
 from classes.message_log import MORE_MARKER
 from classes.options import SPEED_MAX, SPEEDS, TOGGLES
-from classes.overworld import TRAVEL_PAGE_SIZE
 from classes.targeting import describe_tile, health_colour
 
 if TYPE_CHECKING:
@@ -28,23 +36,17 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.game import Game
 
-# Below this size (rows, columns) the game shows a "terminal too small" notice instead.
-MIN_TERMINAL_ROWS = 10
-MIN_TERMINAL_COLS = 40
 
-
-def terminal_too_small(stdscr: curses.window) -> bool:
-    height, width = stdscr.getmaxyx()
-    return height < MIN_TERMINAL_ROWS or width < MIN_TERMINAL_COLS
-
-
-def draw_too_small(stdscr: curses.window) -> None:
+def draw_too_small(stdscr: Screen) -> None:
     """Ask for a bigger terminal, as far as the screen allows (never raises ``curses.error``)."""
     height, width = stdscr.getmaxyx()
-    lines = ["Terminal too small.",
-             f"Need {MIN_TERMINAL_COLS}x{MIN_TERMINAL_ROWS}, have {width}x{height}."]
+    label = stdscr.label if isinstance(stdscr, Display) else "Terminal"
+    cols = stdscr.min_cols if isinstance(stdscr, Display) else MIN_TERMINAL_COLS
+    rows = stdscr.min_rows if isinstance(stdscr, Display) else MIN_TERMINAL_ROWS
+    lines = [f"{label} too small.",
+             f"Need {cols}x{rows}, have {width}x{height}."]
     try:
-        stdscr.erase()
+        stdscr.clear()
         for row, text in enumerate(lines[:max(0, height)]):
             stdscr.addstr(row, 0, text[:max(0, width - 1)])
         stdscr.refresh()
@@ -52,7 +54,7 @@ def draw_too_small(stdscr: curses.window) -> None:
         pass
 
 
-def draw_safely(stdscr: curses.window, draw: Callable[[curses.window], None]) -> None:
+def draw_safely(stdscr: Screen, draw: Callable[[Screen], None]) -> None:
     """Run one screen's ``draw``: on a terminal below the minimum show the notice instead, and
     treat a ``curses.error`` (text past the edge of a shrunken screen) as a clipped frame."""
     if terminal_too_small(stdscr):
@@ -133,29 +135,15 @@ class Renderer:
             info.append(f"WT {item.weight}")
         return ' '.join(info)
 
-    def draw(self, stdscr: curses.window) -> None:
+    def draw(self, stdscr: Screen) -> None:
         """The map screen with the HUD; safe on any terminal size (see ``draw_safely``)."""
         draw_safely(stdscr, self._draw_map_screen)
 
-    def _draw_map_screen(self, stdscr: curses.window) -> None:
+    def _draw_map_screen(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
-        # Six terminal rows are reserved for the status and messages.
-        view = snapshot_map(self.game, width, height - 6)
-        for cell in view.cells:
-            appearance = cell.appearance
-            if appearance.colour_pair is None:
-                stdscr.addch(cell.y, cell.x, appearance.glyph)
-                continue
-            attr = curses.color_pair(appearance.colour_pair)
-            if appearance.dim:
-                attr |= curses.A_DIM
-            if appearance.bold:
-                attr |= curses.A_BOLD
-            if appearance.reverse:
-                attr |= curses.A_REVERSE
-            stdscr.addch(cell.y, cell.x, appearance.glyph, attr)
+        as_display(stdscr).draw_map(self.game)
 
         # Status bar
         health_line = f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {self.game.player.damage:.1f} | Defense: {self.game.player.defense:.1f}"
@@ -165,7 +153,7 @@ class Renderer:
             text = f" | {label}"
             if col + len(text) >= width:
                 break
-            stdscr.addstr(height - 6, col, text, curses.color_pair(4))
+            stdscr.addstr(height - 6, col, text, screen_colour(stdscr, 4))
             col += len(text)
         location = self.game.location_name
         p = self.game.player
@@ -177,11 +165,11 @@ class Renderer:
 
         if self.game.borg is not None:
             stdscr.addstr(height - 4, 0, "The borg is playing (any key takes back control)"[:width - 1],
-                          curses.color_pair(6))
+                          screen_colour(stdscr, 6))
         elif self.game.rest_mode:
-            stdscr.addstr(height - 4, 0, "Resting..."[:width - 1], curses.color_pair(6))
+            stdscr.addstr(height - 4, 0, "Resting..."[:width - 1], screen_colour(stdscr, 6))
 
-        colours = self.message_line_colours()
+        colours = self.message_line_colours(stdscr)
         for i, message in enumerate(self.message_lines()):
             if height - 3 + i < height:
                 stdscr.addstr(height - 3 + i, 0, str(message)[:width - 1], colours[i] if i < len(colours) else 0)
@@ -204,7 +192,7 @@ class Renderer:
             return ([state.prompt] + describe_tile(self.game, state.x, state.y))[:3]
         return [str(m) for m in self.game.messages[-3:]]
 
-    def message_line_colours(self) -> list[int]:
+    def message_line_colours(self, stdscr: Screen | None = None) -> list[int]:
         """Curses attributes for ``message_lines``: when targeting a monster, its line (the
         second) in its health colour; a "more" marker in reverse video."""
         if self.more_page is not None:
@@ -213,7 +201,8 @@ class Renderer:
         if target is None:
             return []
         pair, bold = health_colour(target.health, target.max_health)
-        return [0, curses.color_pair(pair) | (curses.A_BOLD if bold else 0)]
+        colour = curses.color_pair(pair) if stdscr is None else screen_colour(stdscr, pair)
+        return [0, colour | (curses.A_BOLD if bold else 0)]
 
     def message_log_lines(self, page: int) -> list[str]:
         """The slice of the message history shown on one log page."""
@@ -221,20 +210,20 @@ class Renderer:
         start, end = log_window(len(messages), page, self.game.message_log_offset)
         return [str(m) for m in messages[start:end]]
 
-    def draw_message_log(self, stdscr: curses.window) -> None:
+    def draw_message_log(self, stdscr: Screen) -> None:
         """Full-screen, pageable message history (newest at the bottom)."""
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         page = max(1, height - 2)
         total = len(self.game.messages)
         header = "Message log (Up/Down scroll, PgUp/PgDn page, Home/End, Esc to close)"
-        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         lines = self.message_log_lines(page)
         for i, line in enumerate(lines, start=1):
-            stdscr.addstr(i, 0, line[:width - 1], curses.color_pair(4))
+            stdscr.addstr(i, 0, line[:width - 1], screen_colour(stdscr, 4))
         start, end = log_window(total, page, self.game.message_log_offset)
         footer = f"Lines {start + 1}-{end} of {total}" if total else "No messages yet."
-        stdscr.addstr(height - 1, 0, footer[:width - 1], curses.color_pair(7))
+        stdscr.addstr(height - 1, 0, footer[:width - 1], screen_colour(stdscr, 7))
         stdscr.refresh()
 
     def status_labels(self) -> list[str]:
@@ -264,7 +253,7 @@ class Renderer:
             return "Examine which item?  a-z: select"
         return f"Inventory  a-z: use/equip  {examine}: examine"
 
-    def draw_inventory(self, stdscr: curses.window) -> None:
+    def draw_inventory(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         view = self.game.inventory_view
@@ -275,40 +264,40 @@ class Renderer:
         status = f"Filter: {category}  Sort: {view.sort_order.value}"
         headings = (self.inventory_header(), "Tab/Shift+Tab: filter  0: all  S: sort", status)
         for i, heading in enumerate(headings):
-            stdscr.addstr(i, 0, heading[:width-1], curses.color_pair(7))
+            stdscr.addstr(i, 0, heading[:width-1], screen_colour(stdscr, 7))
         if not rows:
             message = "No items match this filter." if self.game.player.inventory else "Your pack is empty."
-            stdscr.addstr(INVENTORY_LIST_START, 0, message[:width-1], curses.color_pair(4))
+            stdscr.addstr(INVENTORY_LIST_START, 0, message[:width-1], screen_colour(stdscr, 4))
 
         letter = ord('a')
         for i, row in enumerate(rows, start=INVENTORY_LIST_START):
             if isinstance(row, Category):
-                stdscr.addstr(i, 0, row.value[:width-1], curses.color_pair(7) | curses.A_BOLD)
+                stdscr.addstr(i, 0, row.value[:width-1], screen_colour(stdscr, 7) | curses.A_BOLD)
                 continue
 
             name_part = f"{chr(letter)}) {row.name} [{row.count}] "
             letter += 1
-            stdscr.addstr(i, 0, name_part[:width-1], curses.color_pair(4))
+            stdscr.addstr(i, 0, name_part[:width-1], screen_colour(stdscr, 4))
             start_col = len(name_part)
             if start_col < width - 1:
                 stdscr.addstr(
                     i,
                     start_col,
                     self._format_item_stats(row.item)[:width - 1 - start_col],
-                    curses.color_pair(6),
+                    screen_colour(stdscr, 6),
                 )
 
         footer = f"Page {view.page + 1}/{len(pages)}  +/-: page  Esc: close"
-        stdscr.addstr(height - 1, 0, footer[:width-1], curses.color_pair(7))
+        stdscr.addstr(height - 1, 0, footer[:width-1], screen_colour(stdscr, 7))
 
         stdscr.refresh()
 
-    def draw_character_screen(self, stdscr: curses.window) -> None:
+    def draw_character_screen(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
         header = "Character Information (press escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
 
         # Left column: Basic Info
         left_column: list[str] = [
@@ -370,32 +359,32 @@ class Renderer:
 
         stdscr.refresh()
 
-    def draw_backpack(self, stdscr: curses.window) -> None:
+    def draw_backpack(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
         header = "Backpack Items (press '+' for next page, '-' for previous page, escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
 
         backpack_items = self.game.player.get_inventory_items()
-        items_per_page = self.game.items_per_page
+        items_per_page = self.game.pack_page_size
         start_index = self.game.backpack_page * items_per_page
         end_index = start_index + items_per_page
 
         for i, (item, count) in enumerate(backpack_items[start_index:end_index], start=0):
             key = chr(97 + i)  # a-z
             item_str = f"{key}) {self.game.item_name(item)} [{count}]"
-            stdscr.addstr(i + 2, 0, item_str[:width-1], curses.color_pair(4))
+            stdscr.addstr(i + 2, 0, item_str[:width-1], screen_colour(stdscr, 4))
 
         total_pages = (len(backpack_items) - 1) // items_per_page + 1
         footer = f"Page {self.game.backpack_page + 1}/{total_pages}"
-        stdscr.addstr(height - 1, 0, footer[:width-1], curses.color_pair(7))
+        stdscr.addstr(height - 1, 0, footer[:width-1], screen_colour(stdscr, 7))
 
         stdscr.refresh()
 
     def draw_drop_interface(
         self,
-        stdscr: curses.window,
+        stdscr: Screen,
         title: str = "Drop Items",
         items: list[tuple[Item, int]] | None = None,
     ) -> None:
@@ -403,21 +392,21 @@ class Renderer:
         height, width = stdscr.getmaxyx()
 
         header = f"{title} (press '+' for next page, '-' for previous page, escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
 
         backpack_items = items if items is not None else self.game.player.get_inventory_items()
-        items_per_page = self.game.items_per_page
+        items_per_page = self.game.pack_page_size
         start_index = self.game.backpack_page * items_per_page
         end_index = start_index + items_per_page
 
         for i, (item, count) in enumerate(backpack_items[start_index:end_index], start=0):
             key = chr(97 + i)  # a-z
             item_str = f"{key}) {self.game.item_name(item)} [{count}]"
-            stdscr.addstr(i + 2, 0, item_str[:width-1], curses.color_pair(4))
+            stdscr.addstr(i + 2, 0, item_str[:width-1], screen_colour(stdscr, 4))
 
         total_pages = (len(backpack_items) - 1) // items_per_page + 1
         footer = f"Page {self.game.backpack_page + 1}/{total_pages}"
-        stdscr.addstr(height - 1, 0, footer[:width-1], curses.color_pair(7))
+        stdscr.addstr(height - 1, 0, footer[:width-1], screen_colour(stdscr, 7))
 
         stdscr.refresh()
 
@@ -432,15 +421,16 @@ class Renderer:
         appearance = player.get_stat('appearance')
         keeper = shop.kind.keeper
         lines: list[str] = []
-        start = game.shop_page * SHOP_PAGE_SIZE
+        page_size = game.shop_page_size
+        start = game.shop_page * page_size
         if shop.kind.is_temple:
             header = f"{shop.name} ({keeper})  Gold: {player.money}"
-            for i, service in enumerate(shop.kind.services[:SHOP_PAGE_SIZE]):
+            for i, service in enumerate(shop.kind.services[start:start + page_size]):
                 lines.append(f"{chr(97 + i)}) {service.name:<40} {shop.service_price(service, charisma, appearance):>6} gold")
-            return header, lines, "a-z: pay for a service   Esc: leave"
+            return header, lines, "a-z: pay for a service   +/-: page   Esc: leave"
         if game.shop_selling:
             header = f"{shop.name} ({keeper}) - Sell  Gold: {player.money}"
-            items = player.get_inventory_items()[start:start + SHOP_PAGE_SIZE]
+            items = player.get_inventory_items()[start:start + page_size]
             for i, (item, count) in enumerate(items):
                 name = game.item_name(item)
                 if count > 1:
@@ -452,7 +442,7 @@ class Renderer:
                 lines.append("You have nothing to sell.")
             return header, lines, "a-z: sell   Tab: buy   +/-: page   Esc: leave"
         header = f"{shop.name} ({keeper}) - Buy  Gold: {player.money}"
-        for i, entry in enumerate(shop.stock[start:start + SHOP_PAGE_SIZE]):
+        for i, entry in enumerate(shop.stock[start:start + page_size]):
             name = game.item_name(entry.item)
             unit = shop.unit_count(entry)
             label = f"{unit} {plural(name, unit)}" if unit > 1 else name
@@ -463,47 +453,47 @@ class Renderer:
             lines.append("The shelves are bare.")
         return header, lines, "a-z: buy   Tab: sell   +/-: page   Esc: leave"
 
-    def draw_shop(self, stdscr: curses.window) -> None:
+    def draw_shop(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         header, lines, help_line = self.shop_screen_lines()
-        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         for i, line in enumerate(lines):
             if i + 2 >= height - 2:
                 break
-            stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
+            stdscr.addstr(i + 2, 0, line[:width - 1], screen_colour(stdscr, 4))
         if self.game.messages and height > 3:
             stdscr.addstr(height - 2, 0, str(self.game.messages[-1])[:width - 1])
-        stdscr.addstr(height - 1, 0, help_line[:width - 1], curses.color_pair(7))
+        stdscr.addstr(height - 1, 0, help_line[:width - 1], screen_colour(stdscr, 7))
         stdscr.refresh()
 
-    def draw_town_menu(self, stdscr: curses.window) -> None:
+    def draw_town_menu(self, stdscr: Screen) -> None:
         """The quest board or the bank (classes/town.py)."""
         from classes.town import town_menu_lines
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         header, lines, help_line = town_menu_lines(self.game)
-        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         for i, line in enumerate(lines):
             if i + 2 >= height - 2:
                 break
-            stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
+            stdscr.addstr(i + 2, 0, line[:width - 1], screen_colour(stdscr, 4))
         if self.game.messages and height > 3:
             stdscr.addstr(height - 2, 0, str(self.game.messages[-1])[:width - 1])
-        stdscr.addstr(height - 1, 0, help_line[:width - 1], curses.color_pair(7))
+        stdscr.addstr(height - 1, 0, help_line[:width - 1], screen_colour(stdscr, 7))
         stdscr.refresh()
 
-    def draw_feature_menu(self, stdscr: curses.window) -> None:
+    def draw_feature_menu(self, stdscr: Screen) -> None:
         """The altar (pray or sacrifice) or forge (improve an item) menu."""
         from classes.features import feature_menu_lines, feature_menu_title
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         header = f"{feature_menu_title(self.game)} (+/- page, escape to cancel)"
-        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         for i, line in enumerate(feature_menu_lines(self.game)):
             if i + 2 >= height:
                 break
-            stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
+            stdscr.addstr(i + 2, 0, line[:width - 1], screen_colour(stdscr, 4))
         stdscr.refresh()
 
     def spell_menu_lines(self) -> list[str]:
@@ -519,16 +509,16 @@ class Renderer:
             lines.append(f"{chr(97 + i)}) {spell.name:<16} {spell.mana_cost:>2} mana  ({spell.school}, {reach})")
         return lines
 
-    def draw_spell_menu(self, stdscr: curses.window) -> None:
+    def draw_spell_menu(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         p = self.game.player
         header = f"Cast which spell? (escape to cancel)  Mana: {int(p.mana)}/{int(p.max_mana)}"
-        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         for i, line in enumerate(self.spell_menu_lines()):
             if i + 2 >= height:
                 break
-            stdscr.addstr(i + 2, 0, line[:width - 1], curses.color_pair(4))
+            stdscr.addstr(i + 2, 0, line[:width - 1], screen_colour(stdscr, 4))
         stdscr.refresh()
 
     def skill_screen_lines(self) -> tuple[str, list[str]]:
@@ -547,24 +537,24 @@ class Renderer:
             lines.append(f"{chr(97 + i)}) {name:<15} rank {r:>2}  practice {practice:>4}  cost {cost:>2}")
         return header, lines
 
-    def draw_skill_screen(self, stdscr: curses.window) -> None:
+    def draw_skill_screen(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         header, lines = self.skill_screen_lines()
-        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         descriptions = skill_system.SKILL_CONFIG.skills
         names = skill_system.skill_names()
         for i, line in enumerate(lines):
             if i + 2 >= height - 2:
                 break
             text = f"{line}  {descriptions[names[i]].description}"
-            stdscr.addstr(i + 2, 0, text[:width - 1], curses.color_pair(4))
+            stdscr.addstr(i + 2, 0, text[:width - 1], screen_colour(stdscr, 4))
         last = self.game.messages[-1] if len(self.game.messages) else ""
         if height > 2:
-            stdscr.addstr(height - 1, 0, last[:width - 1], curses.color_pair(6))
+            stdscr.addstr(height - 1, 0, last[:width - 1], screen_colour(stdscr, 6))
         stdscr.refresh()
 
-    def draw_level_stats(self, stdscr: curses.window) -> None:
+    def draw_level_stats(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         player = self.game.player
@@ -572,21 +562,21 @@ class Renderer:
         chosen = player.stats.first_stat_pick
         count = 'two' if chosen is None else 'one more'
         header = f"Level {level} | Raise {count} stat" + ('s' if chosen is None else '')
-        stdscr.addstr(0, 0, header[:width - 1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         for index, stat in enumerate(STAT_NAMES[:max(0, height - 2)]):
             key = chr(ord('a') + index)
             value: int = getattr(player, stat)
             text = f"{key}) {stat.title():<12} {value:>2}"
             text += ' (chosen)' if stat == chosen else f" -> {value + 1}"
-            style = curses.A_DIM if stat == chosen else curses.color_pair(4)
+            style = curses.A_DIM if stat == chosen else screen_colour(stdscr, 4)
             stdscr.addstr(index + 2, 0, text[:width - 1], style)
         stdscr.refresh()
 
-    def draw_equipment_screen(self, stdscr: curses.window) -> None:
+    def draw_equipment_screen(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, _width = stdscr.getmaxyx()
 
-        stdscr.addstr(0, 0, "Equipment:", curses.color_pair(7))
+        stdscr.addstr(0, 0, "Equipment:", screen_colour(stdscr, 7))
         for i, (key, slot) in enumerate(self.game.player.equipment.items()):
             item = slot['item']
             item_name = self.game.item_name(item) if item else "Empty"
@@ -597,15 +587,15 @@ class Renderer:
             if equippable_items:
                 stdscr.addstr(i + 2, 40, f"Equippable: {', '.join(self.game.item_name(item) for item in equippable_items)}")
 
-        stdscr.addstr(height - 1, 0, "Press the letter of a slot to equip an item, or 'q' to exit", curses.color_pair(7))
+        stdscr.addstr(height - 1, 0, "Press the letter of a slot to equip an item, or 'q' to exit", screen_colour(stdscr, 7))
         stdscr.refresh()
 
-    def draw_character_stats_screen(self, stdscr: curses.window) -> None:
+    def draw_character_stats_screen(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
         header = "Character Stats (press escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
 
         # Attribute Scores
         attributes: list[str] = [
@@ -649,7 +639,7 @@ class Renderer:
             stdscr.addstr(i, 0, line[:left_width])
 
         right_start = 1
-        stdscr.addstr(right_start, width // 2, "Equipment:", curses.color_pair(7))
+        stdscr.addstr(right_start, width // 2, "Equipment:", screen_colour(stdscr, 7))
         for i, line in enumerate(equipment_lines, start=right_start + 1):
             if i >= height:
                 break
@@ -657,7 +647,7 @@ class Renderer:
 
         quest_row = right_start + len(equipment_lines) + 2
         if quest_row < height:
-            stdscr.addstr(quest_row, width // 2, "Quests:", curses.color_pair(7))
+            stdscr.addstr(quest_row, width // 2, "Quests:", screen_colour(stdscr, 7))
             from classes.quests import active_quest_lines
             for i, line in enumerate(active_quest_lines(self.game) or ["none"], start=quest_row + 1):
                 if i >= height:
@@ -666,7 +656,7 @@ class Renderer:
 
         stdscr.refresh()
 
-    def draw_debug_menu(self, stdscr: curses.window) -> None:
+    def draw_debug_menu(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
@@ -704,16 +694,16 @@ class Renderer:
                 break
             if line == "":
                 continue  # Skip empty lines if we're running out of space
-            color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
+            color = screen_colour(stdscr, 7) if i == 0 else screen_colour(stdscr, 4)
             stdscr.addstr(i, 0, line[:width-1], color)
 
         stdscr.refresh()
 
-    def draw_options_menu(self, stdscr: curses.window) -> None:
+    def draw_options_menu(self, stdscr: Screen) -> None:
         stdscr.clear()
         _height, width = stdscr.getmaxyx()
         for i, line in enumerate(self.options_lines()):
-            color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
+            color = screen_colour(stdscr, 7) if i == 0 else screen_colour(stdscr, 4)
             stdscr.addstr(i, 0, line[:width-1], color)
         stdscr.refresh()
 
@@ -736,17 +726,17 @@ class Renderer:
         lines.append("Press ESC on the map for save/load operations")
         return lines
 
-    def draw_save_screen(self, stdscr: curses.window) -> None:
+    def draw_save_screen(self, stdscr: Screen) -> None:
         """Draw the save game screen."""
         stdscr.clear()
         _height, width = stdscr.getmaxyx()
 
         header = "Save Game (press escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
 
         if self.game.save_slot is None:
             saves: list[SaveInfo] = self.game.save_info_cache or self.game.save_manager.get_all_save_info()
-            stdscr.addstr(2, 0, "Select a save slot (1-0):", curses.color_pair(4))
+            stdscr.addstr(2, 0, "Select a save slot (1-0):", screen_colour(stdscr, 4))
 
             for i, save in enumerate(saves, 1):
                 exists = save['exists']
@@ -762,7 +752,7 @@ class Renderer:
                 else:
                     line = f"{i}) Empty slot"
 
-                color = curses.color_pair(4)
+                color = screen_colour(stdscr, 4)
                 if i == 10:
                     stdscr.addstr(i + 2, 0, f"0) {line[3:]}", color)
                 else:
@@ -773,27 +763,27 @@ class Renderer:
             exists = save_info['exists']
             assert isinstance(exists, bool)
             if exists:
-                stdscr.addstr(2, 0, f"Overwrite save slot {self.game.save_slot}?", curses.color_pair(4))
-                stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", curses.color_pair(4))
-                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", curses.color_pair(4))
+                stdscr.addstr(2, 0, f"Overwrite save slot {self.game.save_slot}?", screen_colour(stdscr, 4))
+                stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", screen_colour(stdscr, 4))
+                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", screen_colour(stdscr, 4))
             else:
-                stdscr.addstr(2, 0, f"Save to slot {self.game.save_slot}?", curses.color_pair(4))
+                stdscr.addstr(2, 0, f"Save to slot {self.game.save_slot}?", screen_colour(stdscr, 4))
 
-            stdscr.addstr(6, 0, "Press Y to confirm, N to cancel", curses.color_pair(4))
+            stdscr.addstr(6, 0, "Press Y to confirm, N to cancel", screen_colour(stdscr, 4))
 
         stdscr.refresh()
 
-    def draw_load_screen(self, stdscr: curses.window) -> None:
+    def draw_load_screen(self, stdscr: Screen) -> None:
         """Draw the load game screen."""
         stdscr.clear()
         _height, width = stdscr.getmaxyx()
 
         header = "Load Game (press escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
 
         if self.game.save_slot is None:
             saves: list[SaveInfo] = self.game.save_info_cache or self.game.save_manager.get_all_save_info()
-            stdscr.addstr(2, 0, "Select a save slot to load (1-0):", curses.color_pair(4))
+            stdscr.addstr(2, 0, "Select a save slot to load (1-0):", screen_colour(stdscr, 4))
 
             for i, save in enumerate(saves, 1):
                 exists = save['exists']
@@ -806,10 +796,10 @@ class Renderer:
                     player_level = save['player_level']
                     location = save['location']
                     line = f"{i}) {character_name} - Level {player_level} ({location}) - {timestamp}"
-                    color = curses.color_pair(4)
+                    color = screen_colour(stdscr, 4)
                 else:
                     line = f"{i}) Empty slot"
-                    color = curses.color_pair(6)
+                    color = screen_colour(stdscr, 6)
 
                 if i == 10:
                     stdscr.addstr(i + 2, 0, f"0) {line[3:]}", color)
@@ -821,27 +811,27 @@ class Renderer:
             exists = save_info['exists']
             assert isinstance(exists, bool)
             if exists:
-                stdscr.addstr(2, 0, f"Load save slot {self.game.save_slot}?", curses.color_pair(4))
-                stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", curses.color_pair(4))
-                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", curses.color_pair(4))
-                stdscr.addstr(6, 0, "Press Y to confirm, N to cancel", curses.color_pair(4))
+                stdscr.addstr(2, 0, f"Load save slot {self.game.save_slot}?", screen_colour(stdscr, 4))
+                stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", screen_colour(stdscr, 4))
+                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", screen_colour(stdscr, 4))
+                stdscr.addstr(6, 0, "Press Y to confirm, N to cancel", screen_colour(stdscr, 4))
             else:
-                stdscr.addstr(2, 0, f"Save slot {self.game.save_slot} is empty!", curses.color_pair(3))
-                stdscr.addstr(4, 0, "Press any key to continue", curses.color_pair(4))
+                stdscr.addstr(2, 0, f"Save slot {self.game.save_slot} is empty!", screen_colour(stdscr, 3))
+                stdscr.addstr(4, 0, "Press any key to continue", screen_colour(stdscr, 4))
 
         stdscr.refresh()
 
-    def draw_delete_screen(self, stdscr: curses.window) -> None:
+    def draw_delete_screen(self, stdscr: Screen) -> None:
         """Draw the delete save screen."""
         stdscr.clear()
         _height, width = stdscr.getmaxyx()
 
         header = "Delete Save (press escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
 
         if self.game.save_slot is None:
             saves: list[SaveInfo] = self.game.save_info_cache or self.game.save_manager.get_all_save_info()
-            stdscr.addstr(2, 0, "Select a save slot to delete (1-0):", curses.color_pair(4))
+            stdscr.addstr(2, 0, "Select a save slot to delete (1-0):", screen_colour(stdscr, 4))
 
             for i, save in enumerate(saves, 1):
                 exists = save['exists']
@@ -854,10 +844,10 @@ class Renderer:
                     player_level = save['player_level']
                     location = save['location']
                     line = f"{i}) {character_name} - Level {player_level} ({location}) - {timestamp}"
-                    color = curses.color_pair(4)
+                    color = screen_colour(stdscr, 4)
                 else:
                     line = f"{i}) Empty slot"
-                    color = curses.color_pair(6)
+                    color = screen_colour(stdscr, 6)
 
                 if i == 10:
                     stdscr.addstr(i + 2, 0, f"0) {line[3:]}", color)
@@ -869,23 +859,23 @@ class Renderer:
             exists = save_info['exists']
             assert isinstance(exists, bool)
             if exists:
-                stdscr.addstr(2, 0, f"Delete save slot {self.game.save_slot}?", curses.color_pair(3))
-                stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", curses.color_pair(4))
-                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", curses.color_pair(4))
-                stdscr.addstr(6, 0, "Press Y to confirm, N to cancel", curses.color_pair(4))
+                stdscr.addstr(2, 0, f"Delete save slot {self.game.save_slot}?", screen_colour(stdscr, 3))
+                stdscr.addstr(3, 0, f"Character: {save_info['character_name']}", screen_colour(stdscr, 4))
+                stdscr.addstr(4, 0, f"Level: {save_info['player_level']} ({save_info['location']})", screen_colour(stdscr, 4))
+                stdscr.addstr(6, 0, "Press Y to confirm, N to cancel", screen_colour(stdscr, 4))
             else:
-                stdscr.addstr(2, 0, f"Save slot {self.game.save_slot} is already empty!", curses.color_pair(3))
-                stdscr.addstr(4, 0, "Press any key to continue", curses.color_pair(4))
+                stdscr.addstr(2, 0, f"Save slot {self.game.save_slot} is already empty!", screen_colour(stdscr, 3))
+                stdscr.addstr(4, 0, "Press any key to continue", screen_colour(stdscr, 4))
 
         stdscr.refresh()
 
-    def draw_save_load_menu(self, stdscr: curses.window) -> None:
+    def draw_save_load_menu(self, stdscr: Screen) -> None:
         """Draw the save/load menu accessed by pressing ESC."""
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
         header = "Save/Load Menu (press escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
 
         lines: list[str] = [
             "",
@@ -899,7 +889,7 @@ class Renderer:
         for i, line in enumerate(lines):
             if i >= height:
                 break
-            color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
+            color = screen_colour(stdscr, 7) if i == 0 else screen_colour(stdscr, 4)
             stdscr.addstr(i, 0, line[:width-1], color)
 
         stdscr.refresh()
@@ -932,15 +922,15 @@ class Renderer:
         lines.extend(["", "Press Enter to return to the main menu."])
         return lines
 
-    def draw_end_screen(self, stdscr: curses.window) -> None:
+    def draw_end_screen(self, stdscr: Screen) -> None:
         """Draw the end-of-run (death or victory) summary screen."""
         stdscr.clear()
         height, width = stdscr.getmaxyx()
-        title_color = curses.color_pair(3) if self.game.victory else curses.color_pair(2)
+        title_color = screen_colour(stdscr, 3) if self.game.victory else screen_colour(stdscr, 2)
         for i, line in enumerate(self.end_screen_lines()):
             if i >= height:
                 break
-            color = title_color | curses.A_BOLD if i == 0 else curses.color_pair(4)
+            color = title_color | curses.A_BOLD if i == 0 else screen_colour(stdscr, 4)
             stdscr.addstr(i, 0, line[:width - 1], color)
         stdscr.refresh()
 
@@ -955,18 +945,19 @@ class Renderer:
         controls = ['Esc Back']
         if game.in_town:
             controls.append('Tab ' + ('Overworld' if game.travel_local else 'Town'))
-        if len(names) > TRAVEL_PAGE_SIZE:
+        page_size = game.travel_page_size
+        if len(names) > page_size:
             controls.append('+/- Page')
-        start = game.travel_page * TRAVEL_PAGE_SIZE
+        start = game.travel_page * page_size
         choices = [f'{chr(97 + index)}) {name}'
-                   for index, name in enumerate(names[start:start + TRAVEL_PAGE_SIZE])]
+                   for index, name in enumerate(names[start:start + page_size])]
         return [title, '   '.join(controls), *(choices or ['No destinations discovered.'])]
 
-    def draw_travel_menu(self, stdscr: curses.window) -> None:
+    def draw_travel_menu(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         for row, line in enumerate(self.travel_menu_lines()[:height]):
-            stdscr.addstr(row, 0, line[:width - 1], curses.color_pair(6 if row == 0 else 1))
+            stdscr.addstr(row, 0, line[:width - 1], screen_colour(stdscr, 6 if row == 0 else 1))
         stdscr.refresh()
 
     def help_screen_lines(self, width: int) -> list[str]:
@@ -987,14 +978,18 @@ class Renderer:
         lines += HELP_NOTES
         return lines
 
-    def draw_help_menu(self, stdscr: curses.window) -> None:
+    def draw_help_menu(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
-        for i, line in enumerate(self.help_screen_lines(width)):
-            if i >= height:
-                break
-            color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
-            stdscr.addstr(i, 0, line[:width-1], color)
+        title, *lines = self.help_screen_lines(width)
+        page = height - 2
+        offset = min(self.game.help_offset, max(0, len(lines) - page))
+        self.game.help_offset = offset
+        stdscr.addstr(0, 0, title[:width - 1], screen_colour(stdscr, 7))
+        for row, line in enumerate(lines[offset:offset + page], 1):
+            stdscr.addstr(row, 0, line[:width - 1], screen_colour(stdscr, 4))
+        if len(lines) > page:
+            stdscr.addstr(height - 1, 0, "Up/Down scroll, PgUp/PgDn page"[:width - 1], screen_colour(stdscr, 7))
         stdscr.refresh()
 
     def examine_lines(self) -> list[str]:
@@ -1005,23 +1000,23 @@ class Renderer:
         count = self.game.player.inventory.get(item, 1)
         return describe_item(self.game.player, item, count)
 
-    def draw_examine(self, stdscr: curses.window) -> None:
+    def draw_examine(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         lines = self.examine_display_lines(width)
         page = height - 1
         offset = min(self.game.examine_offset, max(0, len(lines) - page))
         for i, line in enumerate(lines[offset:offset + page]):
-            color = curses.color_pair(7) if i + offset == 0 else curses.color_pair(4)
+            color = screen_colour(stdscr, 7) if i + offset == 0 else screen_colour(stdscr, 4)
             stdscr.addstr(i, 0, line[:width - 1], color)
         footer = "Up/Down scroll, Esc back" if len(lines) > page else "Press any key to go back."
-        stdscr.addstr(height - 1, 0, footer[:width - 1], curses.color_pair(7))
+        stdscr.addstr(height - 1, 0, footer[:width - 1], screen_colour(stdscr, 7))
         stdscr.refresh()
 
     def examine_display_lines(self, width: int) -> list[str]:
         return [part for line in self.examine_lines() for part in wrap(line, max(1, width - 1)) or ['']]
 
-    def draw_combat_stats_screen(self, stdscr: curses.window) -> None:
+    def draw_combat_stats_screen(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
 
@@ -1040,7 +1035,7 @@ class Renderer:
         for i, line in enumerate(lines):
             if i >= height:
                 break
-            color = curses.color_pair(7) if i == 0 else curses.color_pair(4)
+            color = screen_colour(stdscr, 7) if i == 0 else screen_colour(stdscr, 4)
             stdscr.addstr(i, 0, line[:width-1], color)
 
         stdscr.refresh()
