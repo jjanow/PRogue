@@ -42,6 +42,8 @@ and optional replacement tilesets. The [pilot notes](docs/plan/tiles-pilot/READM
 
 1. Chunk 42 — Make the window a complete play option.
 2. Chunk 43 — Generate, validate and ship the approved tileset.
+3. Chunk 44 — Add installable data packs and save compatibility.
+4. Chunk 45 — Add gameplay scripting for mods.
 
 ## Parked
 
@@ -54,6 +56,6 @@ Nothing.
 
 ## Last session
 
-2026-12-14 (thirty-sixth session). Compared native 16, 24, 32, and 40 px tiles and selected 40 px by default,
-with 24 px for compact play. Added an external tileset manifest and recorded moddable game data and assets
-as a standing design principle. All 1702 tests and 269 subtests passed, and strict Pyright passed for the changed files.
+2026-12-14 (thirty-seventh session). Added data packs and gameplay scripting to the roadmap after the graphical
+release. Planned stable content IDs, explicit load order, conflict reporting, save compatibility, and a versioned
+script API with access to the run RNG.

@@ -629,6 +629,9 @@ PRogue/
 
 ### Adding Content
 
+The [modding roadmap](docs/plan/backlog.md#modding) includes installable data packs with stable IDs, conflict
+reporting, and save compatibility, followed by a scripting API for custom gameplay effects.
+
 Because all game data lives in JSON files under `data/`, new content can be added without modifying Python code:
 
 - **New monster**: add an entry to the appropriate file in `data/monsters/` with `name`, `xp`, `gold`, `challenge_rating`, `archetype`, and optionally `items` (a list of item names from `data/items/`). Optional abilities:

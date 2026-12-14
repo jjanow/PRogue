@@ -4,6 +4,14 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 37 (2026-12-14), data packs and scripting
+
+- **Chunks 44–45.** The owner wants scriptable mods alongside moddable data and assets. Build data packs first
+  so content overrides and scripts share pack identity, ordering, diagnostics, and save compatibility.
+- Plan stable content IDs and documented precedence for pack overrides. Plan a versioned scripting API for
+  gameplay behavior with ordered hooks, the run RNG, and pack-scoped persistent state. The scripting runtime
+  will be selected when implementing Chunk 45.
+
 ## Session 36 (2026-12-14), tile review and moddability
 
 - **Chunk 41.** The owner chose 40 px as the default native tile size and approved keeping 24 px for compact play.

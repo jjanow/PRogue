@@ -29,3 +29,30 @@ tile size and external tileset option.
 
 Generate the approved artwork on u2 or u3, review it in play, and package it with semantic IDs and fallbacks. Done
 when artwork and fallback coverage pass for all three map contexts in an installed build.
+
+## Modding
+
+### Chunk 44 — Add installable data packs and save compatibility
+
+- Discover packs in a per-user mods directory. Use a versioned manifest with a stable pack ID and version.
+  Let users enable packs and set their load order. Use the same packs in the terminal and graphical window.
+- Support additions and per-ID overrides for monsters, items, spells, and spawn tables. Resolve references after
+  applying enabled packs in order and identify the pack, file, and record in validation and conflict reports.
+  Document precedence so players can tell which definition a run will use.
+- Record the ordered gameplay pack IDs and versions in new saves. Load older saves as base-game runs.
+  When a required pack or compatible version is missing, identify it and preserve the save until the
+  player can restore the required pack setup. Include a save migration if the format changes.
+- Done when an example pack adds content and overrides existing records from outside the checkout, conflicting
+  packs produce a predictable result with a diagnostic, and a seeded modded run survives a save/load round trip
+  in either frontend. Tests also cover loading older saves and reporting a missing required pack.
+
+### Chunk 45 — Add gameplay scripting for mods
+
+- Choose a runtime that can ship on the supported desktop platforms. Let enabled packs declare scripts in
+  their manifests and expose documented, versioned gameplay hooks. Start with item use and spell effects so
+  a pack can define behavior beyond the JSON effect vocabulary.
+- Route effects and randomness through the same game actions and run RNG used by built-in content. Dispatch
+  callbacks in pack order. Give hooks access to run state through the API and keep persistent mod state scoped
+  to its pack in the save. Report script errors with the pack and hook that produced them.
+- Done when an example mod registers a new scripted effect, works in both frontends, and preserves its state
+  through save and load. Tests cover callback order, seeded behavior, and a script error reported at the hook.

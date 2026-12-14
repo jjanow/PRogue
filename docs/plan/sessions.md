@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirty-sixth (from PLAN.md "Last session")
+
+2026-12-14 (thirty-sixth session). Compared native 16, 24, 32, and 40 px tiles and selected 40 px by default,
+with 24 px for compact play. Added an external tileset manifest and recorded moddable game data and assets
+as a standing design principle. All 1702 tests and 269 subtests passed, and strict Pyright passed for the changed files.
+
 ## Session 2026-12-14, thirty-fifth (from PLAN.md "Last session")
 
 2026-12-14 (thirty-fifth session). Built the playable dungeon pilot and generated seven sample tiles on u2.
