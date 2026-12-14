@@ -25,7 +25,7 @@ os.environ.setdefault("ESCDELAY", "25")
 # resolve here, in a checkout and in an installed copy alike.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
-from classes import paths
+from classes import data_packs, mods_menu, paths
 from classes import rng as random
 
 from classes.display import CLOSE_WINDOW, NO_KEY, TEXT_INPUT_BASE, Display, Screen, TerminalDisplay, as_display
@@ -462,6 +462,8 @@ def init_colours() -> None:
 
 
 def main(display: Display, char_data: dict[str, Any]) -> bool:
+    # A new run uses the packs the Mods screen enables (a loaded save may have switched them).
+    data_packs.activate_configured()
     height, width = display.getmaxyx()
     seed = char_data.get("seed")
     game = Game(height - 3, width, display, seed=int(seed) if seed is not None else random.new_seed())
@@ -555,8 +557,9 @@ def _save_choice(display: Display, manager: SaveManager, *, delete: bool = False
 
 
 def _save_description(save: SaveInfo) -> str:
+    mods = save.get('mods', 'base game')
     return (f"{save['character_name']} - Level {save['player_level']} ({save['location']})"
-            f"  {save['timestamp']}")
+            f"  {save['timestamp']}" + ("" if mods == 'base game' else f"  [mods: {mods}]"))
 
 
 def _manage_saves(display: Display) -> None:
@@ -594,12 +597,43 @@ def load_existing_game(display: Display, slot: int) -> None:
     game = Game.create_minimal(height - 3, width, display)
     try:
         game.save_manager.load_game(game, slot)
+    except data_packs.MissingPacksError as error:
+        menu_key(display, [*error.problems, "",
+                           "The save was kept. Install the pack in the mods folder and load it again.",
+                           "", "Press any key to return to the main menu."])
+        return
     except Exception as error:
         menu_key(display, [f"Error loading save: {error}", "", "Press any key to return to the main menu."])
         return
     game.save_slot = None if slot == EMERGENCY_SLOT else slot
     game.active_save_slot = slot
     _run_main_loop(display, game)
+
+
+def mods_screen(display: Display) -> None:
+    """Enable data packs and set their load order; each change is saved to mods.json."""
+    installed, notes = data_packs.discover_packs()
+    enabled = data_packs.load_settings()
+    while True:
+        report = mods_menu.setup_report(installed, enabled, notes)
+        key = menu_key(display, mods_menu.mods_lines(installed, enabled, report))
+        if key == 27:
+            return
+        changed = mods_menu.handle_mods_key(key, installed, enabled)
+        if changed is not None:
+            enabled = changed
+            data_packs.save_settings(enabled)
+
+
+def pack_notes() -> list[str]:
+    """Problems with the enabled packs, for the main menu."""
+    packs, notes = data_packs.configured_packs()
+    try:
+        content = data_packs.build_content(packs)
+    except ValueError as error:
+        return [f"Mods: {error}"]
+    problems = [*notes, *(d for d in content.diagnostics if d.level in ('error', 'conflict', 'warning'))]
+    return [f"Mods: {d}" for d in problems]
 
 
 def main_menu(display: Display, notes: list[str] | None = None) -> None:
@@ -610,7 +644,9 @@ def main_menu(display: Display, notes: list[str] | None = None) -> None:
         "  3) Manage Save Games",
         "  4) Quit",
         "  5) Quick Start (Random Character)",
+        "  6) Mods",
     ]
+    notes = [*(notes or []), *pack_notes()]
     pending = ["", *notes] if notes else []
     try:
         while True:
@@ -628,6 +664,8 @@ def main_menu(display: Display, notes: list[str] | None = None) -> None:
                     load_existing_game(display, chosen[0])
             elif choice == ord('3'):
                 _manage_saves(display)
+            elif choice == ord('6'):
+                mods_screen(display)
     except MenuClosed:
         return
 
@@ -656,12 +694,27 @@ def run_graphics(size: int, tileset: Path | None, notes: list[str]) -> None:
         close_graphics()
 
 
+def mods_report() -> list[str]:
+    """``progue --mods``: installed packs, the enabled load order and every diagnostic, including
+    which pack's record each override uses."""
+    installed, notes = data_packs.discover_packs()
+    enabled = data_packs.load_settings()
+    lines = [f"Mods folder: {data_packs.mods_dir()}"]
+    for pack in installed.values():
+        state = f"enabled, #{enabled.index(pack.id) + 1}" if pack.id in enabled else "disabled"
+        lines.append(f"  {pack.id} {pack.version}  {pack.name}  ({state})")
+    if not installed:
+        lines.append("  No packs installed.")
+    return [*lines, *mods_menu.setup_report(installed, enabled, notes)]
+
+
 def run_game(argv: list[str] | None = None) -> None:
     """Console entry point for both displays."""
     parser = argparse.ArgumentParser(prog="progue", description="Play PRogue in the terminal or a graphical window.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--graphics", action="store_true", help="open the graphical window (requires pygame-ce)")
     modes.add_argument("--data-dir", action="store_true", help="print the per-user data folder")
+    modes.add_argument("--mods", action="store_true", help="list installed data packs and check the enabled ones")
     modes.add_argument("--uninstall", action="store_true", help="delete user data and uninstall PRogue (asks first)")
     parser.add_argument("--tile-size", type=int, help="native tile size in pixels (default 40, compact 24)")
     parser.add_argument("--tileset", type=Path, help="JSON manifest for replacement tiles")
@@ -674,6 +727,9 @@ def run_game(argv: list[str] | None = None) -> None:
         sys.exit(paths.uninstall())
     if args.data_dir:
         print(paths.DATA_DIR)
+        return
+    if args.mods:
+        print("\n".join(mods_report()))
         return
     notes = paths.import_legacy_files()
     try:

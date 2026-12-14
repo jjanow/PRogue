@@ -10,6 +10,15 @@ development phases it arrived in.
   game folder find a suitable Python (3.10 or newer, with curses) and start the game. Set
   `PYTHON` to choose one; options such as `--data-dir` are passed on.
 
+### Mods
+- **Data packs.** Copy a pack into `mods/` in your per-user folder and enable it on the new
+  main menu **6) Mods** screen. Press a letter to enable or disable a pack, or Shift and the
+  letter to load it earlier. Packs add or replace monsters, items, materials, spells and
+  dungeon spawn tables. A later pack wins, and conflicts and broken packs are reported.
+  `progue --mods` prints the same report. Saves remember their packs: a save whose pack is
+  missing names it and stays safe until you put the pack back. See `docs/modding.md` and the
+  example pack in `examples/packs/ashen-wilds/`.
+
 ### Monsters
 - **New undead: the Sepulchre Warden** (`Y`, depths 10-12, mostly in the crypts). A slow,
   armoured tomb guardian that shrugs off part of every physical blow and can sap your

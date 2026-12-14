@@ -48,7 +48,35 @@ def load_materials() -> list[Material]:
     materials_path = os.path.join(script_dir, '..', 'data', 'materials', 'materials.json')
     with open(materials_path, 'r') as f:
         material_data: list[dict[str, Any]] = json.load(f)
+    return materials_from_records(material_data)
+
+
+def materials_from_records(material_data: list[dict[str, Any]]) -> list[Material]:
     return [Material(m['name'], m['power'], frozenset(m.get('groups', []))) for m in material_data]
+
+
+def read_item_records(items_dir: str | None = None) -> tuple[
+    list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]
+]:
+    """The base consumable, gear and artifact records from ``data/items`` (gear files in sorted order)."""
+    if items_dir is None:
+        items_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'items')
+    with open(os.path.join(items_dir, 'consumables.json'), 'r') as file:
+        consumable_data: list[dict[str, Any]] = json.load(file)
+    gear_data: list[dict[str, Any]] = []
+    for fname in sorted(os.listdir(items_dir)):  # sorted: the same order on every machine
+        if not fname.endswith('.json') or fname in (
+            'consumables.json', ARTIFACTS_FILENAME, APPEARANCES_FILENAME, 'affixes.json',
+        ):
+            continue
+        with open(os.path.join(items_dir, fname), 'r') as file:
+            gear_data.extend(json.load(file))
+    artifact_path = os.path.join(items_dir, ARTIFACTS_FILENAME)
+    artifact_data: list[dict[str, Any]] = []
+    if os.path.exists(artifact_path):
+        with open(artifact_path, 'r') as file:
+            artifact_data = json.load(file)
+    return consumable_data, gear_data, artifact_data
 
 
 def load_items() -> tuple[
@@ -58,14 +86,23 @@ def load_items() -> tuple[
     list[Material],
     list[Item | Equipment],
 ]:
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    items_dir = os.path.join(script_dir, '..', 'data', 'items')
+    consumable_data, gear_data, _ = read_item_records()
+    return items_from_records(consumable_data, gear_data, None)
 
-    consumables_path = os.path.join(items_dir, 'consumables.json')
-    with open(consumables_path, 'r') as file:
-        consumable_data: list[dict[str, Any]] = json.load(file)
 
-    all_mats = load_materials()
+def items_from_records(
+    consumable_data: list[dict[str, Any]],
+    gear_data: list[dict[str, Any]],
+    material_data: list[dict[str, Any]] | None,
+) -> tuple[
+    list[Item],
+    list[Equipment],
+    list[Item],
+    list[Material],
+    list[Item | Equipment],
+]:
+    """Build item templates from records; ``material_data`` ``None`` reads the base materials."""
+    all_mats = load_materials() if material_data is None else materials_from_records(material_data)
 
     consumables: list[Item] = []
     spellbook_spells.clear()
@@ -93,61 +130,53 @@ def load_items() -> tuple[
 
     equipment: list[Equipment] = []
     misc_items: list[Item] = []
-    for fname in sorted(os.listdir(items_dir)):  # sorted: the same order on every machine
-        if not fname.endswith('.json') or fname in (
-            'consumables.json', ARTIFACTS_FILENAME, APPEARANCES_FILENAME, 'affixes.json',
-        ):
-            continue
-        path = os.path.join(items_dir, fname)
-        with open(path, 'r') as file:
-            items: list[dict[str, Any]] = json.load(file)
-        for item_data in items:
-            accuracy: float = item_data.get('accuracy', 0)
-            material_type: Optional[str] = item_data.get('material_type')
-            # Check for either 'slot' or 'type' field to determine if it's equipment
-            slot: Optional[str] = item_data.get('slot') or item_data.get('type')
-            if slot and slot != 'misc':
-                eq = Equipment(
-                    item_data['name'],
-                    slot,
-                    item_data.get('body_part', 'unknown'),
-                    0,
-                    damage=item_data.get('damage'),
-                    ac=item_data.get('ac'),
-                    accuracy_bonus=accuracy,
-                    weight=item_data.get('weight', 1),
-                    material_type=material_type,
-                    gold_value=item_data.get('gold', 50),
-                )
-                eq.launches = item_data.get('ammo_type')
-                eq.range = item_data.get('range', 0)
-                eq.skill = item_data.get('skill')
-                eq.material_group = item_data.get('material_group', MATERIAL_GROUPS.get(slot, 'metal'))
-                for affix_id in item_data.get('affixes', ()):
-                    if not eq.add_affix(AFFIXES[affix_id]):
-                        raise ValueError(f'Invalid affix {affix_id!r} on {eq.name}')
-                equipment.append(eq)
-            else:
-                effect_type = item_data.get('effect')
-                power = item_data.get('power')
-                duration = item_data.get('duration')
-                misc = Item(
-                    item_data['name'],
-                    create_effect(effect_type, power, duration) if effect_type else None,
-                    duration=duration,
-                    value=power,
-                    weight=item_data.get('weight', 1),
-                    effect_type=effect_type,
-                    gold_value=item_data.get('gold', item_data.get('value', 0)),
-                    material_type=material_type,
-                )
-                if item_data.get('ammo_type'):
-                    misc.effect = None
-                    misc.ammo_type = item_data['ammo_type']
-                    misc.ammo_damage = item_data.get('damage', {'min': 1, 'max': 2})
-                    lo, hi = item_data.get('stack', [1, 1])
-                    misc.stack_range = (lo, hi)
-                misc_items.append(misc)
+    for item_data in gear_data:
+        accuracy: float = item_data.get('accuracy', 0)
+        material_type: Optional[str] = item_data.get('material_type')
+        # Check for either 'slot' or 'type' field to determine if it's equipment
+        slot: Optional[str] = item_data.get('slot') or item_data.get('type')
+        if slot and slot != 'misc':
+            eq = Equipment(
+                item_data['name'],
+                slot,
+                item_data.get('body_part', 'unknown'),
+                0,
+                damage=item_data.get('damage'),
+                ac=item_data.get('ac'),
+                accuracy_bonus=accuracy,
+                weight=item_data.get('weight', 1),
+                material_type=material_type,
+                gold_value=item_data.get('gold', 50),
+            )
+            eq.launches = item_data.get('ammo_type')
+            eq.range = item_data.get('range', 0)
+            eq.skill = item_data.get('skill')
+            eq.material_group = item_data.get('material_group', MATERIAL_GROUPS.get(slot, 'metal'))
+            for affix_id in item_data.get('affixes', ()):
+                if not eq.add_affix(AFFIXES[affix_id]):
+                    raise ValueError(f'Invalid affix {affix_id!r} on {eq.name}')
+            equipment.append(eq)
+        else:
+            effect_type = item_data.get('effect')
+            power = item_data.get('power')
+            duration = item_data.get('duration')
+            misc = Item(
+                item_data['name'],
+                create_effect(effect_type, power, duration) if effect_type else None,
+                duration=duration,
+                value=power,
+                weight=item_data.get('weight', 1),
+                effect_type=effect_type,
+                gold_value=item_data.get('gold', item_data.get('value', 0)),
+                material_type=material_type,
+            )
+            if item_data.get('ammo_type'):
+                misc.effect = None
+                misc.ammo_type = item_data['ammo_type']
+                misc.ammo_damage = item_data.get('damage', {'min': 1, 'max': 2})
+                lo, hi = item_data.get('stack', [1, 1])
+                misc.stack_range = (lo, hi)
+            misc_items.append(misc)
 
     all_items: list[Item | Equipment] = consumables + equipment + misc_items  # type: ignore[assignment]
     return consumables, equipment, misc_items, all_mats, all_items
@@ -167,6 +196,12 @@ def load_artifacts(path: str = _ARTIFACTS_PATH, *, caches: list[ArtifactCache] |
         return [], set()
     with open(path, 'r') as file:
         artifact_data: list[dict[str, Any]] = json.load(file)
+    return artifacts_from_records(artifact_data, caches=caches)
+
+
+def artifacts_from_records(artifact_data: list[dict[str, Any]], *, caches: list[ArtifactCache] | None = None
+                           ) -> tuple[list[Item], set[str]]:
+    """Artifacts from records; gear artifacts are built on the loaded base items and materials."""
     artifacts: list[Item] = []
     quest_names: set[str] = set()
     for item_data in artifact_data:
@@ -376,3 +411,27 @@ def forge_equipment(
 artifact_caches: list[ArtifactCache] = []
 all_artifacts, quest_artifact_names = load_artifacts(caches=artifact_caches)
 _artifacts_by_name = {item.name: item for item in all_artifacts}
+
+
+def install_items(
+    consumable_data: list[dict[str, Any]],
+    gear_data: list[dict[str, Any]],
+    material_data: list[dict[str, Any]],
+    artifact_data: list[dict[str, Any]],
+) -> None:
+    """Replace the loaded item content in place, so modules that imported the lists see it."""
+    consumables, equipment, misc, materials, items = items_from_records(consumable_data, gear_data, material_data)
+    all_consumables[:] = consumables
+    all_equipment[:] = equipment
+    all_misc[:] = misc
+    all_materials[:] = materials
+    all_items[:] = items
+    all_ammo[:] = [item for item in misc if item.is_ammo]
+    caches: list[ArtifactCache] = []
+    artifacts, quest_names = artifacts_from_records(artifact_data, caches=caches)
+    artifact_caches[:] = caches
+    all_artifacts[:] = artifacts
+    quest_artifact_names.clear()
+    quest_artifact_names.update(quest_names)
+    _artifacts_by_name.clear()
+    _artifacts_by_name.update({item.name: item for item in artifacts})

@@ -1,0 +1,6 @@
+[
+  {"name": "Ember Draught", "type": "consumable", "body_part": "inventory", "effect": "heal", "value": 20,
+   "material_type": "potion", "weight": 1, "gold": 30},
+  {"name": "Spellbook of Ember Lance", "type": "consumable", "body_part": "inventory", "effect": "learn_spell",
+   "spell": "ember_lance", "value": 0, "material_type": "book", "weight": 3, "gold": 90}
+]

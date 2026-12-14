@@ -17,6 +17,8 @@ from classes.identification import Identification, kind_of, true_name
 from classes.inventory_view import InventoryRows, InventoryView
 from classes.item import Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
+from classes import data_packs
+from classes.data_packs import PackRef
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
 from classes.overworld import TRAVEL_PAGE_SIZE, WORLD_WALKABLE, Location, Overworld, generate_overworld, load_overworld
@@ -218,6 +220,8 @@ class Game:
         # run record), and the first-use warning waiting for a second press.
         self.borg: Borg | None = None
         self.borg_used: bool = False
+        # The data packs this run uses, in load order (saved; empty for the base game).
+        self.packs: list[PackRef] = data_packs.active_refs()
         self.borg_confirm: bool = False
         self.options_mode: bool = False
         self.help_mode: bool = False
@@ -580,6 +584,7 @@ class Game:
         game.auto_explore_mode = False
         game.borg = None
         game.borg_used = False
+        game.packs = data_packs.active_refs()
         game.borg_confirm = False
         game.seed = None
         game.options_mode = False

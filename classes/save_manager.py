@@ -22,14 +22,15 @@ from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
-from classes import paths, rng
+from classes import data_packs, paths, rng
+from classes.data_packs import PackRef
 from classes.town import TownState, TownVisit, add_town_life
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.21'
+SAVE_VERSION = '2.22'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -72,6 +73,8 @@ VALLEY_SAVE_VERSION = '2.18'
 GEAR_SAVE_VERSION = '2.19'
 WORLD_SNAPSHOT_SAVE_VERSION = '2.20'
 RECALL_SAVE_VERSION = '2.21'
+# Saves record the data packs of the run, in load order.
+PACKS_SAVE_VERSION = '2.22'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -340,6 +343,18 @@ def migrate_recall(save_data: dict[str, Any]) -> None:
         save_data['last_dungeon_visit'] = None
 
 
+def migrate_packs(save_data: dict[str, Any]) -> None:
+    """A save from before ``PACKS_SAVE_VERSION`` is a base-game run: no packs."""
+    if _version_tuple(save_data.get('version', '1.0')) < _version_tuple(PACKS_SAVE_VERSION) or 'packs' not in save_data:
+        save_data['packs'] = []
+
+
+def save_packs(save_data: dict[str, Any]) -> list[PackRef]:
+    """The packs a save was made with, in load order (none for older saves)."""
+    migrate_packs(save_data)
+    return [PackRef.from_dict(entry) for entry in save_data['packs']]
+
+
 def _status_to_dict(status: StatusEffectsComponent) -> dict[str, Any]:
     return {
         'boosts': status.boosts,
@@ -395,6 +410,7 @@ class SaveManager:
                     'player_level': data.get('player_level', 1),
                     'timestamp': data.get('timestamp', 'Unknown'),
                     'playtime': data.get('playtime', 0),
+                    'mods': data_packs.describe_refs(save_packs(data)),
                 }
             except Exception:
                 return {'slot': slot, 'exists': False}
@@ -553,6 +569,7 @@ class SaveManager:
             'features': feature_states_to_list(game.features),
             'piety': game.piety,
             'borg_used': game.borg_used,
+            'packs': [ref.to_dict() for ref in game.packs],
             'town': game.town.to_dict(),
             'seed': game.seed,
             'rng_state': rng.state_to_json(),
@@ -571,6 +588,11 @@ class SaveManager:
             save_data: dict[str, Any] = json.load(f)
 
         version: str = save_data.get('version', '1.0')
+        # The run's data packs first: a missing pack raises MissingPacksError and leaves the
+        # save untouched; otherwise their content is installed before anything is rebuilt.
+        packs = save_packs(save_data)
+        data_packs.activate_for_save(packs)
+        game.packs = data_packs.active_refs()
         # Migrations, oldest first: identification (< 2.2, in _deserialize_identification),
         # then the level cache (< 2.3), then spells (< 2.4), then shops (< 2.5), then room
         # features and piety (< 2.6), then traps (< 2.7), then skills and locked doors (< 2.8),
@@ -578,7 +600,7 @@ class SaveManager:
         # then monster ecology flags (< 2.12), town life (< 2.13), seed (< 2.14), relative XP
         # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
-        # and Recall (< 2.21).
+        # Recall (< 2.21), and data packs (< 2.22, in save_packs above).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)

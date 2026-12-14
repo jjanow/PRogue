@@ -1,0 +1,4 @@
+[
+  {"name": "Dagger", "type": "weapon", "body_part": "hands", "damage": {"min": 2, "max": 5}, "weight": 1,
+   "skill": "Daggers"}
+]

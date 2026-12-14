@@ -1,0 +1,5 @@
+[
+  {"id": "ember_lance", "name": "Ember Lance", "school": "evocation", "level": 2, "mana_cost": 4, "range": 7,
+   "targeting": "beam", "effect": "damage", "damage_type": "fire", "power": {"min": 3, "max": 7},
+   "power_scaling": 0.3, "description": "A line of embers that burns every creature in its path."}
+]

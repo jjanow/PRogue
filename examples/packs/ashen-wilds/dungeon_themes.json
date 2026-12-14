@@ -1,0 +1,9 @@
+{
+  "themes": {
+    "ashlands": {"name": "the ashlands", "layout": "caves",
+                 "message": "Grey ash drifts over scorched stone. Something smoulders nearby.",
+                 "archetypes": {"undead": 3}, "features": {"forge": 2}, "density": 0.8,
+                 "sight_radius": 7, "wall_colour": "red"}
+  },
+  "special_levels": [{"theme": "ashlands", "chance": 0.15, "min_depth": 2}]
+}

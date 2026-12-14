@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import json
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from classes.ecs import ARCHETYPE_FLAGS, AbilitiesComponent, abilities_from_dict
 from classes.item import Item, Equipment
@@ -84,32 +84,45 @@ _MONSTERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '
 
 
 def load_monsters(monsters_dir: str = _MONSTERS_DIR) -> list[MonsterTemplate]:
-    templates: list[MonsterTemplate] = []
+    records: list[tuple[str, dict[str, Any]]] = []
     for fname in sorted(os.listdir(monsters_dir)):  # sorted: the same order on every machine
         if not fname.endswith('.json'):
             continue
         with open(os.path.join(monsters_dir, fname), 'r') as f:
             data = json.load(f)
-        for m in data:
-            templates.append(
-                MonsterTemplate(
-                    m['name'],
-                    m.get('xp', 0),
-                    m.get('gold', 0),
-                    m.get('items', []),
-                    m.get('challenge_rating', 1),
-                    m.get('archetype', 'unknown'),
-                    unique=bool(m.get('unique', False)),
-                    final_boss=bool(m.get('final_boss', False)),
-                    char=m.get('char', 'E'),
-                    stat_overrides={k: int(m[k]) for k in _STAT_OVERRIDE_KEYS if k in m},
-                    guaranteed_loot=list(m.get('guaranteed_loot', [])),
-                    speed=int(m.get('speed', 100)),
-                    abilities=abilities_from_dict(m, owner=f"{fname}: {m['name']}"),
-                    mana=int(m['mana']) if 'mana' in m else None,
-                )
-            )
-    return templates
+        records.extend((f"{fname}: {m['name']}", m) for m in data)
+    return monsters_from_records(records)
+
+
+def monster_from_record(m: dict[str, Any], owner: str) -> MonsterTemplate:
+    """One template from its JSON record; ``owner`` names it in error messages."""
+    return MonsterTemplate(
+        m['name'],
+        m.get('xp', 0),
+        m.get('gold', 0),
+        m.get('items', []),
+        m.get('challenge_rating', 1),
+        m.get('archetype', 'unknown'),
+        unique=bool(m.get('unique', False)),
+        final_boss=bool(m.get('final_boss', False)),
+        char=m.get('char', 'E'),
+        stat_overrides={k: int(m[k]) for k in _STAT_OVERRIDE_KEYS if k in m},
+        guaranteed_loot=list(m.get('guaranteed_loot', [])),
+        speed=int(m.get('speed', 100)),
+        abilities=abilities_from_dict(m, owner=owner),
+        mana=int(m['mana']) if 'mana' in m else None,
+    )
+
+
+def monsters_from_records(records: list[tuple[str, dict[str, Any]]]) -> list[MonsterTemplate]:
+    """Templates from ``(owner, record)`` pairs, in order."""
+    return [monster_from_record(m, owner) for owner, m in records]
+
+
+def install_monsters(records: list[tuple[str, dict[str, Any]]]) -> None:
+    """Replace the loaded templates in place, so modules that imported the list see them."""
+    all_monsters[:] = monsters_from_records(records)
+
 
 def find_template(name: str) -> MonsterTemplate | None:
     """The loaded template called ``name`` (``None`` for an unknown name)."""

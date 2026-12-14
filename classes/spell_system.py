@@ -94,6 +94,15 @@ def _parse_spell(data: dict[str, Any]) -> Spell:
 def load_spells(path: str = SPELLS_PATH) -> dict[str, Spell]:
     with open(path, 'r') as f:
         raw: list[dict[str, Any]] = json.load(f)
+    return spells_from_records(raw)
+
+
+def parse_spell(data: dict[str, Any]) -> Spell:
+    """One spell from its JSON record (``ValueError`` for unknown targeting or effects)."""
+    return _parse_spell(data)
+
+
+def spells_from_records(raw: list[dict[str, Any]]) -> dict[str, Spell]:
     spells: dict[str, Spell] = {}
     for entry in raw:
         spell = _parse_spell(entry)
@@ -104,6 +113,13 @@ def load_spells(path: str = SPELLS_PATH) -> dict[str, Spell]:
 
 
 SPELLS: dict[str, Spell] = load_spells()
+
+
+def install_spells(raw: list[dict[str, Any]]) -> None:
+    """Replace the loaded spells in place, so modules that imported ``SPELLS`` see them."""
+    spells = spells_from_records(raw)
+    SPELLS.clear()
+    SPELLS.update(spells)
 
 
 def get_spell(spell_id: str) -> Optional[Spell]:

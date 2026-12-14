@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from classes import rng
-from classes.dungeon_themes import THEME_CONFIG
+from classes import dungeon_themes
 from classes.game_config import OverworldConfig
 from classes.static_map_loader import StaticMapLoader
 
@@ -122,7 +122,7 @@ def load_overworld(path: Path = OVERWORLD_PATH) -> Overworld:
             if final_depth is not None and (not isinstance(final_depth, int) or final_depth < 1):
                 raise ValueError(f'{location_id}: final_depth must be positive')
             theme = entry.get('theme')
-            if theme is not None and theme not in THEME_CONFIG.themes:
+            if theme is not None and theme not in dungeon_themes.THEME_CONFIG.themes:
                 raise ValueError(f'{location_id}: unknown dungeon theme {theme!r}')
             location = Location(location_id, entry['name'], kind, position,
                                 final_depth=final_depth, theme=theme)

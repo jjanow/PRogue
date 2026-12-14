@@ -258,6 +258,12 @@ def load_theme_config(path: Path | str = DUNGEON_THEMES_PATH) -> ThemeConfig:
 THEME_CONFIG: ThemeConfig = load_theme_config()
 
 
+def install_theme_config(config: ThemeConfig) -> None:
+    """Use ``config`` for every later theme lookup (read through the module, never imported by name)."""
+    global THEME_CONFIG
+    THEME_CONFIG = config  # pyright: ignore[reportConstantRedefinition]
+
+
 def get_theme(theme_id: str) -> Theme:
     return THEME_CONFIG.get(theme_id)
 
@@ -266,7 +272,7 @@ def choose_theme(
     depth: int,
     final_level: bool = False,
     rng: random.Random | None = None,
-    config: ThemeConfig = THEME_CONFIG,
+    config: ThemeConfig | None = None,
 ) -> Theme:
     """The theme for a new level at ``depth``.
 
@@ -275,6 +281,8 @@ def choose_theme(
     that can hold the boss arena. Draws no random number when there is a single choice and no
     special level can apply, so plain depths generate exactly as before.
     """
+    if config is None:
+        config = THEME_CONFIG
     r = rng if rng is not None else random
     if not final_level:
         for special in config.specials:

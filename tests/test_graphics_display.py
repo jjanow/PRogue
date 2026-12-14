@@ -98,6 +98,42 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.assertEqual(second["player"]["name"], first["player"]["name"])
         self.assertEqual(second["game_state"]["turn_count"], first["game_state"]["turn_count"] + 1)
 
+    def test_modded_run_saves_and_loads_through_graphical_entry(self) -> None:
+        import shutil
+        from classes import data_packs, paths
+        pg = self.pygame
+        example = Path(__file__).parent.parent / "examples" / "packs" / "ashen-wilds"
+        shutil.copytree(example, Path(paths.DATA_DIR) / "mods" / "ashen-wilds")
+        data_packs.save_settings(["example.ashen-wilds"])
+        self.addCleanup(data_packs.activate_base)
+        self.keys("1")
+        self.text("Modder")
+        self.text("traveler")
+        self.keys("1", "1", "1", "p", pg.K_RIGHT, pg.K_RETURN)
+        picks = min(CLASS_CONFIG.free_skill_picks, len(free_pick_options(all_classes[0])))
+        self.keys(*(chr(ord("a") + index) for index in range(picks)), pg.K_RETURN)
+        self.text("777")
+        self.keys(pg.K_ESCAPE, "s", "1", "y")
+        self.close_request()
+        self.keys("y")
+        self.run_entry()
+        save = SaveManager().slot_path(1)
+        first = json.loads(save.read_text(encoding="utf-8"))
+        self.assertEqual(first["packs"], [{"id": "example.ashen-wilds", "version": "1.0.0"}])
+
+        data_packs.activate_base()
+        from classes.graphics_display import GraphicalDisplay
+        self.display = GraphicalDisplay(40, None)
+        pg.event.clear()
+        self.keys("2", "1", "5", pg.K_ESCAPE, "s", "y")
+        self.close_request()
+        self.keys("y")
+        self.run_entry()
+        second = json.loads(save.read_text(encoding="utf-8"))
+        self.assertEqual(second["packs"], first["packs"])
+        self.assertEqual(second["seed"], 777)
+        self.assertEqual(second["game_state"]["turn_count"], first["game_state"]["turn_count"] + 1)
+
     def test_quick_start_close_from_a_menu_and_return_to_it_on_cancel(self) -> None:
         pg = self.pygame
         self.keys("5", "i")

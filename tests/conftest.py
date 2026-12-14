@@ -9,7 +9,7 @@ from classes.game import Game
 from classes.map_generator import MapGenerator
 from classes import morgue
 from classes import options
-from classes import paths
+from classes import data_packs, paths
 
 
 @pytest.fixture(autouse=True)
@@ -21,6 +21,13 @@ def _isolate_run_records(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(options, "OPTIONS_PATH", str(tmp_path / "options.json"))
     monkeypatch.setattr(paths, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(paths, "SAVES_DIR", str(tmp_path / "saves"))
+
+
+@pytest.fixture(autouse=True)
+def _restore_base_content() -> Any:
+    """A test that installs data packs gets the base game back afterwards."""
+    yield
+    data_packs.activate_base()
 
 
 @pytest.fixture

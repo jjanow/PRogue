@@ -1,0 +1,7 @@
+[
+  {"name": "Ash Wraith", "xp": 45, "gold": 15, "items": ["Ember Draught"], "challenge_rating": 1.5,
+   "archetype": "undead", "char": "W", "spells": ["ember_lance"], "resistances": {"fire": 1.0},
+   "flags": ["never_sleeps"]},
+  {"name": "Goblin", "xp": 24, "gold": 14, "items": ["Short Sword", "Ember Draught"], "challenge_rating": 0.5,
+   "archetype": "humanoid", "char": "o", "speed": 110, "flee_below_hp": 0.2, "flags": ["pack"]}
+]
