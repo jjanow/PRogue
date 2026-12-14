@@ -35,5 +35,9 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           python -c "import progue.pRoguelike; from classes.graphics_display import GraphicalDisplay, close_graphics; d = GraphicalDisplay(24, None); assert d.tiles.packs[0][24, 'player', False]; close_graphics()"
+      - name: The window opens by default
+        # Linux runners have no desktop; Windows and macOS are checked only here.
+        if: runner.os != 'Linux'
+        run: python tools/ci_window_check.py
       - name: Test suite
         run: python -m pytest -q tests/
