@@ -4,7 +4,8 @@
 
 PRogue is a traditional roguelike game written in Python using the `curses` library for terminal rendering. The game features procedurally generated dungeons, turn-based combat, a deep equipment and materials system, and multi-level dungeon crawling. It is under active development.
 
-An optional desktop window with graphical map tiles is planned. See the [graphical tiles roadmap](docs/plan/graphical-tiles.md).
+An optional desktop window with graphical map tiles is in development. You can play the
+[graphical dungeon pilot](docs/plan/tiles-pilot/README.md) from a checkout.
 
 ---
 

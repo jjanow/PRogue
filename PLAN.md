@@ -35,10 +35,11 @@ The borg uses Recall and more of its known magic, and keeps exploring long floor
 Chunk 38 (`f4f7c8b`) improves the borg's equipment choices for composite gear, ammunition, and dual wielding.
 Chunk 39 (`b593889`) adds category groups, filters, and sorting to the inventory, examine, and drop screens.
 Chunk 40 (`ca4bc05`) shares the viewport, terrain, visibility and targeting rules for curses and the graphical pilot.
+Chunk 41's playable pygame-ce sample compares 16 and 24 px artwork generated on u2.
 
 ## Next, in order
 
-1. Chunk 41 — Pilot the graphical window and u2/u3 artwork.
+1. Chunk 41 — Review the playable window and u2 artwork.
 2. Chunk 42 — Make the window a complete play option.
 3. Chunk 43 — Generate, validate and ship the approved tileset.
 
@@ -48,10 +49,12 @@ Nothing.
 
 ## Open questions for the user
 
-- Review the in-game tile pilot before choosing the art style, native tile size and first-release asset list.
+- Review the [playable tile pilot](docs/plan/tiles-pilot/README.md) before approving the art style, native tile size
+  and first-release asset list. The pilot recommends 24 px.
 
 ## Last session
 
-2026-12-14 (thirty-fourth session). Completed the shared map view for all three map contexts. Snapshot tests cover
-viewport edges, visibility, targeting, unidentified items and seeded state. All 1694 tests and 246 subtests passed.
-Strict Pyright found no issues in the changed Python files. All 300 compared terminal frames matched.
+2026-12-14 (thirty-fifth session). Built the playable dungeon pilot and generated seven sample tiles on u2.
+Compared 16 and 24 px at native scale and zoomed in. Smoke-tested Linux X11 and native Windows on u2. All 1698
+tests and 260 subtests passed. Strict Pyright reported no issues in the changed Python files. The tile style,
+size, and production asset list are ready for owner review.

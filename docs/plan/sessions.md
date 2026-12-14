@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirty-fourth (from PLAN.md "Last session")
+
+2026-12-14 (thirty-fourth session). Completed the shared map view for all three map contexts. Snapshot tests cover
+viewport edges, visibility, targeting, unidentified items and seeded state. All 1694 tests and 246 subtests passed.
+Strict Pyright found no issues in the changed Python files. All 300 compared terminal frames matched.
+
 ## Session 2026-12-14, thirty-third (from PLAN.md "Last session")
 
 2026-12-14 (thirty-third session). Planned an optional graphical window with shared controls, visibility and saves.

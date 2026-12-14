@@ -4,6 +4,14 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 35 (2026-12-14), graphical dungeon pilot
+
+- **Chunk 41.** Selected pygame-ce for the pilot after checking wheel availability against the supported Python
+  versions. The checkout launcher uses the shared map view and existing keyboard input. It runs a disposable
+  dungeon with two native tile sizes and integer zoom for review.
+- Generated seven tiles with the existing pixel-sprite workflow on u2. The proposed 24 px style and production
+  batch order are in the [pilot review](plan/tiles-pilot/README.md).
+
 ## Session 33 (2026-12-14), graphical tiles plan
 
 - **Chunks 40–43.** Add an optional graphical window alongside the default curses interface. Share play rules,

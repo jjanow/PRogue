@@ -21,8 +21,8 @@ See [Graphical tiles for PRogue](graphical-tiles.md) for the file touchpoints, t
 
 ### Chunk 41 — Pilot the graphical window and u2/u3 artwork
 
-Prove that a desktop window can draw and control the shared map using a small sample of tiles generated on u2 or u3.
-Done when the in-game pilot is ready for a choice of art direction, tile size and first-release asset list.
+The [playable pygame-ce pilot](tiles-pilot/README.md) draws and controls the shared map with tiles generated on u2.
+Review the pilot at native scale, then confirm the art direction, tile size and first-release asset list.
 
 ### Chunk 42 — Make the window a complete play option
 

@@ -24,6 +24,8 @@ The art style, tile dimensions and final asset list are open until the pilot is 
 
 ## 41. Pilot the window and the artwork together
 
+The [playable pilot and art review](tiles-pilot/README.md) are available from a checkout.
+
 **Window.** Try a desktop Python backend such as pygame-ce. Confirm on Linux and Windows that it can open and resize
 a window, draw transparent sprites with nearest-neighbor scaling, and handle arrows, keypad, modifiers, Tab and
 Shift+Tab, Ctrl+B, Escape and Enter through the existing input handler. Use the shared map view, a text HUD and
