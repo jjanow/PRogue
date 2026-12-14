@@ -18,7 +18,9 @@ digest of standing rules is `docs/decisions.md` (since s12).
   version loads if it has the same major version and is not older. New runs use the Mods screen's setup.
 - Base data repeats six item names (five rings appear twice in `rings.json`, and `Siege Crossbow` appears in two
   files with different stats). The pack layer keeps every copy so the base game is unchanged, and a pack
-  override replaces all copies. Cleaning the base data would move balance, so it is left for a separate change.
+  override replaces all copies. Cleaning the base data would move balance, so it is left for chunk 46 (user, s41).
+- The user asked for the graphical window to become the default display (chunk 47), with curses kept behind
+  `--terminal`.
 - Content is swapped in place in the loader modules rather than threaded through `Game`; read
   `dungeon_themes.THEME_CONFIG` through the module.
 

@@ -49,6 +49,8 @@ See [docs/modding.md](docs/modding.md).
 ## Next, in order
 
 1. Chunk 45 — Add gameplay scripting for mods.
+2. Chunk 46 — Remove duplicate base item records (new balance baseline).
+3. Chunk 47 — Make the graphical window the default (`--terminal` for curses).
 
 ## Parked
 
@@ -58,8 +60,6 @@ Nothing.
 
 - Try the new tiles in play (`progue --graphics`). Say if any tile should be redone; the review frames used
   `python -m tools.tiles.review`.
-- Base data repeats six item names: five rings appear twice in `rings.json`, and two different Siege Crossbows
-  are defined. Deduplicating them changes loot odds, so it needs a balance-check baseline. Should it be done?
 
 ## Last session
 
