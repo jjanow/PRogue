@@ -529,3 +529,17 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - 1611 tests and 12 subtests passed. A 320-level generation check covered 64 boss arenas. The 540-slice
   balance check passed with 6 new deaths and 15 new survivals (z = -2.0). Strict Pyright diagnostics
   matched the previous tree.
+
+## Overworld expansion
+
+### Chunk 32 — Valley geography, towns, dungeons and travel
+
+- **Built in `a611036`.** The scrolling valley has mountain passes, forest, a winding river, a lake,
+  marshes and dunes. Mountains are the only overworld barriers, and trees are walkable in towns.
+- Added Eldercross, Saltmere and Ridgewatch with their own layouts and floor items, and four themed side
+  dungeons with individual depth limits. Save version 2.18 carries visits and the revised map forward.
+- `J` opens local services in town and discovered world destinations on the overworld. Tab switches
+  between the lists in town. Travel advances the usual turns and takes the player through the town gate.
+- Verified routes to every site, town and dungeon transitions, older save migration, and menu rendering
+  at 40×10 and 80×24. The isolated commit passed 1618 tests, 28 subtests, and the 540-slice balance check.
+  Strict Pyright matched the previous tree's 20 diagnostics.

@@ -26,7 +26,7 @@ class StaticMapLoader:
       'T'  tree (walkable, blocks sight, rendered green)
       '~'  water (impassable, rendered blue)
 
-    Millhaven also uses ',' for indoor floor, '-' for bridges and '=' for counters.
+    Town maps also use ',' for indoor floor, '-' for bridges and '=' for counters.
 
     Any char in the legend with a "tag" becomes a named spawn point returned
     in the spawns dict.  Common tags:

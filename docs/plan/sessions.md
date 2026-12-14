@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, twenty-sixth (from PLAN.md "Last session")
+
+2026-12-14 (twenty-sixth session). Finished configurable dungeon respawns and hidden monster placement
+(`bf7d099`). The 540-slice check passed against the existing baseline. Verified hidden placement on
+320 generated levels, including 64 boss arenas.
+
 ## Session 2026-12-12, twenty-fifth (from PLAN.md "Last session")
 
 2026-12-12 (twenty-fifth session). Finished borg shopping, prayer, and deliberate use of Identify (`45a45cc`).

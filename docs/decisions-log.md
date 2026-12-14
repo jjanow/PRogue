@@ -4,6 +4,18 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 27 (2026-12-14), Millhaven Valley expansion
+
+- **Chunk 32.** Keep the 140×40 valley and the positions of Millhaven, the start, and the crypt. Mountains
+  alone block overworld movement. Trees block sight and provide encounter cover in the world and are
+  walkable in towns. City layouts and four new dungeon sites live in map data.
+- Each town keeps its own exploration and floor items. Shops stock on arrival, with a shared bank and
+  quest log across the valley. The crypt supplies the quest artifact and Millhaven accepts it. Side
+  dungeons end in treasure rooms.
+- The town fast travel menu lists local services and the gate. Tab switches to known world sites. World
+  travel walks from the current location or through the town gate and stops for encounters, worsening
+  hunger, or input. Version 2.18 saves keep each town visit by ID and bring old world saves onto the new map.
+
 ## Session 26 (2026-12-14), monster respawns
 
 - **Chunk 31.** Reuse dungeon replenishment and its default cadence. Read `respawn.interval` and

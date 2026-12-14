@@ -15,4 +15,14 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 - Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
 - New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
 
-No open chunks.
+### Chunk 33 — Seeded overworld generation
+
+- Generate the overworld from the run seed, with configurable width, height, town count and dungeon count.
+- Support worlds wider and taller than the terminal. The viewport follows the player while moving and
+  adapts to terminal resizes independently of the generated map.
+- Distribute terrain and sites, and guarantee a route from the starting area to every town and dungeon.
+- Keep location IDs stable for a generated run so discovery, fast travel, town visits and dungeon caches
+  survive save and load. Preserve the world of existing saved runs.
+- Done when different seeds produce different connected worlds, the same seed and settings reproduce the
+  same world, site counts match the settings, and a player can cross and revisit a map that spans several
+  screens horizontally and vertically.

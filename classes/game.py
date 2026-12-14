@@ -165,7 +165,7 @@ class Game:
         self.disarm_mode: bool = False
         # Names of uniques the player has killed this run; they never appear again.
         self.slain_uniques: set[str] = set()
-        # Millhaven's NPCs, bank and quest log (saved), and the open board or bank screen.
+        # Current townsfolk, shared bank and quests, and the open board or bank screen.
         self.town: TownState = TownState()
         self.town_menu: TownMenu | None = None
         self.inventory_page = 0

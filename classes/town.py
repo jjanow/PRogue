@@ -1,11 +1,11 @@
-"""Town life in Millhaven (chunk 20): wandering NPCs with rumours, the quest board and the bank.
+"""Wandering townsfolk, quest boards and the shared bank.
 
 ``TownState`` (``Game.town``, saved) holds the NPCs, the bank's gold and items and the quest
 log (classes/quests.py). NPCs are not monsters: they live here, not in ``Game.enemies``, so
 nothing can attack them. Walking into one talks (a rumour from ``data/npcs.json``, no turn);
 walking into the same one again right away swaps places. The quest board (``BOARD_TILE``) and
 the bank counter (``BANK_TILE``) are impassable tiles placed by ``quest_board``/``bank`` spawn
-tags in ``data/maps/town.json``; walking into one opens its menu (``TownMenu``).
+tags in town maps. Walking into one opens its menu (``TownMenu``).
 """
 from __future__ import annotations
 

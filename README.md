@@ -78,7 +78,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `o` then a direction | Open a door (walking into a closed door also opens it; a locked door is picked or bashed, see Skills) |
 | walk into `$` | Trade with a shopkeeper (opens the shop screen) |
 | walk into a townsperson (`t`, `p`) | Hear a rumour; walk into them again at once to trade places |
-| walk into `%` / `_` | In Millhaven: the quest board / the bank |
+| walk into `%` / `_` | Open the quest board / the shared Valley Bank |
 | `c` then a direction | Close a door |
 | `z` | Auto-explore the level |
 | `Ctrl+B` | The borg: the computer plays your character until you press a key (see below) |
@@ -231,7 +231,7 @@ Every dungeon level is kept when you leave it. Taking the stairs back brings you
 
 ### Winning and Death
 
-- **Winning** — the dungeon is 20 levels deep (`final_depth` in `data/game.json`). The deepest level has no down stairs and a boss arena guarded by Malgareth the Hollow King (`K`), who always drops the Crown of Millhaven (`&`). Carry the Crown back up to Millhaven to win.
+- **Winning** — the Hollow King's Crypt is 20 levels deep by default (`final_depth` in `data/game.json`). Malgareth the Hollow King (`K`) guards the bottom level and drops the Crown of Millhaven (`&`). Carry it back to Millhaven to win.
 - **Permadeath** — when you die, the save slot you last saved to or loaded from is deleted. An end-of-run screen shows cause of death, depth, level, turns, gold and score; Enter or Esc returns to the main menu.
 - **Records** — every run (won or lost) writes a morgue file to `morgues/` and a row to the high-score table `scores.json`, both in your per-user folder. Score counts deepest level, character level, gold and XP, with a large bonus for a win.
 
@@ -270,9 +270,9 @@ Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 
 ### Town Life
 
-- **Townsfolk** (`t`, `p`, cyan) wander Millhaven. Walk into one to hear a rumour: where a living unique is hunted, which traps lurk from which depth, what the room features do, how the shops work. Talking takes no time. Walking into the same person again straight away trades places with them, so nobody blocks your way. They can't be attacked or hurt. Names, topics and rumour lines are in `data/npcs.json`.
+- **Townsfolk** (`t`, `p`, cyan) wander towns. Walk into one to hear a rumour about a unique monster, a trap, a room feature, or a shop. Talking takes no time. Walk into the same person again straight away to trade places. Names, topics and rumour lines are in `data/npcs.json`.
 - **The quest board** (`%`, in the market square). Walk into it to see your quests and the notices. A letter `a`-`z` takes a notice, `A`-`Z` gives up one of your quests, `Esc` leaves. You can hold 2 quests at once; the notices change every time you come back to town. Quests are **slay** (kill a named unique; it is sure to appear on the first new level you enter at or below the quest's depth) or **fetch** (bring an item back from a given depth; it lies somewhere on that level, and if you have already been there it is put on the level you left). Walking into the board with a finished quest pays its reward: gold, and for some quests a known +1 or +2 piece of equipment. Your quests and their status are also on the character screen (`@`). Rewards and quest items are in `data/quests.json`.
-- **The bank** (`_`, in the building bottom right) keeps gold and items safe while you are in the dungeon, for the rest of the run. The bank screen lists what is stored; a letter takes that stack out. `Tab` switches to depositing from your pack (a letter puts a whole stack in), `$` moves all your gold in the direction shown, `+`/`-` page, `Esc` leaves. Banking takes no time.
+- **The bank** (`_`) shares deposits across towns. Choose a letter to withdraw that stack, or press Tab to switch to deposits. Press `$` to move all your gold in the direction shown, `+` or `-` to change pages, or Esc to leave. Banking takes no time.
 
 ### Map Generation
 
@@ -551,7 +551,7 @@ PRogue/
     ├── classes.json        # Character classes: kit, skills, aptitudes, spells, bonuses, gold; free skill picks
     ├── spells.json         # Spells: school, mana cost, range, targeting, effect, power
     ├── shops.json          # Shop kinds, keepers, stock rules, pricing, temple services, dungeon shops
-    ├── npcs.json           # Millhaven's townsfolk, what they talk about, and the rumour lines
+    ├── npcs.json           # Townsfolk, topics and rumour lines
     ├── quests.json         # Quest board: notices, active limit, rewards, fetch quest items
     ├── features.json       # Room features: altar, fountain, forge and herb bush tables, uses and costs
     ├── skills.json         # Skills, their cost multipliers and every skill and lock tuning number

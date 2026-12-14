@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 SHOPS_PATH = Path(__file__).parent.parent / "data" / "shops.json"
 # The map tile of a shopkeeper: impassable, walking into it opens the shop.
 SHOPKEEPER_TILE = '$'
-# Spawn tags in data/maps/town.json: "shop:<shop id>" marks a town shopkeeper.
+# A "shop:<shop id>" spawn tag marks a town shopkeeper.
 TOWN_SHOP_TAG_PREFIX = "shop:"
 
 STOCK_KINDS = frozenset({'consumable', 'equipment', 'ammo'})

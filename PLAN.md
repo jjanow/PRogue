@@ -7,7 +7,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 | File | What's in it | When to read it |
 | --- | --- | --- |
 | [docs/plan/backlog.md](docs/plan/backlog.md) | open chunks and acceptance criteria | before starting a chunk |
-| [docs/plan/done.md](docs/plan/done.md) | finished chunks through 31 with their commits (21 in parts 1–9) | when a chunk number comes up |
+| [docs/plan/done.md](docs/plan/done.md) | finished chunks through 32 with their commits (21 in parts 1–9) | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
 | [docs/decisions.md](docs/decisions.md) | short digest of standing rules | at session start |
@@ -23,12 +23,13 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 **v0.1.0 released** (2026-12-11). CI runs on version tags. Phase 8 is complete on `main` at `f4bf59e`.
 The 30-run Phase 8 sweep put median character level within one of depth + 1 through depth 10 and median
 death depth at 11 (release 9). Chunk 21 is complete at `6cbb3cb`. The current balance baseline passes
-`python tools/simulate.py check`. Chunk 31 makes dungeon respawns configurable and keeps monster spawns
-out of line of sight (`bf7d099`). 1611 tests and 12 subtests pass. Strict Pyright reports 20 existing diagnostics.
+`python tools/simulate.py check`. Chunk 32 expands the scrolling valley to four towns and five dungeon sites,
+with passable trees, mountains as the only overworld barriers, and fast travel from town (`a611036`).
+1618 tests and 28 subtests pass. Strict Pyright reports 20 existing diagnostics.
 
 ## Next, in order
 
-No numbered chunks are open.
+1. Chunk 33 — Seeded overworld generation with configurable dimensions and settlement and dungeon counts.
 
 ## Parked
 
@@ -40,6 +41,6 @@ None.
 
 ## Last session
 
-2026-12-14 (twenty-sixth session). Finished configurable dungeon respawns and hidden monster placement
-(`bf7d099`). The 540-slice check passed against the existing baseline. Verified hidden placement on
-320 generated levels, including 64 boss arenas.
+2026-12-14 (twenty-seventh session). Expanded Millhaven Valley, added town and world travel menus, and
+migrated saves to 2.18 (`a611036`). Verified that all sites are reachable and checked both menus at
+40×10 and 80×24. Added configurable procedural overworld generation as Chunk 33.
