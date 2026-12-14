@@ -2,45 +2,48 @@
 
 ## Overview
 
-PRogue is a traditional roguelike game written in Python using the `curses` library for terminal rendering. The game features procedurally generated dungeons, turn-based combat, a deep equipment and materials system, and multi-level dungeon crawling. It is under active development.
-
-PRogue also runs in an optional graphical window with map tiles and the same keyboard controls, menus and saves.
+PRogue is a traditional roguelike game written in Python. It opens in a graphical window with map tiles (pygame-ce) and also plays in a terminal through `curses`, with the same keyboard controls, menus and saves. The game features procedurally generated dungeons, turn-based combat, a deep equipment and materials system, and multi-level dungeon crawling. It is under active development.
 
 ---
 
 ## Getting Started
 
-Use Python 3.10 or newer. On **Windows**, install `windows-curses` to run directly from a checkout.
-The standard Python distribution includes `curses` on **macOS** and **Linux**.
+Use Python 3.10 or newer. To run directly from a checkout, install `pygame-ce` for the window, and on **Windows**
+also `windows-curses` (the standard Python distribution includes `curses` on **macOS** and **Linux**):
 
 ```bash
-pip install windows-curses
+pip install pygame-ce
+pip install windows-curses   # Windows only
 ```
 
-Launch the game:
+Launch the game. It opens the window; add `--terminal` to play in the terminal instead:
 
 ```bash
 python pRoguelike.py
 ```
 
-Or use the launcher in the repo root, which finds a Python 3.10+ with `curses` and passes any options on (`PYTHON=python3.13 ./progue.sh` picks the interpreter; it can be symlinked onto your `PATH`). On Windows, run `progue.cmd`:
+Or use the launcher in the repo root, which finds a Python 3.10+ with `curses` and passes any options on, such as `--terminal` (`PYTHON=python3.13 ./progue.sh` picks the interpreter; it can be symlinked onto your `PATH`). On Windows, run `progue.cmd`:
 
 ```bash
 ./progue.sh
 ```
 
-Or install it as a command (Python 3.10+; on Windows this also installs `windows-curses`, which supports Python up to 3.14 so far, so use 3.14 there) and run `progue`:
+Or install it as a command (Python 3.10+; this installs `pygame-ce`, and on Windows `windows-curses`, which supports Python up to 3.14 so far, so use 3.14 there) and run `progue`:
 
 ```bash
 pip install .
-progue
+progue              # the window
+progue --terminal   # the terminal
 ```
+
+If the window can't open, PRogue plays in the terminal and says why under the main menu. That happens over SSH or on
+a Linux session with no X11 or Wayland display, or when `pygame-ce` is missing.
 
 Your files live in one per-user folder, whichever folder you start the game from: `~/.config/progue/` on Linux (or `$XDG_CONFIG_HOME/progue`), `~/Library/Application Support/PRogue` on macOS, `%APPDATA%\PRogue` on Windows. It holds `saves/`, `morgues/`, `scores.json`, `options.json`, and any data packs (`mods/`, `mods.json`); `progue --data-dir` prints where it is. Older versions kept saves, morgues and scores in the folder the game was started from: starting the game from that folder moves them in (a file of the same name already in the per-user folder is never overwritten and the old one stays where it was; old high scores are merged in and the old table renamed `scores.json.imported`).
 
 To uninstall, run `progue --uninstall` (or `python pRoguelike.py --uninstall` in a checkout). It lists what is in the per-user folder, asks once, deletes the folder and then runs `pip uninstall progue` for you. A plain `pip uninstall progue` leaves your saves and scores behind.
 
-Run the game in a terminal that supports `curses`. An 80-column by 29-row terminal fits the full dungeon and HUD.
+For `--terminal`, use a terminal that supports `curses`. An 80-column by 29-row terminal fits the full dungeon and HUD.
 The map centers where it fits and scrolls to follow you where it extends past the available space. You can resize
 while playing. Below 40×10 the game displays "Terminal too small" and waits for a larger window.
 
@@ -61,12 +64,12 @@ that caused it, and the game carries on. See [docs/modding.md](docs/modding.md) 
 
 ### Graphical window
 
-Install the graphics extra and pass `--graphics` to open the window.
+The window is the default. `--graphics` still works and does the same thing. The old `progue[graphics]` extra installs
+nothing extra now.
 
 ```bash
-python -m pip install ".[graphics]"
-progue --graphics
-progue --graphics --tile-size 24
+progue
+progue --tile-size 24
 ```
 
 From the checkout you can pass the same options to `./progue.sh`, `progue.cmd` or `python pRoguelike.py`.
@@ -82,7 +85,7 @@ Skeletons and the Hollow King) and floor item categories. Anything without art, 
 
 #### Replacement tiles
 
-Pass `--tileset /path/to/tileset.json` with `--graphics` to use your own tiles. Put your PNGs beside the manifest:
+Pass `--tileset /path/to/tileset.json` to use your own tiles in the window. Put your PNGs beside the manifest:
 
 ```json
 {
@@ -126,7 +129,7 @@ pytest -v
 pytest tests/test_combat_system.py
 ```
 
-Install the graphics extra to include the window tests. They use SDL's dummy video driver and need no desktop.
+The window tests need `pygame-ce` (installed with the game). They use SDL's dummy video driver and need no desktop.
 
 ### Balance check
 

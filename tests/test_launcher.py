@@ -23,6 +23,16 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn('usage: progue', result.stdout)
 
+    def test_help_offers_the_terminal_option(self) -> None:
+        result = self.run_launcher('--help')
+        self.assertIn('--terminal', result.stdout)
+        self.assertIn('graphical window (the default)', result.stdout)
+
+    def test_passes_terminal_options_through(self) -> None:
+        result = self.run_launcher('--terminal', '--tile-size', '24')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('not --terminal', result.stderr)
+
     def test_reports_missing_python(self) -> None:
         result = self.run_launcher('--help', python='no-such-python-for-progue')
         self.assertEqual(result.returncode, 1)

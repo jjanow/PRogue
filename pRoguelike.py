@@ -13,6 +13,7 @@ except ImportError as exc:
     raise
 import sys
 import traceback
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from textwrap import wrap
@@ -682,19 +683,42 @@ def run_terminal(window: curses.window, notes: list[str]) -> None:
     main_menu(TerminalDisplay(window), notes)
 
 
-def run_graphics(size: int, tileset: Path | None, notes: list[str]) -> None:
+def no_display_reason(environ: Mapping[str, str] | None = None, platform: str | None = None) -> str | None:
+    """Why no window can open here without trying (a Linux session with no X11 or Wayland
+    display, such as SSH), or ``None``."""
+    environ = os.environ if environ is None else environ
+    platform = sys.platform if platform is None else platform
+    if (platform.startswith("linux") and not environ.get("SDL_VIDEODRIVER")
+            and not environ.get("DISPLAY") and not environ.get("WAYLAND_DISPLAY")):
+        return "no graphical display is available"
+    return None
+
+
+def run_graphics(size: int, tileset: Path | None, notes: list[str]) -> str | None:
+    """Play in the window. Returns why it could not open (pygame-ce missing, no display) so the
+    caller can fall back to the terminal; ``None`` once a game in the window has ended."""
+    reason = no_display_reason()
+    if reason is not None:
+        return reason
     try:
         from classes.graphics_display import GraphicalDisplay, close_graphics, pygame
-    except ImportError as error:
-        raise SystemExit('Graphical play requires pygame-ce. Install it with pip install "progue[graphics]".') from error
+    except ImportError:
+        return 'pygame-ce is not installed (pip install pygame-ce)'
     try:
         try:
             display = GraphicalDisplay(size, tileset)
-        except (OSError, ValueError, pygame.error) as error:
+        except pygame.error as error:
+            return f"the window could not open ({error})"
+        except (OSError, ValueError) as error:
             raise SystemExit(f"Could not open the PRogue window: {error}") from error
         main_menu(display, notes)
+        return None
     finally:
         close_graphics()
+
+
+def terminal_fallback_note(reason: str) -> str:
+    return f"Playing in the terminal: {reason}. Use --terminal to skip the window."
 
 
 def mods_report() -> list[str]:
@@ -714,17 +738,18 @@ def mods_report() -> list[str]:
 
 def run_game(argv: list[str] | None = None) -> None:
     """Console entry point for both displays."""
-    parser = argparse.ArgumentParser(prog="progue", description="Play PRogue in the terminal or a graphical window.")
+    parser = argparse.ArgumentParser(prog="progue", description="Play PRogue in a graphical window or the terminal.")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--graphics", action="store_true", help="open the graphical window (requires pygame-ce)")
+    modes.add_argument("--terminal", action="store_true", help="play in the terminal (curses) instead of the window")
+    modes.add_argument("--graphics", action="store_true", help="open the graphical window (the default)")
     modes.add_argument("--data-dir", action="store_true", help="print the per-user data folder")
     modes.add_argument("--mods", action="store_true", help="list installed data packs and check the enabled ones")
     modes.add_argument("--uninstall", action="store_true", help="delete user data and uninstall PRogue (asks first)")
     parser.add_argument("--tile-size", type=int, help="native tile size in pixels (default 40, compact 24)")
     parser.add_argument("--tileset", type=Path, help="JSON manifest for replacement tiles")
     args = parser.parse_args(argv)
-    if not args.graphics and (args.tile_size is not None or args.tileset is not None):
-        parser.error("--tile-size and --tileset require --graphics")
+    if args.terminal and (args.tile_size is not None or args.tileset is not None):
+        parser.error("--tile-size and --tileset apply to the window, not --terminal")
     if args.tile_size is not None and args.tile_size < 1:
         parser.error("--tile-size must be positive")
     if args.uninstall:
@@ -737,10 +762,12 @@ def run_game(argv: list[str] | None = None) -> None:
         return
     notes = paths.import_legacy_files()
     try:
-        if args.graphics:
-            run_graphics(args.tile_size or 40, args.tileset, notes)
-        else:
-            wrapper(run_terminal, notes)
+        if not args.terminal:
+            reason = run_graphics(args.tile_size or 40, args.tileset, notes)
+            if reason is None:
+                return
+            notes = [terminal_fallback_note(reason), *notes]
+        wrapper(run_terminal, notes)
     except GameCrashed as crash:
         print(crash.report(), file=sys.stderr)
         sys.exit(1)

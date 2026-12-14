@@ -15,13 +15,20 @@ python -m venv .venv
 pip install .
 ```
 
-- [ ] `pip install .` finishes without errors and does not install `windows-curses`.
+- [ ] `pip install .` finishes without errors, installs `pygame-ce` and does not install `windows-curses`.
+- [ ] `pip install ".[graphics]"` (the old extra) still succeeds and adds nothing.
 - [ ] `pip install pytest` then `python -m pytest tests/ -q` passes (run from the clone).
 
 ## 2. Start the installed game
 
-Change to an empty folder outside the clone, then run `progue` (saves, morgues, `scores.json`
-and options all go to `~/.config/progue/`; `progue --data-dir` prints it).
+Change to an empty folder outside the clone. Saves, morgues, `scores.json` and options all go
+to `~/.config/progue/` (`progue --data-dir` prints it).
+
+- [ ] `progue` on a desktop opens the PRogue window at the main menu; closing the window quits.
+- [ ] `progue` with no display (`env -u DISPLAY -u WAYLAND_DISPLAY progue` in a terminal, or
+      over SSH) plays in the terminal, and the main menu says why on one line.
+
+The rest of sections 2 to 6 use the terminal: run `progue --terminal`.
 
 - [ ] The main menu shows ("=== PRogue - A Python Roguelike ===").
 - [ ] `5` (Quick Start) opens Millhaven: map, `@`, the Health and Level lines under it.
@@ -44,11 +51,12 @@ and options all go to `~/.config/progue/`; `progue --data-dir` prints it).
 ## 4. Saves
 
 - [ ] `Esc` on the map opens the save/load menu; save to slot 1, then quit (`Q`, `y`).
-- [ ] Restart `progue`, `2` Load Existing Save, `1`: the game continues where it was saved.
+- [ ] Restart `progue --terminal`, `2` Load Existing Save, `1`: the game continues where it was saved.
+- [ ] Start `progue` (the window), `2`, `1`: the same save continues in the window.
 - [ ] The save files are in `~/.config/progue/saves/`, nothing in the start folder; there is
       no leftover `.save_1.json.*.tmp` file next to them.
 - [ ] Put a `saves/save_2.json` and a `scores.json` from an older build in an empty folder and
-      start `progue` there: it prints that it moved them, slot 2 loads, the old scores show in
+      start `progue --terminal` there: it prints that it moved them, slot 2 loads, the old scores show in
       the table, and the folder has only `scores.json.imported` left.
 
 ## 5. Crash recovery
@@ -56,7 +64,7 @@ and options all go to `~/.config/progue/`; `progue --data-dir` prints it).
 Force a crash: from the clone, with the virtual environment active, run
 
 ```bash
-python -c "import pRoguelike as p; from classes.game import Game; orig = Game.handle_input; Game.handle_input = lambda self, k: (_ for _ in ()).throw(RuntimeError('test crash')) if k == ord('z') else orig(self, k); p.run_game()"
+python -c "import pRoguelike as p; from classes.game import Game; orig = Game.handle_input; Game.handle_input = lambda self, k: (_ for _ in ()).throw(RuntimeError('test crash')) if k == ord('z') else orig(self, k); p.run_game(['--terminal'])"
 ```
 
 press `5`, then `z`.

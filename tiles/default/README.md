@@ -1,6 +1,6 @@
 # PRogue default tileset
 
-The graphical window (`progue --graphics`) draws the map with these tiles at 40 px (default) and 24 px
+The graphical window (`progue`) draws the map with these tiles at 40 px (default) and 24 px
 (`--tile-size 24`). `tileset.json` maps the semantic tile IDs from the shared map view to cells in
 `tiles-40.png` and `tiles-24.png`. Its format is documented in the main README under "Replacement tiles".
 

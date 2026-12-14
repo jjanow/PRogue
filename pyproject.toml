@@ -5,20 +5,24 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "progue"
 version = "0.1.0"
-description = "A terminal roguelike in Python and curses"
+description = "A roguelike in Python with a graphical window and a curses terminal mode"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "pygame-ce>=2.5.8,<3",
     "windows-curses; sys_platform == 'win32'",
 ]
 classifiers = [
     "Environment :: Console :: Curses",
+    "Environment :: X11 Applications",
+    "Environment :: Win32 (MS Windows)",
     "Programming Language :: Python :: 3",
     "Topic :: Games/Entertainment :: Role-Playing",
 ]
 
 [project.optional-dependencies]
-graphics = ["pygame-ce>=2.5.8,<3"]
+# The window is part of the normal install now; the extra stays so `pip install "progue[graphics]"` still works.
+graphics = []
 
 [project.scripts]
 progue = "progue.pRoguelike:run_game"

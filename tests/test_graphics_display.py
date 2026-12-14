@@ -52,7 +52,7 @@ class GraphicsDisplayTests(unittest.TestCase):
     def close_request(self) -> None:
         self.pygame.event.post(self.pygame.event.Event(self.pygame.QUIT))
 
-    def run_entry(self, *args: str) -> None:
+    def run_entry(self, *args: str, flag: tuple[str, ...] = ("--graphics",)) -> None:
         """Use the real SDL event translation with a deadline for incomplete scripts."""
         read_key = self.display.read_key
 
@@ -65,9 +65,13 @@ class GraphicsDisplayTests(unittest.TestCase):
         with patch.object(self.display, "read_key", side_effect=scripted_key), patch(
             "classes.graphics_display.GraphicalDisplay", return_value=self.display,
         ) as factory, patch("pRoguelike.paths.import_legacy_files", return_value=[]):
-            pRoguelike.run_game(["--graphics", *args])
+            pRoguelike.run_game([*flag, *args])
         size = int(args[args.index("--tile-size") + 1]) if "--tile-size" in args else 40
         factory.assert_called_once_with(size, None)
+
+    def test_progue_with_no_options_opens_the_window(self) -> None:
+        self.close_request()
+        self.run_entry(flag=())
 
     def test_create_save_and_load_through_graphical_entry(self) -> None:
         pg = self.pygame

@@ -1,6 +1,7 @@
 #!/bin/sh
-# Launcher for PRogue from a checkout: finds Python 3.10+ with curses and starts the game.
-# Arguments are passed through (e.g. ./progue.sh --data-dir, ./progue.sh --help).
+# Launcher for PRogue from a checkout: finds Python 3.10+ with curses and starts the game in its
+# window (pygame-ce), or in the terminal with --terminal or when no window can open.
+# Arguments are passed through (e.g. ./progue.sh --terminal, ./progue.sh --data-dir, ./progue.sh --help).
 # Set PYTHON to pick an interpreter: PYTHON=python3.13 ./progue.sh
 set -eu
 
@@ -38,7 +39,12 @@ if [ -z "$python" ]; then
     exit 1
 fi
 
-if [ -t 1 ]; then
+terminal=
+for arg in "$@"; do
+    [ "$arg" = "--terminal" ] && terminal=1
+done
+
+if [ -n "$terminal" ] && [ -t 1 ]; then
     cols=$(tput cols 2>/dev/null || echo 80)
     if [ "$cols" -lt 80 ]; then
         echo "Note: the terminal is $cols columns wide; 80 or more is recommended." >&2
