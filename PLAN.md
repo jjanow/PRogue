@@ -32,6 +32,7 @@ haste, and Poison Cloud, and set depth requirements for stronger random consumab
 Chunk 37 (`3adc52d`) adds town Booksellers and Recall. Save version 2.21 remembers the last dungeon floor left.
 The borg uses Recall and more of its known magic, and keeps exploring long floors until it finds a route.
 Chunk 38 (`f4f7c8b`) improves the borg's equipment choices for composite gear, ammunition, and dual wielding.
+Chunk 39 (`b593889`) adds category groups, filters, and sorting to the inventory, examine, and drop screens.
 
 ## Next, in order
 
@@ -47,6 +48,6 @@ None.
 
 ## Last session
 
-2026-12-14 (thirty-first session). Completed the borg gear comparison update. It weighs visible mods, material
-bonuses, and known enchantments against the character's skills and ammunition. All 1681 tests, 227 subtests,
-and the 540-slice balance check pass. Strict Pyright reports the same diagnostics as before the change.
+2026-12-14 (thirty-second session). Organized the pack into categories with filters and three sort orders.
+Inventory, examine, and drop share the display order and fit item letters to the terminal height. All 1687
+tests, 241 subtests, and the 540-slice balance check pass. Strict Pyright diagnostics match the previous tree.

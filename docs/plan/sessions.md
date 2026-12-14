@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirty-first (from PLAN.md "Last session")
+
+2026-12-14 (thirty-first session). Completed the borg gear comparison update. It weighs visible mods, material
+bonuses, and known enchantments against the character's skills and ammunition. All 1681 tests, 227 subtests,
+and the 540-slice balance check pass. Strict Pyright reports the same diagnostics as before the change.
+
 ## Session 2026-12-14, thirtieth (from PLAN.md "Last session")
 
 2026-12-14 (thirtieth session). Completed Recall, Booksellers, and borg magic use. Fixed premature stops after

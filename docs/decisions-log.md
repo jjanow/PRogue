@@ -4,6 +4,13 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 32 (2026-12-14), inventory organization
+
+- **Chunk 39.** Group the pack by category by default and alphabetize by the player's visible item name.
+  Also offer alphabetical order across categories and largest stack first. Share filter and sort choices
+  between inventory, examine, and drop within the play session. Size each page to fit the terminal and use
+  its item letters for selection.
+
 ## Session 31 (2026-12-14), borg equipment choices
 
 - **Chunk 38.** Rank weapons by expected damage per attack against a reference foe and armour by estimated

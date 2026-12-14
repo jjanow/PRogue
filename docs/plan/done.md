@@ -608,3 +608,12 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   largest affordable gear upgrade in stock and keeps tradeoff pieces whose effects or duration it would lose.
 - All 1681 tests and 227 subtests passed. The 540-slice balance check passed with 12 new deaths and 24 new
   survivals against the existing baseline (z = -2.0). Strict Pyright reported no new diagnostics.
+
+## Inventory
+
+### Chunk 39 — Inventory categories, filters, and sorting
+
+- **Built in `b593889`.** The inventory, examine, and drop screens share category filters and sort by
+  category, visible name, or stack size. Item letters match the displayed page after filtering or resizing.
+- Verified the inventory and drop flow in a 40×10 curses terminal. All 1687 tests, 241 subtests, and the
+  540-slice balance check passed. Strict Pyright diagnostics matched the previous tree.
