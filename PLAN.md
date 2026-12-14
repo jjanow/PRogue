@@ -25,14 +25,14 @@ The 30-run Phase 8 sweep put median character level within one of depth + 1 thro
 death depth at 11 (release 9). Chunk 21 is complete at `6cbb3cb`. The current balance baseline passes
 `python tools/simulate.py check`. Chunk 32 expands the scrolling valley to four towns and five dungeon sites,
 with passable trees, mountains as the only overworld barriers, and fast travel from town (`a611036`).
-Composite gear, 16 new artifacts, the opt-in dungeon regeneration mode, and save format 2.19 landed in
-`e684531`. All 1634 tests, 72 subtests, and the updated 540-slice balance check pass. Strict Pyright reports
-the same 20 diagnostics as before.
+Composite gear, 16 new artifacts, and opt-in dungeon regeneration landed in `e684531`.
+Chunks 33 and 35 are complete at `0f4e622`. New runs generate a connected valley from the seed and settings. Save
+format 2.20 keeps the world and active magic effects. The magic-item audit also fixed Light, Detect Magic,
+haste, and Poison Cloud, and set depth requirements for stronger random consumables and spellbooks.
 
 ## Next, in order
 
-1. Chunk 33 — Seeded overworld generation with configurable dimensions and settlement and dungeon counts.
-2. Chunk 35 — Audit every magic item for working effects, accurate descriptions, and a practical use.
+No queued chunks.
 
 ## Parked
 
@@ -44,5 +44,6 @@ None.
 
 ## Last session
 
-2026-12-14 (twenty-eighth session). Reworked equipment loot and artifacts and wrapped optional dungeon
-regeneration (`e684531`). Added the full magic-item audit as Chunk 35.
+2026-12-14 (twenty-ninth session). Completed seeded valleys and the magic-item audit. Verified routes on
+100 generated worlds and tested travel, resizing, and save compatibility. All 1650 tests, 221 subtests, and
+540 balance slices pass. Strict Pyright reports the same 20 pre-existing diagnostics.

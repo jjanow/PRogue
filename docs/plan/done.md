@@ -561,3 +561,24 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 
 - **Built in `e684531`.** `=` then `g` enables fresh layouts, enemies, and loot each time you enter a dungeon
   floor. Persistent levels remain the default. The option keeps fetch quests obtainable when a floor is discarded.
+
+## Seeded valleys and magic items
+
+### Chunk 33 — Seeded overworld generation
+
+- **Built in `0f4e622`.** `data/game.json` configures dimensions and site counts. New worlds keep Millhaven and the Hollow King's
+  Crypt, and paths reach every site without passing through another site. Additional sites reuse authored maps
+  and dungeon rules and have separate discoveries and visits.
+- Save version 2.20 stores the exact terrain and location registry. Older runs keep the authored valley.
+  Verified 100 generated worlds across four configurations and crossed, resized, saved, and revisited a
+  256×120 world using normal movement and fast travel.
+
+### Chunk 35 — Audit all magic items
+
+- **Built in `0f4e622`.** Tested magical equipment effects, named artifacts, potions, scrolls, trophies, and spellbooks through
+  the relevant equip, use, throw, study, and cast actions. Added effects to named equipment and trophies,
+  wired Light, Detect Magic, and haste, and corrected Poison Cloud's resistance and item descriptions.
+- Stronger consumables and spellbooks enter the random loot pool at configured depths. Save version 2.20
+  retains temporary boosts and banked enemy energy.
+- The 540-slice comparison with the old baseline passed with 7 new deaths and 5 new survivals (z = +0.6).
+  The refreshed baseline reproduced all 540 outcomes. The combined suite passed 1650 tests and 221 subtests.

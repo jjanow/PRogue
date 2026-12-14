@@ -6,6 +6,7 @@ Standing rules, read at session start. The full record with reasons and numbers 
 - **Randomness:** game code draws only from the run RNG (`from classes import rng as random`); tests seed and
   patch `classes.rng`. Nothing may depend on `id()`, memory addresses or directory order (loaders sort). Persistent
   levels are seeded per depth. Regenerating levels draw from the run RNG, whose state is saved.
+  The overworld uses its own stream derived from the run seed and saves its generated terrain and locations.
 - **Saves:** every format change bumps `SAVE_VERSION` with a migration; older saves always load.
 - **Data-driven:** balance numbers in `data/game.json`, themes in `data/dungeon_themes.json`, content in `data/`.
 - **Equipment:** depth limits material power and ordinary enchantments. Use stable IDs for physical modifications

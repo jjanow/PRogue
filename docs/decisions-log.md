@@ -4,6 +4,17 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 29 (2026-12-14), seeded valleys and magic items
+
+- **Chunk 33.** Derive the valley stream from the run seed. Keep the authored towns and side-dungeon rules
+  as the site templates. Place sites off the connecting roads, with Millhaven and the crypt linked directly.
+  Extra sites reuse templates with independent IDs. Store a world snapshot in saves so revised settings or
+  a later generator can coexist with existing runs. Saves through 2.19 load the authored valley.
+- **Chunk 35.** Light increases corridor and doorway sight, Detect Magic marks nearby magical floor items,
+  and haste reduces enemy action energy. Keep temporary boost durations and enemy energy in saves.
+  Filter ordinary random consumables and spellbooks by item depth while keeping authored loot and shops
+  on their own rules. Fixed magical equipment effects count toward its price.
+
 ## Session 28 (2026-12-14), equipment and dungeon replay
 
 - **Chunk 34.** Weapon bases set damage dice, skill, and other inherent properties, and armour bases set AC.

@@ -2,6 +2,11 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, twenty-eighth (from PLAN.md "Last session")
+
+2026-12-14 (twenty-eighth session). Reworked equipment loot and artifacts and wrapped optional dungeon
+regeneration (`e684531`). Added the full magic-item audit as Chunk 35.
+
 ## Session 2026-12-14, twenty-seventh (from PLAN.md "Last session")
 
 2026-12-14 (twenty-seventh session). Expanded Millhaven Valley, added town and world travel menus, and
