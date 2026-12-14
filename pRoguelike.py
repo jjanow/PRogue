@@ -705,7 +705,8 @@ def mods_report() -> list[str]:
     lines = [f"Mods folder: {data_packs.mods_dir()}"]
     for pack in installed.values():
         state = f"enabled, #{enabled.index(pack.id) + 1}" if pack.id in enabled else "disabled"
-        lines.append(f"  {pack.id} {pack.version}  {pack.name}  ({state})")
+        scripts = ", runs scripts" if pack.scripts else ""
+        lines.append(f"  {pack.id} {pack.version}  {pack.name}  ({state}{scripts})")
     if not installed:
         lines.append("  No packs installed.")
     return [*lines, *mods_menu.setup_report(installed, enabled, notes)]

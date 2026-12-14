@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 from classes import rng as random
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -64,12 +64,12 @@ class Spell:
     description: str = ''
 
 
-def _parse_spell(data: dict[str, Any]) -> Spell:
+def _parse_spell(data: dict[str, Any], scripted: Collection[str] = ()) -> Spell:
     targeting = str(data['targeting'])
     effect = str(data['effect'])
     if targeting not in TARGETING_KINDS:
         raise ValueError(f"Spell '{data.get('id')}': unknown targeting '{targeting}'")
-    if effect not in EFFECT_KINDS:
+    if effect not in EFFECT_KINDS and effect not in scripted:
         raise ValueError(f"Spell '{data.get('id')}': unknown effect '{effect}'")
     power: dict[str, Any] = data.get('power', {})
     return Spell(
@@ -97,15 +97,16 @@ def load_spells(path: str = SPELLS_PATH) -> dict[str, Spell]:
     return spells_from_records(raw)
 
 
-def parse_spell(data: dict[str, Any]) -> Spell:
-    """One spell from its JSON record (``ValueError`` for unknown targeting or effects)."""
-    return _parse_spell(data)
+def parse_spell(data: dict[str, Any], scripted: Collection[str] = ()) -> Spell:
+    """One spell from its JSON record (``ValueError`` for unknown targeting or effects; effect
+    names in ``scripted`` are registered by pack scripts)."""
+    return _parse_spell(data, scripted)
 
 
-def spells_from_records(raw: list[dict[str, Any]]) -> dict[str, Spell]:
+def spells_from_records(raw: list[dict[str, Any]], scripted: Collection[str] = ()) -> dict[str, Spell]:
     spells: dict[str, Spell] = {}
     for entry in raw:
-        spell = _parse_spell(entry)
+        spell = _parse_spell(entry, scripted)
         if spell.id in spells:
             raise ValueError(f"Duplicate spell id '{spell.id}'")
         spells[spell.id] = spell
@@ -299,9 +300,17 @@ def _teleport(
 
 def _apply(
     spell: Spell, caster: Entity, target: Entity, power: int,
-    messages: list[str], player: Optional[Entity],
-) -> None:
+    messages: list[str], player: Optional[Entity], game: Any = None,
+) -> list[Entity]:
+    """Apply ``spell`` to ``target``; returns other creatures a scripted effect killed."""
     you = target is player
+    if spell.effect not in EFFECT_KINDS:
+        from classes import scripting
+        if spell.effect not in scripting.active().spell_effects:
+            messages.append(f"The {spell.name.lower()} fizzles.")
+            return []
+        ctx = scripting.run_spell_effect(game, spell.effect, spell.id, caster, target, power, messages)
+        return [e for e in ctx.killed if e is not target]
     if spell.effect == 'damage':
         dealt = target.resisted(spell.damage_type, power) if power > 0 else 0
         target.health -= dealt
@@ -330,6 +339,7 @@ def _apply(
             messages.append(f"A shell of force surrounds you. (+{power} defense for {max(1, spell.duration)} turns)")
         else:
             messages.append(f"A shell of force surrounds {target.name}.")
+    return []
 
 
 def cast(
@@ -341,12 +351,15 @@ def cast(
     messages: list[str],
     player: Optional[Entity] = None,
     rng: random.Random | None = None,
+    game: Any = None,
 ) -> Optional[CastResult]:
     """Cast ``spell`` from ``caster`` at ``aim``: pay its mana, resolve its area, apply its effect.
 
     ``creatures`` are every creature that can be hit (the player and monsters,
     the caster included). ``player`` only changes how messages are worded.
-    Returns ``None`` (nothing spent) when the caster lacks the mana.
+    Returns ``None`` (nothing spent) when the caster lacks the mana. ``game`` gives scripted
+    effects and ``spell_cast`` hooks (``classes/scripting.py``) the run; creatures they kill
+    are added to the result's hits and kills.
     """
     r: Any = rng or random
     if caster.mana < spell.mana_cost:
@@ -365,6 +378,9 @@ def cast(
                 messages.append("The spell fizzles: there is nowhere to go.")
             elif caster is player:
                 messages.append("You blink to a new spot.")
+            from classes import scripting
+            scripting.notify(game, 'spell_cast', user=caster, spell_id=spell.id, effect=spell.effect,
+                             messages=messages)
             return result
         result.hits = [caster]
     elif spell.targeting == 'bolt':
@@ -377,11 +393,22 @@ def cast(
     if not result.hits and spell.targeting in ('bolt', 'beam'):
         messages.append(f"The {spell.name.lower()} hits nothing.")
     power = spell_power(spell, caster, r)
-    for target in result.hits:
+    extra: list[Entity] = []
+    for target in list(result.hits):
         was_alive = target.health > 0
-        _apply(spell, caster, target, power, messages, player)
+        extra.extend(_apply(spell, caster, target, power, messages, player, game))
         if was_alive and target.health <= 0:
             result.killed.append(target)
             if target is not player:
                 messages.append(f"{target.name} is defeated!")
+    from classes import scripting
+    extra.extend(scripting.notify(game, 'spell_cast', user=caster, spell_id=spell.id, effect=spell.effect,
+                                  messages=messages))
+    for victim in extra:
+        if victim not in result.killed:
+            result.killed.append(victim)
+            if victim not in result.hits:
+                result.hits.append(victim)
+            if victim is not player:
+                messages.append(f"{victim.name} is defeated!")
     return result

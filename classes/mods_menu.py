@@ -52,9 +52,11 @@ def mods_lines(installed: Mapping[str, PackManifest], enabled: Sequence[str], re
     for letter, pack_id in zip(ascii_lowercase, shown):
         pack = installed[pack_id]
         mark = f"[x] {order.index(pack_id) + 1}." if pack_id in order else "[ ]   "
-        lines.append(f"  {letter}) {mark} {pack.name} {pack.version}  ({pack.id})")
+        scripts = "  runs scripts" if pack.scripts else ""
+        lines.append(f"  {letter}) {mark} {pack.name} {pack.version}  ({pack.id}){scripts}")
     lines.extend(["", "Letter: enable or disable   Shift+letter: load earlier   Esc: return",
-                  "New runs use these packs; a loaded save uses the packs it was made with.", ""])
+                  "New runs use these packs; a loaded save uses the packs it was made with.",
+                  "Pack scripts are Python programs: enable only packs you trust.", ""])
     lines.extend(report)
     return lines
 

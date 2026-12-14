@@ -293,6 +293,14 @@ def consumables_for_depth(depth: int | None) -> list[Item]:
             and consumable_min_depths.get(item.name, 1) <= max(1, depth or 1)]
 
 
+# Effects ``create_effect`` knows; a pack script may register more (``classes/scripting.py``).
+CONSUMABLE_EFFECTS = (
+    'heal', 'restore_mana', 'boost_strength', 'boost_dexterity', 'boost_constitution', 'boost_intelligence',
+    'boost_speed', 'boost_charisma', 'cure_poison', 'inflict_poison', 'satiate', 'identify', 'remove_curse',
+    'detect_magic', 'recall', 'light', 'learn_spell', 'poison', 'damage',
+)
+
+
 def create_effect(
     effect_type: str,
     value: Any,
@@ -339,6 +347,7 @@ def create_effect(
     elif effect_type in ('poison', 'damage'):
         fn = lambda e: e.take_damage(value)
     else:
+        # Game.use_item resolves pack-script effects before calling this.
         fn = lambda e: f"Unknown effect: {effect_type}"
     return fn
 

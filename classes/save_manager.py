@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.22'
+SAVE_VERSION = '2.23'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -75,6 +75,8 @@ WORLD_SNAPSHOT_SAVE_VERSION = '2.20'
 RECALL_SAVE_VERSION = '2.21'
 # Saves record the data packs of the run, in load order.
 PACKS_SAVE_VERSION = '2.22'
+# Saves keep pack scripts' state (``Game.mod_state``).
+MOD_STATE_SAVE_VERSION = '2.23'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -349,6 +351,13 @@ def migrate_packs(save_data: dict[str, Any]) -> None:
         save_data['packs'] = []
 
 
+def migrate_mod_state(save_data: dict[str, Any]) -> None:
+    """A save from before ``MOD_STATE_SAVE_VERSION`` has no pack script state."""
+    if (_version_tuple(save_data.get('version', '1.0')) < _version_tuple(MOD_STATE_SAVE_VERSION)
+            or not isinstance(save_data.get('mod_state'), dict)):
+        save_data['mod_state'] = {}
+
+
 def save_packs(save_data: dict[str, Any]) -> list[PackRef]:
     """The packs a save was made with, in load order (none for older saves)."""
     migrate_packs(save_data)
@@ -570,6 +579,7 @@ class SaveManager:
             'piety': game.piety,
             'borg_used': game.borg_used,
             'packs': [ref.to_dict() for ref in game.packs],
+            'mod_state': game.mod_state,
             'town': game.town.to_dict(),
             'seed': game.seed,
             'rng_state': rng.state_to_json(),
@@ -610,7 +620,7 @@ class SaveManager:
         # then monster ecology flags (< 2.12), town life (< 2.13), seed (< 2.14), relative XP
         # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
-        # Recall (< 2.21), and data packs (< 2.22, in save_packs above).
+        # Recall (< 2.21), data packs (< 2.22, in save_packs above) and pack script state (< 2.23).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -632,6 +642,7 @@ class SaveManager:
         migrate_valley(save_data, game.world)
         migrate_gear(save_data)
         migrate_recall(save_data)
+        migrate_mod_state(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -754,6 +765,9 @@ class SaveManager:
         game.features = feature_states_from_list(save_data.get('features', []))
         game.piety = int(save_data.get('piety', 0))
         game.borg_used = bool(save_data['borg_used'])
+        pack_states: dict[str, Any] = save_data['mod_state']
+        game.mod_state = {str(pack): state for pack, state in pack_states.items()
+                          if isinstance(state, dict)}
         game.borg = None
         game.feature_menu = None
         game.town_menu = None

@@ -14,7 +14,7 @@ from classes import data_packs, dungeon_themes, item_loader, monster_loader, spe
 from classes.data_packs import Diagnostic, MissingPacksError, PackError, PackRef
 from classes.game import Game
 from classes.mods_menu import handle_mods_key, listed_ids, mods_lines
-from classes.save_manager import PACKS_SAVE_VERSION, SaveManager, migrate_packs
+from classes.save_manager import SAVE_VERSION, SaveManager, migrate_packs
 
 EXAMPLE = Path(__file__).parent.parent / 'examples' / 'packs' / 'ashen-wilds'
 EXAMPLE_ID = 'example.ashen-wilds'
@@ -305,7 +305,7 @@ def test_seeded_modded_run_survives_save_and_load(tmp_path: Path, mock_stdscr: M
     manager = SaveManager()
     manager.save_game(game, 1)
     first = _saved(manager, 1)
-    assert first['version'] == PACKS_SAVE_VERSION
+    assert first['version'] == SAVE_VERSION
     assert first['packs'] == [{'id': EXAMPLE_ID, 'version': '1.0.0'}]
 
     data_packs.activate_base()  # e.g. a base-game save was loaded in between

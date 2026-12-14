@@ -51,8 +51,13 @@ Copy a pack folder into `mods/` in your per-user folder, then enable it and set 
 **6) Mods** screen. Press a pack's letter to enable or disable it, or Shift and the letter to load it earlier.
 `progue --mods` prints the installed packs, the load order, and which records each pack overrides or conflicts on.
 Later packs win, and a pack with errors is left out and named. Saves remember their packs: loading one uses the packs it
-was made with, and a missing pack is named while the save is kept. See [docs/modding.md](docs/modding.md) and the
-example pack in `examples/packs/ashen-wilds/`.
+was made with, and a missing pack is named while the save is kept.
+
+A pack can also run Python scripts that add new item and spell effects through a versioned gameplay API, and keep
+its own state in the save. Scripts run with your permissions, so enable script packs only from people you trust; the
+Mods screen and `progue --mods` mark them ("runs scripts"). A script error is shown in the message log with the pack
+that caused it, and the game carries on. See [docs/modding.md](docs/modding.md) and the example packs in
+`examples/packs/` (`ashen-wilds` changes data; `ember-rites` adds scripted effects).
 
 ### Graphical window
 
@@ -536,7 +541,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` folder of your per-user folder. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown. Saves record the run's data packs and their versions (version 2.22); older saves load as base-game runs, and a save whose pack is missing or incompatible is refused with the pack named and left unchanged.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` folder of your per-user folder. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown. Saves record the run's data packs and their versions (version 2.22); older saves load as base-game runs, and a save whose pack is missing or incompatible is refused with the pack named and left unchanged. Pack scripts' state is saved too (version 2.23).
 
 Saves are written to a temporary file first and then swapped in, so a crash or power cut while saving leaves the old save intact. If the game crashes, it saves your run to `saves/crash_save.json` in your per-user folder (your own slots are not touched), writes the error to `saves/crash-<date>-<time>.log`, and prints where both went. Load the crash save from the main menu with `2` then `c`; saving it to a slot removes it, and it is deleted if you die playing it. To throw it away, use **3) Manage Save Games**, `d`, then `c`.
 
@@ -585,7 +590,7 @@ PRogue/
 ├── CHANGELOG.md           # What changed, release by release
 ├── docs/smoke-test.md     # Manual install-and-play checklist (Linux)
 ├── docs/modding.md        # Data packs: installing, load order, precedence, pack layout, saves
-├── examples/packs/        # Example data pack (copy into the per-user mods/ folder)
+├── examples/packs/        # Example data packs, one scripted (copy into the per-user mods/ folder)
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
 ├── tiles/default/         # The bundled tileset: tileset.json and the 40 px and 24 px atlases
 ├── tools/tiles/           # Tile generation, review renders and the atlas build (development only)
@@ -635,6 +640,7 @@ PRogue/
 │   ├── save_manager.py    # JSON save/load/delete for up to 10 slots; compact map serialization
 │   ├── data_packs.py      # Data packs: discovery, load order, merging by ID, diagnostics, activation, save checks
 │   ├── mods_menu.py       # The main menu's Mods screen: enable packs and set their load order
+│   ├── scripting.py       # Pack scripts: gameplay API version 1, effects, hooks, pack state, errors
 │   ├── shop.py            # Shops: data/shops.json, prices (Charisma, Appearance), stock by depth, buying, selling, temple
 │   ├── town.py            # Town life: townsfolk and rumours (data/npcs.json), the bank, the board and bank screens
 │   ├── quests.py          # The quest board: slay and fetch quests (data/quests.json), completion, rewards
@@ -699,8 +705,8 @@ PRogue/
 
 ### Adding Content
 
-To share content without editing `data/`, put it in a data pack ([docs/modding.md](docs/modding.md)). A scripting API
-for custom gameplay effects is next on the [modding roadmap](docs/plan/backlog.md#modding).
+To share content without editing `data/`, put it in a data pack ([docs/modding.md](docs/modding.md)). Effects beyond
+the JSON vocabulary can come from the pack's scripts (gameplay API version 1, in the same document).
 
 Because all game data lives in JSON files under `data/`, new content can be added without modifying Python code:
 

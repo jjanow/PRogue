@@ -1,0 +1,6 @@
+[
+  {"name": "Scroll of Cinders", "type": "consumable", "body_part": "inventory", "effect": "cinder_burst",
+   "value": 3, "material_type": "scroll", "weight": 1, "gold": 60, "min_depth": 3},
+  {"name": "Spellbook of Ember Tithe", "type": "consumable", "body_part": "inventory", "effect": "learn_spell",
+   "spell": "ember_tithe", "value": 0, "material_type": "book", "weight": 3, "gold": 110, "min_depth": 4}
+]

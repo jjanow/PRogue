@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from classes import scripting
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact, spellbook_spells
 from classes.shop import item_value
@@ -57,10 +58,13 @@ def _number(value: float | None) -> str:
 
 def effect_text(item: Item) -> str | None:
     """The sentence for ``item``'s effect, or None when it has none worth saying."""
-    template = EFFECT_TEXT.get(item.effect_type or '')
+    template = EFFECT_TEXT.get(item.effect_type or '') or scripting.active().describe(item.effect_type or '')
     if template is None:
         return None
-    return template.format(value=_number(item.value), duration=_number(item.duration))
+    try:
+        return template.format(value=_number(item.value), duration=_number(item.duration))
+    except (KeyError, IndexError, ValueError):  # a pack script's description with other braces
+        return template
 
 
 def _damage_text(damage: dict[str, int] | int | None) -> str | None:

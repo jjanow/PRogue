@@ -1,0 +1,5 @@
+[
+  {"id": "ember_tithe", "name": "Ember Tithe", "school": "evocation", "level": 3, "mana_cost": 5, "range": 6,
+   "targeting": "bolt", "effect": "ember_tithe", "damage_type": "fire", "power": {"min": 4, "max": 8},
+   "power_scaling": 0.3, "description": "A bolt of embers; half the harm it does flows back to the caster as health."}
+]

@@ -12,6 +12,10 @@ pack in load order wins, and a record two packs both define is reported as a con
 References (monster loot and spells, spellbooks, artifact bases, theme bands) are checked
 after every pack is merged. A pack with errors is left out of the run and the report names it.
 
+A manifest may list Python ``scripts`` (with the gameplay ``api`` version); they run after the
+records merge (``classes/scripting.py``), and the effects they register count as known effects
+when records are validated. A script that fails to load leaves its pack out.
+
 The content in use is replaced in place (``install_*`` in each loader), so a run uses one setup
 and saves record it as ordered ``PackRef``s.
 """
@@ -25,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from classes import paths
+from classes.scripting import API_VERSION, Registry, load_scripts
 from classes.atomic_io import write_json_atomic
 
 PACK_FORMAT = 1
@@ -36,7 +41,7 @@ BASE_DATA_DIR = Path(__file__).parent.parent / 'data'
 
 _ID_PATTERN = re.compile(r'^[a-z0-9][a-z0-9._-]{0,63}$')
 _VERSION_PATTERN = re.compile(r'^(\d+)\.(\d+)\.(\d+)$')
-_MANIFEST_KEYS = frozenset({'format', 'id', 'version', 'name', 'description'})
+_MANIFEST_KEYS = frozenset({'format', 'id', 'version', 'name', 'description', 'scripts', 'api'})
 _THEME_FILE_KEYS = frozenset({'themes', 'bands', 'special_levels'})
 
 # Record category -> the ID namespace it shares; items share one name space across files.
@@ -67,6 +72,8 @@ class PackManifest:
     name: str
     root: Path
     description: str = ''
+    scripts: tuple[str, ...] = ()
+    api: int = 0
 
     @property
     def ref(self) -> PackRef:
@@ -132,6 +139,7 @@ class Content:
     themes: dict[str, Any]
     theme_sources: dict[str, Source]
     diagnostics: list[Diagnostic]
+    scripts: Registry = field(default_factory=Registry)
 
     def refs(self) -> list[PackRef]:
         return [p.ref for p in self.packs]
@@ -203,8 +211,33 @@ def read_manifest(folder: Path) -> PackManifest:
     if not isinstance(version, str):
         raise PackError(f"{path}: version must be a string")
     parse_version(version)
+    scripts = _manifest_scripts(path, folder, manifest)
     return PackManifest(pack_id, version, str(manifest.get('name', pack_id)), folder,
-                        str(manifest.get('description', '')))
+                        str(manifest.get('description', '')), scripts, int(manifest.get('api', 0)))
+
+
+def _manifest_scripts(path: Path, folder: Path, manifest: dict[str, Any]) -> tuple[str, ...]:
+    """The manifest's ``scripts`` (relative ``.py`` paths inside the pack, run in this order) after
+    checking them and the gameplay ``api`` version they need."""
+    listed: Any = manifest.get('scripts', [])
+    if not isinstance(listed, list) or not all(isinstance(s, str) for s in listed):  # type: ignore[union-attr]
+        raise PackError(f"{path}: scripts must be a list of paths")
+    scripts: list[str] = listed  # type: ignore[assignment]
+    api: Any = manifest.get('api')
+    if scripts or api is not None:
+        if not isinstance(api, int) or isinstance(api, bool) or not 1 <= api <= API_VERSION:
+            raise PackError(f"{path}: api must be a gameplay API version from 1 to {API_VERSION}")
+    root = folder.resolve()
+    for rel in scripts:
+        target = (folder / rel).resolve()
+        if (rel.startswith(('/', '\\')) or '..' in Path(rel).parts or not rel.endswith('.py')
+                or not target.is_relative_to(root)):
+            raise PackError(f"{path}: script {rel!r} must be a .py file inside the pack")
+        if not target.is_file():
+            raise PackError(f"{path}: script {rel!r} does not exist")
+    if len(set(scripts)) != len(scripts):
+        raise PackError(f"{path}: a script is listed twice")
+    return tuple(scripts)
 
 
 def discover_packs(root: Path | None = None) -> tuple[dict[str, PackManifest], list[Diagnostic]]:
@@ -321,6 +354,7 @@ class _Merger:
         self.theme_sources: dict[str, Source] = {}
         self.theme_packs: list[str] = []
         self.new_kinds: dict[str, list[str]] = {}
+        self.scripts = Registry()
 
     def add(self, record: Record, seen: set[tuple[str, str]]) -> None:
         pack = record.source.pack
@@ -507,7 +541,7 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
     from classes.equipment_affixes import AFFIXES
     from classes.item import Equipment
     from classes.item_loader import (
-        Material, artifacts_from_records, build_consumable, build_gear, materials_from_records,
+        CONSUMABLE_EFFECTS, Material, artifacts_from_records, build_consumable, build_gear, materials_from_records,
     )
     from classes.monster_loader import monster_from_record
     from classes.skill_system import skill_names
@@ -545,9 +579,13 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
         for spell_id in data.get('spells', []):
             if spell_id not in spells:
                 fail(record, f"unknown spell {spell_id!r}")
+    item_effects = {*CONSUMABLE_EFFECTS, *merger.scripts.item_effects}
+    spell_effects = tuple(merger.scripts.spell_effects)
     for record in merger.records['consumable']:
         if 'effect' not in record.data or 'value' not in record.data:
             fail(record, "needs 'effect' and 'value'")
+        elif record.data['effect'] not in item_effects:
+            fail(record, f"unknown effect {record.data['effect']!r} (no built-in or script effect has that name)")
         else:
             build(record, build_consumable)
         spell_id = record.data.get('spell')
@@ -585,7 +623,7 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
         if not unknown:
             build(record, lambda d: artifacts_from_records([d], equipment=built_gear, materials=built_materials))
     for record in merger.records['spell']:
-        build(record, parse_spell)
+        build(record, lambda d: parse_spell(d, spell_effects))
     errors.extend(_check_appearances(merger))
     errors.extend(_check_themes(merger))
     return errors
@@ -623,12 +661,17 @@ def _check_themes(merger: _Merger) -> list[Diagnostic]:
 # ----------------------------------------------------------------------
 
 def _assemble(packs: Sequence[PackManifest], base_dir: Path) -> tuple[_Merger, list[Diagnostic]]:
+    from classes.item_loader import CONSUMABLE_EFFECTS
+    from classes.spell_system import EFFECT_KINDS
     merger = _Merger()
     merger.read_layer(base_dir, BASE)
     if any(d.level == 'error' for d in merger.notes):
         raise ValueError('; '.join(str(d) for d in merger.notes))
     for pack in packs:
         merger.read_layer(pack.root, pack.id)
+    merger.scripts, problems = load_scripts([(p.id, p.root, p.scripts) for p in packs],
+                                            CONSUMABLE_EFFECTS, EFFECT_KINDS)
+    merger.notes.extend(Diagnostic(p.level, p.message, p.pack) for p in problems)
     return merger, _validate(merger)
 
 
@@ -645,7 +688,7 @@ def build_content(packs: Sequence[PackManifest], base_dir: Path = BASE_DATA_DIR)
             raise ValueError('; '.join(str(d) for d in errors))
         if not bad:
             notes = [*dropped, *merger.notes]
-            return Content(active, merger.records, merger.themes, merger.theme_sources, notes)
+            return Content(active, merger.records, merger.themes, merger.theme_sources, notes, merger.scripts)
         dropped.extend(errors)
         for pack in active:
             if pack.id in bad:
@@ -657,18 +700,19 @@ def build_content(packs: Sequence[PackManifest], base_dir: Path = BASE_DATA_DIR)
 def apply_content(content: Content) -> None:
     """Install ``content`` as the game's data, replacing the loaded lists in place. Everything is
     built before anything is replaced, so an error leaves the current content in use."""
-    from classes import dungeon_themes, item_loader, monster_loader, spell_system
+    from classes import dungeon_themes, item_loader, monster_loader, scripting, spell_system
 
     def data(category: str) -> list[dict[str, Any]]:
         return [r.data for r in content.records[category]]
 
-    spells = spell_system.spells_from_records(data('spell'))
+    spells = spell_system.spells_from_records(data('spell'), tuple(content.scripts.spell_effects))
     monsters = monster_loader.monsters_from_records([(str(r.source), r.data) for r in content.records['monster']])
     themes = dungeon_themes.parse_theme_config(content.themes)
     item_loader.install_items(data('consumable'), data('gear'), data('material'), data('artifact'))
     spell_system.install_spells(spells)
     monster_loader.install_monsters(monsters)
     dungeon_themes.install_theme_config(themes)
+    scripting.install(content.scripts)
     global _active
     _active = content
 

@@ -1,7 +1,8 @@
 # Data packs
 
 A data pack adds or replaces monsters, items, materials, spells and dungeon spawn tables without
-touching PRogue's own files. The terminal and the graphical window use the same packs.
+touching PRogue's own files. A pack can also carry Python scripts that define new item and spell
+effects (see "Scripts" below). The terminal and the graphical window use the same packs.
 
 ## Installing and enabling
 
@@ -13,7 +14,8 @@ touching PRogue's own files. The terminal and the graphical window use the same 
 `progue --mods` prints the installed packs, the enabled load order and the merge report without
 starting the game. The main menu also lists any pack problems under the menu.
 
-The repository includes an example pack in `examples/packs/ashen-wilds/`.
+The repository includes two example packs: `examples/packs/ashen-wilds/` (data only) and
+`examples/packs/ember-rites/` (scripted effects).
 
 ## Which definition a run uses
 
@@ -49,7 +51,8 @@ my-pack/
 ├── items/<any other>.json     # equipment and ammunition, as in data/items/
 ├── materials/materials.json
 ├── spells.json
-└── dungeon_themes.json        # spawn tables
+├── dungeon_themes.json        # spawn tables
+└── scripts/*.py               # optional; listed in pack.json
 ```
 
 Records use the same fields as the base files; see "Adding Content" in the README.
@@ -69,7 +72,8 @@ the report warns about them.
 ```
 
 `id` is lower-case letters, digits, `.`, `_` and `-`, and must never change. `version` is
-`MAJOR.MINOR.PATCH`.
+`MAJOR.MINOR.PATCH`. A pack with scripts also sets `"api": 1` (the gameplay API version it was
+written for) and `"scripts": ["scripts/main.py"]` (`.py` files inside the pack, run in that order).
 
 `dungeon_themes.json` in a pack may hold:
 
@@ -91,3 +95,77 @@ setup for the run, whatever the Mods screen enables. New runs use the Mods scree
   pack and version, and the save is kept unchanged until the pack is restored.
 - Saves from before version 2.22, and saves made with no packs enabled, are base-game runs.
 - The load menu shows a save's packs after its description.
+- Pack scripts keep their state in the save (`mod_state`, one object per pack ID). Saves from
+  before version 2.23 start with empty state.
+
+## Scripts
+
+Scripts are Python files that the game runs when it loads the pack. **They run with your user's
+permissions and are not sandboxed, so install script packs only from people you trust.** The
+Mods screen and `progue --mods` mark packs that run scripts.
+
+Each script defines `register(api)`. The game calls it once each time the pack setup is loaded:
+at start, when you change the Mods screen, and when you load a save.
+
+```python
+def burn(ctx):
+    for creature in ctx.creatures_near(ctx.user.x, ctx.user.y, int(ctx.value)):
+        if not creature.is_player:
+            ctx.damage(creature, ctx.randint(3, 6), 'fire')
+    ctx.state['read'] = ctx.state.get('read', 0) + 1
+
+
+def register(api):
+    api.item_effect('cinder_burst', burn, description="Burns monsters within {value} steps.")
+```
+
+A consumable record whose `"effect"` is `cinder_burst` now uses `burn`. Its `value` and `duration`
+fields reach the script as `ctx.value` and `ctx.duration`.
+
+### Gameplay API version 1
+
+Registration (`api`):
+
+| Call | What it does |
+| --- | --- |
+| `api.item_effect(name, fn, description='')` | A consumable effect. Using an item whose `effect` is `name` calls `fn(ctx)`. |
+| `api.spell_effect(name, fn, description='')` | A spell effect. `fn(ctx)` is called once for each creature the spell reaches (`ctx.target`). |
+| `api.on(hook, fn)` | An observer: `item_used` runs after any consumable is used, `spell_cast` after any spell is cast, by the player or a monster. |
+| `api.version`, `api.pack` | The API version (1) and your pack's ID. |
+
+Effect names are lower-case letters, digits and `_`, and must not be a built-in effect. When two
+packs register the same name, the later pack in load order wins and the report lists a conflict.
+`description` is shown on the examine screen (`{value}` and `{duration}` are filled in). Every
+`effect` a pack's items or spells name must be built-in or registered by a script.
+
+The callback's `ctx`:
+
+| Name | Meaning |
+| --- | --- |
+| `ctx.player`, `ctx.user`, `ctx.target` | Creatures: the player, whoever used the item or cast the spell, and the creature a spell effect applies to. |
+| `ctx.item_name`, `ctx.spell_id`, `ctx.effect`, `ctx.value`, `ctx.duration`, `ctx.power` | What triggered the call. `power` is the rolled spell power. |
+| `ctx.depth`, `ctx.turn`, `ctx.in_town`, `ctx.hook`, `ctx.pack` | The run and the call. |
+| `ctx.state` | Your pack's saved state: a JSON object. Store only text, numbers, booleans, `None`, lists and objects with text keys. |
+| `ctx.creatures_near(x, y, radius, include_player=False)` | Living creatures within `radius` steps, nearest first. |
+| `ctx.randint(a, b)`, `ctx.random()`, `ctx.choice(seq)` | The run's random numbers, so a seeded run repeats exactly. Don't use Python's `random` module. |
+| `ctx.message(text)` | Add a line to the message log. |
+| `ctx.damage(c, n, type='magic')` | Hurt a creature after its resistances; returns the damage dealt. The game credits kills to the player. |
+| `ctx.heal(c, n)`, `ctx.restore_mana(c, n)`, `ctx.cure_poison(c)`, `ctx.satiate(n)` | Recovery. `heal` returns the health gained. |
+| `ctx.poison(c, damage, turns)` | Poison a creature unless it resists; returns whether it took. |
+| `ctx.boost(c, stat, amount, turns)` | A temporary boost to `strength`, `dexterity`, `constitution`, `intelligence`, `speed`, `charisma`, `defense` or `light`. |
+
+A creature `c` has `name`, `x`, `y`, `health`, `max_health`, `mana`, `alive` and `is_player`.
+It is read-only, so change creatures through the `ctx` actions.
+
+Calls happen in load order: hooks from earlier packs run first, and within a pack they run in the
+order they were registered. A run's state lives only in `ctx.state`. Values kept in a script's
+global variables are lost on reload and are not saved.
+
+### Errors
+
+- If a script fails to load (a syntax error, an exception, a bad registration or no `register`),
+  the whole pack is left out of the run. The report names the pack and the script.
+- If a callback raises, or leaves state that isn't JSON, the message log shows
+  `[Mod <pack>] <hook>:<effect> failed: <error>`. The pack's state goes back to what it was
+  before the call, and the game carries on. The item is still used up and the spell's mana is
+  still spent.

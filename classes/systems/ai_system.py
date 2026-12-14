@@ -235,7 +235,8 @@ class AISystem:
         spell = random.choice(usable)
         player = game.player
         aim = (enemy.x, enemy.y) if spell.targeting == 'self' else (player.x, player.y)
-        result = cast(enemy, spell, aim, game.map, [player, *game.enemies], game.messages, player=player)
+        result = cast(enemy, spell, aim, game.map, [player, *game.enemies], game.messages, player=player,
+                      game=game)
         if result is None:
             return False
         game.emit_noise(enemy.x, enemy.y, COMBAT_NOISE * 0.6)

@@ -17,7 +17,7 @@ from classes.identification import Identification, kind_of, true_name
 from classes.inventory_view import InventoryRows, InventoryView
 from classes.item import Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
-from classes import data_packs
+from classes import data_packs, scripting
 from classes.data_packs import PackRef
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
@@ -220,6 +220,8 @@ class Game:
         # run record), and the first-use warning waiting for a second press.
         self.borg: Borg | None = None
         self.borg_used: bool = False
+        # Pack scripts' saved state, by pack ID (``classes/scripting.py``; saved as ``mod_state``).
+        self.mod_state: dict[str, dict[str, Any]] = {}
         # The data packs this run uses, in load order (saved; empty for the base game).
         self.packs: list[PackRef] = data_packs.active_refs()
         self.borg_confirm: bool = False
@@ -585,6 +587,7 @@ class Game:
         game.borg = None
         game.borg_used = False
         game.packs = data_packs.active_refs()
+        game.mod_state = {}
         game.borg_confirm = False
         game.seed = None
         game.options_mode = False
@@ -1044,6 +1047,7 @@ class Game:
         from classes.systems.ai_system import COMBAT_NOISE
         result = resolve_cast(
             self.player, spell, aim, self.map, [self.player, *self.enemies], self.messages, player=self.player,
+            game=self,
         )
         if result is None:
             return
@@ -3110,33 +3114,60 @@ class Game:
         elif item in self.player.inventory and is_artifact(item):
             self.messages.append(f"You examine the {item.name}.")
         elif item in self.player.inventory:
+            carried = sum(self.player.inventory.values())
             name_before = self.item_name(item)
-            if item.effect_type is None:
-                self.messages.append(f"You can't use the {name_before}.")
-                return
-            if item.effect_type == 'learn_spell':
-                self._read_spellbook(item, name_before)
-                return
-            if item.effect_type == 'recall':
-                self._read_recall(item)
-                return
-            if item.effect_type == 'identify':
-                self.player.remove_item(item)
-                self.messages.append(f"You read the {name_before}.")
-                self._learn_kind(item, name_before)
-                self.start_identify()
-                return
-            if item.effect_type == 'detect_magic':
-                effect_result = self._detect_magic(int(item.value or DETECT_MAGIC_RADIUS))
-            else:
-                effect_result = item.effect(self.player) if item.effect is not None else ""
-            self.player.remove_item(item)
-            self.messages.append(f"You used {name_before}. {effect_result}")
-            self._learn_kind(item, name_before)
-            if item.effect_type == 'light':
-                self.update_fov()
+            self._use_consumable(item, name_before)
+            if sum(self.player.inventory.values()) < carried and not self.game_over and self.player.health > 0:
+                killed = scripting.notify(self, 'item_used', user=self.player, item_name=item.name,
+                                          effect=item.effect_type or '')
+                self._script_kills(killed, f"the {item.name}")
         else:
             self.messages.append(f"You don't have {self.item_name(item)}")
+
+    def _script_kills(self, killed: list[Entity], cause: str) -> None:
+        """Credit monsters a pack script killed to the player, and end the run if it killed them."""
+        for victim in killed:
+            if victim is not self.player and victim in self.enemies:
+                self.messages.append(f"{victim.name} is defeated!")
+                self._enemy_defeated(self.player, victim)
+        if self.player.health <= 0 and not self.game_over:
+            self.killed_by = cause
+            self.handle_player_death()
+
+    def _use_consumable(self, item: Item, name_before: str) -> None:
+        """Use a carried consumable (spellbooks, Recall, Identify, built-in and scripted effects)."""
+        if item.effect_type is None:
+            self.messages.append(f"You can't use the {name_before}.")
+            return
+        if item.effect_type == 'learn_spell':
+            self._read_spellbook(item, name_before)
+            return
+        if item.effect_type == 'recall':
+            self._read_recall(item)
+            return
+        if item.effect_type == 'identify':
+            self.player.remove_item(item)
+            self.messages.append(f"You read the {name_before}.")
+            self._learn_kind(item, name_before)
+            self.start_identify()
+            return
+        if item.effect_type in scripting.active().item_effects:
+            self.player.remove_item(item)
+            self.messages.append(f"You used {name_before}.")
+            self._learn_kind(item, name_before)
+            ctx = scripting.run_item_effect(self, item.effect_type, self.player, item.name,
+                                            item.value, item.duration)
+            self._script_kills(ctx.killed, f"the {item.name}")
+            return
+        if item.effect_type == 'detect_magic':
+            effect_result = self._detect_magic(int(item.value or DETECT_MAGIC_RADIUS))
+        else:
+            effect_result = item.effect(self.player) if item.effect is not None else ""
+        self.player.remove_item(item)
+        self.messages.append(f"You used {name_before}. {effect_result}".rstrip())
+        self._learn_kind(item, name_before)
+        if item.effect_type == 'light':
+            self.update_fov()
 
     def _read_recall(self, scroll: Item) -> None:
         """Recall to the closest town or the last dungeon floor the player left."""

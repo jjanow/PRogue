@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "example.ember-rites",
+  "version": "1.0.0",
+  "name": "Ember Rites",
+  "description": "Example scripted pack: a scroll and a spell whose effects are Python scripts, with saved pack state.",
+  "api": 1,
+  "scripts": ["scripts/embers.py"]
+}

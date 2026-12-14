@@ -9,7 +9,7 @@ from classes.game import Game
 from classes.map_generator import MapGenerator
 from classes import morgue
 from classes import options
-from classes import data_packs, paths
+from classes import data_packs, paths, scripting
 
 
 @pytest.fixture(autouse=True)
@@ -25,9 +25,10 @@ def _isolate_run_records(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None
 
 @pytest.fixture(autouse=True)
 def _restore_base_content() -> Any:
-    """A test that installs data packs gets the base game back afterwards."""
+    """A test that installs data packs or pack scripts gets the base game back afterwards."""
     yield
     data_packs.activate_base()
+    scripting.install(scripting.Registry())
 
 
 @pytest.fixture
