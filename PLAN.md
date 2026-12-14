@@ -39,6 +39,7 @@ Chunk 41 ships a playable pygame-ce pilot with u2 artwork, 40 px default and 24 
 and optional replacement tilesets. The [pilot notes](docs/plan/tiles-pilot/README.md) record the style and art batches.
 Chunk 42 (`322b7e5`) adds `progue --graphics` with shared menus, gameplay and saves. The installed window
 passed Linux X11 and native Windows smoke tests. The release matrix includes headless graphics tests.
+Map snapshots reuse terrain appearances, so the terminal borg is back near its pre-chunk-40 speed (`20152a0`).
 
 ## Next, in order
 
@@ -57,6 +58,6 @@ Nothing.
 
 ## Last session
 
-2026-12-14 (thirty-eighth session). Finished the graphical play option with shared character creation, save and
-load, menus and turn handling. Verified the checkout and installed wheel, 1,708 tests with graphics enabled,
-and real windows on Linux and Windows.
+2026-12-14 (thirty-ninth session). The terminal borg had become 1.7× slower since chunk 40's shared map
+snapshot (2.78 → 4.82 ms per turn). Shared terrain appearances and named-tuple map cells bring it to 3.39 ms
+with the snapshot unchanged (`20152a0`). All 1696 tests passed; Pyright is not installed on this machine.

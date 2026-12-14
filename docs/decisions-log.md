@@ -4,6 +4,17 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 39 (2026-12-14), map snapshot speed
+
+- **Draw cost matters for the borg.** With `borg_speed` 0 the borg draws every turn, so chunk 40's per-frame
+  snapshot cost showed as a 1.7× slower borg (2.78 → 4.82 ms per turn, 2500 turns, seed 11, 120×40).
+  Fixed inside the shared snapshot rather than with a terminal-only draw path, which would split the map
+  rules in two (user): terrain appearances are cached per look and `MapCell` is a named tuple (3.39 ms).
+  A per-appearance curses attribute cache in `TerminalDisplay` gained nothing and was not kept.
+- **Timing the borg:** one run per version in the real main loop under a pty, 2500 turns, the character kept
+  alive, `XDG_CONFIG_HOME` pointed at a scratch folder so no morgues or scores reach the per-user folder,
+  and blocking key reads ending the run instead of waiting.
+
 ## Session 38 (2026-12-14), graphical play
 
 - **Chunk 42.** Both displays use the same menu and game loops. The pygame-ce window adapts SDL events to the
