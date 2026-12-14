@@ -4,6 +4,13 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 38 (2026-12-14), graphical play
+
+- **Chunk 42.** Both displays use the same menu and game loops. The pygame-ce window adapts SDL events to the
+  existing keyboard actions and keeps HUD and menus as text. Only the map uses tiles.
+- The `graphics` installation extra provides pygame-ce. The wheel includes the pilot atlases, with external
+  manifests taking precedence per tile. The save data has no display-specific fields.
+
 ## Session 37 (2026-12-14), data packs and scripting
 
 - **Chunks 44–45.** The owner wants scriptable mods alongside moddable data and assets. Build data packs first

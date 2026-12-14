@@ -637,3 +637,16 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   [style reference and first-release art plan](tiles-pilot/README.md).
 - All 1702 tests and 269 subtests passed. Strict Pyright passed for the changed files. A custom manifest with
   a 52 px player sprite loaded through the pilot's command line and drew with transparency.
+
+### Chunk 42 — Make the window a complete play option
+
+- **Built in `322b7e5`.** The optional pygame-ce window uses `progue --graphics` and shares character
+  creation, menu content, turns, save and load, and crash recovery with curses. It draws the layered map with
+  the pilot tiles, supports external manifests, and asks for confirmation when the window closes during play.
+- Resizing and animation polling share the gameplay loop. Letter selections in paged item, shop, bank and
+  travel menus follow the available rows. Tests compare seeded turns and save payloads between displays.
+- Ran the checkout and installed wheel on Linux X11 and the wheel with native Windows SDL. Both desktop drivers
+  opened and resized a real window, completed Quick Start, saved, loaded, and quit normally. The Linux, Windows
+  and macOS CI matrix exercises both the base install and the graphics extra.
+- All 1,708 tests and 269 subtests passed with graphics installed. The base suite passed with 12 optional
+  tests skipped. Strict Pyright passed for the changed Python code.

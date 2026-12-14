@@ -55,7 +55,9 @@ batches. Keep experimenting only on the assets that still need a decision.
 
 ## 42. Make the graphical window a complete play option
 
-- Expose an opt-in launch flag, proposed as `progue --graphics`, with an optional installation extra. Carry forward
+Completed in `322b7e5`. See [verification in the completed chunk](done.md#chunk-42--make-the-window-a-complete-play-option).
+
+- Expose `progue --graphics` with an optional installation extra. Carry forward
   the pilot's tile size selection and `--tileset` manifest override. Support the window from
   the existing launchers and installed entry point. Keep graphical imports at launch time and give a clear message
   for missing dependencies or a display that cannot open. Check both checkout and installed-wheel paths for resources.

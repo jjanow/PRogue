@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, thirty-seventh (from PLAN.md "Last session")
+
+2026-12-14 (thirty-seventh session). Added data packs and gameplay scripting to the roadmap after the graphical
+release. Planned stable content IDs, explicit load order, conflict reporting, save compatibility, and a versioned
+script API with access to the run RNG.
+
 ## Session 2026-12-14, thirty-sixth (from PLAN.md "Last session")
 
 2026-12-14 (thirty-sixth session). Compared native 16, 24, 32, and 40 px tiles and selected 40 px by default,

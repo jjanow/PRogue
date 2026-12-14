@@ -37,13 +37,14 @@ Chunk 39 (`b593889`) adds category groups, filters, and sorting to the inventory
 Chunk 40 (`ca4bc05`) shares the viewport, terrain, visibility and targeting rules for curses and the graphical pilot.
 Chunk 41 ships a playable pygame-ce pilot with u2 artwork, 40 px default and 24 px compact tiles,
 and optional replacement tilesets. The [pilot notes](docs/plan/tiles-pilot/README.md) record the style and art batches.
+Chunk 42 (`322b7e5`) adds `progue --graphics` with shared menus, gameplay and saves. The installed window
+passed Linux X11 and native Windows smoke tests. The release matrix includes headless graphics tests.
 
 ## Next, in order
 
-1. Chunk 42 — Make the window a complete play option.
-2. Chunk 43 — Generate, validate and ship the approved tileset.
-3. Chunk 44 — Add installable data packs and save compatibility.
-4. Chunk 45 — Add gameplay scripting for mods.
+1. Chunk 43 — Generate, validate and ship the approved tileset.
+2. Chunk 44 — Add installable data packs and save compatibility.
+3. Chunk 45 — Add gameplay scripting for mods.
 
 ## Parked
 
@@ -56,6 +57,6 @@ Nothing.
 
 ## Last session
 
-2026-12-14 (thirty-seventh session). Added data packs and gameplay scripting to the roadmap after the graphical
-release. Planned stable content IDs, explicit load order, conflict reporting, save compatibility, and a versioned
-script API with access to the run RNG.
+2026-12-14 (thirty-eighth session). Finished the graphical play option with shared character creation, save and
+load, menus and turn handling. Verified the checkout and installed wheel, 1,708 tests with graphics enabled,
+and real windows on Linux and Windows.
