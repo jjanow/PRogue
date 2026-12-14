@@ -694,12 +694,25 @@ def no_display_reason(environ: Mapping[str, str] | None = None, platform: str | 
     return None
 
 
+def video_driver_for(environ: Mapping[str, str], platform: str) -> str | None:
+    """The SDL video driver to insist on, or ``None`` to let SDL choose. On Linux with only
+    ``DISPLAY`` set, SDL would fall back to a Wayland session's default socket when X11 fails
+    (a dead display, broken SSH forwarding) and open the window on that desktop instead."""
+    if (platform.startswith("linux") and environ.get("DISPLAY") and not environ.get("WAYLAND_DISPLAY")
+            and not environ.get("SDL_VIDEODRIVER")):
+        return "x11"
+    return None
+
+
 def run_graphics(size: int, tileset: Path | None, notes: list[str]) -> str | None:
     """Play in the window. Returns why it could not open (pygame-ce missing, no display) so the
     caller can fall back to the terminal; ``None`` once a game in the window has ended."""
     reason = no_display_reason()
     if reason is not None:
         return reason
+    driver = video_driver_for(os.environ, sys.platform)
+    if driver is not None:
+        os.environ["SDL_VIDEODRIVER"] = driver
     try:
         from classes.graphics_display import GraphicalDisplay, close_graphics, pygame
     except ImportError:

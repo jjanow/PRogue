@@ -68,6 +68,15 @@ def test_no_display_reason() -> None:
     assert reason({}, 'win32') is None and reason({}, 'darwin') is None
 
 
+def test_video_driver_pins_x11_when_only_display_is_set() -> None:
+    driver = pRoguelike.video_driver_for
+    assert driver({'DISPLAY': ':0'}, 'linux') == 'x11'
+    assert driver({'DISPLAY': ':0', 'WAYLAND_DISPLAY': 'wayland-0'}, 'linux') is None
+    assert driver({'DISPLAY': ':0', 'SDL_VIDEODRIVER': 'dummy'}, 'linux') is None
+    assert driver({'WAYLAND_DISPLAY': 'wayland-0'}, 'linux') is None
+    assert driver({'DISPLAY': ':0'}, 'darwin') is None
+
+
 def test_run_graphics_reports_missing_pygame_without_a_window() -> None:
     with patch.object(pRoguelike, 'no_display_reason', return_value=None), \
             patch.dict(sys.modules, {'classes.graphics_display': None}):

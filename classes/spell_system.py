@@ -378,9 +378,7 @@ def cast(
                 messages.append("The spell fizzles: there is nowhere to go.")
             elif caster is player:
                 messages.append("You blink to a new spot.")
-            from classes import scripting
-            scripting.notify(game, 'spell_cast', user=caster, spell_id=spell.id, effect=spell.effect,
-                             messages=messages)
+            _record_script_kills(result, _notify_cast(game, caster, spell, messages), messages, player)
             return result
         result.hits = [caster]
     elif spell.targeting == 'bolt':
@@ -401,14 +399,25 @@ def cast(
             result.killed.append(target)
             if target is not player:
                 messages.append(f"{target.name} is defeated!")
+    extra.extend(_notify_cast(game, caster, spell, messages))
+    _record_script_kills(result, extra, messages, player)
+    return result
+
+
+def _notify_cast(game: Any, caster: Entity, spell: Spell, messages: list[str]) -> list[Entity]:
+    """Run the packs' ``spell_cast`` hooks; returns the creatures they killed."""
     from classes import scripting
-    extra.extend(scripting.notify(game, 'spell_cast', user=caster, spell_id=spell.id, effect=spell.effect,
-                                  messages=messages))
-    for victim in extra:
+    return scripting.notify(game, 'spell_cast', user=caster, spell_id=spell.id, effect=spell.effect,
+                            messages=messages)
+
+
+def _record_script_kills(result: CastResult, killed: Sequence[Entity], messages: list[str],
+                         player: Optional[Entity]) -> None:
+    """Add creatures pack scripts killed to the cast's hits and kills, so callers credit them."""
+    for victim in killed:
         if victim not in result.killed:
             result.killed.append(victim)
             if victim not in result.hits:
                 result.hits.append(victim)
             if victim is not player:
                 messages.append(f"{victim.name} is defeated!")
-    return result

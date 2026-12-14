@@ -196,6 +196,27 @@ def test_scripted_spell_hits_heals_and_keeps_a_tally(tmp_path: Path, mock_stdscr
     assert game.mod_state[EXAMPLE_ID]['tithe_total'] == dealt
 
 
+def test_a_spell_cast_hook_kill_is_credited_even_after_a_teleport(tmp_path: Path, mock_stdscr: MagicMock) -> None:
+    script_pack(tmp_path, 'smite', 'test.smite', '''
+        def smite(ctx):
+            for creature in ctx.creatures_near(ctx.user.x, ctx.user.y, 20):
+                ctx.damage(creature, 10000, "physical")
+
+        def register(api):
+            api.on("spell_cast", smite)
+    ''')
+    activate('test.smite')
+    game = scripted_game(mock_stdscr)
+    goblin = add_goblin(game, 10, 6)
+    game.player.max_mana = game.player.mana = 50
+    xp_before = game.player.xp
+    spell = get_spell('blink')
+    assert spell is not None and spell.effect == 'teleport'
+    game.cast_spell(spell, (game.player.x, game.player.y))
+    assert goblin not in game.enemies
+    assert game.player.xp > xp_before
+
+
 def test_callbacks_run_in_pack_order(tmp_path: Path, mock_stdscr: MagicMock) -> None:
     for folder, pack_id in (('first', 'test.first'), ('second', 'test.second')):
         script_pack(tmp_path, folder, pack_id, f'''
@@ -374,5 +395,5 @@ def test_mods_screen_and_report_mark_packs_that_run_scripts(tmp_path: Path) -> N
     packs = data_packs.discover_packs()[0]
     lines = mods_lines(packs, [EXAMPLE_ID], [])
     assert f'  a) [x] 1. Ember Rites 1.0.0  ({EXAMPLE_ID})  runs scripts' in lines
-    assert any('enable only packs you trust' in line for line in lines)
+    assert any('install only packs you trust' in line for line in lines)
     assert f'  {EXAMPLE_ID} 1.0.0  Ember Rites  (enabled, #1, runs scripts)' in pRoguelike.mods_report()

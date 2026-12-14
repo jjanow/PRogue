@@ -56,7 +56,7 @@ def mods_lines(installed: Mapping[str, PackManifest], enabled: Sequence[str], re
         lines.append(f"  {letter}) {mark} {pack.name} {pack.version}  ({pack.id}){scripts}")
     lines.extend(["", "Letter: enable or disable   Shift+letter: load earlier   Esc: return",
                   "New runs use these packs; a loaded save uses the packs it was made with.",
-                  "Pack scripts are Python programs: enable only packs you trust.", ""])
+                  "Pack scripts are Python programs: install only packs you trust.", ""])
     lines.extend(report)
     return lines
 

@@ -57,9 +57,9 @@ Later packs win, and a pack with errors is left out and named. Saves remember th
 was made with, and a missing pack is named while the save is kept.
 
 A pack can also run Python scripts that add new item and spell effects through a versioned gameplay API, and keep
-its own state in the save. Scripts run with your permissions, so enable script packs only from people you trust; the
-Mods screen and `progue --mods` mark them ("runs scripts"). A script error is shown in the message log with the pack
-that caused it, and the game carries on. See [docs/modding.md](docs/modding.md) and the example packs in
+its own state in the save. Scripts run with your permissions, so install script packs only from people you trust (a
+save loads the packs it was made with). The Mods screen and `progue --mods` mark them ("runs scripts"). A script error
+is shown in the message log with the pack that caused it, and the game carries on. See [docs/modding.md](docs/modding.md) and the example packs in
 `examples/packs/` (`ashen-wilds` changes data; `ember-rites` adds scripted effects).
 
 ### Graphical window

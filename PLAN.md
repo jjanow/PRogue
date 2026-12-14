@@ -43,13 +43,17 @@ Nothing.
 
 ## Open questions for the user
 
-1. Chunk 47 was checked on Linux only. Should the next release tag run the CI matrix (Windows and macOS) to
-   confirm the window opens by default there, or will you check Windows by hand?
-2. What should come next? The backlog is empty.
+1. Chunk 47 was checked on Linux only. Should the next release tag run the CI matrix to confirm the window
+   opens by default on Windows and macOS, and that every leg's Python (`3.x`) has a pygame-ce wheel? Or will
+   you check Windows by hand? The workflow edit was only YAML-parsed (no `actionlint` here).
+2. `simulate.py check` already missed its baseline on HEAD before this session (net -12, z -2.0), cause not
+   found. Chunk 46's new baseline absorbs it (the old one is at `50ba7b6`). Look into it, or accept it?
+3. What should come next? The backlog is empty.
 
 ## Last session
 
 2026-12-14 (forty-fourth session). Chunks 45-47: Python mod scripting (unsandboxed, API version 1, errors
 reported at the hook, state saved), duplicate base items removed (Siege Crossbow kept at 4-9, range 12, weight
-8), and the window as the default frontend. Checked a fresh `pip install .` on Xvfb and a no-display fallback
-under a pty. 1,825 tests passed; strict Pyright clean on changed code.
+8), and the window as the default frontend. Checked a fresh `pip install .` on Xvfb, and the no-display and
+dead-display fallbacks under a pty (the second found SDL falling back to the desktop's Wayland socket; Linux
+now pins `x11` when only `DISPLAY` is set). 1,827 tests passed; strict Pyright clean on changed code.

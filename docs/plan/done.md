@@ -752,5 +752,8 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   exits with a message. The note goes first under the main menu. The `graphics` extra is an empty alias, and
   the release matrix installs `.` plus a check that `.[graphics]` still installs. Checked in a fresh venv:
   `pip install .` pulled pygame-ce 2.5.8, `progue` opened the window on Xvfb and quit with `4`; with no display,
-  under a pty, it played in the terminal and showed the note. **Not checked:** Windows (no CI run, per the rule).
+  under a pty, it played in the terminal and showed the note. A dead `DISPLAY` (`:149`) first opened the window
+  on the desktop's Wayland session (SDL falls back to the default socket), so `video_driver_for` now pins
+  `x11` on Linux when only `DISPLAY` is set; the rerun fell back with "the window could not open (x11 not
+  available)". **Not checked:** Windows and macOS (no CI run, per the rule).
 

@@ -130,7 +130,7 @@ Registration (`api`):
 | --- | --- |
 | `api.item_effect(name, fn, description='')` | A consumable effect. Using an item whose `effect` is `name` calls `fn(ctx)`. |
 | `api.spell_effect(name, fn, description='')` | A spell effect. `fn(ctx)` is called once for each creature the spell reaches (`ctx.target`). |
-| `api.on(hook, fn)` | An observer: `item_used` runs after any consumable is used, `spell_cast` after any spell is cast, by the player or a monster. |
+| `api.on(hook, fn)` | An observer: `item_used` runs after the player uses any consumable, `spell_cast` after any spell is cast, by the player or a monster. |
 | `api.version`, `api.pack` | The API version (1) and your pack's ID. |
 
 Effect names are lower-case letters, digits and `_`, and must not be a built-in effect. When two

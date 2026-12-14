@@ -30,6 +30,10 @@ digest of standing rules is `docs/decisions.md` (since s12).
   When no window can open (pygame-ce missing, no display, `pygame.error`) the game falls back to the terminal
   with a note under the main menu. A bad `--tile-size` or `--tileset` still exits with a message, because the
   player asked for it. Windows was not checked by hand or by CI (no CI run without approval).
+- **On Linux with only `DISPLAY` set, the window uses X11 only** (chunk 47). SDL otherwise falls back to a
+  Wayland session's default socket when X fails, so a dead display or broken SSH forwarding would open the window
+  on the local desktop instead of falling back to the terminal.
+- **A spell's `spell_cast` hook kills are credited on every path**, the teleport branch included (review fix).
 
 ## Session 43 (2026-12-14), held movement keys, pilot samples removed
 

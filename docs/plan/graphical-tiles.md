@@ -1,6 +1,6 @@
 # Graphical tiles for PRogue
 
-PRogue offers an optional graphical window alongside the default curses interface. Both play the same runs
+PRogue opens a graphical window by default (chunk 47; `--terminal` plays in curses). Both play the same runs
 using the same keyboard controls, rules and save slots. All shipped graphical artwork was generated on u2.
 The pilot established a 40 px default and 24 px compact option; the pilot's sample dungeon and review
 images were removed in session 43 (git history has them). pygame-ce 2.5.8 was chosen for its CPython 3.10–3.15
