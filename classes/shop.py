@@ -25,6 +25,7 @@ from classes.item_loader import (
     create_ammo,
     forge_equipment,
     is_artifact,
+    shop_only_consumables,
 )
 
 if TYPE_CHECKING:
@@ -33,6 +34,7 @@ if TYPE_CHECKING:
 SHOPS_PATH = Path(__file__).parent.parent / "data" / "shops.json"
 # The map tile of a shopkeeper: impassable, walking into it opens the shop.
 SHOPKEEPER_TILE = '$'
+BOOKSHOP_ID = 'bookshop'
 # A "shop:<shop id>" spawn tag marks a town shopkeeper.
 TOWN_SHOP_TAG_PREFIX = "shop:"
 
@@ -84,6 +86,7 @@ class ShopKind:
     stock_size: tuple[int, int] = (0, 0)
     stock: tuple[StockRule, ...] = ()
     services: tuple[Service, ...] = ()
+    fixed_stock: tuple[tuple[str, int], ...] = ()
 
     @property
     def is_temple(self) -> bool:
@@ -132,6 +135,7 @@ def load_shop_config(path: str | Path = SHOPS_PATH) -> ShopConfig:
         enchantment_value=float(pricing_raw.get('enchantment_value', defaults.enchantment_value)),
     )
     kinds: dict[str, ShopKind] = {}
+    consumable_names = {item.name for item in all_consumables}
     for raw in data.get('shops', []):
         shop_id = str(raw['id'])
         rules: list[StockRule] = []
@@ -153,6 +157,11 @@ def load_shop_config(path: str | Path = SHOPS_PATH) -> ShopConfig:
                 raise ValueError(f"Shop {shop_id}: unknown service effect {effect!r}")
             services.append(Service(str(svc['id']), str(svc['name']), effect, int(svc['price'])))
         lo, hi = raw.get('stock_size', [0, 0])
+        fixed_stock: list[tuple[str, int]] = []
+        for name, count in raw.get('fixed_stock', {}).items():
+            if name not in consumable_names or not isinstance(count, int) or count < 1:
+                raise ValueError(f"Shop {shop_id}: invalid fixed stock entry {name!r}")
+            fixed_stock.append((name, count))
         kinds[shop_id] = ShopKind(
             id=shop_id,
             name=str(raw['name']),
@@ -160,6 +169,7 @@ def load_shop_config(path: str | Path = SHOPS_PATH) -> ShopConfig:
             stock_size=(int(lo), int(hi)),
             stock=tuple(rules),
             services=tuple(services),
+            fixed_stock=tuple(fixed_stock),
         )
     cap: dict[str, Any] = data.get('stock_value_cap', {})
     dungeon: dict[str, Any] = data.get('dungeon_shop', {})
@@ -262,7 +272,8 @@ def clone_item(item: Item) -> Item:
 def _consumable_pool(rule: StockRule) -> list[Item]:
     return [
         c for c in all_consumables
-        if (not rule.material_types or c.material_type in rule.material_types)
+        if c.name not in shop_only_consumables
+        and (not rule.material_types or c.material_type in rule.material_types)
         and (not rule.effects or c.effect_type in rule.effects)
     ]
 
@@ -321,13 +332,14 @@ def add_to_stock(stock: list[StockEntry], item: Item, count: int = 1) -> None:
 
 def generate_stock(kind: ShopKind, depth: int, rng: random.Random | None = None,
                    config: ShopConfig = SHOP_CONFIG) -> list[StockEntry]:
-    """Fresh stock for a shop of ``kind`` at ``depth`` (nothing worth more than ``stock_value_cap``)."""
+    """Fixed supplies plus random stock selected for the given depth."""
     rng = rng or random.RNG
+    stock = [StockEntry(clone_item(next(c for c in all_consumables if c.name == name)), count)
+             for name, count in kind.fixed_stock]
     if not kind.stock:
-        return []
+        return stock
     cap = stock_value_cap(depth, config)
     lo, hi = kind.stock_size
-    stock: list[StockEntry] = []
     weights = [rule.weight for rule in kind.stock]
     for _ in range(rng.randint(lo, max(lo, hi))):
         rule = rng.choices(kind.stock, weights=weights)[0]

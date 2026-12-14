@@ -19,6 +19,7 @@ from classes.item import Equipment, Item
 from classes.item_loader import all_consumables, all_equipment, all_ammo, create_ammo, forge_equipment, create_artifact, all_artifacts
 from classes.save_manager import SHOPS_SAVE_VERSION, SAVE_VERSION, SaveManager, migrate_shops
 from classes.shop import (
+    BOOKSHOP_ID,
     SHOP_CONFIG,
     SHOPKEEPER_TILE,
     Pricing,
@@ -209,7 +210,7 @@ class TestConfig(unittest.TestCase):
         return path
 
     def test_every_town_shop_kind_is_defined(self) -> None:
-        for kind_id in ('general_store', 'armorer', 'weaponsmith', 'alchemist', 'magic_shop', 'temple'):
+        for kind_id in ('general_store', 'armorer', 'weaponsmith', 'alchemist', 'magic_shop', 'temple', BOOKSHOP_ID):
             self.assertIn(kind_id, SHOP_CONFIG.kinds)
         self.assertTrue(all(k in SHOP_CONFIG.kinds for k in SHOP_CONFIG.dungeon_kinds))
 
@@ -441,7 +442,7 @@ def _town_shop(game: Game, kind_id: str) -> Shop:
 
 def test_town_has_every_shop_on_a_keeper_tile(town_game: Game) -> None:
     kinds = {s.kind_id for s in town_game.shops.values()}
-    assert kinds == {'general_store', 'armorer', 'weaponsmith', 'alchemist', 'magic_shop', 'temple'}
+    assert kinds == {'general_store', 'armorer', 'weaponsmith', 'alchemist', 'magic_shop', 'temple', BOOKSHOP_ID}
     for (x, y), shop in town_game.shops.items():
         assert town_game.map[y][x] == SHOPKEEPER_TILE
         assert (shop.x, shop.y) == (x, y)
@@ -623,7 +624,7 @@ def test_old_town_save_gets_shopkeepers(town_game: Game, tmp_path: Path, mock_st
     path.write_text(json.dumps(data))
     loaded = Game.create_minimal(23, 80, mock_stdscr)
     sm.load_game(loaded, 1)
-    assert len(loaded.shops) == 6
+    assert len(loaded.shops) == 7
     for x, y in loaded.shops:
         assert loaded.map[y][x] == SHOPKEEPER_TILE
 

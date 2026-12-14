@@ -353,6 +353,17 @@
     "gold": 25
   },
   {
+    "name": "Scroll of Recall",
+    "type": "consumable",
+    "body_part": "inventory",
+    "effect": "recall",
+    "value": 1,
+    "material_type": "scroll",
+    "weight": 1,
+    "gold": 10,
+    "shop_only": true
+  },
+  {
     "name": "Remove Curse",
     "type": "consumable",
     "body_part": "inventory",

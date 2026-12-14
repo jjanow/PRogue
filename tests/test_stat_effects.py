@@ -89,9 +89,11 @@ class TestIntelligence(unittest.TestCase):
             if sensed:
                 self.assertTrue(senses_kind(20, seed, 'Potion of Healing'))
 
-    def test_every_potion_and_scroll_effect_has_a_hint(self) -> None:
+    def test_every_unidentified_potion_and_scroll_effect_has_a_hint(self) -> None:
+        from classes.identification import kind_of
+
         for item in all_consumables:
-            if item.material_type in ('potion', 'scroll'):
+            if item.material_type in ('potion', 'scroll') and kind_of(item) is not None:
                 self.assertIsNotNone(effect_hint(item.effect_type), item.name)
         self.assertIsNone(effect_hint(None))
         self.assertIsNone(effect_hint('learn_spell'))

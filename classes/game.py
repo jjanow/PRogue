@@ -51,6 +51,7 @@ from classes import skill_system
 from classes.locks import place_locks
 from classes.spell_system import Spell, ball_hits, cast as resolve_cast, get_spell, learn_spell, max_mana_for
 from classes.shop import (
+    BOOKSHOP_ID,
     SHOP_CONFIG,
     SHOPKEEPER_TILE,
     TOWN_SHOP_TAG_PREFIX,
@@ -261,6 +262,7 @@ class Game:
         self.town_id: str = self.world.town_id
         self.town_cache: dict[str, town_life.TownVisit] = {}
         self.town_gate: tuple[int, int] | None = None
+        self.last_dungeon_visit: tuple[str, int] | None = None
         self.select_dungeon(self.world.primary_dungeon)
 
     def select_dungeon(self, location_id: str) -> None:
@@ -1440,7 +1442,7 @@ class Game:
             self.messages.append(f"You climb out of {site.name}.")
         self._load_overworld(site.position)
 
-    def enter_dungeon(self, location_id: str | None = None) -> None:
+    def enter_dungeon(self, location_id: str | None = None, *, depth: int = 1) -> None:
         if self.in_town:
             self._remember_town()
         elif self.in_overworld:
@@ -1450,7 +1452,7 @@ class Game:
         self.select_dungeon(location_id or self.world.primary_dungeon)
         self.in_town = False
         self.in_overworld = False
-        self.dungeon_level = 1
+        self.dungeon_level = depth
         self.messages.append("You descend into the depths of the dungeon...")
         self._enter_depth('down')
 
@@ -1724,6 +1726,28 @@ class Game:
         """Shopkeepers for a town map saved before shops existed (stamped in, freshly stocked)."""
         _map, _rooms, spawns, _meta = StaticMapLoader().load(_TOWN_MAP_PATH)
         self._setup_town_shops(spawns)
+        self.invalidate_flow_field()
+
+    def add_town_bookshop(self) -> None:
+        """Add the Bookseller to a saved town, preserving other shops and their stock."""
+        if any(shop.kind_id == BOOKSHOP_ID for shop in self.shops.values()):
+            return
+        _grid, _rooms, spawns, _meta = StaticMapLoader().load(
+            self.world.locations[self.town_id].map_path or _TOWN_MAP_PATH)
+        preferred = spawns.get(f'{TOWN_SHOP_TAG_PREFIX}{BOOKSHOP_ID}')
+        if preferred is None:
+            return
+        spot = preferred
+        occupied = {(obj.x, obj.y) for obj in [self.player, *self.town.npcs, *self.items]}
+        if spot in occupied:
+            alternatives = ((x, y) for y, row in enumerate(self.map) for x, tile in enumerate(row)
+                            if tile == '.' and (x, y) not in occupied)
+            spot = min(alternatives, key=lambda p: chebyshev(p, preferred), default=None)
+            if spot is None:
+                return
+        x, y = spot
+        self.map[y][x] = SHOPKEEPER_TILE
+        self.shops[spot] = make_shop(BOOKSHOP_ID, x, y, max(1, self.max_depth))
         self.invalidate_flow_field()
 
     def open_shop(self, shop: Shop) -> None:
@@ -2709,6 +2733,7 @@ class Game:
         """Store the current dungeon level or discard it when regeneration is enabled."""
         if self.in_town or self.dungeon_level < 1 or not self.map:
             return
+        self.last_dungeon_visit = (self.dungeon_id, self.dungeon_level)
         if self.options.regenerate_levels:
             quests.on_level_discarded(self, self.items)
             return
@@ -3064,6 +3089,9 @@ class Game:
             if item.effect_type == 'learn_spell':
                 self._read_spellbook(item, name_before)
                 return
+            if item.effect_type == 'recall':
+                self._read_recall(item)
+                return
             if item.effect_type == 'identify':
                 self.player.remove_item(item)
                 self.messages.append(f"You read the {name_before}.")
@@ -3081,6 +3109,30 @@ class Game:
                 self.update_fov()
         else:
             self.messages.append(f"You don't have {self.item_name(item)}")
+
+    def _read_recall(self, scroll: Item) -> None:
+        """Recall to the closest town or the last dungeon floor the player left."""
+        outside_dungeon = self.in_town or self.in_overworld
+        previous = self.last_dungeon_visit
+        if outside_dungeon and previous is None:
+            self.messages.append("You haven't visited a dungeon to recall to yet.")
+            return
+
+        self.player.remove_item(scroll)
+        self.messages.append(f"You read the {self.item_name(scroll)}.")
+        self.inventory_mode = self.backpack_mode = False
+        self.trap_step_confirm = None
+        if outside_dungeon and previous is not None:
+            site_id, depth = previous
+            self.messages.append(f"You recall to {self.world.locations[site_id].name}, depth {depth}.")
+            self.enter_dungeon(site_id, depth=depth)
+        else:
+            x, y = self.world.locations[self.dungeon_id].position
+            towns = (site for site in self.world.locations.values() if site.kind == 'town')
+            nearest = min(towns, key=lambda site: (
+                (site.position[0] - x) ** 2 + (site.position[1] - y) ** 2, site.id))
+            self.messages.append(f"You recall to {nearest.name}.")
+            self.return_to_town(nearest.id)
 
     def _detect_magic(self, radius: int) -> str:
         """Reveal tiles containing magical items, even through walls or unexplored terrain."""

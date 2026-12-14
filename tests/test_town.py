@@ -68,10 +68,12 @@ class TestTownSetup(unittest.TestCase):
             x, y = _tile_pos(game, tile)
             self.assertFalse(game.is_valid_move(x, y))
 
-    def test_shops_and_bank_are_reachable_through_doors(self) -> None:
+    def test_enclosed_shops_and_bank_are_reachable_through_doors(self) -> None:
         game = _town_game()
         _, _, spawns, _ = StaticMapLoader().load(TOWN_MAP_PATH)
         for tag, point in spawns.items():
+            if tag == 'shop:bookshop':
+                continue
             if not tag.startswith('shop:') and tag != 'bank':
                 continue
             with self.subTest(service=tag):

@@ -264,6 +264,7 @@ Set `width`, `height`, `town_count`, and `dungeon_count` under `overworld` in `d
 
 Gold buys things. Millhaven has a **General Store** (food, drink, ammo, healing potions and scrolls, light and identify scrolls, cloaks, boots and belts), an **Armorer**, a **Weaponsmith** (weapons, bows, ammo), an **Alchemist** (potions and scrolls), a **Magic Shop** (spellbooks, rings, amulets, magic scrolls) and the **Temple of the Dawn**. Walk into a shopkeeper to trade.
 
+- **Bookseller.** Every town has a market stall selling scrolls and spellbooks. It restocks five Scrolls of Recall per visit at a base price of 10 gold each. Find the Bookseller in the local `J` travel menu.
 - **Stock** is restocked every time you come back to town. The usual value cap is 150 gold + 40 per level of the deepest floor reached. Shop equipment is uncursed with a +0 numeric bonus. Named enchanted bases come with their usual effects, which count toward their price. Potions and scrolls you have not identified are still sold under their appearance.
 - **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma and, a little, your Appearance.
 - **Selling** pays half an item's value, a quarter for anything not fully identified (an unknown kind, or equipment whose enchantment or curse you don't know yet). You can never sell an item for as much as the shop charges for it. Artifacts can't be sold. What you sell joins the shop's stock until it restocks.
@@ -433,12 +434,13 @@ Examine an item with `I` and its inventory letter to see its known effects. Use 
 
 ### Identification
 
-Potions, scrolls, rings and amulets start out unidentified. Each game shuffles a table of appearances, so a Health Potion might be a "murky potion" in one game and a "milky potion" in the next; scrolls are "scroll labelled XOTH" and the like, and rings and amulets hide their material ("opal signet", "spiral pendant"). Unknown items show their appearance in the inventory, on the floor and in messages. The inventory and examine screen show power and defense bonuses once identified.
+Most potions, scrolls, rings and amulets start out unidentified. Each game shuffles a table of appearances. A Health Potion might be a "murky potion" in one game and a "milky potion" in the next. Scrolls can appear as "scroll labelled XOTH", and rings and amulets hide their material ("opal signet", "spiral pendant"). Unknown items show their appearance in the inventory, on the floor and in messages. The inventory and examine screen show power and defense bonuses once identified.
 
 - **Using** a potion or scroll identifies its kind for the rest of the game; putting on a ring or amulet identifies its kind at once.
 - **Enchantment.** A piece can carry a named magical effect or a numeric bonus such as `+2`. Roughly one in ten ordinary dungeon finds is cursed with a penalty of −1 to −3. Identify a piece or wear it for 50 turns to learn its hidden effects and bonus.
 - **Curses.** A cursed item welds itself to you when you put it on: it can't be taken off or swapped until you read a scroll of **Remove Curse**, which lifts the curse from everything you wear (the enchantment stays).
 - **Scroll of Identify.** Reading it opens a list of the unidentified items in your pack; pick one to learn its kind, enchantment and curse. `Esc` wastes the scroll.
+- **Scroll of Recall.** Read it from the inventory to teleport instantly from a dungeon to the nearest town by straight-line distance on the world map. From a town or the world map, it takes you to the up stair on the last dungeon floor you left. The scroll is sold by name, and reading it before your first dungeon visit keeps it in your pack. Saves remember where to return.
 - Your starting kit is known. The debug menu's `r` reveals every item.
 
 ### Magic
@@ -475,18 +477,23 @@ Current saves also track fractional XP, unfinished stat picks, dark rooms, your 
 
 Version 2.19 saves track equipment modifications and enchantments, ongoing burns and chills, and which artifact caches have been placed. Older gear keeps its material power, bonus, and curse. The four existing artifacts from named monsters become wearable equipment when loaded.
 
-Version 2.20 stores the valley layout and site registry. Changing the generation settings affects new runs. Saves through 2.19 keep their authored valley layout.
+Version 2.20 stores the valley layout and site registry. Changing the generation settings affects new runs. Saves through 2.19 keep their authored valley layout. Version 2.21 also stores the last dungeon floor left for Recall.
 
 ### Auto-explore and Auto-walk
 
 - **Auto-explore (`z`)** — the game repeatedly pathfinds to the nearest unexplored tile using a Dijkstra scan of the walkable map, walks there with animation, and stops automatically when a monster enters your field of view or the entire level is explored.
 - **The borg (`Ctrl+B`).** The computer plays your character. It walks from Millhaven Valley to the crypt,
   fights, equips gear, eats, spends skill points, and picks level-up stats. Underground it explores, handles
-  found traps, and takes the stairs down. If a monster slips out of view during pursuit, it tries to reach
-  the last place it saw it. On safe turns, it shops in town or at discovered dungeon counters for supplies
-  and known upgrades, sells superseded gear, and pays for useful temple services. At altars it can offer
-  superseded gear and prays when the blessing chance is at least 80%. It reads known Identify scrolls when
-  it has an unknown item in its pack, favoring larger stacks. Set its pace with `=`, then `f`. Press `Ctrl+B`
+  found traps, and takes the stairs down. It keeps exploring while it can reach unexplored areas, even on
+  long floors. If a monster slips out of view during pursuit, it tries to reach the last place it saw it.
+  On safe turns, it shops in town or at discovered dungeon counters for supplies and known upgrades,
+  sells superseded gear, and pays for useful temple services. At altars it can offer
+  superseded gear and prays when the blessing chance is at least 80%. It buys Recall scrolls in town, uses one
+  to escape at critical health or bring the Crown back, and can recall to the last dungeon floor after recovering.
+  It studies spellbooks it can use and picks attack spells by resistance, reach, and the foes in the area.
+  It uses known consumables for recovery, useful combat boosts, curse removal, light, and detection. It also
+  identifies items, follows detected loot, and rechecks spare gear after identifying it, lifting a curse, or
+  finding compatible ammo. Set its pace with `=`, then `f`. Press `Ctrl+B`
   twice the first time to accept marking the run as played by the borg. Any key takes control back.
   `tools/simulate.py` uses the same borg for balance runs.
 - **Walk to stairs (`w`, then `<` or `>`)** — walks to the chosen staircase with animation, once you have seen it. Any keypress interrupts either auto-movement mode.

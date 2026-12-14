@@ -11,8 +11,10 @@ from classes import rng
 from classes.game import Game
 from classes.game_config import OverworldConfig, load_game_config
 from classes.item import Item
+from classes.item_loader import all_consumables, consumables_for_depth
 from classes.overworld import MOUNTAIN_TILE, OVERWORLD_PATH, TREE_TILE, WATER_TILE, generate_overworld, load_overworld
 from classes.save_manager import SaveManager
+from classes.shop import BOOKSHOP_ID, SHOPKEEPER_TILE, clone_item
 
 
 class TestOverworld(unittest.TestCase):
@@ -65,6 +67,114 @@ class TestOverworld(unittest.TestCase):
         self.assertTrue(game.in_overworld)
         self.assertEqual((game.player.x, game.player.y), site.position)
         self.assertIn((site.id, 1), game.level_cache)
+
+    def test_every_town_has_a_reachable_bookseller_with_cheap_recall_scrolls(self) -> None:
+        game = self.game
+        for town in game.world.locations.values():
+            if town.kind != 'town':
+                continue
+            with self.subTest(town=town.id):
+                game.return_to_town(town.id)
+                shop = next(shop for shop in game.shops.values() if shop.kind_id == BOOKSHOP_ID)
+                recall_index = next(i for i, entry in enumerate(shop.stock) if entry.item.effect_type == 'recall')
+                recall = shop.stock[recall_index]
+                self.assertEqual(game.item_name(recall.item), 'Scroll of Recall')
+                self.assertEqual(recall.count, 5)
+                self.assertEqual(shop.price_of(recall, 10, 10), 10)
+                self.assertTrue(any(entry.item.material_type == 'book' for entry in shop.stock))
+                game.walk_to(shop.x, shop.y)
+                self.assertIs(game.active_shop, shop)
+                game.player.money = 100
+                game.handle_input(ord('a') + recall_index)
+                self.assertEqual(recall.count, 4)
+                game.handle_input(27)
+        self.assertEqual(sum(n for item, n in game.player.get_inventory_items() if item.effect_type == 'recall'), 4)
+        self.assertFalse(any(item.effect_type == 'recall' for item in consumables_for_depth(1)))
+
+    def test_recall_from_inventory_to_nearest_town_and_back_after_loading(self) -> None:
+        game = self.game
+        towns = [site for site in game.world.locations.values() if site.kind == 'town']
+        pairs = [(site, min(towns, key=lambda town: (
+            (site.position[0] - town.position[0]) ** 2 + (site.position[1] - town.position[1]) ** 2, town.id)))
+                 for site in game.world.locations.values() if site.kind == 'dungeon'
+                 and site.id != game.world.primary_dungeon]
+        dungeon, town = next((site, town) for site, town in pairs if town.id != game.world.town_id)
+        game.enter_dungeon(dungeon.id)
+        game.next_level()
+        arrival = game.stairs_up_x, game.stairs_up_y
+        original_map = [row[:] for row in game.map]
+        game.place_on_floor(Item('Recall marker', None), game.player.x, game.player.y)
+        game.player.inventory.clear()
+        scroll = clone_item(next(item for item in all_consumables if item.effect_type == 'recall'))
+        game.player.add_item(scroll, 2)
+        game.open_inventory()
+        game.handle_input(ord('a'))
+        self.assertFalse(game.inventory_mode)
+        self.assertTrue(game.in_town)
+        self.assertEqual(game.town_id, town.id)
+        self.assertEqual(game.player.inventory[scroll], 1)
+
+        game = self.round_trip()
+        self.assertEqual(game.last_dungeon_visit, (dungeon.id, 2))
+        game.open_inventory()
+        game.handle_input(ord('a'))
+        self.assertFalse(game.in_town or game.in_overworld)
+        self.assertEqual(game.dungeon_id, dungeon.id)
+        self.assertEqual(game.dungeon_level, 2)
+        self.assertEqual((game.player.x, game.player.y), arrival)
+        self.assertEqual(game.map, original_map)
+        self.assertIn('Recall marker', [item.name for item in game.items])
+        self.assertFalse(game.player.inventory)
+
+    def test_recall_from_overworld_with_regeneration_keeps_last_dungeon(self) -> None:
+        game = self.game
+        game.options.regenerate_levels = True
+        recall = clone_item(next(item for item in all_consumables if item.effect_type == 'recall'))
+        game.player.add_item(recall)
+        game.use_item(recall)
+        self.assertTrue(game.in_overworld)
+        self.assertIn(recall, game.player.inventory)
+        self.assertIn("haven't visited a dungeon", game.messages[-1])
+
+        side_dungeon = next(site for site in game.world.locations.values()
+                            if site.kind == 'dungeon' and site.id != game.world.primary_dungeon)
+        game.enter_dungeon(side_dungeon.id)
+        game.leave_location()
+        self.assertEqual(game.level_cache, {})
+        self.assertTrue(game.in_overworld)
+        game.use_item(recall)
+        self.assertEqual(game.dungeon_id, side_dungeon.id)
+        self.assertEqual(game.dungeon_level, 1)
+        self.assertNotIn(recall, game.player.inventory)
+
+    def test_legacy_town_save_adds_bookseller_without_displacing_player_or_restocking(self) -> None:
+        game = self.game
+        game.enter_dungeon()
+        game.next_level()
+        game.process_turn()
+        game.return_to_town()
+        shop = next(shop for shop in game.shops.values() if shop.kind_id == BOOKSHOP_ID)
+        position = shop.x, shop.y
+        game.map[shop.y][shop.x] = '.'
+        del game.shops[position]
+        game.player.x, game.player.y = position
+        existing = {point: keeper.to_dict() for point, keeper in game.shops.items()}
+        self.saves.save_game(game, 1)
+        path = self.saves.slot_path(1)
+        save = json.loads(path.read_text())
+        save['version'] = '2.20'
+        del save['last_dungeon_visit']
+        path.write_text(json.dumps(save))
+
+        loaded = Game.create_minimal(24, 80, None)
+        self.saves.load_game(loaded, 1)
+        self.assertEqual(loaded.last_dungeon_visit, (game.world.primary_dungeon, 2))
+        self.assertEqual((loaded.player.x, loaded.player.y), position)
+        self.assertEqual({point: loaded.shops[point].to_dict() for point in existing}, existing)
+        shop = next(shop for shop in loaded.shops.values() if shop.kind_id == BOOKSHOP_ID)
+        self.assertNotEqual((shop.x, shop.y), position)
+        self.assertEqual(loaded.map[shop.y][shop.x], SHOPKEEPER_TILE)
+        self.assertIsNotNone(loaded.find_path(position, (shop.x, shop.y)))
 
     def test_fast_travel_advances_turns_and_hunger(self) -> None:
         game = self.game

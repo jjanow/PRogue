@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from classes import rng as run_rng
+from copy import copy
 from pathlib import Path
 from typing import Any
 from unittest import TestCase
@@ -11,8 +12,8 @@ from classes import morgue
 from classes.borg import UNDER_FIRE_TURNS, Borg, chebyshev
 from classes.entity import Entity
 from classes.game import Game
-from classes.item import Item
-from classes.item_loader import all_consumables
+from classes.item import Equipment, Item
+from classes.item_loader import all_consumables, all_equipment, all_misc, create_artifact
 from classes.keybindings_loader import load_keybindings
 from classes.save_manager import BORG_SAVE_VERSION, SaveManager, migrate_borg
 from classes.shop import SHOPKEEPER_TILE
@@ -26,6 +27,240 @@ def _game(class_name: str = 'Warrior', seed: int = 4) -> Game:
 
 def _potion(name: str = 'Healing Potion') -> Item:
     return Item(name, None, value=20, effect_type='heal', material_type='potion')
+
+
+class TestRecentMagic(TestCase):
+    def _item(self, game: Game, name: str, count: int = 1) -> Item:
+        item = next(item for item in [*all_consumables, *all_misc] if item.name == name)
+        game.identification.identify(item)
+        game.player.add_item(item, count)
+        return item
+
+    def _arena(self) -> Game:
+        game = Game.create_minimal(5, 14, None)
+        game.player.x, game.player.y = 1, 2
+        game.player.inventory.clear()
+        game.allow_enemy_spawning = False
+        game.map = [list('##############'), *[list('#............#') for _ in range(3)],
+                    list('##############')]
+        game.visible = [[True] * game.width for _ in range(game.height)]
+        game.explored = [[False] * game.width for _ in range(game.height)]
+        return game
+
+    def test_recalls_to_safety_then_returns_to_the_same_dungeon_floor(self) -> None:
+        game = _game()
+        game.enter_dungeon()
+        game.next_level()
+        site = game.dungeon_id
+        game.player.inventory.clear()
+        scroll = self._item(game, 'Scroll of Recall', 2)
+        game.player.health = game.player.max_health * 0.2
+        game.messages.append("The archer fires an arrow.")
+        game.borg = bot = Borg(game)
+        game.messages.append("The archer fires another arrow.")
+        game.borg_turn()
+        assert game.in_town
+        assert game.last_dungeon_visit == (site, 2)
+        assert game.player.inventory[scroll] == 1 and not bot.under_fire()
+        game.player.health = game.player.max_health
+        game.player.money = 0
+        game.borg_turn()
+        assert (game.dungeon_id, game.dungeon_level) == (site, 2)
+        assert scroll not in game.player.inventory
+
+    def test_recall_waits_for_a_destination_and_a_reason_to_leave(self) -> None:
+        game = _game()
+        scroll = self._item(game, 'Scroll of Recall')
+        bot = Borg(game)
+        assert not bot.recall_if_useful()
+        game.enter_dungeon()
+        assert not bot.recall_if_useful(threatened=True)
+        assert game.player.inventory[scroll] == 1
+
+    def test_returns_the_crown_to_win_after_recall(self) -> None:
+        game = _game()
+        game.enter_dungeon()
+        game.enemies.clear()
+        crown = create_artifact('Crown of Millhaven')
+        assert crown is not None
+        game.player.add_item(crown)
+        self._item(game, 'Scroll of Recall')
+        game.borg = Borg(game)
+        for _ in range(10):
+            if game.game_over:
+                break
+            game.borg_turn()
+        assert game.victory
+
+    def test_studies_a_book_then_uses_the_new_spell_against_an_immune_foe(self) -> None:
+        game = self._arena()
+        p = game.player
+        p.intelligence = 20
+        p.mana = p.max_mana = 20
+        p.known_spells = ['magic_missile']
+        book = self._item(game, 'Spellbook of Fire Bolt')
+        bot = Borg(game)
+        with patch('classes.rng.random', return_value=0.99):
+            bot.step()
+        assert book not in p.inventory and 'fire_bolt' in p.known_spells
+        enemy = Entity(4, 2, 'X', 'Test foe', 100, 0, 0)
+        enemy.abilities.resistances = {'magic': 1}
+        game.enemies = [enemy]
+        game.update_fov()
+        bot.step()
+        assert "You cast Fire Bolt." in game.messages
+        assert enemy.health < 100
+
+    def test_prefers_a_beam_through_two_foes_and_avoids_blast_damage(self) -> None:
+        game = self._arena()
+        p = game.player
+        p.mana = p.max_mana = 20
+        p.known_spells = ['magic_missile', 'fireball', 'frost_ray']
+        near = Entity(2, 2, 'X', 'Near foe', 100, 0, 0)
+        far = Entity(4, 2, 'X', 'Far foe', 100, 0, 0)
+        game.enemies = [near, far]
+        with patch.object(game, 'process_turn'):
+            Borg(game).step()
+        assert "You cast Frost Ray." in game.messages
+        assert near.health < 100 and far.health < 100
+        assert p.health == p.max_health
+
+    def test_uses_safe_area_spells_and_does_not_reapply_existing_poison(self) -> None:
+        for spell, message in [('fireball', 'Fireball'), ('poison_cloud', 'Poison Cloud')]:
+            with self.subTest(spell=spell):
+                game = self._arena()
+                p = game.player
+                p.mana = p.max_mana = 20
+                p.known_spells = [spell]
+                game.enemies = [Entity(5, y, 'X', 'Test foe', 100, 0, 0) for y in (1, 2, 3)]
+                with patch.object(game, 'process_turn'):
+                    bot = Borg(game)
+                    bot.step()
+                    assert f"You cast {message}." in game.messages
+                    if spell == 'poison_cloud':
+                        assert all(enemy.poisoned for enemy in game.enemies)
+                        bot.step()
+                        assert bot.result.casts == 1
+
+    def test_throws_toxic_blood_only_on_a_clear_shot_at_a_susceptible_foe(self) -> None:
+        game = self._arena()
+        blood = self._item(game, 'Toxic Blood')
+        enemy = Entity(5, 2, 'X', 'Test foe', 100, 0, 0)
+        game.enemies = [enemy]
+        bot = Borg(game)
+        with patch.object(game, 'process_turn'), patch.object(game, 'player_move_or_attack'):
+            enemy.abilities.resistances = {'poison': 1}
+            bot.fight([enemy])
+            assert blood in game.player.inventory
+            enemy.abilities.resistances.clear()
+            game.map[2][3] = '#'
+            bot.fight([enemy])
+            assert blood in game.player.inventory
+            game.map[2][3] = '.'
+            bot.fight([enemy])
+        assert enemy.poisoned and blood not in game.player.inventory
+
+    def test_throws_a_spare_harpoon_without_unequipping_the_main_weapon(self) -> None:
+        game = self._arena()
+        weapon = game.player.melee_weapon
+        harpoon = copy(next(item for item in all_equipment if item.name == 'Harpoon'))
+        game.player.add_item(harpoon)
+        enemy = Entity(5, 2, 'X', 'Test foe', 100, 0, 0)
+        game.enemies = [enemy]
+        Borg(game).step()
+        assert f"You throw the {game.item_name(harpoon)}." in game.messages
+        assert harpoon not in game.player.inventory and game.player.melee_weapon is weapon
+
+    def test_switches_to_a_launcher_with_ammo_and_checks_the_shot(self) -> None:
+        game = self._arena()
+        p = game.player
+        bow = copy(next(i for i in all_equipment if i.name == 'Horsebow'))
+        crossbow = copy(next(i for i in all_equipment if i.name == 'Hand Crossbow'))
+        bolts = next(i for i in all_misc if i.ammo_type == 'bolt')
+        p.equip_item(bow)
+        p.add_item(crossbow)
+        p.add_item(bolts, 2)
+        bot = Borg(game)
+        assert bot.equip_from_pack() and game.missile_weapon() is crossbow
+        enemy = Entity(5, 2, 'X', 'Test foe', 100, 0, 0)
+        game.enemies = [enemy]
+        with patch.object(game, 'process_turn'), patch.object(game, 'player_move_or_attack'):
+            game.map[2][3] = '#'
+            bot.fight([enemy])
+            assert p.inventory[bolts] == 2
+            game.map[2][3] = '.'
+            bot.fight([enemy])
+            assert p.inventory[bolts] == 1
+
+    def test_uses_light_and_detected_loot_while_exploring(self) -> None:
+        game = self._arena()
+        light = self._item(game, 'Light')
+        lens = self._item(game, 'Enchanted Lens')
+        game.map[2][4] = '#'
+        loot = copy(next(item for item in all_consumables if item.name == 'Health Potion'))
+        game.place_on_floor(loot, 6, 2)
+        game.update_fov()
+        assert not game.visible[2][6] and not game.explored[2][6]
+        bot = Borg(game)
+        assert bot.use_utility()
+        assert 'light' in game.player.temporary_boosts and light not in game.player.inventory
+        assert bot.use_utility()
+        assert lens not in game.player.inventory
+        assert not game.visible[2][6] and game.explored[2][6]
+        assert bot.nearby_item() == (loot, 6, 2)
+
+    def test_removes_a_curse_and_equips_a_magical_upgrade_from_the_pack(self) -> None:
+        game = self._arena()
+        cloak = Equipment('Cursed cloak', 'cloak', 'shoulders', 1)
+        cloak.cursed = True
+        game.player.equip_item(cloak)
+        mantle = create_artifact("Gravewarden's Mantle")
+        assert isinstance(mantle, Equipment)
+        game.player.add_item(mantle)
+        scroll = self._item(game, 'Remove Curse')
+        bot = Borg(game)
+        bot.step()
+        assert not cloak.cursed and scroll not in game.player.inventory
+        bot.step()
+        assert mantle in game.player.get_equipped_items().values()
+        assert mantle.affix_power('health_regen') > 0
+
+    def test_replaces_the_weaker_ring_even_when_it_is_in_the_second_slot(self) -> None:
+        game = self._arena()
+        right = Equipment('Strong ring', 'ring', 'finger', 100)
+        left = Equipment('Weak ring', 'ring', 'finger', 1)
+        game.player.equip_item(right)
+        game.player.equip_item(left)
+        new = create_artifact('The Violet Seal')
+        assert isinstance(new, Equipment)
+        game.player.add_item(new)
+        assert Borg(game).equip_from_pack()
+        assert game.player.get_equipped_items()['k'] is right
+        assert game.player.get_equipped_items()['l'] is new
+
+    def test_uses_a_speed_potion_before_a_dangerous_fight_without_replacing_the_boost(self) -> None:
+        game = self._arena()
+        potion = self._item(game, 'Speed Potion', 2)
+        game.enemies = [Entity(5, 2, 'X', 'Test foe', 1000, 0, 0)]
+        bot = Borg(game)
+        bot.step()
+        assert 'speed' in game.player.temporary_boosts and game.player.inventory[potion] == 1
+        assert not bot.boost_for_fight(game.enemies)
+
+    def test_uses_the_smallest_sufficient_restoratives(self) -> None:
+        game = self._arena()
+        p = game.player
+        major = self._item(game, 'Major Health Potion')
+        minor = self._item(game, 'Minor Health Potion')
+        p.max_health, p.health = 20, 5
+        bot = Borg(game)
+        assert bot.heal_if_low(0.35)
+        assert minor not in p.inventory and major in p.inventory
+        crystal = self._item(game, 'Power Crystal')
+        major_mana = self._item(game, 'Major Mana Potion')
+        p.known_spells, p.mana, p.max_mana = ['magic_missile'], 0, 12
+        assert bot.restore_mana_if_dry()
+        assert crystal not in p.inventory and major_mana in p.inventory
 
 
 class TestToggle:
@@ -54,6 +289,7 @@ class TestPlay:
     def test_borg_reaches_dungeon_from_overworld_start(self) -> None:
         game = Game(24, 80, None, seed=6)
         assert game.in_overworld
+        game.player.money = 60
         bot = Borg(game)
         for _ in range(50):
             assert bot.play_turn() is None
@@ -61,6 +297,7 @@ class TestPlay:
                 break
         assert game.dungeon_level == 1
         assert not game.in_overworld
+        assert sum(count for item, count in game.player.get_inventory_items() if item.effect_type == 'recall') == 2
 
     def test_borg_finishes_level_stat_choices(self) -> None:
         game = _game('Mage')
@@ -107,6 +344,74 @@ class TestPlay:
         depth = game.dungeon_level
         assert Borg(game, forced_descent=True).step() is None
         assert game.dungeon_level == depth + 1
+
+
+class TestBorgTravel(TestCase):
+    def setUp(self) -> None:
+        self.game = game = Game.create_minimal(3, 10, None)
+        game.in_town = game.in_overworld = False
+        game.dungeon_level = 1
+        game.player.x, game.player.y = 1, 1
+        game.map = [list(row) for row in ('##########', '#.+.....>#', '##########')]
+        game.explored = [[True] * game.width for _ in range(game.height)]
+        game.visible = [[True] * game.width for _ in range(game.height)]
+        game.allow_enemy_spawning = False
+        game.stairs_x, game.stairs_y = 8, 1
+
+    def test_live_borg_keeps_exploring_after_the_simulation_cutoff(self) -> None:
+        game = self.game
+        for row in game.explored:
+            row[4:] = [False] * 6
+        game.borg = Borg(game, turns_per_level=0)
+        with patch.object(game, 'next_level') as descend:
+            game.borg_turn()
+            self.assertEqual(game.turn_count, 1)
+            self.assertFalse(game.explored[1][8])
+            for _ in range(10):
+                game.borg_turn()
+                self.assertIsNotNone(game.borg)
+                if descend.called:
+                    break
+        descend.assert_called_once()
+        self.assertEqual((game.player.x, game.player.y), (8, 1))
+
+    def test_harness_can_still_force_descent_after_the_cutoff(self) -> None:
+        game = self.game
+        for row in game.explored:
+            row[4:] = [False] * 6
+        bot = Borg(game, forced_descent=True, turns_per_level=0)
+        with patch.object(game, 'next_level') as descend:
+            self.assertIsNone(bot.play_turn())
+            self.assertEqual(game.turn_count, 1)
+            self.assertFalse(game.explored[1][8])
+            self.assertIsNone(bot.play_turn())
+        descend.assert_called_once()
+        self.assertEqual(bot.result.forced_descents, 1)
+
+    def test_borg_keeps_walking_to_the_stairs_after_opening_a_door(self) -> None:
+        game = self.game
+        game.borg = Borg(game)
+        with patch.object(game, 'next_level') as descend:
+            game.borg_turn()
+            self.assertEqual(game.map[1][2], '/')
+            self.assertEqual((game.player.x, game.player.y), (1, 1))
+            self.assertIsNotNone(game.borg)
+            game.borg_turn()
+        descend.assert_called_once()
+
+    def test_borg_keeps_walking_to_the_town_gate_after_opening_a_door(self) -> None:
+        game = self.game
+        game.in_town, game.dungeon_level = True, 0
+        game.town_gate = (8, 1)
+        game.map[1][8] = '.'
+        game.borg = Borg(game)
+        with patch.object(game, 'leave_location') as leave:
+            game.borg_turn()
+            self.assertEqual(game.map[1][2], '/')
+            self.assertEqual((game.player.x, game.player.y), (1, 1))
+            self.assertIsNotNone(game.borg)
+            game.borg_turn()
+        leave.assert_called_once()
 
 
 class TestBorgIdentify(TestCase):
@@ -395,6 +700,44 @@ class TestShopping(TestCase):
         assert not Borg(game).shop_if_safe()
         assert Borg(game, knows_all=True).shop_if_safe()
         assert game.player.inventory[potion] == 1
+
+    def test_buys_a_learnable_book_once_and_saves_an_unusable_book(self) -> None:
+        from classes.shop import StockEntry
+
+        game = self._shop_game('bookshop', in_town=True)
+        p = game.player
+        p.max_mana = 8
+        p.intelligence = 20
+        p.known_spells = []
+        book = next(item for item in all_consumables if item.name == 'Spellbook of Fire Bolt')
+        fireball = next(item for item in all_consumables if item.name == 'Spellbook of Fireball')
+        shop = game.shops[(2, 1)]
+        shop.stock = [StockEntry(fireball), StockEntry(book, 2)]
+        p.money = 1000
+        bot = Borg(game)
+        assert bot.shop_if_safe() and p.inventory[book] == 1
+        assert not bot.shop_if_safe()
+        with patch('classes.rng.random', return_value=0.99):
+            assert bot.study_if_useful()
+        assert not bot.shop_if_safe() and 'fire_bolt' in p.known_spells
+
+    def test_drinks_wine_for_a_discount_at_the_counter(self) -> None:
+        from classes.shop import StockEntry
+
+        game = self._shop_game('bookshop', in_town=True)
+        p = game.player
+        wine = next(item for item in all_consumables if item.name == 'Wine')
+        recall = next(item for item in all_consumables if item.effect_type == 'recall')
+        shop = game.shops[(2, 1)]
+        shop.markup = 2
+        shop.stock = [StockEntry(recall)]
+        p.add_item(wine)
+        p.charisma = 10
+        start = p.money
+        price = shop.price_of(shop.stock[0], p.get_stat('charisma'), p.get_stat('appearance'))
+        bot = Borg(game)
+        assert bot.shop_if_safe() and wine not in p.inventory and p.money == start
+        assert bot.shop_if_safe() and p.inventory[recall] == 1 and start - p.money < price
 
     def test_harness_leaves_identify_scrolls_in_stock(self) -> None:
         from classes.shop import StockEntry

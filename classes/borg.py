@@ -6,7 +6,8 @@ its way, shops, prays, identifies items, explores and takes the stairs down.
 
 In the game (``knows_all=False``) it only uses item kinds the player has identified and tries an
 unknown potion or scroll when safe; the simulation harness lets it read true names
-(``knows_all=True``) and drop to the next level when no stair is found (``forced_descent``).
+(``knows_all=True``), limits exploration time per floor, and can drop to the next level when no
+stair is found (``forced_descent``).
 """
 from __future__ import annotations
 
@@ -16,10 +17,11 @@ from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
 from classes import features, skill_system
 from classes.item import Equipment, Item
-from classes.item_loader import is_artifact
+from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, spellbook_spells
 from classes.monster_loader import all_monsters
-from classes.shop import Shop, buy, buy_service, sell, sell_offer
-from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits
+from classes.ranged import THROW_RANGE, trace_flight
+from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer, sell_price
+from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits, learn_fail_chance
 from classes.targeting import enemy_seen
 from classes.traps import known_trap_at, safe_path
 
@@ -69,13 +71,23 @@ class BorgStats:
     skill_ranks: dict[str, int] = field(default_factory=lambda: {})
 
 
-def _item_score(item: Equipment) -> float:
+def _item_score(item: Equipment, player: Entity, knows_all: bool) -> float:
     dmg = item.damage
     avg = (dmg.get('min', 0) + dmg.get('max', 0)) / 2 if isinstance(dmg, dict) else float(dmg or 0)
-    # Weight ongoing recovery and damage alongside a piece's immediate combat bonuses.
-    extra = (item.affix_power('health_regen') * 20 + item.affix_power('mana_regen') * 10
-             + sum(item.affix_power(effect) for effect in ('burn', 'freeze', 'poison', 'arcane')))
-    return avg + item.damage_bonus + item.defense_bonus + item.ac + item.affix_power('accuracy') + extra
+    weights = {'health_regen': 20, 'mana_regen': 10 if player.known_spells else 1}
+    base_effects = {'accuracy', 'damage', 'defense'}
+    visible = knows_all or item.enchant_known
+    effects = sum(affix.power * weights.get(affix.effect, 1) for affix in item.affixes
+                  if (visible or affix.kind == 'mod') and affix.effect not in base_effects)
+    accuracy, damage = skill_system.weapon_bonuses(player, item)
+    score = (avg + item.damage_bonus + item.defense_bonus + item.ac + item.attack_accuracy
+             + effects + 0.5 * (accuracy + damage) + 0.25 * item.range)
+    if not visible:
+        score -= item.enchantment + sum(
+            affix.power for affix in item.affixes
+            if affix.kind == 'enchantment' and affix.effect in base_effects
+        )
+    return score
 
 
 class Borg:
@@ -105,6 +117,7 @@ class Borg:
         self._log_version = game.messages.version
         self._under_fire_until = -1
         self._last_seen_target: tuple[int, int] | None = None
+        self._searched_magic: list[tuple[int, int]] = []
 
     # -- helpers -----------------------------------------------------------
     @property
@@ -127,7 +140,8 @@ class Borg:
     def _use(self, item: Item) -> None:
         g = self.game
         g.use_item(item)
-        g.process_turn()
+        if not g.game_over:
+            g.process_turn()
         if g.identify_mode:
             candidates = g.identify_candidates()
             if g.game_over or not candidates:
@@ -171,6 +185,19 @@ class Borg:
         return [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
                 and s.effect in effects and s.mana_cost <= p.mana]
 
+    def _restorative(self, effect: str, missing: float) -> Item | None:
+        """Use the smallest dose that fills the deficit, or the strongest available."""
+        return max(
+            (item for item in self.player.inventory if item.effect_type == effect and self._known(item)),
+            key=lambda item: (min(missing, item.value or 0), -(item.value or 0)),
+            default=None,
+        )
+
+    def _spell_power(self, spell: Spell) -> float:
+        return ((spell.power_min + spell.power_max) / 2
+                + int(self.player.get_stat('intelligence') * spell.power_scaling)
+                + skill_system.spell_power_bonus(self.player, spell.school))
+
     def _fired_on(self) -> bool:
         """True when a monster shot or cast a spell since the last check (read from the message
         log, as a player reads it: the lines appended since, a collapsed repeat included)."""
@@ -198,15 +225,20 @@ class Borg:
         p = self.player
         if p.health >= p.max_health * threshold:
             return False
-        potion = self._find(lambda i: i.effect_type == 'heal')
+        missing = p.max_health - p.health
+        potion = self._restorative('heal', missing)
+        heal = max(
+            (s for s in self._spells(('heal',)) if s.targeting == 'self'),
+            key=lambda s: (min(missing, self._spell_power(s)), -s.mana_cost), default=None,
+        )
+        if heal is not None and (potion is None or
+                                 min(missing, self._spell_power(heal)) > (potion.value or 0)):
+            self.result.casts += 1
+            self.game.cast_spell(heal, (p.x, p.y))
+            return True
         if potion is not None:
             self.result.potions += 1
             self._use(potion)
-            return True
-        heals = [s for s in self._spells(('heal',)) if s.targeting == 'self']
-        if heals:
-            self.result.casts += 1
-            self.game.cast_spell(heals[0], (p.x, p.y))
             return True
         return False
 
@@ -217,7 +249,7 @@ class Borg:
                   and s.effect in ('damage', 'poison')]
         if not attack or p.mana >= min(s.mana_cost for s in attack):
             return False
-        potion = self._find(lambda i: i.effect_type == 'restore_mana')
+        potion = self._restorative('restore_mana', p.max_mana - p.mana)
         if potion is None:
             return False
         self.result.mana_potions += 1
@@ -261,7 +293,7 @@ class Borg:
     def eat_if_hungry(self, states: frozenset[str] = HUNGRY_STATES) -> bool:
         if self.player.hunger_state_name not in states:
             return False
-        food = self._find(lambda i: i.effect_type == 'satiate')
+        food = self._restorative('satiate', self.player.hunger)
         if food is None:
             return False
         self.result.meals += 1
@@ -277,6 +309,96 @@ class Borg:
         self._use(cure)
         return True
 
+    def recall_if_useful(self, threatened: bool = False) -> bool:
+        """Escape a lethal fight, deliver the artifact, or resume a deeper expedition."""
+        g, p = self.game, self.player
+        scroll = self._find(lambda item: item.effect_type == 'recall')
+        if scroll is None:
+            return False
+        if g.in_town or g.in_overworld:
+            visit = g.last_dungeon_visit
+            if (visit is None or (visit[1] == 1 and visit[0] == g.world.primary_dungeon)
+                    or threatened or g.player_has_quest_artifact() or p.status_comp.poisoned
+                    or p.hunger_state_name in FAMISHED_STATES or p.health < p.max_health * 0.7):
+                return False
+        elif not (g.player_has_quest_artifact() or (threatened and p.health < p.max_health * 0.25)):
+            return False
+        self._use(scroll)
+        # A shot on the previous map does not make the town unsafe.
+        self._under_fire_until = -1
+        self._last_seen_target = None
+        return True
+
+    def _study_chance(self, item: Item) -> float | None:
+        spell = SPELLS.get(spellbook_spells.get(item.name, ''))
+        p = self.player
+        if spell is None or spell.id in p.known_spells or spell.mana_cost > p.max_mana:
+            return None
+        reduction = skill_system.learn_fail_reduction(p, spell.school)
+        return 1 - learn_fail_chance(p.get_stat('intelligence'), spell.level, reduction)
+
+    def study_if_useful(self) -> bool:
+        """Study a usable unknown spell when the odds favor learning it."""
+        book = self._find(lambda item: item.effect_type == 'learn_spell'
+                          and (self._study_chance(item) or 0) >= 0.5)
+        if book is None:
+            return False
+        self._use(book)
+        return True
+
+    def use_utility(self) -> bool:
+        """Use curse removal or exploration magic when it has a purpose."""
+        g, p = self.game, self.player
+        if any(item.cursed and item.curse_known for item in p.get_equipped_items().values()):
+            scroll = self._find(lambda item: item.effect_type == 'remove_curse')
+            if scroll is not None:
+                self._use(scroll)
+                return True
+        if g.in_town or g.in_overworld:
+            return False
+        room = g.get_room(p.x, p.y)
+        if 'light' not in p.temporary_boosts and (room is None or room in g.dark_rooms):
+            light = self._find(lambda item: item.effect_type == 'light')
+            if light is not None and g.find_nearest_unexplored() is not None:
+                self._use(light)
+                return True
+        detect = self._find(lambda item: item.effect_type == 'detect_magic')
+        if detect is None:
+            return False
+        radius = int(detect.value or DETECT_MAGIC_RADIUS)
+        if any(chebyshev(p.x, p.y, x, y) <= radius // 2 for x, y in self._searched_magic):
+            return False
+        if not any(
+            not g.explored[y][x]
+            for y in range(max(0, p.y - radius), min(g.height, p.y + radius + 1))
+            for x in range(max(0, p.x - radius), min(g.width, p.x + radius + 1))
+        ):
+            return False
+        self._searched_magic.append((p.x, p.y))
+        self._use(detect)
+        return True
+
+    def boost_for_fight(self, enemies: list[Entity]) -> bool:
+        """Use one combat boost before a dangerous fight when there is time to drink it."""
+        p = self.player
+        active = [enemy for enemy in enemies if enemy.ai_state.state != 'fleeing']
+        if not active or any(chebyshev(p.x, p.y, enemy.x, enemy.y) <= 1 for enemy in active):
+            return False
+        if len(active) < 2 and active[0].health < p.max_health * 0.6:
+            return False
+        attack_stat = 'intelligence' if self._spells(('damage', 'poison')) else (
+            'dexterity' if self.game.quiver() is not None else 'strength'
+        )
+        stats = ('speed', attack_stat, 'dexterity', 'constitution')
+        if any(stat in p.temporary_boosts for stat in ('speed', 'strength', 'dexterity', 'constitution', 'intelligence')):
+            return False
+        for stat in stats:
+            item = self._find(lambda item: item.effect_type == f'boost_{stat}')
+            if item is not None:
+                self._use(item)
+                return True
+        return False
+
     def fight(self, enemies: list[Entity]) -> None:
         g, p = self.game, self.player
         target = min(enemies, key=lambda e: chebyshev(p.x, p.y, e.x, e.y))
@@ -284,10 +406,11 @@ class Borg:
         before = len(g.enemies)
         if self.ward_up(enemies):
             return
+        if self._try_spell(enemies):
+            self.result.kills += max(0, before - len(g.enemies))
+            return
         if dist == 1:
-            # A bolt or beam beats a caster's weak melee; a ball would burst on the caster too.
-            if not self._try_spell(target, dist):
-                g.player_move_or_attack(target.x - p.x, target.y - p.y)
+            g.player_move_or_attack(target.x - p.x, target.y - p.y)
         elif self._try_ranged(target, dist):
             pass
         else:
@@ -302,44 +425,79 @@ class Borg:
                 g.process_turn()
         self.result.kills += max(0, before - len(g.enemies))
 
-    def _try_spell(self, target: Entity, dist: int) -> bool:
-        """Cast the first known damage or poison spell that reaches ``target`` without catching
-        the caster in its burst."""
+    def _try_spell(self, enemies: list[Entity]) -> bool:
+        """Choose a safe shot by expected damage, finishing blows, and mana cost."""
+        best: tuple[float, Spell, tuple[int, int]] | None = None
         for spell in self._spells(('damage', 'poison')):
-            if spell.targeting == 'self' or dist > spell.range:
+            if spell.targeting == 'self':
                 continue
-            if spell.targeting == 'ball' and dist <= spell.radius:
-                continue
-            if not self._spell_reaches(spell, target):
-                continue
-            self.result.casts += 1
-            self.game.cast_spell(spell, (target.x, target.y))
-            return True
-        return False
+            power = self._spell_power(spell)
+            for target in enemies:
+                if chebyshev(self.player.x, self.player.y, target.x, target.y) > spell.range:
+                    continue
+                hits = self._spell_targets(spell, target)
+                score = sum(self._spell_value(spell, power, hit) for hit in hits if hit in enemies)
+                score /= 2 + spell.mana_cost ** 0.5
+                if score > 0 and (best is None or score > best[0]):
+                    best = score, spell, (target.x, target.y)
+        if best is None:
+            return False
+        self.result.casts += 1
+        self.game.cast_spell(best[1], best[2])
+        return True
 
-    def _spell_reaches(self, spell: Spell, target: Entity) -> bool:
-        """The spell's line from the player gets to a monster (a bolt or ball may stop on another
-        one first) and a ball's burst leaves the player out. A seen monster can still be out of
-        a line's reach: the line from the player is not the line back (Bresenham), so a bolt
-        can hit the wall at a corner the monster shoots past."""
+    def _spell_targets(self, spell: Spell, target: Entity) -> list[Entity]:
+        """Trace the real projectile and exclude any burst that would hit the caster."""
         g, p = self.game, self.player
         origin, aim = (p.x, p.y), (target.x, target.y)
         if spell.targeting == 'beam':
-            return target in beam_hits(g.map, origin, aim, g.enemies, spell.range)[1]
+            return beam_hits(g.map, origin, aim, g.enemies, spell.range)[1]
         if spell.targeting == 'ball':
             hits = ball_hits(g.map, origin, aim, [p, *g.enemies], spell.range, spell.radius)[1]
-            return bool(hits) and p not in hits
-        return bool(bolt_hits(g.map, origin, aim, g.enemies, spell.range)[1])
+            return [] if p in hits else hits
+        return bolt_hits(g.map, origin, aim, g.enemies, spell.range)[1]
+
+    def _spell_value(self, spell: Spell, power: float, enemy: Entity) -> float:
+        """Discount delayed damage and count only the extra poison a cast would apply."""
+        if spell.effect == 'poison':
+            status = enemy.status_comp
+            damage = enemy.resisted('poison', power) if power > 0 else 0
+            current = enemy.resisted('poison', status.poison_damage) if status.poisoned else 0
+            if current and status.poison_turns >= spell.duration / 2 and damage <= current + 1:
+                return 0
+            # Keep the full projected poison separate so already doomed foes have no priority.
+            remaining = enemy.health - current * status.poison_turns
+            overlap = min(spell.duration, status.poison_turns)
+            extra = max(0, damage - current) * overlap + damage * (spell.duration - overlap)
+            return max(0, min(remaining, extra)) * 0.7
+        damage = enemy.resisted(spell.damage_type, power) if power > 0 else 0
+        return min(enemy.health, damage) + (enemy.health * 0.5 if damage >= enemy.health else 0)
 
     def _try_ranged(self, target: Entity, dist: int) -> bool:
-        g = self.game
-        if self._try_spell(target, dist):
-            return True
+        g, p = self.game, self.player
+        origin, aim = (p.x, p.y), (target.x, target.y)
         launcher = g.missile_weapon()
         if launcher is not None and g.quiver() is not None and dist <= max(1, launcher.range):
-            self.result.shots += 1
-            g._fire_at(target.x, target.y)  # pyright: ignore[reportPrivateUsage]
+            if trace_flight(g.map, origin, aim, g.enemies, max(1, launcher.range)).target is target:
+                self.result.shots += 1
+                g._fire_at(*aim)  # pyright: ignore[reportPrivateUsage]
+                return True
+        if trace_flight(g.map, origin, aim, g.enemies, dist).target is not target:
+            return False
+        toxin = self._find(lambda item: item.material_type == 'toxin' and item.effect_type == 'inflict_poison'
+                           and dist <= max(2, THROW_RANGE - item.weight // 3))
+        if (toxin is not None and not target.poisoned and target.resisted('poison', toxin.value or 0)
+                and target.health > (toxin.value or 0)):
+            g._throw_at(toxin, *aim)  # pyright: ignore[reportPrivateUsage]
             return True
+        # Throw a spare purpose-built weapon when there will be time to close on the landing tile.
+        if dist >= 3:
+            thrown = next((item for item in p.inventory if isinstance(item, Equipment)
+                           and item.slot == 'weapon' and item.skill == skill_system.THROWN
+                           and dist <= max(2, THROW_RANGE - item.weight // 3)), None)
+            if thrown is not None:
+                g._throw_at(thrown, *aim)  # pyright: ignore[reportPrivateUsage]
+                return True
         return False
 
     def pick_up_here(self) -> bool:
@@ -357,22 +515,56 @@ class Borg:
         return True
 
     def consider_equipping(self, item: Equipment) -> None:
+        upgrade = self._equipment_upgrade(item)
+        if upgrade is not None:
+            self.game.messages.append(self.player.equip(item, upgrade[1]))
+
+    def _equipment_upgrade(self, item: Equipment) -> tuple[float, str] | None:
+        """Find the slot where the piece gives the largest improvement."""
         p = self.player
-        if item.cursed and item.curse_known:
-            return
-        worn = [s['item'] for s in p.equipment.values()
-                if s['name'] == item.slot or (item.slot == 'ring' and s['name'].startswith('ring'))]
-        if not worn:
-            return
-        if any(w is None for w in worn) or min(_item_score(w) for w in worn if w is not None) < _item_score(item):
-            p.equip_item(item)
+        if item.cursed and (self.knows_all or item.curse_known):
+            return None
+        ammo = {i.ammo_type for i in p.inventory if i.is_ammo}
+        score = _item_score(item, p, self.knows_all)
+        slots = p._slots_for(item)  # pyright: ignore[reportPrivateUsage]
+        upgrades: list[tuple[float, str]] = []
+        for key, slot in p.equipment.items():
+            worn = slot['item']
+            if not any(slot is candidate for candidate in slots) or (worn is not None and worn.cursed):
+                continue
+            gain = max(1.0, score) if worn is None else score - _item_score(worn, p, self.knows_all)
+            if worn is not None and item.launches != worn.launches:
+                # A stocked launcher is more useful than one the player cannot fire.
+                if worn.launches in ammo and item.launches not in ammo:
+                    continue
+                if item.launches in ammo and worn.launches not in ammo:
+                    gain = max(1.0, score)
+            if slot['name'] == 'shield' and item.slot == 'weapon':
+                gain *= skill_system.offhand_modifiers(p)[1]
+            if gain > 0:
+                upgrades.append((gain, key))
+        return max(upgrades, key=lambda candidate: candidate[0], default=None)
+
+    def equip_from_pack(self) -> bool:
+        """Revisit equipment after learning about gear, acquiring ammo or lifting a curse."""
+        best: tuple[float, str, Equipment] | None = None
+        for item in self.player.inventory:
+            if isinstance(item, Equipment) and (upgrade := self._equipment_upgrade(item)) is not None:
+                if best is None or upgrade[0] > best[0]:
+                    best = *upgrade, item
+        if best is None:
+            return False
+        _, key, item = best
+        self.game.messages.append(self.player.equip(item, key))
+        return True
 
     def nearby_item(self) -> Optional[tuple[Item, int, int]]:
-        """The closest visible item within 12 tiles that the bot has not given up on."""
+        """The closest discovered item within 12 tiles that the bot has not given up on."""
         g, p = self.game, self.player
         spots = [(i, i.x, i.y) for i in g.items
                  if i.x is not None and i.y is not None and id(i) not in self._skipped_items]
-        near = [(i, x, y) for i, x, y in spots if g.visible[y][x] and chebyshev(p.x, p.y, x, y) <= 12]
+        near = [(i, x, y) for i, x, y in spots
+                if (g.visible[y][x] or (i.seen and g.explored[y][x])) and chebyshev(p.x, p.y, x, y) <= 12]
         return min(near, key=lambda t: chebyshev(p.x, p.y, t[1], t[2])) if near else None
 
     def _superseded_equipment(self, item: Equipment) -> bool:
@@ -381,14 +573,15 @@ class Borg:
         if not ident.is_fully_known(item) or is_artifact(item):
             return False
         slots = self.player._slots_for(item)  # pyright: ignore[reportPrivateUsage]
-        score = _item_score(item)
+        score = _item_score(item, self.player, self.knows_all)
         for slot in slots:
             worn = slot['item']
             if (worn is None or not ident.is_fully_known(worn) or worn.cursed
                     or worn.slot != item.slot or worn.skill != item.skill or worn.launches != item.launches
                     or worn.range < item.range or worn.attack_accuracy < item.attack_accuracy
                     or worn.ac < item.ac or worn.defense_bonus < item.defense_bonus
-                    or _item_score(worn) <= score):
+                    or any(worn.affix_power(a.effect) < item.affix_power(a.effect) for a in item.affixes)
+                    or _item_score(worn, self.player, self.knows_all) <= score):
                 return False
         return bool(slots)
 
@@ -461,7 +654,7 @@ class Borg:
         return p.health < p.max_health * 0.7 or low_mana
 
     def _shop_equipment_gain(self, item: Equipment) -> float:
-        """Estimate an upgrade using the same slot the player's equip command will take."""
+        """Buy only a known upgrade that can be equipped and used."""
         ident = self.game.identification
         if not (self.knows_all or ident.is_fully_known(item)) or item.cursed:
             return 0.0
@@ -469,15 +662,12 @@ class Borg:
             i.ammo_type == item.launches and count > 0 for i, count in self.player.get_inventory_items()
         ):
             return 0.0
-        for slot in self.player._slots_for(item):  # pyright: ignore[reportPrivateUsage]
-            worn = slot['item']
-            if worn is None:
-                return max(1.0, _item_score(item))
-            if not (self.knows_all or ident.is_fully_known(worn)):
-                return 0.0
-            if not worn.cursed:
-                return max(0.0, _item_score(item) - _item_score(worn))
-        return 0.0
+        upgrade = self._equipment_upgrade(item)
+        if upgrade is None:
+            return 0.0
+        gain, key = upgrade
+        worn = self.player.equipment[key]['item']
+        return gain if worn is None or self.knows_all or ident.is_fully_known(worn) else 0.0
 
     def _shop_purchase(self, shop: Shop) -> tuple[int, int, int] | None:
         """Return the priority, price and index of an affordable purchase the borg can use."""
@@ -496,6 +686,9 @@ class Borg:
             return None
 
         supplies = {'satiate': 2, 'heal': 2, 'cure_poison': 1}
+        supplies.update({'light': 1, 'detect_magic': 1, 'remove_curse': 1})
+        if self.game.in_town:
+            supplies['recall'] = 2
         if not self.knows_all:
             supplies['identify'] = 1
         if p.known_spells:
@@ -519,7 +712,13 @@ class Borg:
             item = entry.item
             effect = item.effect_type
             if effect is not None and effect in supplies and carried[effect] < supplies[effect]:
-                priority = 1 if effect in ('satiate', 'heal') and carried[effect] == 0 else 3
+                if effect in ('satiate', 'heal') and carried[effect] == 0:
+                    priority = 1
+                else:
+                    priority = 2 if effect == 'recall' else 3
+            elif (effect == 'learn_spell' and (self._study_chance(item) or 0) >= 0.65
+                  and all(i.name != item.name for i in p.inventory)):
+                priority = 3
             elif item.is_ammo and item.ammo_type == ammo_type and ammo_count < 10:
                 priority = 2
             elif isinstance(item, Equipment) and self._shop_equipment_gain(item) > 0:
@@ -579,6 +778,26 @@ class Borg:
 
         _, _, shop, trade, path = min(choices, key=lambda choice: (choice[0], choice[1], len(choice[4])))
         x, y = path[1]
+        if (x, y) == (shop.x, shop.y) and 'charisma' not in p.temporary_boosts:
+            drink = self._find(lambda item: item.effect_type == 'boost_charisma')
+            if drink is not None:
+                charisma, appearance = p.get_stat('charisma'), p.get_stat('appearance')
+                boosted = charisma + (drink.value or 0)
+                if isinstance(trade, Equipment):
+                    worthwhile = (sell_price(item_value(trade), boosted, True, appearance=appearance)
+                                  > sell_offer(trade, 1, p))
+                elif shop.kind.is_temple:
+                    service = shop.kind.services[trade]
+                    worthwhile = (shop.service_price(service, boosted, appearance)
+                                  < shop.service_price(service, charisma, appearance))
+                else:
+                    entry = shop.stock[trade]
+                    value = item_value(entry.item, shop.unit_count(entry))
+                    worthwhile = (buy_price(value, boosted, shop.markup, appearance=appearance)
+                                  < shop.price_of(entry, charisma, appearance))
+                if worthwhile:
+                    self._use(drink)
+                    return True
         before = (p.x, p.y, g.turn_count, g.town.talked)
         g.player_move_or_attack(x - p.x, y - p.y)
         if (x, y) != (shop.x, shop.y) or g.active_shop is not shop:
@@ -593,7 +812,7 @@ class Borg:
                 item = shop.stock[trade].item
                 g.messages.append(buy(shop, trade, p))
                 if isinstance(item, Equipment):
-                    g.equip_item(item)
+                    self.consider_equipping(item)
         finally:
             g.close_shop()
         return True
@@ -606,11 +825,10 @@ class Borg:
         if not g.explored[g.stairs_y][g.stairs_x]:
             return False
         if (p.x, p.y) != (g.stairs_x, g.stairs_y):
-            before = (p.x, p.y)
+            before = (p.x, p.y, g.turn_count)
             g.walk_to(g.stairs_x, g.stairs_y)
-            if (p.x, p.y) == before:
-                # A found trap blocks the only way (walk_to refuses without a turn): clear it, or
-                # report no stair so a forced descent happens instead of a loop that never ends.
+            if (p.x, p.y, g.turn_count) == before:
+                # Opening a door takes a turn. A found trap can block walking without one.
                 return self.clear_trap_in_way((g.stairs_x, g.stairs_y))
         if (p.x, p.y) == (g.stairs_x, g.stairs_y):
             g.next_level()
@@ -711,19 +929,37 @@ class Borg:
         last_seen = self._last_seen_target
         self._last_seen_target = None
         if enemies:
-            if (self.heal_if_low(0.35) or self.blink_away(enemies, 0.35) or self.cure_if_poisoned()
-                    or self.eat_if_hungry(FAMISHED_STATES) or self.restore_mana_if_dry()):
+            if (self.heal_if_low(0.35) or self.recall_if_useful(threatened=True)
+                    or self.blink_away(enemies, 0.35) or self.cure_if_poisoned()
+                    or self.eat_if_hungry(FAMISHED_STATES) or self.restore_mana_if_dry()
+                    or self.boost_for_fight(enemies)):
                 return
             self.fight(enemies)
             return None
         if self.eat_if_hungry() or self.cure_if_poisoned() or self.heal_if_low(0.3):
             return None
         if g.in_town:
-            if not self.under_fire() and (self.identify_if_useful() or self.shop_if_safe()):
+            if g.player_has_quest_artifact():
+                return self.leave_town()
+            if not self.under_fire() and (self.use_utility() or self.equip_from_pack()
+                                          or self.identify_if_useful() or self.study_if_useful()
+                                          or self.shop_if_safe()):
+                return None
+            if self.needs_rest() and not self.under_fire():
+                before = g.turn_count
+                g.rest_until_healed()
+                if g.turn_count > before:
+                    return None
+            if self.recall_if_useful(threatened=self.under_fire()):
                 return None
             return self.leave_town()
         if g.in_overworld:
-            site = g.world.locations[g.world.primary_dungeon]
+            if self.recall_if_useful(threatened=self.under_fire()):
+                return None
+            destination = g.world.primary_dungeon
+            if g.player_has_quest_artifact() or self._should_visit_millhaven():
+                destination = g.world.town_id
+            site = g.world.locations[destination]
             before = (self.player.x, self.player.y)
             if before == site.position:
                 g.use_stairs('down')
@@ -731,7 +967,19 @@ class Borg:
                 g.walk_to(*site.position)
             if not g.in_overworld or (self.player.x, self.player.y) != before or g.enemies:
                 return None
-            return 'no route to the dungeon'
+            return f'no route to {site.name}'
+        if self.recall_if_useful(threatened=self.under_fire()):
+            return None
+        if g.player_has_quest_artifact() and not self.under_fire():
+            x, y = g.stairs_up_x, g.stairs_up_y
+            if x is not None and y is not None and g.explored[y][x]:
+                if (self.player.x, self.player.y) == (x, y):
+                    g.use_stairs('up')
+                    return None
+                before = (self.player.x, self.player.y, g.turn_count)
+                g.walk_to(x, y)
+                if (self.player.x, self.player.y, g.turn_count) != before or self.clear_trap_in_way((x, y)):
+                    return None
         if last_seen is not None:
             # Finish the pursuit to the last visible tile so a corner can't send us
             # straight back to exploring the way we came.
@@ -752,7 +1000,8 @@ class Borg:
             g.rest_until_healed()
             if g.turn_count > before:
                 return None
-        if not under_fire and (self.identify_if_useful() or self.shop_if_safe() or self.try_unknown()):
+        if not under_fire and (self.use_utility() or self.equip_from_pack() or self.identify_if_useful()
+                               or self.study_if_useful() or self.shop_if_safe() or self.try_unknown()):
             return None
         spot = self.nearby_item()
         if spot is not None:
@@ -762,7 +1011,7 @@ class Borg:
             if (self.player.x, self.player.y, g.turn_count) == before:
                 self._skipped_items[id(item)] = item
             return None
-        over_time = g.turn_count - self._level_start > self.turns_per_level
+        over_time = self.forced_descent and g.turn_count - self._level_start > self.turns_per_level
         target = None if over_time else g.find_nearest_unexplored()
         if target is not None:
             before = (self.player.x, self.player.y)
@@ -781,17 +1030,28 @@ class Borg:
         self.force_descend()
         return None
 
+    def _should_visit_millhaven(self) -> bool:
+        """Make one stop on the way to a first dungeon for an affordable escape scroll."""
+        g, p = self.game, self.player
+        if (g.last_dungeon_visit is not None or g.world.town_id in g.town_cache
+                or self._find(lambda item: item.effect_type == 'recall') is not None):
+            return False
+        scroll = next((item for item in all_consumables if item.effect_type == 'recall'), None)
+        return scroll is not None and p.money >= buy_price(
+            item_value(scroll), p.get_stat('charisma'), appearance=p.get_stat('appearance'),
+        )
+
     def leave_town(self) -> Optional[str]:
         """Walk to the town gate and leave."""
         g, p = self.game, self.player
         if g.town_gate is None:
             return 'no town gate found'
-        before = (p.x, p.y)
-        if before == g.town_gate:
+        if (p.x, p.y) == g.town_gate:
             g.use_stairs('up')
         else:
+            before = (p.x, p.y, g.turn_count)
             g.walk_to(*g.town_gate)
-            if g.in_town and (p.x, p.y) == before:
+            if g.in_town and (p.x, p.y, g.turn_count) == before:
                 return 'no route to the town gate'
         return None
 
@@ -813,9 +1073,12 @@ class Borg:
                 self.result.level_at_depth[self._depth] = self.player.level
             self._level_start = g.turn_count
             self._skipped_items.clear()
+            self._searched_magic.clear()
             self._last_seen_target = None
             self._depth = g.dungeon_level
-        if g.is_final_depth() and any(m.final_boss and m.name in g.slain_uniques for m in all_monsters):
+        if self.forced_descent and g.is_final_depth() and any(
+            m.final_boss and m.name in g.slain_uniques for m in all_monsters
+        ):
             return 'boss slain'
         now = (g.turn_count, g.dungeon_level, self.player.x, self.player.y, len(g.enemies))
         self._idle = self._idle + 1 if now == self._last else 0

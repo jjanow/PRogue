@@ -31,6 +31,7 @@ _ARTIFACTS_PATH = os.path.join(
 # Spellbook name -> the spell id it teaches (consumables with ``"effect": "learn_spell"``).
 spellbook_spells: dict[str, str] = {}
 consumable_min_depths: dict[str, int] = {}
+shop_only_consumables: set[str] = set()
 
 
 class Material:
@@ -69,11 +70,14 @@ def load_items() -> tuple[
     consumables: list[Item] = []
     spellbook_spells.clear()
     consumable_min_depths.clear()
+    shop_only_consumables.clear()
     for item_data in consumable_data:
         if item_data.get('spell'):
             spellbook_spells[item_data['name']] = str(item_data['spell'])
         if 'min_depth' in item_data:
             consumable_min_depths[item_data['name']] = int(item_data['min_depth'])
+        if item_data.get('shop_only'):
+            shop_only_consumables.add(item_data['name'])
         effect = create_effect(item_data['effect'], item_data['value'], item_data.get('duration', None))
         item = Item(
             item_data['name'],
@@ -208,7 +212,8 @@ def template_duration(name: str) -> int | None:
 def consumables_for_depth(depth: int | None) -> list[Item]:
     """Consumables in the random floor and monster loot pools at this depth."""
     return [item for item in all_consumables
-            if consumable_min_depths.get(item.name, 1) <= max(1, depth or 1)]
+            if item.name not in shop_only_consumables
+            and consumable_min_depths.get(item.name, 1) <= max(1, depth or 1)]
 
 
 def create_effect(
@@ -246,6 +251,9 @@ def create_effect(
     elif effect_type == 'detect_magic':
         # Game.use_item resolves detection because it needs the map and floor items.
         fn = lambda e: "No magic is detected."
+    elif effect_type == 'recall':
+        # Game.use_item resolves recall because it changes locations.
+        fn = lambda e: "The scroll tugs at you."
     elif effect_type == 'light':
         fn = lambda e: e.apply_temporary_boost('light', value or LIGHT_SIGHT_BONUS, duration or LIGHT_DURATION)
     elif effect_type == 'learn_spell':

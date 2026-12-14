@@ -31,6 +31,8 @@ EFFECT_TEXT: dict[str, str] = {
     'identify': "Identifies one item in your pack.",
     'remove_curse': "Lifts the curse from your worn items.",
     'detect_magic': "Reveals the locations of magical items within {value} tiles, even through walls.",
+    'recall': ("Teleports you to the nearest town from a dungeon. From outside a dungeon, it returns you "
+               "to the up stair on the last dungeon floor you left."),
     'light': "Extends limited sight and doorway vision by up to {value} tiles for {duration} turns.",
     'poison': "Harmful: deals {value} damage.",
     'damage': "Harmful: deals {value} damage.",

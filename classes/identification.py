@@ -66,7 +66,7 @@ def kind_of(item: Item) -> Optional[tuple[str, str]]:
         if item.slot in EQUIPMENT_CATEGORIES and item.material_type:
             return item.slot, f"{item.slot}:{item.material_type}"
         return None
-    if item.material_type in CONSUMABLE_CATEGORIES and not item.is_ammo:
+    if item.material_type in CONSUMABLE_CATEGORIES and not item.is_ammo and item.effect_type != 'recall':
         return item.material_type, item.name
     return None
 

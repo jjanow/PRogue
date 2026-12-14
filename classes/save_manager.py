@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.20'
+SAVE_VERSION = '2.21'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -71,6 +71,7 @@ OVERWORLD_SAVE_VERSION = '2.17'
 VALLEY_SAVE_VERSION = '2.18'
 GEAR_SAVE_VERSION = '2.19'
 WORLD_SNAPSHOT_SAVE_VERSION = '2.20'
+RECALL_SAVE_VERSION = '2.21'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -320,6 +321,25 @@ def migrate_gear(save_data: dict[str, Any]) -> None:
         save_data.setdefault('placed_artifacts', [])
 
 
+def migrate_recall(save_data: dict[str, Any]) -> None:
+    """Recover a recall destination from a legacy save's location and level cache."""
+    if _version_tuple(save_data.get('version', '1.0')) >= _version_tuple(RECALL_SAVE_VERSION):
+        return
+    depth = int(save_data['dungeon_level'])
+    dungeon_id = save_data['dungeon_id']
+    if not (save_data.get('in_town') or save_data.get('in_overworld')):
+        save_data['last_dungeon_visit'] = [dungeon_id, max(1, depth)]
+        return
+    levels = (entry for entry in save_data['level_cache'] if entry['dungeon_id'] == dungeon_id)
+    recent = max(levels, key=lambda entry: (entry['left_turn'], -entry['depth']), default=None)
+    if recent is not None:
+        save_data['last_dungeon_visit'] = [dungeon_id, recent['depth']]
+    elif save_data.get('max_depth', 0) > 0:
+        save_data['last_dungeon_visit'] = [dungeon_id, 1]
+    else:
+        save_data['last_dungeon_visit'] = None
+
+
 def _status_to_dict(status: StatusEffectsComponent) -> dict[str, Any]:
     return {
         'boosts': status.boosts,
@@ -444,6 +464,7 @@ class SaveManager:
             'in_overworld': game.in_overworld,
             'town_id': game.town_id,
             'dungeon_id': game.dungeon_id,
+            'last_dungeon_visit': game.last_dungeon_visit,
             'world': game.world.to_dict(),
             'location': game.location_name,
             'allow_enemy_spawning': game.allow_enemy_spawning,
@@ -556,7 +577,8 @@ class SaveManager:
         # then the class (< 2.9), then the borg flag (< 2.10), then level themes (< 2.11),
         # then monster ecology flags (< 2.12), town life (< 2.13), seed (< 2.14), relative XP
         # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
-        # (< 2.18), and composite gear (< 2.19, with item defaults in Equipment.from_dict).
+        # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
+        # and Recall (< 2.21).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -577,6 +599,7 @@ class SaveManager:
         rebuild_town = migrate_overworld(save_data, game.world.primary_dungeon)
         migrate_valley(save_data, game.world)
         migrate_gear(save_data)
+        migrate_recall(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -668,6 +691,8 @@ class SaveManager:
         game.in_overworld = save_data['in_overworld']
         game.town_id = save_data['town_id']
         game.select_dungeon(save_data['dungeon_id'])
+        last_visit: list[Any] | None = save_data['last_dungeon_visit']
+        game.last_dungeon_visit = (str(last_visit[0]), int(last_visit[1])) if last_visit is not None else None
         game.allow_enemy_spawning = save_data.get('allow_enemy_spawning', True)
         game.time = game_state.get('time', 0)
 
@@ -721,6 +746,8 @@ class SaveManager:
                 add_town_life(game)
             else:
                 refresh_offers(game)
+        if game.in_town and _version_tuple(version) < _version_tuple(RECALL_SAVE_VERSION):
+            game.add_town_bookshop()
         game.update_fov()
         raw_seed: Any = save_data['seed']
         game.seed = int(raw_seed) if raw_seed is not None else None

@@ -481,7 +481,8 @@ class Entity:
     def equip(self, item: Equipment, slot_key: str) -> str:
         slot = self.equipment[slot_key]
         offhand = slot['name'] == 'shield' and can_dual_wield(self) and is_one_handed(item)
-        if item.slot == slot['name'] or offhand:
+        ring = item.slot == 'ring' and slot['name'].startswith('ring')
+        if item.slot == slot['name'] or offhand or ring:
             old_item: Optional[Equipment] = slot['item']
             if old_item is not None and old_item.cursed:
                 return self._stuck_message(old_item)

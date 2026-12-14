@@ -76,6 +76,19 @@
       ]
     },
     {
+      "id": "bookshop",
+      "name": "Bookseller",
+      "keeper": "The Bookseller",
+      "fixed_stock": {
+        "Scroll of Recall": 5,
+        "Light": 2,
+        "Identify": 2,
+        "Spellbook of Magic Missile": 1,
+        "Spellbook of Minor Healing": 1,
+        "Spellbook of Blink": 1
+      }
+    },
+    {
       "id": "temple",
       "name": "Temple of the Dawn",
       "keeper": "Brother Aldous",
