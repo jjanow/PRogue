@@ -706,3 +706,51 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   conflict order, missing and incompatible packs, and older saves. Strict Pyright was clean on the changed files.
   `simulate.py check` was identical to HEAD. An installed wheel loaded the example pack from a scratch
   `XDG_CONFIG_HOME`.
+
+## Modding, cleanup and defaults (session 44)
+
+### Chunk 45 — Add gameplay scripting for mods
+
+- Choose a runtime that can ship on the supported desktop platforms. Let enabled packs declare scripts in
+  their manifests and expose documented, versioned gameplay hooks. Start with item use and spell effects.
+- Route effects and randomness through the same game actions and run RNG used by built-in content. Dispatch
+  callbacks in pack order, keep persistent mod state scoped to its pack in the save, and report script errors
+  with the pack and hook that produced them.
+- Done when an example mod registers a new scripted effect, works in both frontends, and preserves its state
+  through save and load. Tests cover callback order, seeded behavior, and a script error reported at the hook.
+- **Built in `04c3208`.** Runtime: plain Python files from the pack (no new dependency, unsandboxed; the Mods
+  screen and `progue --mods` mark "runs scripts"). `pack.json` gains `scripts` (ordered `.py` paths inside the
+  pack) and `api` (1). `classes/scripting.py` runs each script in a fresh namespace and calls `register(api)`:
+  `item_effect`, `spell_effect`, `on('item_used' | 'spell_cast')`. A load failure drops the pack. Records may
+  name registered effects (validated; an unregistered consumable effect is now an error).
+- `ScriptContext` gives `Creature` views, the run RNG, actions through game rules (`damage` applies
+  resistances; `Game._script_kills` credits kills and handles the player's death) and `state`, saved per pack
+  in `Game.mod_state` (save 2.23). Hooks run in load order, then registration order. A raising callback, or
+  state that isn't JSON, is reported as `[Mod <pack>] <hook>:<effect> failed: ...` and the pack's state is
+  rolled back; the item is still used up. Example: `examples/packs/ember-rites/` (Scroll of Cinders, Ember
+  Tithe spell, an item counter). `tests/test_scripting.py` (28 tests) covers order, seeds, errors, saves and
+  both frontends (curses loop and the pygame window on the dummy driver). `simulate.py check` identical to HEAD.
+
+### Chunk 46 — Remove duplicate base item records
+
+- One record per name in base data; pick the Siege Crossbow stats deliberately; a repeated base name is an
+  error in `data_packs`; a data test checks item, monster, material and spell IDs are unique; new baseline.
+- **Built in `8144b67`.** The second Ring/Band/Signet/Loop/Seal block in `rings.json` (identical copies) and
+  the `missile_weapons.json` Siege Crossbow (2-8, range 10, the same as every other crossbow there) are gone.
+  The kept Siege Crossbow is the expansion record (4-9, range 12, accuracy -1, 78 gold) at weight 8, the
+  heaviest crossbow. Saves store equipment stats, so both old crossbows load unchanged
+  (`tests/test_data_ids.py`). The check failed at depth 9 (-13, z -3.6); 40 fresh seeds at depth 9 gave 8/200
+  deaths on both HEAD and the change, so the baseline was rewritten (HEAD itself had drifted to net -12).
+
+### Chunk 47 — Make the graphical window the default
+
+- `progue`, the launchers and `python pRoguelike.py` open the window; `--terminal` plays in curses;
+  pygame-ce becomes a normal dependency; no pygame-ce or no display falls back to the terminal with a note.
+- **Built in `6d3b712`.** `--graphics` stays as an alias; `--tile-size`/`--tileset` need no flag and are refused
+  with `--terminal`. `run_graphics` returns a reason instead of exiting (`no_display_reason` for Linux without
+  `DISPLAY`/`WAYLAND_DISPLAY`/`SDL_VIDEODRIVER`, pygame-ce missing, `pygame.error`); a bad tile option still
+  exits with a message. The note goes first under the main menu. The `graphics` extra is an empty alias, and
+  the release matrix installs `.` plus a check that `.[graphics]` still installs. Checked in a fresh venv:
+  `pip install .` pulled pygame-ce 2.5.8, `progue` opened the window on Xvfb and quit with `4`; with no display,
+  under a pty, it played in the terminal and showed the note. **Not checked:** Windows (no CI run, per the rule).
+

@@ -4,6 +4,33 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 44 (2026-12-14), chunks 45-47: mod scripting, unique base IDs, window by default
+
+- **Scripting runtime is plain Python from the pack** (chunk 45). It ships everywhere the game does with no new
+  dependency (Lua through lupa would add a native wheel per platform). It is not sandboxed: scripts run with the
+  player's permissions. `docs/modding.md` and the README say so, and the Mods screen and `progue --mods` mark
+  packs that run scripts. Scripts run from a fresh namespace (`compile`/`exec`, no import cache, no
+  `__pycache__` in `mods/`) every time a setup is built, including when the Mods screen shows its report.
+- **Gameplay API version 1** is what `scripting.ScriptContext` and `ModAPI` document: item effects, spell
+  effects, `item_used`/`spell_cast` observers. Effect names are new names only (a built-in name is refused);
+  two packs on one name follow the record rule (later pack wins, reported as a conflict). Manifests name the API
+  version (`api`), and a pack needing a newer API is an error.
+- **Script errors never end a run.** A callback that raises, or leaves non-JSON state, is reported in the message
+  log as `[Mod <pack>] <hook>:<name> failed: ...` and its pack's state is rolled back; the item is still used up
+  and the spell's mana spent (effects may already have applied, so refunding could duplicate them). A script that
+  fails to load leaves its pack out, like a data error.
+- **Pack state lives only in `ctx.state`**, a JSON object per pack ID saved as `mod_state` (save 2.23). Values in a
+  script's globals are not saved.
+- **Base data has one record per ID** (chunk 46); a repeat is an error in the pack layer. Siege Crossbow keeps the
+  expansion stats (4-9, range 12, accuracy -1) at weight 8, so it is the heaviest, hardest-hitting crossbow
+  (the old `missile_weapons.json` copy was identical to the other crossbows there).
+- **Baseline drift noted.** `simulate.py check` on HEAD before this session already read net -12 (z -2.0) against
+  the committed baseline. The new baseline (chunk 46) resets it; depth 9 with 40 fresh seeds matched HEAD.
+- **The window is the default frontend** (chunk 47). `--terminal` plays in curses; `--graphics` is an alias.
+  When no window can open (pygame-ce missing, no display, `pygame.error`) the game falls back to the terminal
+  with a note under the main menu. A bad `--tile-size` or `--tileset` still exits with a message, because the
+  player asked for it. Windows was not checked by hand or by CI (no CI run without approval).
+
 ## Session 43 (2026-12-14), held movement keys, pilot samples removed
 
 - **Held movement keys repeat** (user: "enable continuous movement if I hold down a movement key"). One step per

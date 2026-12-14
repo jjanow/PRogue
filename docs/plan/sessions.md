@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-third (from PLAN.md "Last session")
+
+2026-12-14 (forty-third session). Holding a movement key keeps walking in the window and the terminal, and stops
+when a new monster appears, the player is hurt, the map changes, a trap is found or a prompt opens (checked with
+real key holds on Xvfb). Removed the chunk 41 pilot review images, pilot atlases and sample dungeon; the shipped
+tiles and their masters stay. 1,777 tests passed; strict Pyright clean on changed code.
+
 ## Session 2026-12-14, forty-second (from PLAN.md "Last session")
 
 2026-12-14 (forty-second session). The user played the window; the tiles were fine except one merchant for every
