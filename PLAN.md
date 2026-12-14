@@ -32,7 +32,7 @@ Chunk 45 (`04c3208`) lets packs run Python scripts against gameplay API version 
 Chunk 46 (`8144b67`) leaves one record per base ID and makes repeats an error; new balance baseline.
 Chunk 47 (`6d3b712`) makes the window the default (`--terminal` for curses), falling back to the terminal when
 no window can open; `c010b4a` keeps it off other displays (`x11` when only `DISPLAY` is set).
-The next release tag's CI matrix is the Windows/macOS check for chunk 47 (the only one there will be).
+CI (tags and manual runs) checks on Windows and macOS that the window opens by default (`tools/ci_window_check.py`).
 
 ## Next, in order
 
@@ -44,13 +44,12 @@ Nothing.
 
 ## Open questions for the user
 
-None. Answered 2026-12-14: Windows and macOS are checked only by the CI matrix at the next release tag (no
-Windows machine); chunk 46's balance baseline is accepted as is; no chunk 48 for now.
+None.
 
 ## Last session
 
-2026-12-14 (forty-fourth session). Chunks 45-47: Python mod scripting (unsandboxed, API version 1, errors
-reported at the hook, state saved), duplicate base items removed (Siege Crossbow kept at 4-9, range 12, weight
-8), and the window as the default frontend. Checked a fresh `pip install .` on Xvfb, and the no-display and
-dead-display fallbacks under a pty (the second found SDL falling back to the desktop's Wayland socket; Linux
-now pins `x11` when only `DISPLAY` is set). 1,827 tests passed; strict Pyright clean on changed code.
+2026-12-14 (forty-fifth session). Open questions answered: chunk 46's baseline accepted, no chunk 48, Windows
+and macOS checked only on GitHub runners. Added a CI step (`tools/ci_window_check.py`); a dispatched run
+(49412309677) opened the window with the `windows` and `cocoa` drivers. The same run showed a tile test needing
+Pillow on every leg; fixed (`23d707d`). 1,830 tests passed (1,828 + 2 skipped without Pillow); strict Pyright
+clean on changed code.

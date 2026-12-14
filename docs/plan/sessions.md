@@ -2,6 +2,14 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-fourth (from PLAN.md "Last session")
+
+2026-12-14 (forty-fourth session). Chunks 45-47: Python mod scripting (unsandboxed, API version 1, errors
+reported at the hook, state saved), duplicate base items removed (Siege Crossbow kept at 4-9, range 12, weight
+8), and the window as the default frontend. Checked a fresh `pip install .` on Xvfb, and the no-display and
+dead-display fallbacks under a pty (the second found SDL falling back to the desktop's Wayland socket; Linux
+now pins `x11` when only `DISPLAY` is set). 1,827 tests passed; strict Pyright clean on changed code.
+
 ## Session 2026-12-14, forty-third (from PLAN.md "Last session")
 
 2026-12-14 (forty-third session). Holding a movement key keeps walking in the window and the terminal, and stops

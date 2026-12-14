@@ -755,5 +755,9 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   under a pty, it played in the terminal and showed the note. A dead `DISPLAY` (`:149`) first opened the window
   on the desktop's Wayland session (SDL falls back to the default socket), so `video_driver_for` now pins
   `x11` on Linux when only `DISPLAY` is set; the rerun fell back with "the window could not open (x11 not
-  available)". **Not checked:** Windows and macOS (no CI run, per the rule).
+  available)". Windows and macOS were checked in session 45 (`d25e56f`, run 49412309677 dispatched on
+  main): the new CI step `tools/ci_window_check.py` goes through `run_graphics` and saw the window open with the
+  `windows` driver (Python 3.14) and the `cocoa` driver (3.x); pygame-ce wheels installed on all three legs.
+  The same run found `test_tile_assets` importing Pillow through `tilegen` on every leg; the transparency test
+  now reads `briefs.json` itself (passes in a Pillow-free venv).
 

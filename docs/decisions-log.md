@@ -12,6 +12,11 @@ digest of standing rules is `docs/decisions.md` (since s12).
 - **Chunk 46's balance baseline is accepted** (user). The drift `simulate.py check` showed on HEAD before
   session 44 (net -12, z -2.0; old baseline at `50ba7b6`) is not investigated.
 - **No chunk 48 for now** (user): the backlog stays empty.
+- **The Windows/macOS window check ran by hand dispatch, not a release tag**: the CI rule allows a run for a
+  check that can't be done locally, and the user's answer named the GitHub runner as the only way. The check is a
+  workflow step (`tools/ci_window_check.py`, Windows and macOS legs only) so every release tag repeats it.
+- **Tests never need Pillow**: it is a tile-pipeline tool, not a dependency; tests that need it skip without it
+  (`test_tile_assets`).
 
 ## Session 44 (2026-12-14), chunks 45-47: mod scripting, unique base IDs, window by default
 
