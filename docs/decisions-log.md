@@ -74,7 +74,7 @@ digest of standing rules is `docs/decisions.md` (since s12).
 ## Session 36 (2026-12-14), tile review and moddability
 
 - **Chunk 41.** The owner chose 40 px as the default native tile size and approved keeping 24 px for compact play.
-  The [40 px dungeon frame](plan/tiles-pilot/review-40.png) records the slate terrain and sprite treatment.
+  The 40 px dungeon frame (removed in session 43; see git history before that session) recorded the slate terrain and sprite treatment.
 - Keep game data and assets moddable wherever practical. The graphical pilot accepts an external tileset manifest
   with semantic IDs and per-tile overrides. The full window will carry this option forward.
 
@@ -84,7 +84,7 @@ digest of standing rules is `docs/decisions.md` (since s12).
   versions. The checkout launcher uses the shared map view and existing keyboard input. It runs a disposable
   dungeon with two native tile sizes and integer zoom for review.
 - Generated seven tiles with the existing pixel-sprite workflow on u2. The proposed 24 px style and production
-  batch order are in the [pilot review](plan/tiles-pilot/README.md).
+  batch order were in the pilot review (removed in session 43; see git history before that session).
 
 ## Session 33 (2026-12-14), graphical tiles plan
 

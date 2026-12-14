@@ -326,7 +326,7 @@ class InputHandler:
 
         if key in movement_keys:
             dx, dy = movement_keys[key]
-            self.game.player_move_or_attack(dx, dy)
+            self.game.step_by_key(dx, dy)
             return
 
         if key in self.kb.wait:

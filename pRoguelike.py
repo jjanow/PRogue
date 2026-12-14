@@ -381,6 +381,7 @@ def _run_main_loop(stdscr: Screen, game: Game) -> bool:
 
 def _play(display: Display, game: Game) -> bool:
     closing = False
+    movement_keys = frozenset(game.input_handler.direction_keys())
     previous_prompt = None
     while not game.quit:
         if closing and game.confirm_prompt is not None:
@@ -393,7 +394,9 @@ def _play(display: Display, game: Game) -> bool:
             draw_safely(display, lambda screen: _draw_screen(screen, game))
 
         timeout = game.options.borg_speed if game.borg is not None else -1
+        display.repeat_keys = movement_keys if not closing and game.held_keys_allowed() else frozenset()
         key = display.read_key(timeout)
+        display.repeat_keys = frozenset()
         if key == CLOSE_WINDOW:
             if not closing:
                 if game.borg is not None:

@@ -42,6 +42,7 @@ class GraphicsDisplayTests(unittest.TestCase):
             else:
                 event = pygame.event.Event(pygame.KEYDOWN, key=key, unicode="", mod=0)
             pygame.event.post(event)
+            pygame.event.post(pygame.event.Event(pygame.KEYUP, key=event.key, mod=0))
 
     def text(self, value: str) -> None:
         pygame = self.pygame
@@ -172,6 +173,68 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.assertEqual(game.shop_page_size, min(26, height - 4))
         self.assertEqual(game.pack_page_size, min(26, height - 3))
         self.assertEqual((game.shop_page, game.backpack_page), (0, 0))
+
+    def press(self, key: int, times: int, unicode: str = "") -> None:
+        """Hold a key: one press, then times - 1 auto-repeats with no release."""
+        pygame = self.pygame
+        for _ in range(times):
+            pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=key, unicode=unicode, mod=0))
+
+    def held(self, *keys: int) -> Any:
+        pressed = set(keys)
+
+        class Pressed:
+            def __getitem__(self, key: int) -> bool:
+                return key in pressed
+
+        return patch.object(self.pygame.key, "get_pressed", return_value=Pressed())
+
+    def test_held_key_repeats_only_for_repeat_keys(self) -> None:
+        pg = self.pygame
+        self.display.repeat_keys = frozenset({curses.KEY_RIGHT})
+        self.press(pg.K_RIGHT, 3)
+        self.press(pg.K_i, 2, "i")
+        with self.held(pg.K_RIGHT, pg.K_i):
+            keys = [self.display.read_key(0) for _ in range(5)]
+        self.assertEqual(keys, [curses.KEY_RIGHT] * 3 + [ord("i"), NO_KEY])
+
+    def test_released_or_disturbed_key_stops_repeating(self) -> None:
+        pg = self.pygame
+        self.display.repeat_keys = frozenset({curses.KEY_RIGHT})
+        self.press(pg.K_RIGHT, 3)
+        with self.held():
+            keys = [self.display.read_key(0) for _ in range(2)]
+        self.assertEqual(keys, [curses.KEY_RIGHT, NO_KEY])
+        pg.event.post(pg.event.Event(pg.KEYUP, key=pg.K_RIGHT, mod=0))
+        self.press(pg.K_RIGHT, 2)
+        with self.held(pg.K_RIGHT):
+            self.assertEqual(self.display.read_key(0), curses.KEY_RIGHT)
+            self.display.disturb()
+            self.assertEqual(self.display.read_key(0), NO_KEY)
+            pg.event.post(pg.event.Event(pg.KEYUP, key=pg.K_RIGHT, mod=0))
+            self.press(pg.K_RIGHT, 1)
+            self.assertEqual(self.display.read_key(0), curses.KEY_RIGHT)
+
+    def test_holding_a_movement_key_walks_until_a_monster_appears(self) -> None:
+        pg = self.pygame
+        game = Game.create_minimal(24, 80, self.display)
+        _apply_minimal_map(game)
+        game.options = Options(tutorial_hints=False, more_prompt=False)
+        game.allow_enemy_spawning = False
+        start = game.player.x
+        self.press(pg.K_RIGHT, 2)
+        self.keys("Q", "y")
+        with self.held(pg.K_RIGHT):
+            pRoguelike._run_main_loop(self.display, game)  # pyright: ignore[reportPrivateUsage]
+        self.assertEqual(game.player.x, start + 2)
+
+        game.quit = False
+        seen = iter([[], [game.player]])
+        self.press(pg.K_RIGHT, 3)
+        self.keys("Q", "y")
+        with self.held(pg.K_RIGHT), patch.object(game, "seen_enemies", side_effect=lambda: next(seen, [game.player])):
+            pRoguelike._run_main_loop(self.display, game)  # pyright: ignore[reportPrivateUsage]
+        self.assertEqual(game.player.x, start + 3)
 
     def test_walk_keeps_interrupting_key_and_rest_keeps_window_close(self) -> None:
         game = Game.create_minimal(24, 80, self.display)

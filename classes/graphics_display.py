@@ -28,6 +28,9 @@ ACCENT = (113, 207, 198)
 COLOURS = {1: TEXT, 2: (239, 112, 104), 3: (134, 208, 132), 4: (247, 202, 108),
            5: (126, 158, 239), 6: ACCENT, 7: (224, 134, 203), 8: (98, 172, 116), 9: (98, 167, 204)}
 PADDING = 18
+# Held keys repeat after REPEAT_DELAY ms, then every REPEAT_INTERVAL ms.
+REPEAT_DELAY = 250
+REPEAT_INTERVAL = 70
 PAIR_SHIFT = 32
 
 SPECIAL_KEYS = {
@@ -180,7 +183,10 @@ class GraphicalDisplay(Display):
         self.surface = pygame.display.set_mode(window_size, pygame.RESIZABLE)
         pygame.display.set_caption("PRogue")
         pygame.key.stop_text_input()
+        pygame.key.set_repeat(REPEAT_DELAY, REPEAT_INTERVAL)
         self.text_input: bool = False
+        self.held: set[int] = set()
+        self.repeat_blocked = False
         self.font = pygame.font.SysFont("consolas,dejavusansmono,menlo,monospace", 17)
         self.char_width = self.font.size("M")[0]
         self.line_height = self.font.get_linesize() + 2
@@ -262,22 +268,37 @@ class GraphicalDisplay(Display):
                 self.pending.extend(TEXT_INPUT_BASE + ord(char) for char in cast(str, event.text) if char.isprintable())
                 if self.pending:
                     return self.pending.popleft()
+            if event.type == pygame.KEYUP:
+                self.held.discard(cast(int, event.key))
+                continue
             if event.type != pygame.KEYDOWN:
                 continue
             key = cast(int, event.key)
-            if key == pygame.K_F2:
+            repeat = key in self.held
+            self.held.add(key)
+            if not repeat:
+                self.repeat_blocked = False
+            elif self.repeat_blocked or not pygame.key.get_pressed()[key]:
+                continue  # stopped by disturb(), or the key was let go while the game was busy
+            if key == pygame.K_F2 and not repeat:
                 sizes = self.tiles.sizes
                 self.tile_size = sizes[(sizes.index(self.tile_size) + 1) % len(sizes)]
                 return curses.KEY_RESIZE
-            if key == pygame.K_F3:
+            if key == pygame.K_F3 and not repeat:
                 self.zoom = 3 - self.zoom
                 return curses.KEY_RESIZE
             code = translate_key(key, cast(int, event.mod), cast(str, event.unicode))
+            if repeat and code not in self.repeat_keys:
+                continue
             if code is not None and (not text or code in (8, 10, 27, 127)):
                 return code
 
     def put_back(self, key: int) -> None:
         self.pending.appendleft(key)
+
+    def disturb(self) -> None:
+        # A held key stops repeating until it is pressed again.
+        self.repeat_blocked = True
 
     def resize(self) -> None:
         surface = pygame.display.get_surface()

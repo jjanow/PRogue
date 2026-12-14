@@ -634,7 +634,7 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   Linux X11 and native Windows smoke tests covered resizing, sprite drawing, and keyboard controls.
 - The owner selected 40 px after comparing four native sizes. The pilot keeps 24 px as a compact option and
   supports replacement tilesets through a versioned JSON manifest. See the
-  [style reference and first-release art plan](tiles-pilot/README.md).
+  style reference and first-release art plan (removed in session 43; see git history before that session).
 - All 1702 tests and 269 subtests passed. Strict Pyright passed for the changed files. A custom manifest with
   a 52 px player sprite loaded through the pilot's command line and drew with transparency.
 

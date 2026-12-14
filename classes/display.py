@@ -24,6 +24,8 @@ class Display(ABC):
     label = "Terminal"
     min_rows = MIN_TERMINAL_ROWS
     min_cols = MIN_TERMINAL_COLS
+    # Keys whose auto-repeat counts as fresh presses while a key is held (set by the main loop).
+    repeat_keys: frozenset[int] = frozenset()
 
     @abstractmethod
     def getmaxyx(self) -> tuple[int, int]: ...
@@ -51,6 +53,9 @@ class Display(ABC):
 
     @abstractmethod
     def resize(self) -> None: ...
+
+    def disturb(self) -> None:
+        """Something needs the player's attention: drop keys typed or repeated ahead."""
 
     def interrupted(self, redraw: Callable[[], None], *, delay: int = 0, keep_key: bool = False) -> bool:
         """Poll an ongoing action, redrawing on resize and preserving a window close."""
@@ -120,6 +125,13 @@ class TerminalDisplay(Display):
 
     def put_back(self, key: int) -> None:
         curses.ungetch(key)
+
+    def disturb(self) -> None:
+        # The terminal repeats a held key itself; flushing stops the keys it queued.
+        try:
+            curses.flushinp()
+        except curses.error:
+            pass
 
     def resize(self) -> None:
         try:

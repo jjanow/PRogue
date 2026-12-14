@@ -416,3 +416,52 @@ def test_item_colour_marks_books() -> None:
     potion = next(c for c in all_consumables if c.material_type == 'potion')
     assert item_appearance(book).colour_pair == BOOK_COLOUR_PAIR
     assert item_appearance(potion).colour_pair == ITEM_COLOUR_PAIR
+
+
+# --- holding a movement key ------------------------------------------------------
+
+def test_step_by_key_moves_without_disturbing_on_a_quiet_step(minimal_game: Game) -> None:
+    minimal_game.allow_enemy_spawning = False
+    x = minimal_game.player.x
+    with patch.object(minimal_game, 'disturb') as disturb:
+        minimal_game.step_by_key(1, 0)
+    assert minimal_game.player.x == x + 1
+    disturb.assert_not_called()
+
+
+def test_step_by_key_disturbs_when_a_monster_comes_into_view(minimal_game: Game) -> None:
+    minimal_game.allow_enemy_spawning = False
+    goblin = _goblin(minimal_game.player.x + 3, minimal_game.player.y)
+    seen = iter([[], [goblin]])
+    with patch.object(minimal_game, 'seen_enemies', side_effect=lambda: next(seen)), \
+            patch.object(minimal_game, 'disturb') as disturb:
+        minimal_game.step_by_key(1, 0)
+    disturb.assert_called_once()
+
+
+def test_step_by_key_disturbs_when_hurt(minimal_game: Game) -> None:
+    minimal_game.allow_enemy_spawning = False
+
+    def hurt(dx: int, dy: int) -> None:
+        minimal_game.player.health -= 1
+
+    with patch.object(minimal_game, 'player_move_or_attack', side_effect=hurt), \
+            patch.object(minimal_game, 'disturb') as disturb:
+        minimal_game.step_by_key(1, 0)
+    disturb.assert_called_once()
+
+
+def test_held_keys_need_the_map_and_no_prompt(minimal_game: Game) -> None:
+    assert minimal_game.held_keys_allowed()
+    minimal_game.inventory_mode = True
+    assert not minimal_game.held_keys_allowed()
+    minimal_game.inventory_mode = False
+    minimal_game.ask_confirm('Really?', lambda: None)
+    assert not minimal_game.held_keys_allowed()
+
+
+def test_terminal_disturb_flushes_typed_ahead_keys() -> None:
+    from classes.display import TerminalDisplay
+    with patch('classes.display.curses.flushinp') as flush:
+        TerminalDisplay(MagicMock()).disturb()
+    flush.assert_called_once()

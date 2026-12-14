@@ -36,7 +36,7 @@ Chunk 38 (`f4f7c8b`) improves the borg's equipment choices for composite gear, a
 Chunk 39 (`b593889`) adds category groups, filters, and sorting to the inventory, examine, and drop screens.
 Chunk 40 (`ca4bc05`) shares the viewport, terrain, visibility and targeting rules for curses and the graphical pilot.
 Chunk 41 ships a playable pygame-ce pilot with u2 artwork, 40 px default and 24 px compact tiles,
-and optional replacement tilesets. The [pilot notes](docs/plan/tiles-pilot/README.md) record the style and art batches.
+and optional replacement tilesets.
 Chunk 42 (`322b7e5`) adds `progue --graphics` with shared menus, gameplay and saves. The installed window
 passed Linux X11 and native Windows smoke tests. The release matrix includes headless graphics tests.
 Map snapshots reuse terrain appearances, so the terminal borg is back near its pre-chunk-40 speed (`20152a0`).

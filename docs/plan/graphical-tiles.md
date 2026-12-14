@@ -2,8 +2,9 @@
 
 PRogue offers an optional graphical window alongside the default curses interface. Both play the same runs
 using the same keyboard controls, rules and save slots. All shipped graphical artwork was generated on u2.
-The pilot established a 40 px default and 24 px compact option; the style reference is in the
-[pilot notes](tiles-pilot/README.md). Chunks 40 to 43 are complete (see [done.md](done.md)); the shipped tileset
+The pilot established a 40 px default and 24 px compact option; the pilot's sample dungeon and review
+images were removed in session 43 (git history has them). pygame-ce 2.5.8 was chosen for its CPython 3.10–3.15
+wheels on Linux and Windows x86-64. Chunks 40 to 43 are complete (see [done.md](done.md)); the shipped tileset
 is [tiles/default](../../tiles/default/README.md).
 
 ## 40. Share the map presentation rules
@@ -26,7 +27,7 @@ is [tiles/default](../../tiles/default/README.md).
 
 ## 41. Pilot the window and the artwork together
 
-The [playable pilot and art review](tiles-pilot/README.md) are available from a checkout.
+The playable pilot and art review were removed in session 43 once the shipped tileset replaced them.
 
 **Window.** Try a desktop Python backend such as pygame-ce. Confirm on Linux and Windows that it can open and resize
 a window, draw transparent sprites with nearest-neighbor scaling, and handle arrows, keypad, modifiers, Tab and

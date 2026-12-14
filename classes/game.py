@@ -757,6 +757,31 @@ class Game:
         origin = (self.player.x, self.player.y)
         return any(enemy_seen(e, self.visible, origin) for e in self.enemies)
 
+    def seen_enemies(self) -> list[Entity]:
+        """The monsters the player can see now."""
+        origin = (self.player.x, self.player.y)
+        return [e for e in self.enemies if enemy_seen(e, self.visible, origin)]
+
+    def held_keys_allowed(self) -> bool:
+        """A held movement key may repeat: plain map or targeting cursor, no prompt open, borg off."""
+        return (self.confirm_prompt is None and self.borg is None and self.trap_step_confirm is None
+                and (self.on_map_screen() or self.targeting_mode))
+
+    def disturb(self) -> None:
+        """Stop a held key from repeating (Angband's disturb): drop the keys queued ahead."""
+        if self.stdscr is not None:
+            as_display(self.stdscr).disturb()
+
+    def step_by_key(self, dx: int, dy: int) -> None:
+        """One step or attack from a movement key, disturbing a held key when something comes up."""
+        seen = self.seen_enemies()
+        health, level_map, trap_events = self.player.health, self.map, self.trap_events
+        self.player_move_or_attack(dx, dy)
+        if (any(e not in seen for e in self.seen_enemies()) or self.player.health < health
+                or self.map is not level_map or self.trap_events != trap_events
+                or not self.held_keys_allowed()):
+            self.disturb()
+
     def enemy_died(self, enemy: Entity) -> None:
         """A monster died of something other than an attack (poison): the player gets the credit."""
         if enemy in self.enemies:
