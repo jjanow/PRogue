@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, twenty-seventh (from PLAN.md "Last session")
+
+2026-12-14 (twenty-seventh session). Expanded Millhaven Valley, added town and world travel menus, and
+migrated saves to 2.18 (`a611036`). Verified that all sites are reachable and checked both menus at
+40×10 and 80×24. Added configurable procedural overworld generation as Chunk 33.
+
 ## Session 2026-12-14, twenty-sixth (from PLAN.md "Last session")
 
 2026-12-14 (twenty-sixth session). Finished configurable dungeon respawns and hidden monster placement

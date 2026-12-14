@@ -543,3 +543,21 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - Verified routes to every site, town and dungeon transitions, older save migration, and menu rendering
   at 40×10 and 80×24. The isolated commit passed 1618 tests, 28 subtests, and the 540-slice balance check.
   Strict Pyright matched the previous tree's 20 diagnostics.
+
+## Equipment and dungeon replay
+
+### Chunk 34 — Composite equipment and artifacts
+
+- **Built in `e684531`.** Equipment uses a base template, a depth-scaled material, and optional physical
+  modifications and magical enchantments. Added 38 base items, 16 materials, 24 modifications and enchantments,
+  and 16 artifacts. Added equipment effects to melee, missiles, thrown weapons, and worn recovery.
+- Artifacts appear in vaults and at side-dungeon finales. Save format 2.19 tracks cache placements, gear effects,
+  pre-generated monster drops, and active burns and chills. Older gear keeps its existing bonuses and curses.
+- The 540-slice balance check passed against the previous baseline with 39 new deaths and 19 new survivals
+  (z = +2.6). The updated baseline reproduced all 540 outcomes. All 1634 tests and 72 subtests pass.
+  Strict Pyright has the same 20 diagnostics as before.
+
+### Chunk 36 — Optional dungeon regeneration
+
+- **Built in `e684531`.** `=` then `g` enables fresh layouts, enemies, and loot each time you enter a dungeon
+  floor. Persistent levels remain the default. The option keeps fetch quests obtainable when a floor is discarded.

@@ -7,7 +7,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 | File | What's in it | When to read it |
 | --- | --- | --- |
 | [docs/plan/backlog.md](docs/plan/backlog.md) | open chunks and acceptance criteria | before starting a chunk |
-| [docs/plan/done.md](docs/plan/done.md) | finished chunks through 32 with their commits (21 in parts 1–9) | when a chunk number comes up |
+| [docs/plan/done.md](docs/plan/done.md) | finished chunks and their commits | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
 | [docs/decisions.md](docs/decisions.md) | short digest of standing rules | at session start |
@@ -25,7 +25,9 @@ The 30-run Phase 8 sweep put median character level within one of depth + 1 thro
 death depth at 11 (release 9). Chunk 21 is complete at `6cbb3cb`. The current balance baseline passes
 `python tools/simulate.py check`. Chunk 32 expands the scrolling valley to four towns and five dungeon sites,
 with passable trees, mountains as the only overworld barriers, and fast travel from town (`a611036`).
-1618 tests and 28 subtests pass. Strict Pyright reports 20 existing diagnostics.
+Composite gear, 16 new artifacts, the opt-in dungeon regeneration mode, and save format 2.19 landed in
+`e684531`. All 1634 tests, 72 subtests, and the updated 540-slice balance check pass. Strict Pyright reports
+the same 20 diagnostics as before.
 
 ## Next, in order
 
@@ -42,6 +44,5 @@ None.
 
 ## Last session
 
-2026-12-14 (twenty-seventh session). Expanded Millhaven Valley, added town and world travel menus, and
-migrated saves to 2.18 (`a611036`). Verified that all sites are reachable and checked both menus at
-40×10 and 80×24. Added configurable procedural overworld generation as Chunk 33.
+2026-12-14 (twenty-eighth session). Reworked equipment loot and artifacts and wrapped optional dungeon
+regeneration (`e684531`). Added the full magic-item audit as Chunk 35.

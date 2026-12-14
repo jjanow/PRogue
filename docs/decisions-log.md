@@ -4,6 +4,17 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 28 (2026-12-14), equipment and dungeon replay
+
+- **Chunk 34.** Weapon bases set damage dice, skill, and other inherent properties, and armour bases set AC.
+  Material power adds weapon damage or slot-weighted defense. Compatible material groups use weighted depth
+  windows. Ordinary named enchantments start at depth 3. Physical modifications are visible on discovery, and
+  magical effects use equipment identification. Existing numeric bonuses and curses retain their effects.
+- Side-dungeon finales each hold a specific artifact, vaults may roll one from an eligible pool, and the recorded
+  placement prevents another copy in the same run. The Crown remains the victory artifact.
+- **Chunk 36.** Persistent floors stay the default. With regeneration enabled, the run RNG generates a floor on
+  each entry and a discarded fetch item can be placed again at its quest depth.
+
 ## Session 27 (2026-12-14), Millhaven Valley expansion
 
 - **Chunk 32.** Keep the 140×40 valley and the positions of Millhaven, the start, and the crypt. Mountains
