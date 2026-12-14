@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-first (from PLAN.md "Last session")
+
+2026-12-14 (forty-first session). Chunk 44: data packs with a Mods screen, `progue --mods`, merge diagnostics,
+validation through the real loaders, an example pack and pinned save packs (2.22). 1,771 tests passed with
+pygame-ce; strict Pyright clean on changed code; `simulate.py check` identical to HEAD.
+
 ## Session 2026-12-14, fortieth (from PLAN.md "Last session")
 
 2026-12-14 (fortieth session). Chunk 43: generated four art batches on u2 (three seeds per tile, the zombie

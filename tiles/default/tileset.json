@@ -72,6 +72,55 @@
      4
     ]
    },
+   "dungeon.shopkeeper.alchemist": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     6
+    ]
+   },
+   "dungeon.shopkeeper.armorer": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     6
+    ]
+   },
+   "dungeon.shopkeeper.bookshop": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     7
+    ]
+   },
+   "dungeon.shopkeeper.general_store": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     6
+    ]
+   },
+   "dungeon.shopkeeper.magic_shop": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     6
+    ]
+   },
+   "dungeon.shopkeeper.temple": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     7
+    ]
+   },
+   "dungeon.shopkeeper.weaponsmith": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     6
+    ]
+   },
    "dungeon.stair.down": {
     "image": "tiles-40.png",
     "cell": [
@@ -392,6 +441,55 @@
     "cell": [
      5,
      4
+    ]
+   },
+   "town.shopkeeper.alchemist": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     6
+    ]
+   },
+   "town.shopkeeper.armorer": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     6
+    ]
+   },
+   "town.shopkeeper.bookshop": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     7
+    ]
+   },
+   "town.shopkeeper.general_store": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     6
+    ]
+   },
+   "town.shopkeeper.magic_shop": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     6
+    ]
+   },
+   "town.shopkeeper.temple": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     7
+    ]
+   },
+   "town.shopkeeper.weaponsmith": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     6
     ]
    },
    "town.tree": {
@@ -578,6 +676,55 @@
      4
     ]
    },
+   "dungeon.shopkeeper.alchemist": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     6
+    ]
+   },
+   "dungeon.shopkeeper.armorer": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     6
+    ]
+   },
+   "dungeon.shopkeeper.bookshop": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     7
+    ]
+   },
+   "dungeon.shopkeeper.general_store": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     6
+    ]
+   },
+   "dungeon.shopkeeper.magic_shop": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     6
+    ]
+   },
+   "dungeon.shopkeeper.temple": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     7
+    ]
+   },
+   "dungeon.shopkeeper.weaponsmith": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     6
+    ]
+   },
    "dungeon.stair.down": {
     "image": "tiles-24.png",
     "cell": [
@@ -898,6 +1045,55 @@
     "cell": [
      5,
      4
+    ]
+   },
+   "town.shopkeeper.alchemist": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     6
+    ]
+   },
+   "town.shopkeeper.armorer": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     6
+    ]
+   },
+   "town.shopkeeper.bookshop": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     7
+    ]
+   },
+   "town.shopkeeper.general_store": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     6
+    ]
+   },
+   "town.shopkeeper.magic_shop": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     6
+    ]
+   },
+   "town.shopkeeper.temple": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     7
+    ]
+   },
+   "town.shopkeeper.weaponsmith": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     6
     ]
    },
    "town.tree": {

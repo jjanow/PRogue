@@ -11,6 +11,8 @@ A tile without art of its own uses the next key in its chain, then the map glyph
 - A monster tries `monster.<name>`, then `monster.family.<archetype>`, then `monster`. Giant Rat,
   Skeleton and Malgareth the Hollow King have their own art. Humanoids, undead and animals have family art.
   Abominations and constructs use the generic monster.
+- A shopkeeper tries `<context>.shopkeeper.<shop id>` (the shop's sign, such as `town.shopkeeper.armorer`), then
+  `<context>.shopkeeper`. A shop added by a mod uses the generic merchant until a tileset gives it a sign.
 - Any other ID drops its last dotted part: `dungeon.wall.caves` uses `dungeon.wall`, and `dungeon.door.locked`
   would use `dungeon.door`.
 - Herbs, unclassified equipment and other floor items keep their glyphs. An emptied fountain or picked herb bush

@@ -71,8 +71,8 @@ Resize the window to change how much of the map you can see. Closing the window 
 quit confirmation. You can save with **Esc**, then **s**, and continue the same run in the terminal or window.
 
 The bundled tileset covers dungeon terrain and features, the towns and their services, the valley, the
-player and townsfolk, monster families (with their own art for Giant Rats, Skeletons and the Hollow King) and
-floor item categories. Anything without art, such as herbs, keeps its map glyph. The
+player and townsfolk, a hanging sign for each kind of shop, monster families (with their own art for Giant Rats,
+Skeletons and the Hollow King) and floor item categories. Anything without art, such as herbs, keeps its map glyph. The
 [tileset notes](tiles/default/README.md) list the fallbacks and where the art came from.
 
 #### Replacement tiles

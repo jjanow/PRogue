@@ -13,7 +13,7 @@ from classes.overworld import (
     BRIDGE_TILE as WORLD_BRIDGE_TILE, DUNGEON_TILE, FOREST_TILE, HILL_TILE, MARSH_TILE,
     MOUNTAIN_TILE, ROAD_TILE, SAND_TILE, TOWN_TILE, TREE_TILE, WATER_TILE,
 )
-from classes.shop import SHOPKEEPER_TILE
+from classes.shop import SHOP_CONFIG, SHOPKEEPER_TILE
 from classes.targeting import enemy_seen, health_colour, project_path, shows_asleep
 from classes.town import BANK_TILE, BOARD_TILE, BRIDGE_TILE, COUNTER_TILE, INDOOR_FLOOR
 
@@ -132,16 +132,19 @@ def _terrain_at(game: Game, x: int, y: int, wall_pair: int, theme: str) -> Appea
     glyph = game.map[y][x]
     context = 'world' if game.in_overworld else 'town' if game.in_town else 'dungeon'
     locked = glyph == '+' and (x, y) in game.locked_doors
-    return _terrain_appearance(context, glyph, locked, wall_pair, theme, game.visible[y][x])
+    shop = game.shops.get((x, y)) if glyph == SHOPKEEPER_TILE and game.shops else None
+    return _terrain_appearance(context, glyph, locked, wall_pair, theme, game.visible[y][x],
+                               shop.kind_id if shop is not None else '')
 
 
 @lru_cache(maxsize=1024)
 def _terrain_appearance(context: str, glyph: str, locked: bool, wall_pair: int, theme: str,
-                        visible: bool) -> Appearance:
+                        visible: bool, shop: str = '') -> Appearance:
     """One shared appearance per terrain look; a map has only a few dozen, drawn every frame.
 
     Dungeon walls carry the level's theme (``dungeon.wall.caves``) so a tileset can give a theme
-    its own wall and fall back to ``dungeon.wall``."""
+    its own wall and fall back to ``dungeon.wall``. A shopkeeper carries its shop kind
+    (``town.shopkeeper.armorer``), falling back to ``town.shopkeeper``."""
     if context == 'world':
         appearance = _WORLD_TERRAIN.get(glyph) or Appearance('world.unknown', glyph)
     elif glyph == '#':
@@ -152,7 +155,8 @@ def _terrain_appearance(context: str, glyph: str, locked: bool, wall_pair: int, 
     else:
         palette = _TOWN_TERRAIN if context == 'town' else _DUNGEON_TERRAIN
         symbol, kind, pair, bold = palette.get(glyph) or _LOCAL_TERRAIN.get(glyph, (glyph, 'unknown', 1, False))
-        appearance = Appearance(f'{context}.{kind}', symbol, pair, bold=bold)
+        tile_id = f'{context}.{kind}.{shop}' if shop and glyph == SHOPKEEPER_TILE else f'{context}.{kind}'
+        appearance = Appearance(tile_id, symbol, pair, bold=bold)
     return appearance if visible else replace(appearance, dim=True)
 
 
@@ -219,6 +223,7 @@ def tile_ids() -> frozenset[str]:
     for context, palette in (('town', _TOWN_TERRAIN), ('dungeon', _DUNGEON_TERRAIN)):
         ids.update({f'{context}.wall', f'{context}.door.locked', f'{context}.unknown'})
         ids.update(f'{context}.{kind}' for _, kind, _, _ in (*palette.values(), *_LOCAL_TERRAIN.values()))
+        ids.update(f'{context}.shopkeeper.{shop}' for shop in SHOP_CONFIG.kinds)
     ids.update(f"item.{slot.replace(' ', '_')}" for slot in ITEM_ICONS if not slot.startswith('ring'))
     ids.update(f'item.{kind}' for kind in CONSUMABLE_ICONS)
     return frozenset(ids)

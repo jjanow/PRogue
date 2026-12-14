@@ -669,6 +669,11 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   with the floor, wall and player removed or broken fell back to glyphs with the rest drawn. Snapshot cost
   0.93 → 0.95 ms per 80×23 frame. 1,718 tests and 829 subtests passed with graphics and Pillow, 1,705 with
   13 skipped without. Strict Pyright passed for the changed code (18 older errors remain in untouched tests).
+- **Follow-up (s42): shop signs.** After play-testing, the user found the one merchant sprite on every shop odd and
+  chose a hanging sign per shop kind (over distinct keepers or building icons). Batch 5 in `briefs.json`
+  (`shop_sign_<id>`, four seeds each on u2) gives `town.shopkeeper.<id>` and `dungeon.shopkeeper.<id>` for all
+  seven kinds; `map_view` appends the shop's `kind_id` to a `$` that has a shop, and the generic merchant stays
+  the fallback. 58 tiles now.
 
 ### Chunk 44 — Add installable data packs and save compatibility
 

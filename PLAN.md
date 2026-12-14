@@ -45,6 +45,7 @@ with name, family and category fallbacks to glyphs. `tools/tiles/` rebuilds them
 Chunk 44 (`6b9d535`, `ab0e548`) adds data packs. Packs in the per-user `mods/` folder override records by ID,
 in a load order set on the Mods screen or checked with `progue --mods`. Save version 2.22 pins each save's packs.
 See [docs/modding.md](docs/modding.md).
+After play-testing, each shop kind got its own hanging sign in the window, replacing the shared merchant sprite (58 tiles).
 
 ## Next, in order
 
@@ -58,11 +59,10 @@ Nothing.
 
 ## Open questions for the user
 
-- Try the new tiles in play (`progue --graphics`). Say if any tile should be redone; the review frames used
-  `python -m tools.tiles.review`.
+Nothing.
 
 ## Last session
 
-2026-12-14 (forty-first session). Chunk 44: data packs with a Mods screen, `progue --mods`, merge diagnostics,
-validation through the real loaders, an example pack and pinned save packs (2.22). 1,771 tests passed with
-pygame-ce; strict Pyright clean on changed code; `simulate.py check` identical to HEAD.
+2026-12-14 (forty-second session). The user played the window; the tiles were fine except one merchant for every
+shop. Generated seven shop signs on u2 (batch 5, `town.shopkeeper.<shop id>`, merchant as fallback). Installed
+pygame-ce for the system Python. 1,772 tests passed; strict Pyright clean on changed code.

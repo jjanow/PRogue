@@ -10,7 +10,8 @@ from classes.dungeon_themes import get_theme
 from classes.entity import Entity
 from classes.game import Game
 from classes.item import Equipment, Item
-from classes.map_view import Appearance, MapView, Viewport, snapshot_map
+from classes.map_view import Appearance, MapView, Viewport, snapshot_map, tile_ids
+from classes.shop import Shop
 from classes.town import Npc
 from classes.traps import Trap
 
@@ -88,6 +89,20 @@ class TestMapView(TestCase):
                                      Appearance('world.town', 'M', 6, bold=True),
                                      Appearance('world.dungeon', 'O', 4, bold=True),
                                      Appearance('world.bridge', '-', 6)])
+
+    def test_shopkeepers_carry_their_shop_kind(self) -> None:
+        game = _game('$$$.', '....')
+        game.player.x, game.player.y = 3, 1
+        game.shops = {(0, 0): Shop('armorer', 0, 0, 1, 1.0), (1, 0): Shop('temple', 1, 0, 1, 1.0)}
+
+        def ids() -> list[str]:
+            return [cell.appearance.tile_id for cell in snapshot_map(game, 4, 2).cells if cell.y == 0][:3]
+
+        # A '$' with no shop behind it (a map edited by hand) keeps the plain keeper tile.
+        self.assertEqual(ids(), ['dungeon.shopkeeper.armorer', 'dungeon.shopkeeper.temple', 'dungeon.shopkeeper'])
+        game.in_town = True
+        self.assertEqual(ids(), ['town.shopkeeper.armorer', 'town.shopkeeper.temple', 'town.shopkeeper'])
+        self.assertLessEqual({'town.shopkeeper.bookshop', 'dungeon.shopkeeper.general_store'}, tile_ids())
 
     def test_layers_and_terminal_cursor_keep_the_topmost_glyph(self) -> None:
         game = _game('......', '......', '......')

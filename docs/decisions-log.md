@@ -4,6 +4,15 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 42 (2026-12-14), shop signs
+
+- **Chunk 43 follow-up.** The window draws a shopkeeper as its shop's hanging sign (`<context>.shopkeeper.<shop
+  id>`), not one shared merchant. The user picked signs over distinct merchants and building icons: the keeper
+  stands inside a building already drawn from walls, so a building icon would nest a house in a house. The plain
+  `<context>.shopkeeper` merchant remains the fallback (shops added by mods, replacement tilesets).
+- Running from a checkout with the system Python needs pygame-ce in that Python; it was installed with
+  `pip install --user --break-system-packages pygame-ce` on this machine (Python 3.14 is externally managed).
+
 ## Session 41 (2026-12-14), data packs
 
 - **Chunk 44.** Packs live in the per-user `mods/` folder and `mods.json` holds the enabled load order, outside

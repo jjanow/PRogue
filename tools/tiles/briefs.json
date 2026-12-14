@@ -640,6 +640,88 @@
      "accepted": true
     }
    ]
+  },
+  {
+   "name": "Shop signs",
+   "assets": [
+    {
+     "key": "shop_sign_general_store",
+     "kind": "sprite",
+     "ids": [
+      "town.shopkeeper.general_store",
+      "dungeon.shopkeeper.general_store"
+     ],
+     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a big tan burlap sack of grain and a red apple on a pale green board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
+     "seed": 5102,
+     "accepted": true
+    },
+    {
+     "key": "shop_sign_armorer",
+     "kind": "sprite",
+     "ids": [
+      "town.shopkeeper.armorer",
+      "dungeon.shopkeeper.armorer"
+     ],
+     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a big steel knight helmet over a round blue shield on a dark red board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
+     "seed": 5114,
+     "accepted": true
+    },
+    {
+     "key": "shop_sign_weaponsmith",
+     "kind": "sprite",
+     "ids": [
+      "town.shopkeeper.weaponsmith",
+      "dungeon.shopkeeper.weaponsmith"
+     ],
+     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with two crossed steel swords with brass hilts on a dark brown board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
+     "seed": 5121,
+     "accepted": true
+    },
+    {
+     "key": "shop_sign_alchemist",
+     "kind": "sprite",
+     "ids": [
+      "town.shopkeeper.alchemist",
+      "dungeon.shopkeeper.alchemist"
+     ],
+     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a round glass flask of bright green bubbling potion on a deep teal board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
+     "seed": 5132,
+     "accepted": true
+    },
+    {
+     "key": "shop_sign_magic_shop",
+     "kind": "sprite",
+     "ids": [
+      "town.shopkeeper.magic_shop",
+      "dungeon.shopkeeper.magic_shop"
+     ],
+     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a glowing cyan crystal orb with small yellow stars on a deep purple board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
+     "seed": 5141,
+     "accepted": true
+    },
+    {
+     "key": "shop_sign_bookshop",
+     "kind": "sprite",
+     "ids": [
+      "town.shopkeeper.bookshop",
+      "dungeon.shopkeeper.bookshop"
+     ],
+     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a big open red book with cream pages on a warm ochre board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
+     "seed": 5151,
+     "accepted": true
+    },
+    {
+     "key": "shop_sign_temple",
+     "kind": "sprite",
+     "ids": [
+      "town.shopkeeper.temple",
+      "dungeon.shopkeeper.temple"
+     ],
+     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a shining golden sun symbol on a pure white board with gold trim, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
+     "seed": 5164,
+     "accepted": true
+    }
+   ]
   }
  ]
 }
