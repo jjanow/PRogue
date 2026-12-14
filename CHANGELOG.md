@@ -5,6 +5,12 @@ development phases it arrived in.
 
 ## Unreleased
 
+### Controls
+- **Hold a movement key to keep walking**, in the terminal and in the window. Each key repeat
+  is one step (or one attack). It stops when a new monster comes into view, you get hurt,
+  you change level, you find a trap, or a prompt or screen opens; press the key again to
+  carry on.
+
 ### Running the game
 - **Launcher scripts**: `./progue.sh` (Linux, macOS) and `progue.cmd` (Windows) in the
   game folder find a suitable Python (3.10 or newer, with curses) and start the game. Set

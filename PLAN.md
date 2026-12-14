@@ -46,6 +46,7 @@ Chunk 44 (`6b9d535`, `ab0e548`) adds data packs. Packs in the per-user `mods/` f
 in a load order set on the Mods screen or checked with `progue --mods`. Save version 2.22 pins each save's packs.
 See [docs/modding.md](docs/modding.md).
 After play-testing, each shop kind got its own hanging sign in the window, replacing the shared merchant sprite (58 tiles).
+Held movement keys repeat, stopping when something needs attention (session 43).
 
 ## Next, in order
 
@@ -63,6 +64,7 @@ Nothing.
 
 ## Last session
 
-2026-12-14 (forty-second session). The user played the window; the tiles were fine except one merchant for every
-shop. Generated seven shop signs on u2 (batch 5, `town.shopkeeper.<shop id>`, merchant as fallback). Installed
-pygame-ce for the system Python. 1,772 tests passed; strict Pyright clean on changed code.
+2026-12-14 (forty-third session). Holding a movement key keeps walking in the window and the terminal, and stops
+when a new monster appears, the player is hurt, the map changes, a trap is found or a prompt opens (checked with
+real key holds on Xvfb). Removed the chunk 41 pilot review images, pilot atlases and sample dungeon; the shipped
+tiles and their masters stay. 1,777 tests passed; strict Pyright clean on changed code.

@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-second (from PLAN.md "Last session")
+
+2026-12-14 (forty-second session). The user played the window; the tiles were fine except one merchant for every
+shop. Generated seven shop signs on u2 (batch 5, `town.shopkeeper.<shop id>`, merchant as fallback). Installed
+pygame-ce for the system Python. 1,772 tests passed; strict Pyright clean on changed code.
+
 ## Session 2026-12-14, forty-first (from PLAN.md "Last session")
 
 2026-12-14 (forty-first session). Chunk 44: data packs with a Mods screen, `progue --mods`, merge diagnostics,

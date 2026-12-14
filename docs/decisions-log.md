@@ -4,6 +4,23 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 43 (2026-12-14), held movement keys, pilot samples removed
+
+- **Held movement keys repeat** (user: "enable continuous movement if I hold down a movement key"). One step per
+  key repeat, Angband-style, rather than a run command: the window turns on SDL key repeat (250 ms, then every
+  70 ms) and passes repeats only for movement keys while the plain map or the targeting cursor is up, no prompt
+  is open and the borg is off (`Game.held_keys_allowed`); a repeat of a released key is dropped so a busy frame
+  never overshoots. The terminal repeats keys itself. `Game.step_by_key` disturbs when a monster *newly* comes into
+  view (one already in sight does not stop it, so holding a key into a monster keeps attacking), the player is
+  hurt, the map changes, a trap is found or a screen or prompt opens: the terminal flushes queued keys
+  (`curses.flushinp`), the window ignores repeats until the key is pressed again. Checked with real key holds in
+  the window on Xvfb.
+- **Removed: images and samples the game does not use** (user). The chunk 41 pilot folder (review frames, 16 to
+  40 px pilot atlases and manifest, README) and the `tools/graphics_pilot.py` sample dungeon with its tests are
+  gone (history before `953e246`). Kept: `tiles/default/` (the shipped atlases) and `tools/tiles/masters/` (the
+  build sources `tests/test_tile_assets.py` rebuilds the atlases from). The TileView and key translation tests
+  moved to `tests/test_tile_view.py`.
+
 ## Session 42 (2026-12-14), shop signs
 
 - **Chunk 43 follow-up.** The window draws a shopkeeper as its shop's hanging sign (`<context>.shopkeeper.<shop
