@@ -5,6 +5,7 @@ from textwrap import wrap
 from typing import TYPE_CHECKING
 
 from classes.ecs import STAT_NAMES
+from classes.inventory_view import Category, INVENTORY_LIST_START
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact, spellbook_spells
 from classes.message_log import log_window, plural
@@ -436,38 +437,48 @@ class Renderer:
         return labels
 
     def inventory_header(self) -> str:
+        if self.game.drop_mode:
+            return "Drop which item?  a-z: select"
         examine = first_key(self.game.input_handler.kb.examine)
         if self.game.examine_mode:
-            return f"Examine which item? (a letter; {examine} or Esc to stop, +/- page)"
-        return f"Inventory (a letter uses/equips, {examine} then a letter examines, +/- page, Esc exits)"
+            return "Examine which item?  a-z: select"
+        return f"Inventory  a-z: use/equip  {examine}: examine"
 
     def draw_inventory(self, stdscr: curses.window) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
+        view = self.game.inventory_view
+        pages = self.game.inventory_pages(height)
+        rows = pages[view.page]
 
-        header = self.inventory_header()
-        stdscr.addstr(0, 0, header[:width-1], curses.color_pair(7))
+        category = view.category.value if view.category is not None else "All"
+        status = f"Filter: {category}  Sort: {view.sort_order.value}"
+        headings = (self.inventory_header(), "Tab/Shift+Tab: filter  0: all  S: sort", status)
+        for i, heading in enumerate(headings):
+            stdscr.addstr(i, 0, heading[:width-1], curses.color_pair(7))
+        if not rows:
+            message = "No items match this filter." if self.game.player.inventory else "Your pack is empty."
+            stdscr.addstr(INVENTORY_LIST_START, 0, message[:width-1], curses.color_pair(4))
 
-        inventory_items = self.game.player.get_inventory_items()
-        start_index = self.game.inventory_page * self.game.items_per_page
-        end_index = start_index + self.game.items_per_page
+        letter = ord('a')
+        for i, row in enumerate(rows, start=INVENTORY_LIST_START):
+            if isinstance(row, Category):
+                stdscr.addstr(i, 0, row.value[:width-1], curses.color_pair(7) | curses.A_BOLD)
+                continue
 
-        for i, (item, count) in enumerate(inventory_items[start_index:end_index], start=0):
-            key = chr(97 + i)  # a-z
-            info = self._format_item_stats(item)
-            name_part = f"{key}) {self.game.item_name(item)} [{count}] "
-            stdscr.addstr(i + 2, 0, name_part[:width-1], curses.color_pair(4))
+            name_part = f"{chr(letter)}) {row.name} [{row.count}] "
+            letter += 1
+            stdscr.addstr(i, 0, name_part[:width-1], curses.color_pair(4))
             start_col = len(name_part)
             if start_col < width - 1:
                 stdscr.addstr(
-                    i + 2,
+                    i,
                     start_col,
-                    info[: width - 1 - start_col],
+                    self._format_item_stats(row.item)[:width - 1 - start_col],
                     curses.color_pair(6),
                 )
 
-        total_pages = max(1, (len(inventory_items) - 1) // self.game.items_per_page + 1)
-        footer = f"Page {self.game.inventory_page + 1}/{total_pages}"
+        footer = f"Page {view.page + 1}/{len(pages)}  +/-: page  Esc: close"
         stdscr.addstr(height - 1, 0, footer[:width-1], curses.color_pair(7))
 
         stdscr.refresh()

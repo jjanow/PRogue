@@ -14,6 +14,7 @@ from typing import Any
 from classes.ecs import STAT_NAMES
 from classes.entity import Entity
 from classes.identification import Identification, kind_of, true_name
+from classes.inventory_view import InventoryRows, InventoryView
 from classes.item import Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
 from classes.dungeon_themes import choose_theme, get_theme
@@ -135,7 +136,6 @@ class Game:
         self.player = Entity(width // 2, height // 2, '@', "Player", 100, 0, 0)
         self.player.initialize_player()
         self.enemies: list[Entity] = []
-        self.inventory_page: int = 0
         self.items_per_page: int = 26
         self.items: list[Item] = []
         self.messages = MessageLog()
@@ -174,7 +174,7 @@ class Game:
         # Current townsfolk, shared bank and quests, and the open board or bank screen.
         self.town: TownState = TownState()
         self.town_menu: TownMenu | None = None
-        self.inventory_page = 0
+        self.inventory_view = InventoryView()
         self.inventory_mode: bool = False
         self.character_screen_mode: bool = False
         self.character_stats_mode: bool = False
@@ -413,21 +413,16 @@ class Game:
             self.messages.append("You are carrying nothing.")
             return
         if not self.inventory_mode:
-            self.inventory_mode = True
-            self.inventory_page = 0
+            self.open_inventory()
             self.examine_mode = True
             return
         self.examine_mode = not self.examine_mode
 
-    def examine_inventory_letter(self, key: int) -> None:
-        """A letter while picking an item to examine: show it."""
-        items = self.player.get_inventory_items()
-        index = key - ord('a') + self.inventory_page * self.items_per_page
-        if 0 <= index < len(items):
-            self.examined_item = items[index][0]
-            self.examine_offset = 0
-        else:
-            self.messages.append("Invalid item.")
+    def inventory_pages(self, height: int | None = None) -> list[InventoryRows]:
+        """Build the pack pages used for drawing and resolving item letters."""
+        if height is None:
+            height = self.stdscr.getmaxyx()[0] if self.stdscr is not None else self.screen_height
+        return self.inventory_view.pages(self.player.get_inventory_items(), self.item_name, height, self.items_per_page)
 
     # ------------------------------------------------------------------
     # Auto-pickup
@@ -513,7 +508,7 @@ class Game:
         game.stairs_y = None
         game.stairs_up_x = None
         game.stairs_up_y = None
-        game.inventory_page = 0
+        game.inventory_view = InventoryView()
         game.items_per_page = 26
         game.inventory_mode = False
         game.character_screen_mode = False
@@ -1032,12 +1027,10 @@ class Game:
                 self.examine_offset = max(0, min(limit, self.examine_offset + step))
             else:
                 self.examined_item = None
-        elif self.inventory_mode:
+        elif self.inventory_mode or self.drop_mode:
             self.input_handler.handle_inventory_input(key)
         elif self.backpack_mode:
             self.handle_backpack_input(key)
-        elif self.drop_mode:
-            self.handle_drop_input(key)
         elif self.throw_mode:
             self.handle_throw_input(key)
         elif self.identify_mode:
@@ -1057,11 +1050,10 @@ class Game:
         elif self.character_stats_mode:
             self.input_handler.handle_character_stats_input(key)
         elif key in kb.inventory:
-            self.inventory_mode = True
-            self.inventory_page = 0
+            self.open_inventory()
         elif key in kb.drop:
             self.drop_mode = True
-            self.backpack_page = 0
+            self.inventory_view.page = 0
         elif key in kb.character_stats:
             self.open_character_stats_screen()
         elif key in kb.quit:
@@ -1121,19 +1113,6 @@ class Game:
         elif 97 <= key <= 122:
             self.use_backpack_item(chr(key))
 
-    def handle_drop_input(self, key: int) -> None:
-        inventory_items = self.player.get_inventory_items()
-        max_pages = (len(inventory_items) - 1) // self.items_per_page
-
-        if key == 27:
-            self.drop_mode = False
-        elif key in [ord('+'), ord('='), KEY_NPAGE]:
-            self.backpack_page = min(self.backpack_page + 1, max_pages)
-        elif key in [ord('-'), KEY_PPAGE]:
-            self.backpack_page = max(0, self.backpack_page - 1)
-        elif 97 <= key <= 122:
-            self.drop_backpack_item(chr(key))
-
     def draw(self, stdscr: curses.window) -> None:
         self.renderer.draw(stdscr)
 
@@ -1147,7 +1126,7 @@ class Game:
         self.renderer.draw_equipment_screen(stdscr)
 
     def draw_drop_interface(self, stdscr: curses.window) -> None:
-        self.renderer.draw_drop_interface(stdscr)
+        self.renderer.draw_inventory(stdscr)
 
     def generate_level(self) -> None:
         if self.in_town:
@@ -2126,7 +2105,7 @@ class Game:
 
     def open_inventory(self) -> None:
         self.inventory_mode = True
-        self.inventory_page = 0
+        self.inventory_view.page = 0
 
     def place_on_floor(self, item: Item, x: int, y: int) -> None:
         """Put ``item`` on the floor at (x, y); ammo joins a stack of the same ammo already there."""
@@ -2173,23 +2152,20 @@ class Game:
         else:
             self.messages.append("Invalid item.")
 
-    def drop_backpack_item(self, item_key: str) -> None:
-        inventory_items = self.player.get_inventory_items()
-        index = ord(item_key) - ord('a') + self.backpack_page * self.items_per_page
-        if 0 <= index < len(inventory_items):
-            item, count = inventory_items[index]
-            if item.is_ammo:
-                # A stack of ammo drops whole, as a fresh floor item holding the full count.
-                del self.player.inventory[item]
-                self.place_on_floor(create_ammo(item, count), self.player.x, self.player.y)
-                self.messages.append(f"You dropped {count} {plural(self.item_name(item), count)}.")
-            else:
-                self.player.remove_item(item)
-                self.place_on_floor(copy.copy(item), self.player.x, self.player.y)
-                self.messages.append(f"You dropped {self.item_name(item)}.")
-            self.drop_mode = False
-        else:
+    def drop_backpack_item(self, item: Item) -> None:
+        if item not in self.player.inventory:
             self.messages.append("Invalid item.")
+            return
+        if item.is_ammo:
+            # A stack of ammo drops whole, as a fresh floor item holding the full count.
+            count = self.player.inventory.pop(item)
+            self.place_on_floor(create_ammo(item, count), self.player.x, self.player.y)
+            self.messages.append(f"You dropped {count} {plural(self.item_name(item), count)}.")
+        else:
+            self.player.remove_item(item)
+            self.place_on_floor(copy.copy(item), self.player.x, self.player.y)
+            self.messages.append(f"You dropped {self.item_name(item)}.")
+        self.drop_mode = False
 
     def get_key(self) -> int:
         return ord('A')

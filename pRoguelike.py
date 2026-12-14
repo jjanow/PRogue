@@ -50,7 +50,6 @@ from classes.class_loader import (
 )
 from classes.save_manager import EMERGENCY_SLOT, SaveManager, SaveInfo
 from classes.renderer import draw_safely, terminal_too_small
-from curses import KEY_NPAGE, KEY_PPAGE
 
 def clear_screen() -> None:
     """Clear the terminal screen."""
@@ -316,12 +315,10 @@ def _draw_screen(stdscr: curses.window, game: Game) -> None:
         game.renderer.draw_combat_stats_screen(stdscr)
     elif game.examined_item is not None:
         game.renderer.draw_examine(stdscr)
-    elif game.inventory_mode:
+    elif game.inventory_mode or game.drop_mode:
         game.renderer.draw_inventory(stdscr)
     elif game.backpack_mode:
         game.renderer.draw_backpack(stdscr)
-    elif game.drop_mode:
-        game.renderer.draw_drop_interface(stdscr)
     elif game.throw_mode:
         game.renderer.draw_drop_interface(stdscr, "Throw which item?")
     elif game.shop_mode:
@@ -464,20 +461,8 @@ def _play(stdscr: curses.window, game: Game) -> bool:
             continue
         if terminal_too_small(stdscr):
             continue  # the game is hidden behind the notice: no blind moves
-        if game.player.stats.pending_stat_levels:
-            game.handle_input(key)
-        elif game.debug_mode and key == 27:
+        if not game.player.stats.pending_stat_levels and game.debug_mode and key == 27:
             game.debug_mode = False
-        elif game.inventory_mode and game.examined_item is None:
-            if key in (ord('+'), ord('.'), KEY_NPAGE):
-                game.inventory_page = min(
-                    game.inventory_page + 1,
-                    (len(game.player.inventory) - 1) // game.items_per_page,
-                )
-            elif key in (ord('-'), ord(','), KEY_PPAGE):
-                game.inventory_page = max(0, game.inventory_page - 1)
-            elif game.handle_input(key):
-                break
         elif game.handle_input(key):
             break
 

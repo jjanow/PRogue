@@ -489,8 +489,8 @@ class TestDropBackpackItem:
     def test_drops_item_to_ground(self, minimal_game: Game) -> None:
         potion = next(i for i in all_consumables if i.name == 'Health Potion')
         minimal_game.player.add_item(potion)
-        minimal_game.backpack_page = 0
-        minimal_game.drop_backpack_item('a')
+        minimal_game.handle_input(ord('d'))
+        minimal_game.handle_input(ord('a'))
         assert any(i.name == 'Health Potion' for i in minimal_game.items)
 
     def test_removes_item_from_inventory(self, minimal_game: Game) -> None:
@@ -498,16 +498,16 @@ class TestDropBackpackItem:
         minimal_game.player.inventory.clear()
         potion = next(i for i in all_consumables if i.name == 'Health Potion')
         minimal_game.player.add_item(potion)
-        minimal_game.backpack_page = 0
-        minimal_game.drop_backpack_item('a')
+        minimal_game.handle_input(ord('d'))
+        minimal_game.handle_input(ord('a'))
         names = [i.name for i in minimal_game.player.inventory]
         assert 'Health Potion' not in names
 
     def test_dropped_item_at_player_position(self, minimal_game: Game) -> None:
         potion = next(i for i in all_consumables if i.name == 'Health Potion')
         minimal_game.player.add_item(potion)
-        minimal_game.backpack_page = 0
-        minimal_game.drop_backpack_item('a')
+        minimal_game.handle_input(ord('d'))
+        minimal_game.handle_input(ord('a'))
         dropped = next((i for i in minimal_game.items if i.name == 'Health Potion'), None)
         assert dropped is not None
         assert dropped.x == minimal_game.player.x
@@ -515,7 +515,8 @@ class TestDropBackpackItem:
 
     def test_invalid_key_appends_message(self, minimal_game: Game) -> None:
         minimal_game.player.inventory.clear()
-        minimal_game.drop_backpack_item('z')
+        minimal_game.handle_input(ord('d'))
+        minimal_game.handle_input(ord('z'))
         assert any('invalid' in m.lower() for m in minimal_game.messages)
 
 

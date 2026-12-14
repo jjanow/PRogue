@@ -3,7 +3,7 @@ from __future__ import annotations
 import curses
 from typing import TYPE_CHECKING
 
-from classes.item import Equipment
+from classes.inventory_view import InventoryEntry, SORT_ORDERS
 from classes.keybindings_loader import Keybindings, load_keybindings
 from classes.message_log import clamp_offset, plural
 from classes.options import save_options, speed_option
@@ -159,7 +159,7 @@ class InputHandler:
             self.handle_delete_input(key)
             return False
 
-        if self.game.inventory_mode:
+        if self.game.inventory_mode or self.game.drop_mode:
             self.handle_inventory_input(key)
         elif self.game.backpack_mode:
             self.handle_backpack_input(key)
@@ -170,8 +170,7 @@ class InputHandler:
         elif self.game.combat_stats_mode:
             self.handle_combat_stats_input(key)
         elif key in self.kb.inventory:
-            self.game.inventory_mode = True
-            self.game.inventory_page = 0
+            self.game.open_inventory()
         elif key in self.kb.character_stats:
             self.game.open_character_stats_screen()
         elif key in self.kb.quit:
@@ -361,40 +360,48 @@ class InputHandler:
         self.game.quit = True
 
     def handle_inventory_input(self, key: int) -> None:
-        """Handle key presses while the inventory screen is open.
-
-        Pressing the letter of an item will equip it if possible or use it
-        otherwise. Page navigation is handled with '+' and '-'.  Press ESC
-        to leave the inventory."""
-
-        inventory_items = self.game.player.get_inventory_items()
-        max_pages = (len(inventory_items) - 1) // self.game.items_per_page
-
-        if key == 27:  # ESC key
-            self.game.inventory_mode = False
-            self.game.examine_mode = False
+        """Browse the pack and act on the item next to the selected letter."""
+        game = self.game
+        view = game.inventory_view
+        if key == 27:
+            game.inventory_mode = game.examine_mode = game.drop_mode = False
             return
 
-        if key in self.kb.examine:
-            self.game.start_examine()
+        if not game.drop_mode and key in self.kb.examine:
+            game.start_examine()
+            return
+        if key in (_TAB, curses.KEY_BTAB):
+            view.cycle_category(game.player.get_inventory_items(), 1 if key == _TAB else -1)
+            return
+        if key == ord('0'):
+            view.category = None
+            view.page = 0
+            return
+        if key == ord('S'):
+            index = SORT_ORDERS.index(view.sort_order)
+            view.sort_order = SORT_ORDERS[(index + 1) % len(SORT_ORDERS)]
+            view.page = 0
             return
 
-        if key in [ord('+'), ord('='), curses.KEY_NPAGE]:
-            self.game.inventory_page = min(self.game.inventory_page + 1, max_pages)
-        elif key in [ord('-'), curses.KEY_PPAGE]:
-            self.game.inventory_page = max(0, self.game.inventory_page - 1)
-        elif 97 <= key <= 122 and self.game.examine_mode:
-            self.game.examine_inventory_letter(key)
-        elif 97 <= key <= 122:  # a-z
-            index = key - ord('a') + self.game.inventory_page * self.game.items_per_page
-            if 0 <= index < len(inventory_items):
-                item, _ = inventory_items[index]
-                if isinstance(item, Equipment):
-                    self.game.equip_item(item)
-                else:
-                    self.game.use_item(item)
+        pages = game.inventory_pages()
+        if key in (ord('+'), ord('='), ord('.'), curses.KEY_NPAGE):
+            view.page = min(view.page + 1, len(pages) - 1)
+        elif key in (ord('-'), ord(','), curses.KEY_PPAGE):
+            view.page = max(0, view.page - 1)
+        elif ord('a') <= key <= ord('z'):
+            entries = [row for row in pages[view.page] if isinstance(row, InventoryEntry)]
+            index = key - ord('a')
+            if index >= len(entries):
+                game.messages.append("Invalid item.")
+                return
+            item = entries[index].item
+            if game.drop_mode:
+                game.drop_backpack_item(item)
+            elif game.examine_mode:
+                game.examined_item = item
+                game.examine_offset = 0
             else:
-                self.game.messages.append("Invalid item.")
+                game.use_item(item)
 
     def handle_character_screen_input(self, key: int) -> None:
         if key == 27:  # ESC key

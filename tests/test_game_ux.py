@@ -228,7 +228,7 @@ def test_examine_with_an_empty_pack(minimal_game: Game) -> None:
 
 
 def test_inventory_header_names_the_examine_key(minimal_game: Game) -> None:
-    assert "I then a letter examines" in minimal_game.renderer.inventory_header()
+    assert "I: examine" in minimal_game.renderer.inventory_header()
     minimal_game.examine_mode = True
     assert minimal_game.renderer.inventory_header().startswith("Examine which item?")
 

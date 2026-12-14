@@ -180,7 +180,8 @@ def test_dropping_ammo_drops_the_whole_stack_without_duplicating(archer: Game) -
     archer.place_on_floor(create_ammo(_arrow(), 10), archer.player.x, archer.player.y)
     archer.pickup_item()
     assert archer.messages[-1] == "You picked up 10 Arrows."
-    archer.drop_backpack_item('a')
+    archer.handle_input(ord('d'))
+    archer.handle_input(ord('a'))
     assert not archer.player.inventory
     assert [i.quantity for i in archer.items] == [10]
     archer.pickup_item()
