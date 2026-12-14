@@ -50,7 +50,6 @@ None.
 
 ## Last session
 
-2026-12-14 (forty-seventh session). Chunk 49 (`3305f1b`): the 3× rest multiplier now covers health
-(`rest_regen_multiplier`), and Constitution shortens the natural healing interval (1 turn per 4 Con over 10, at
-most 3). Mana already scaled with Willpower. Check z +0.8, new baseline. Cleric resting 27% → 14% of turns.
-1,846 tests passed; strict Pyright clean on changed code.
+2026-12-14 (forty-eighth session). Fix `fc952cd`: `?` and `@` did nothing in the window. With SDL text input
+off, Shift+/ arrived as `/` and Shift+2 as `2`; text input now stays on (text events ignored outside prompts).
+Reproduced and checked with xdotool on Xvfb. 1,847 tests passed.

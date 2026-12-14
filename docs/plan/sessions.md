@@ -2,6 +2,13 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-seventh (from PLAN.md "Last session")
+
+2026-12-14 (forty-seventh session). Chunk 49 (`3305f1b`): the 3× rest multiplier now covers health
+(`rest_regen_multiplier`), and Constitution shortens the natural healing interval (1 turn per 4 Con over 10, at
+most 3). Mana already scaled with Willpower. Check z +0.8, new baseline. Cleric resting 27% → 14% of turns.
+1,846 tests passed; strict Pyright clean on changed code.
+
 ## Session 2026-12-14, forty-sixth (from PLAN.md "Last session")
 
 2026-12-14 (forty-sixth session). Chunk 48 (`b1050bc`): mana comes back 3× as fast while resting; the borg rests

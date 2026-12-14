@@ -776,3 +776,10 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   interval (`stat_effects.constitution_regen_cut`: 1 turn per 4 Con over 10, at most 3; floor 4 with First Aid).
 - **Built in `3305f1b`.** Check +4/-2 (z +0.8), new 100-slice baseline. Resting share (2 seeds): Cleric 27% → 14%,
   Mage 35% → 32%, Warrior 19% → 17%. 1,846 tests passed.
+
+### Fix — shifted symbol keys in the window (session 48)
+
+- `?` (help), `@` (character sheet) and any other Shift+symbol binding did nothing in the pygame window: with
+  SDL text input off, KEYDOWN's `unicode` is unshifted for symbols. **Fixed in `fc952cd`**: text input stays on
+  from window creation; `TEXTINPUT` events are read only by text prompts. Test
+  `test_shifted_symbols_reach_the_game`.

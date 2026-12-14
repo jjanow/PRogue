@@ -554,3 +554,9 @@ digest of standing rules is `docs/decisions.md` (since s12).
   `find_nearest_unexplored(cross_traps=True)` (disarm three times, then step over).
 - **Wrap procedure** (user, s9): "wrap it" follows goldbox-remaster and grimoire-mods; the steps are in the local
   AGENTS.md.
+
+## Session 48 (2026-12-14): shifted keys in the window
+
+- **SDL text input stays on for the whole session** (`fc952cd`). Turning it off outside prompts left Shift+symbol
+  keys unshifted (`?` read as `/`). Accepted cost: an input-method editor may show its candidate box over the
+  window for players who use one.
