@@ -560,3 +560,31 @@ digest of standing rules is `docs/decisions.md` (since s12).
 - **SDL text input stays on for the whole session** (`fc952cd`). Turning it off outside prompts left Shift+symbol
   keys unshifted (`?` read as `/`). Accepted cost: an input-method editor may show its candidate box over the
   window for players who use one.
+
+## Session 49 (2026-12-14): dungeon ranges, the seal and the borg's tour (chunk 50)
+
+- **Side dungeons cover random depth ranges** (user: "higher players can have somewhere to go as would lower
+  players"). `dungeon_level` stays absolute, so spawns, loot and themes need no change; each `Location` gains
+  `first_depth`. Starts are drawn per band (depth 1 to above the main dungeon's last level) so every world has a
+  shallow and a deep one; 3-6 levels each; drawn from their own seeded stream so terrain is unchanged. The
+  authored valley (older saves) keeps depth 1 starts.
+- **Win condition** (user chose "keep it, also require side dungeons"): the Crown of Millhaven from Malgareth on
+  the Crypt's last level, carried to Millhaven, still wins; the Crypt's last stair is sealed until the seal shard
+  at the bottom of every side dungeon is claimed. Claiming a shard is what "conquered" means (saved as
+  `cleared_dungeons`). Saves older than 2.24 count every side dungeon conquered, so their rules don't change
+  mid-run. The goal is told in the opening message and on the character screen.
+- **The borg tours**: it leaves a conquered dungeon (or the Crypt once it has been as deep as the seal allows) and
+  goes to the shallowest unconquered side dungeon it has been deep enough for (first depth at most one past
+  `max_depth`), else the Crypt. The balance harness counts every side dungeon conquered, so slices and the
+  baseline are unchanged (check +0/-0).
+- **The borg doesn't ping-pong into a fight it loses**: fleeing the same dungeon by Recall twice within two
+  character levels keeps it away until it grows; with nothing else open it trains in the Crypt. Found on a
+  tour run (Warrior, seed 3) recalling back and forth to a crowded depth-17 maze floor for 40,000 turns.
+- **Gold artifacts are not coin piles** (bug found on the tour runs): `is_gold` matched any `material_type` `gold`,
+  so picking up the Crown of Millhaven paid 10,000 gold and destroyed it, and no run could be won by picking it up.
+  Coin piles are now plain gold items that are not artifacts. The harness never noticed: its runs stop at
+  `'boss slain'`.
+- **A monster on the arrival stair of a restored level is moved aside** (`_clear_player_tile`). A Warrior tour
+  stood on the same tile as an Ogre for 175,000 turns, neither able to finish the other.
+- **The borg fetches food**: hungry with nothing to eat it recalls to town; leaving for a dungeon with none it
+  stops in Millhaven (once per 1,000 turns).

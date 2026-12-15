@@ -649,7 +649,8 @@ class Renderer:
         if quest_row < height:
             stdscr.addstr(quest_row, width // 2, "Quests:", screen_colour(stdscr, 7))
             from classes.quests import active_quest_lines
-            for i, line in enumerate(active_quest_lines(self.game) or ["none"], start=quest_row + 1):
+            lines = self.game.main_quest_lines() + active_quest_lines(self.game)
+            for i, line in enumerate(lines, start=quest_row + 1):
                 if i >= height:
                     break
                 stdscr.addstr(i, width // 2, line[:width // 2 - 1])
@@ -941,7 +942,7 @@ class Renderer:
             names = [name for name, _ in game.town_travel_destinations()]
         else:
             title = 'Fast travel · Overworld'
-            names = [site.name for site in game.known_destinations()]
+            names = [game.site_label(site) for site in game.known_destinations()]
         controls = ['Esc Back']
         if game.in_town:
             controls.append('Tab ' + ('Overworld' if game.travel_local else 'Town'))

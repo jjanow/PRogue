@@ -43,6 +43,8 @@ class Location:
     map_path: Path | None = None
     final_depth: int | None = None
     theme: str | None = None
+    # The shallowest level of a dungeon: entering it starts there and its up stair leads outside.
+    first_depth: int = 1
 
 
 @dataclass(frozen=True)
@@ -74,7 +76,7 @@ class Overworld:
             locations[site.id] = {
                 'name': site.name, 'kind': site.kind, 'position': site.position,
                 'map': str(map_path) if map_path is not None else None,
-                'final_depth': site.final_depth, 'theme': site.theme,
+                'final_depth': site.final_depth, 'theme': site.theme, 'first_depth': site.first_depth,
             }
         return {
             'name': self.name, 'tiles': [''.join(row) for row in self.tiles], 'rooms': self.rooms,
@@ -94,7 +96,7 @@ class Overworld:
             locations[site_id] = Location(
                 site_id, entry['name'], entry['kind'], (x, y),
                 MAPS_DIR / map_name if map_name is not None else None,
-                entry['final_depth'], entry['theme'],
+                entry['final_depth'], entry['theme'], int(entry.get('first_depth', 1)),
             )
         tiles: list[str] = data['tiles']
         rooms: list[list[int]] = data['rooms']
@@ -232,12 +234,39 @@ def _connect_sites(grid: list[list[str]], positions: list[tuple[int, int]], star
                 row[x] = MOUNTAIN_TILE
 
 
-def generate_overworld(seed: int, config: OverworldConfig, template: Overworld) -> Overworld:
-    """Generate a valley without advancing the run's gameplay RNG."""
+def side_depth_ranges(seed: int, count: int, config: OverworldConfig,
+                      final_depth: int) -> list[tuple[int, int]]:
+    """``(first_depth, final_depth)`` for ``count`` side dungeons, in random order.
+
+    The starts are spread over bands from depth 1 down to the main dungeon's last levels, so a
+    new character and a seasoned one both have somewhere to go; every range ends above
+    ``final_depth``. Drawn from their own stream, so terrain does not depend on them."""
+    random = rng.Random(f'{seed}:dungeon-depths')
+    bottom = max(1, final_depth - 1)
+    last_start = max(1, bottom - config.side_levels_min + 1)
+    ranges: list[tuple[int, int]] = []
+    for band in range(count):
+        low = 1 + band * last_start // count
+        high = max(low, (band + 1) * last_start // count)
+        start = random.randint(low, high)
+        levels = random.randint(config.side_levels_min, config.side_levels_max)
+        ranges.append((start, max(start, min(bottom, start + levels - 1))))
+    random.shuffle(ranges)
+    return ranges
+
+
+def generate_overworld(seed: int, config: OverworldConfig, template: Overworld,
+                       final_depth: int | None = None) -> Overworld:
+    """Generate a valley without advancing the run's gameplay RNG. With ``final_depth`` (the
+    main dungeon's), side dungeons get random depth ranges (``side_depth_ranges``)."""
     random = rng.Random(f'{seed}:overworld')
     width, height = config.width, config.height
     towns = _site_templates(template, 'town', template.town_id, config.town_count)
     dungeons = _site_templates(template, 'dungeon', template.primary_dungeon, config.dungeon_count)
+    if final_depth is not None:
+        ranges = side_depth_ranges(seed, len(dungeons) - 1, config, final_depth)
+        dungeons[1:] = [replace(site, first_depth=first, final_depth=last)
+                        for site, (first, last) in zip(dungeons[1:], ranges)]
     candidates = [(x, y) for y in range(1, height, 2) for x in range(1, width, 2)]
     home_x, home_y = random.choice(candidates)
     home = (home_x, home_y)

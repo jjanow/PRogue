@@ -35,6 +35,8 @@ no window can open; `c010b4a` keeps it off other displays (`x11` when only `DISP
 CI (tags and manual runs) checks on Windows and macOS that the window opens by default (`tools/ci_window_check.py`).
 Chunks 48-49 (`b1050bc`, `3305f1b`) speed health and mana regen while resting (Con speeds healing) and cut the
 borg's mana rests.
+Chunk 50 gives side dungeons random depth ranges, seals the Crypt's last stair behind one shard per side dungeon
+(save 2.24) and has the borg tour the valley; the gold Crown no longer turns into coins.
 
 ## Next, in order
 
@@ -50,6 +52,8 @@ None.
 
 ## Last session
 
-2026-12-14 (forty-eighth session). Fix `fc952cd`: `?` and `@` did nothing in the window. With SDL text input
-off, Shift+/ arrived as `/` and Shift+2 as `2`; text input now stays on (text events ignored outside prompts).
-Reproduced and checked with xdotool on Xvfb. 1,847 tests passed.
+2026-12-14 (forty-ninth session). Chunk 50: random depth ranges for side dungeons, the seal on the Crypt's last
+stair (one shard per side dungeon; save 2.24), the goal told in game, and a touring borg (retreat memory, food
+trips, locked doors). Fixed: the gold Crown turned into coins on pickup (no win was possible), a monster on the
+arrival stair. Borg tours from Millhaven: Mage and Cleric won. 1,864 tests passed; check +0/-0. Borg checks now
+stay ~90 s (user).

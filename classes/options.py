@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from classes.atomic_io import write_json_atomic
-from classes.item import Item
+from classes.item import Equipment, Item
+from classes.item_loader import is_artifact
 from classes.paths import user_data_dir
 
 OPTIONS_PATH = os.path.join(user_data_dir(), 'options.json')
@@ -144,8 +145,8 @@ def save_options(options: Options, path: str | None = None) -> bool:
 def is_gold(item: Item) -> bool:
     """A pile of coins on the floor (``material_type`` ``gold``, ``make_gold_pile``); new dungeon
     levels get a few (``floor_gold`` in ``data/game.json``). Kills and quests pay straight
-    into the purse."""
-    return item.material_type == 'gold'
+    into the purse. Gold artifacts such as the Crown of Millhaven and gold equipment are not."""
+    return item.material_type == 'gold' and not isinstance(item, Equipment) and not is_artifact(item)
 
 
 def auto_pickup_wanted(item: Item, options: Options) -> bool:

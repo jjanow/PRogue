@@ -99,6 +99,8 @@ def make_game(class_name: str, seed: int, race_name: str = 'Human') -> Game:
     assert cls is not None
     race = next(r for r in all_races if r.name == race_name)
     apply_class(player, cls, race.spells, [])
+    # The probes measure the main dungeon alone: its last stair is never sealed.
+    game.cleared_dungeons = {site.id for site in game.side_dungeons()}
     return game
 
 

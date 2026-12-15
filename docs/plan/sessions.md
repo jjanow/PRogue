@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-eighth (from PLAN.md "Last session")
+
+2026-12-14 (forty-eighth session). Fix `fc952cd`: `?` and `@` did nothing in the window. With SDL text input
+off, Shift+/ arrived as `/` and Shift+2 as `2`; text input now stays on (text events ignored outside prompts).
+Reproduced and checked with xdotool on Xvfb. 1,847 tests passed.
+
 ## Session 2026-12-14, forty-seventh (from PLAN.md "Last session")
 
 2026-12-14 (forty-seventh session). Chunk 49 (`3305f1b`): the 3× rest multiplier now covers health

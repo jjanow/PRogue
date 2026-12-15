@@ -275,6 +275,8 @@ class Equipment(Item):
 
 
 GOLD_MATERIAL = 'gold'
+# A side dungeon's seal shard: claimed (not carried) on pickup by ``Game._claim_seal_shard``.
+SEAL_SHARD_MATERIAL = 'seal'
 
 
 def make_gold_pile(amount: int) -> Item:

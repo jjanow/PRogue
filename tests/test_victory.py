@@ -1,6 +1,8 @@
 """Tests for the win condition: final depth, boss arena, unique boss, quest artifact, victory."""
 from __future__ import annotations
 
+import pytest
+
 from classes import rng as run_rng
 from dataclasses import replace
 from pathlib import Path
@@ -37,6 +39,14 @@ def _quest_artifact() -> Item:
     item = create_artifact(name)
     assert item is not None
     return item
+
+
+@pytest.fixture(autouse=True)
+def _seals_broken(request: pytest.FixtureRequest) -> None:
+    """These tests reach the main dungeon's last level: claim every side dungeon's shard first."""
+    if 'minimal_game' in request.fixturenames:
+        game: Game = request.getfixturevalue('minimal_game')
+        game.cleared_dungeons = {site.id for site in game.side_dungeons()}
 
 
 def _boss(game: Game) -> Entity | None:
@@ -274,6 +284,16 @@ class TestBossDrop:
         assert boss not in minimal_game.enemies
         assert any(i.name in quest_artifact_names and (i.x, i.y) == (boss.x, boss.y)
                    for i in minimal_game.items)
+
+    def test_picking_up_the_gold_crown_keeps_it(self, minimal_game: Game) -> None:
+        """The crown is made of gold but is no pile of coins: it goes into the pack."""
+        crown = _quest_artifact()
+        assert crown.material_type == 'gold'
+        money = minimal_game.player.money
+        minimal_game.place_on_floor(crown, minimal_game.player.x, minimal_game.player.y)
+        minimal_game.pickup_item()
+        assert minimal_game.player_has_quest_artifact()
+        assert minimal_game.player.money == money
 
 
 # ---------------------------------------------------------------------------

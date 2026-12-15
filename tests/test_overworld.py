@@ -115,12 +115,12 @@ class TestOverworld(unittest.TestCase):
         self.assertEqual(game.player.inventory[scroll], 1)
 
         game = self.round_trip()
-        self.assertEqual(game.last_dungeon_visit, (dungeon.id, 2))
+        self.assertEqual(game.last_dungeon_visit, (dungeon.id, dungeon.first_depth + 1))
         game.open_inventory()
         game.handle_input(ord('a'))
         self.assertFalse(game.in_town or game.in_overworld)
         self.assertEqual(game.dungeon_id, dungeon.id)
-        self.assertEqual(game.dungeon_level, 2)
+        self.assertEqual(game.dungeon_level, dungeon.first_depth + 1)
         self.assertEqual((game.player.x, game.player.y), arrival)
         self.assertEqual(game.map, original_map)
         self.assertIn('Recall marker', [item.name for item in game.items])
@@ -144,7 +144,7 @@ class TestOverworld(unittest.TestCase):
         self.assertTrue(game.in_overworld)
         game.use_item(recall)
         self.assertEqual(game.dungeon_id, side_dungeon.id)
-        self.assertEqual(game.dungeon_level, 1)
+        self.assertEqual(game.dungeon_level, side_dungeon.first_depth)
         self.assertNotIn(recall, game.player.inventory)
 
     def test_legacy_town_save_adds_bookseller_without_displacing_player_or_restocking(self) -> None:
@@ -291,7 +291,9 @@ class TestOverworld(unittest.TestCase):
         game.handle_input(ord('J'))
         self.assertEqual(len(game.renderer.travel_menu_lines()), 10)
         game.handle_input(ord('+'))
-        self.assertIn('a) The Drowned Labyrinth', game.renderer.travel_menu_lines())
+        site = game.world.locations['drowned_labyrinth']
+        label = f'a) The Drowned Labyrinth (depths {site.first_depth}-{site.final_depth})'
+        self.assertIn(label, game.renderer.travel_menu_lines())
         game.handle_input(27)
         self.assertFalse(game.travel_mode)
         self.assertEqual(game.turn_count, 0)
@@ -303,7 +305,7 @@ class TestOverworld(unittest.TestCase):
                 continue
             with self.subTest(site=site.id):
                 game.walk_to(*site.position)
-                self.assertEqual((game.dungeon_id, game.dungeon_level), (site.id, 1))
+                self.assertEqual((game.dungeon_id, game.dungeon_level), (site.id, site.first_depth))
                 self.assertEqual(game.level_theme, site.theme)
                 game.debug_descend_to_final_depth()
                 self.assertEqual(game.dungeon_level, site.final_depth)
@@ -369,7 +371,9 @@ class TestOverworld(unittest.TestCase):
             game = Game(24, 80, None, seed=91)
             self.game = game
             game.walk_to(*game.world.locations['ruin'].position)
-            self.assertEqual((game.dungeon_id, game.final_depth, game.dungeon_level), ('ruin', 2, 1))
+            ruin = game.world.locations['ruin']
+            self.assertEqual((game.dungeon_id, game.final_depth, game.dungeon_level),
+                             ('ruin', ruin.final_depth, ruin.first_depth))
             assert game.stairs_up_x is not None and game.stairs_up_y is not None
             game.place_on_floor(Item('Ruin marker', None), game.stairs_up_x, game.stairs_up_y)
             game.use_stairs('up')
@@ -377,7 +381,7 @@ class TestOverworld(unittest.TestCase):
             self.assertNotIn('Ruin marker', [item.name for item in game.items])
             game.use_stairs('up')
             game = self.round_trip()
-            self.assertIn(('ruin', 1), game.level_cache)
+            self.assertIn(('ruin', ruin.first_depth), game.level_cache)
             self.assertIn((world.primary_dungeon, 1), game.level_cache)
             game.enter_dungeon('ruin')
             self.assertIn('Ruin marker', [item.name for item in game.items])

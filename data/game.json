@@ -4,7 +4,9 @@
     "width": 140,
     "height": 40,
     "town_count": 4,
-    "dungeon_count": 5
+    "dungeon_count": 5,
+    "side_levels_min": 3,
+    "side_levels_max": 6
   },
   "deep_scaling": {
     "from_cr": 4,

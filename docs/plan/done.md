@@ -783,3 +783,16 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
   SDL text input off, KEYDOWN's `unicode` is unshifted for symbols. **Fixed in `fc952cd`**: text input stays on
   from window creation; `TEXTINPUT` events are read only by text prompts. Test
   `test_shifted_symbols_reach_the_game`.
+
+### Chunk 50 — Dungeon depth ranges, the seal, the borg's tour (session 49)
+
+- Side dungeons cover random depth ranges (`side_depth_ranges`, spread over bands, 3-6 levels); you enter on the
+  first depth. The Crypt's last stair is sealed until the seal shard at the bottom of every side dungeon is
+  claimed (`cleared_dungeons`, save 2.24, older saves unsealed). The goal is told at the start and on the
+  character screen. The borg leaves a conquered dungeon for the next, avoids one it fled twice, trains in the
+  Crypt, fetches food, and opens locked doors on its way out.
+- Bugs found on the tour runs and fixed: the gold Crown turned into 10,000 gold when picked up (`is_gold`); a
+  monster could stand on the player's arrival stair of a restored level.
+- Tours (seeded, borg from Millhaven, seal on): Mage seed 5 won at turn 46,582 and Cleric seed 7 at 76,802,
+  each after all four side dungeons. Balance check +0/-0 (the harness counts side dungeons conquered).
+

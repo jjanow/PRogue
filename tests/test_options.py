@@ -8,7 +8,7 @@ from unittest.mock import patch
 from classes import options as options_module
 from classes.game import Game
 from classes.item import Item
-from classes.item_loader import all_ammo, all_consumables, create_ammo
+from classes.item_loader import all_ammo, all_consumables, create_ammo, create_artifact
 from classes.options import (
     SPEEDS,
     TOGGLES,
@@ -146,6 +146,9 @@ def test_each_switch_is_independent() -> None:
 def test_is_gold() -> None:
     assert is_gold(_gold())
     assert not is_gold(_arrows())
+    crown = create_artifact('Crown of Millhaven')
+    assert crown is not None and crown.material_type == 'gold'
+    assert not is_gold(crown)
 
 
 # --- auto-pickup in the game ------------------------------------------------

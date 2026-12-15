@@ -6,7 +6,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, NamedTuple
 
 from classes.dungeon_themes import get_theme
-from classes.item import Equipment, Item
+from classes.item import SEAL_SHARD_MATERIAL, Equipment, Item
 from classes.item_loader import is_artifact
 from classes.monster_loader import find_template
 from classes.overworld import (
@@ -196,7 +196,7 @@ def item_appearance(item: Item) -> Appearance:
     """Use only the broad category apparent from the floor glyph."""
     material = item.material_type or ''
     pair = BOOK_COLOUR_PAIR if material == 'book' and not isinstance(item, Equipment) else ITEM_COLOUR_PAIR
-    if is_artifact(item):
+    if is_artifact(item) or (material == SEAL_SHARD_MATERIAL and not isinstance(item, Equipment)):
         return Appearance('item.artifact', ARTIFACT_ICON, pair)
     if isinstance(item, Equipment):
         slot = 'ring' if item.slot in ('ring (right)', 'ring (left)', 'ring') else item.slot

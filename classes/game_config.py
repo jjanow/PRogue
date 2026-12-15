@@ -101,6 +101,9 @@ class OverworldConfig:
     height: int = 40
     town_count: int = 4
     dungeon_count: int = 5
+    # Each side dungeon of a generated world spans this many levels (a random count in range).
+    side_levels_min: int = 3
+    side_levels_max: int = 6
 
 
 @dataclass(frozen=True)
@@ -246,7 +249,9 @@ def _overworld(value: Any) -> OverworldConfig:
     if towns + dungeons > capacity:
         towns = min(defaults.town_count, capacity // 2)
         dungeons = min(defaults.dungeon_count, capacity - towns)
-    return OverworldConfig(width, height, towns, dungeons)
+    levels_min = integer('side_levels_min', 1, defaults.side_levels_min)
+    levels_max = max(levels_min, integer('side_levels_max', 1, defaults.side_levels_max))
+    return OverworldConfig(width, height, towns, dungeons, levels_min, levels_max)
 
 
 def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:

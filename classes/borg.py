@@ -36,6 +36,11 @@ FAMISHED_STATES = frozenset({'Weak', 'Fainting', 'Starving'})  # eat even with m
 # After a monster shoots or casts (seen or not), the bot does not rest or try unknown items for
 # this many turns while no monster is in view: the shooter may be in the dark beyond its sight.
 UNDER_FIRE_TURNS = 15
+# Fleeing a dungeon by Recall twice within this many character levels keeps the borg out of it
+# until it has grown that much past the first of them.
+RETREAT_LEVELS = 2
+# Turns between detours to Millhaven for food when the pack holds none.
+FOOD_STOP_TURNS = 1000
 # Mana rests: start below 3 casts of the cheapest fighting spell or 30% of the pool, stop at 80%.
 MANA_RESERVE_CASTS = 3
 MANA_RESERVE_SHARE = 0.3
@@ -149,6 +154,14 @@ class Borg:
         # new object while remembered (that made runs depend on memory layout).
         self._tried_unknown: dict[int, object] = {}
         self._depth: Optional[int] = None
+        self._site = ''
+        # Character levels at each retreat by Recall from a dungeon (by ID): after a second one
+        # within RETREAT_LEVELS levels the borg stays away until it has grown. ``_training``: the
+        # main dungeon is played for experience while every unconquered dungeon is avoided.
+        self._retreats: dict[str, list[int]] = {}
+        self._training = False
+        self._food_stop = -FOOD_STOP_TURNS
+        self._food_trip = False  # walking to Millhaven for food
         self._idle = 0
         self._last: tuple[int, int, int, int, int] = (-1, -1, -1, -1, -1)
         self._level_start = 0
@@ -357,11 +370,15 @@ class Borg:
             return False
         if g.in_town or g.in_overworld:
             visit = g.last_dungeon_visit
-            if (visit is None or (visit[1] == 1 and visit[0] == g.world.primary_dungeon)
-                    or threatened or g.player_has_quest_artifact() or p.status_comp.poisoned
+            if (visit is None or visit[1] <= g.world.locations[visit[0]].first_depth
+                    or self.dungeon_finished(visit[0]) or self.avoiding(visit[0]) or threatened or g.player_has_quest_artifact() or p.status_comp.poisoned
                     or p.hunger_state_name in FAMISHED_STATES or p.health < p.max_health * 0.7):
                 return False
-        elif not (g.player_has_quest_artifact() or (threatened and p.health < p.max_health * 0.25)):
+        elif threatened and p.health < p.max_health * 0.25 and not g.player_has_quest_artifact():
+            self._retreats.setdefault(g.dungeon_id, []).append(p.level)
+        elif not (g.player_has_quest_artifact() or (self.out_of_food() and not threatened)
+                  or (self.dungeon_finished(g.dungeon_id) and not threatened
+                      and g.find_nearest_unexplored() is None)):
             return False
         self._use(scroll)
         # A shot on the previous map does not make the town unsafe.
@@ -972,10 +989,60 @@ class Borg:
             g.close_shop()
         return True
 
+    def dungeon_finished(self, site_id: str) -> bool:
+        """Nothing left to do in dungeon ``site_id``: its seal shard is claimed, or it is the main
+        dungeon and the borg has been as deep as its seal lets anyone go."""
+        g = self.game
+        if site_id != g.world.primary_dungeon:
+            return site_id in g.cleared_dungeons
+        site = g.world.locations[site_id]
+        final = site.final_depth or g.game_config.final_depth
+        return not self._training and bool(g.seals_left()) and g.max_depth >= final - 1
+
+    def avoiding(self, site_id: str) -> bool:
+        """The borg fled dungeon ``site_id`` by Recall twice within the last RETREAT_LEVELS
+        character levels."""
+        recent = [lvl for lvl in self._retreats.get(site_id, ()) if lvl > self.player.level - RETREAT_LEVELS]
+        return len(recent) >= 2
+
+    def next_dungeon(self) -> str:
+        """Where to go from the overworld: the shallowest unconquered side dungeon the borg has
+        been deep enough for (its first level at most one past the deepest reached) and has not
+        fled lately, else the main dungeon, else the shallowest such side dungeon. When every
+        unconquered dungeon is one it fled, it trains in the main dungeon."""
+        g = self.game
+        primary = g.world.primary_dungeon
+        left = [site for site in g.seals_left() if not self.avoiding(site.id)]
+        reachable = [site for site in left if site.first_depth <= g.max_depth + 1]
+        if reachable:
+            return reachable[0].id
+        if not self.dungeon_finished(primary) and not self.avoiding(primary):
+            return primary
+        if left:
+            return left[0].id
+        self._training = bool(g.seals_left())
+        return primary
+
+    def climb_out(self) -> Optional[str]:
+        """Walk to the known up stair and take it (out of the dungeon from its first level)."""
+        g, p = self.game, self.player
+        x, y = g.stairs_up_x, g.stairs_up_y
+        if x is None or y is None or not g.explored[y][x]:
+            return 'no way up found'
+        if (p.x, p.y) == (x, y):
+            g.use_stairs('up')
+            return None
+        before = (p.x, p.y, g.turn_count)
+        g.walk_to(x, y)
+        if ((p.x, p.y, g.turn_count) != before or self.clear_trap_in_way((x, y))
+                or self.open_locked_door_in_way((x, y))):
+            return None
+        return 'no route to the up stair'
+
     def descend(self) -> bool:
         """Walk to the known down stair and take it; False when there is none to take."""
         g, p = self.game, self.player
-        if g.is_final_depth() or g.stairs_x is None or g.stairs_y is None:
+        if g.is_final_depth() or g.descent_sealed() or g.stairs_x is None or g.stairs_y is None:
             return False
         if not g.explored[g.stairs_y][g.stairs_x]:
             return False
@@ -989,8 +1056,10 @@ class Borg:
             g.next_level()
         return True
 
-    def _path_through_traps(self, target: tuple[int, int]) -> Optional[list[tuple[int, int]]]:
-        """Shortest walk to ``target`` that may cross found traps (BFS, the player's tile first)."""
+    def _path_through_traps(self, target: tuple[int, int],
+                            locked: bool = False) -> Optional[list[tuple[int, int]]]:
+        """Shortest walk to ``target`` that may cross found traps, and with ``locked`` locked
+        doors (BFS, the player's tile first)."""
         g, p = self.game, self.player
         start = (p.x, p.y)
         prev: dict[tuple[int, int], Optional[tuple[int, int]]] = {start: None}
@@ -1012,10 +1081,28 @@ class Borg:
                     nx, ny = nxt
                     if g.is_valid_move(nx, ny) or (
                             0 <= nx < g.width and 0 <= ny < g.height
-                            and g.map[ny][nx] == '+' and nxt not in g.locked_doors):
+                            and g.map[ny][nx] == '+' and (locked or nxt not in g.locked_doors)):
                         prev[nxt] = cur
                         queue.append(nxt)
         return None
+
+    def open_locked_door_in_way(self, target: tuple[int, int]) -> bool:
+        """The way to ``target`` is shut by a locked door: walk up to it and pick or bash it.
+        False when no locked door is in the way."""
+        g, p = self.game, self.player
+        path = self._path_through_traps(target, locked=True)
+        if path is None:
+            return False
+        door = next((i for i, tile in enumerate(path) if tile in g.locked_doors), None)
+        if door is None:
+            return False
+        before = path[door - 1]
+        if before != (p.x, p.y):
+            start = (p.x, p.y, g.turn_count)
+            g.walk_to(*before)
+            return (p.x, p.y, g.turn_count) != start or self.clear_trap_in_way(before)
+        g.try_locked_door(*path[door])
+        return True
 
     def clear_trap_in_way(self, target: Optional[tuple[int, int]] = None) -> bool:
         """Exploring (or the way to ``target``) is blocked only by found traps: walk up to the
@@ -1094,6 +1181,7 @@ class Borg:
         if self.eat_if_hungry() or self.cure_if_poisoned() or self.heal_if_low(0.3):
             return None
         if g.in_town:
+            self._food_trip = False
             if g.player_has_quest_artifact():
                 return self.leave_town()
             if not self.under_fire() and (self.use_utility() or self.equip_from_pack()
@@ -1109,7 +1197,7 @@ class Borg:
         if g.in_overworld:
             if self.recall_if_useful(threatened=self.under_fire()):
                 return None
-            destination = g.world.primary_dungeon
+            destination = self.next_dungeon()
             if g.player_has_quest_artifact() or self._should_visit_millhaven():
                 destination = g.world.town_id
             site = g.world.locations[destination]
@@ -1171,6 +1259,10 @@ class Borg:
             return None
         if not over_time and self.clear_trap_in_way():
             return None
+        if self._training and g.descent_sealed():
+            self._training = False  # as deep as training goes: try the dungeons again
+        if not self.forced_descent and self.dungeon_finished(g.dungeon_id):
+            return self.climb_out()  # on to the next dungeon
         if g.is_final_depth():
             return 'final level explored'
         if self.descend():
@@ -1180,9 +1272,21 @@ class Borg:
         self.force_descend()
         return None
 
+    def out_of_food(self) -> bool:
+        """Hungry with nothing known to eat."""
+        return (self.player.hunger_state_name in HUNGRY_STATES
+                and self._find(lambda item: item.effect_type == 'satiate') is None)
+
     def _should_visit_millhaven(self) -> bool:
-        """Make one stop on the way to a first dungeon for an affordable escape scroll."""
+        """Stop in Millhaven for food the borg lacks (at most once per FOOD_STOP_TURNS), or on the
+        way to a first dungeon for an affordable escape scroll."""
         g, p = self.game, self.player
+        if self._food_trip:
+            return True
+        if (self._find(lambda item: item.effect_type == 'satiate') is None
+                and g.turn_count - self._food_stop >= FOOD_STOP_TURNS):
+            self._food_stop, self._food_trip = g.turn_count, True
+            return True
         if (g.last_dungeon_visit is not None or g.world.town_id in g.town_cache
                 or self._find(lambda item: item.effect_type == 'recall') is not None):
             return False
@@ -1211,13 +1315,14 @@ class Borg:
         g = self.game
         if self._depth is None:
             self._depth, self._level_start = g.dungeon_level, g.turn_count
+            self._site = g.dungeon_id
         self.spend_stat_picks(self.player)
         stop = self.step()
         self.spend_stat_picks(self.player)
         self.spend_skill_points()
         if stop is not None:
             return stop
-        if g.dungeon_level != self._depth:  # stairs, a forced descent or a pit
+        if (g.dungeon_level, g.dungeon_id) != (self._depth, self._site):  # stairs, a forced descent, a pit
             if self._depth > 0:
                 self.result.turns_per_depth[self._depth] = g.turn_count - self._level_start
                 self.result.level_at_depth[self._depth] = self.player.level
@@ -1226,6 +1331,7 @@ class Borg:
             self._searched_magic.clear()
             self._last_seen_target = None
             self._depth = g.dungeon_level
+            self._site = g.dungeon_id
         if self.forced_descent and g.is_final_depth() and any(
             m.final_boss and m.name in g.slain_uniques for m in all_monsters
         ):

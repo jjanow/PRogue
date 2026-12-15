@@ -25,6 +25,9 @@ Standing rules, read at session start. The full record with reasons and numbers 
   baseline needs no more runs than that, user s46) on changes to combat,
   monsters, items, spawns or balance data; a baseline update goes in the same commit as a change meant to move
   balance. Full `runs` sweeps only at milestones, not every session (user, s12).
+- **Run goal:** carry the Crown of Millhaven (from the Crypt's final boss) into Millhaven. The Crypt's last
+  stair stays sealed until the seal shard at the bottom of every side dungeon is claimed (user, s49). Side
+  dungeons cover random depth ranges; `dungeon_level` is always the absolute depth.
 - **Monster fire:** a monster may shoot or cast from beyond the player's sight, never beyond its own line of
   sight (user, s17).
 - **Monster placement:** spawned monsters require cover from the player's current geometric line of sight

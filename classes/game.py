@@ -15,7 +15,7 @@ from classes.ecs import STAT_NAMES
 from classes.entity import Entity
 from classes.identification import Identification, kind_of, true_name
 from classes.inventory_view import InventoryRows, InventoryView
-from classes.item import Item, Equipment, make_gold_pile
+from classes.item import SEAL_SHARD_MATERIAL, Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
 from classes import data_packs, scripting
 from classes.data_packs import PackRef
@@ -156,7 +156,8 @@ class Game:
         self.allow_enemy_spawning: bool = True
         self.game_config: GameConfig = load_game_config()
         world_seed = seed if seed is not None else random.new_seed()
-        self._init_world_state(generate_overworld(world_seed, self.game_config.overworld, load_overworld()))
+        self._init_world_state(generate_overworld(world_seed, self.game_config.overworld, load_overworld(),
+                                                  self.game_config.final_depth))
         self.max_depth: int = 0
         # Shopkeepers on the current map by position (town shops, or a dungeon shop).
         self.shops: dict[tuple[int, int], Shop] = {}
@@ -258,9 +259,13 @@ class Game:
         self.message_log_offset: int = 0
         self._init_ux_state()
         self.generate_level()
+        self.messages.append(self.main_quest_text())
 
     def _init_world_state(self, world: Overworld) -> None:
         self.world: Overworld = world
+        # Dungeons whose seal shard the player has claimed (saved); the main dungeon's last
+        # level opens once every side dungeon is in it.
+        self.cleared_dungeons: set[str] = set()
         self._overworld_explored: list[list[bool]] | None = None
         self._overworld_items: list[Item] = []
         self._overworld_enemies: list[Entity] = []
@@ -279,6 +284,85 @@ class Game:
             raise ValueError(f'{site.name} is not a dungeon')
         self.dungeon_id: str = site.id
         self.final_depth: int = site.final_depth or self.game_config.final_depth
+        self.first_depth: int = min(site.first_depth, self.final_depth)
+
+    # ------------------------------------------------------------------
+    # The main quest and the seal on the main dungeon
+    # ------------------------------------------------------------------
+    def side_dungeons(self) -> list[Location]:
+        """Every dungeon but the main one, shallowest first."""
+        return sorted((site for site in self.world.locations.values()
+                       if site.kind == 'dungeon' and site.id != self.world.primary_dungeon),
+                      key=lambda site: (site.first_depth, site.final_depth or 0, site.id))
+
+    def seals_left(self) -> list[Location]:
+        """Side dungeons whose seal shard is still unclaimed."""
+        return [site for site in self.side_dungeons() if site.id not in self.cleared_dungeons]
+
+    def descent_sealed(self) -> bool:
+        """True on the main dungeon's second-last level while a seal shard is unclaimed."""
+        return (not (self.in_town or self.in_overworld) and self.dungeon_id == self.world.primary_dungeon
+                and self.dungeon_level + 1 >= self.final_depth and bool(self.seals_left()))
+
+    def site_depths(self, site: Location) -> str:
+        """``site``'s depth range for menus (``''`` for a town)."""
+        if site.kind != 'dungeon':
+            return ''
+        last = site.final_depth or self.game_config.final_depth
+        first = min(site.first_depth, last)
+        return f'depth {first}' if first == last else f'depths {first}-{last}'
+
+    def site_label(self, site: Location) -> str:
+        """``site``'s name with its depths and whether it is conquered (the travel menu)."""
+        depths = self.site_depths(site)
+        if not depths:
+            return site.name
+        note = ', conquered' if site.id in self.cleared_dungeons else ''
+        return f'{site.name} ({depths}{note})'
+
+    def main_quest_text(self) -> str:
+        """The goal of the run, as told at the start."""
+        boss = next((m.name for m in all_monsters if m.final_boss), 'its master')
+        crown = min(quest_artifact_names) if quest_artifact_names else 'its treasure'
+        crypt = self.world.locations[self.world.primary_dungeon]
+        home = self.world.town.name
+        depth = crypt.final_depth or self.game_config.final_depth
+        text = (f"{boss} holds the {crown} on level {depth} of {crypt.name}. "
+                f"Bring it back to {home} to win.")
+        if self.side_dungeons():
+            text += (f" A seal bars the last stair: claim the seal shard at the bottom of each of "
+                     f"the valley's {len(self.side_dungeons())} other dungeons to break it.")
+        return text
+
+    def main_quest_lines(self) -> list[str]:
+        """The main quest's progress for the character screen."""
+        crypt = self.world.locations[self.world.primary_dungeon]
+        if self.player_has_quest_artifact():
+            return ['Main quest', f'  Carry the crown home to {self.world.town.name}']
+        sides = self.side_dungeons()
+        if sides and self.seals_left():
+            done = len(sides) - len(self.seals_left())
+            return ['Main quest', f'  Seal shards: {done} of {len(sides)}']
+        return ['Main quest', f'  The way down {crypt.name} is open']
+
+    def make_seal_shard(self, site: Location) -> Item:
+        return Item(f'Seal Shard of {site.name}', None, weight=1, gold_value=0,
+                    material_type=SEAL_SHARD_MATERIAL)
+
+    def _claim_seal_shard(self, item: Item) -> bool:
+        """Absorb a picked-up seal shard and conquer its dungeon; False for any other item."""
+        if item.material_type != SEAL_SHARD_MATERIAL or isinstance(item, Equipment):
+            return False
+        site = next((s for s in self.side_dungeons() if self.make_seal_shard(s).name == item.name), None)
+        if site is not None:
+            self.cleared_dungeons.add(site.id)
+        left = len(self.seals_left())
+        self.messages.append(f"The {item.name} crumbles to light in your hand. You have conquered "
+                             f"{site.name if site else 'this dungeon'}.")
+        crypt = self.world.locations[self.world.primary_dungeon].name
+        self.messages.append(f"The seal in {crypt} breaks!" if left == 0 else
+                             f"The seal in {crypt} weakens ({left} shard{'s' if left != 1 else ''} left).")
+        return True
 
     @property
     def location_name(self) -> str:
@@ -474,6 +558,8 @@ class Game:
 
     def _take_from_floor(self, item: Item) -> None:
         self.items.remove(item)
+        if self._claim_seal_shard(item):
+            return
         if is_gold(item):
             amount = int(item.value or item.gold_value or 0) * max(1, item.quantity)
             self.player.money += amount
@@ -1490,7 +1576,7 @@ class Game:
             self.messages.append(f"You climb out of {site.name}.")
         self._load_overworld(site.position)
 
-    def enter_dungeon(self, location_id: str | None = None, *, depth: int = 1) -> None:
+    def enter_dungeon(self, location_id: str | None = None, *, depth: int | None = None) -> None:
         if self.in_town:
             self._remember_town()
         elif self.in_overworld:
@@ -1500,8 +1586,12 @@ class Game:
         self.select_dungeon(location_id or self.world.primary_dungeon)
         self.in_town = False
         self.in_overworld = False
-        self.dungeon_level = depth
-        self.messages.append("You descend into the depths of the dungeon...")
+        self.dungeon_level = self.first_depth if depth is None else depth
+        site = self.world.locations[self.dungeon_id]
+        if depth is None and site.id != self.world.primary_dungeon:
+            self.messages.append(f"You enter {site.name} ({self.site_depths(site)}).")
+        else:
+            self.messages.append("You descend into the depths of the dungeon...")
         self._enter_depth('down')
 
     def return_to_town(self, location_id: str | None = None) -> None:
@@ -1732,7 +1822,13 @@ class Game:
                     occupied = {(item.x, item.y) for item in self.items}
                     tiles = self._get_room_floor(room)
                     tiles.sort(key=lambda tile: tile in occupied)
-                    self._place_artifact_cache(tiles, dungeon=self.dungeon_id)
+                    if self._place_artifact_cache(tiles, dungeon=self.dungeon_id):
+                        tiles = tiles[1:]
+                    if self.dungeon_id not in self.cleared_dungeons and tiles:
+                        shard = self.make_seal_shard(self.world.locations[self.dungeon_id])
+                        shard.x, shard.y = tiles[0]
+                        self.items.append(shard)
+                        self._spawn_tension(room)
             elif rtype == RoomType.VAULT:
                 self._spawn_vault(room)
             elif rtype == RoomType.SHOP:
@@ -2169,6 +2265,11 @@ class Game:
         if self.is_final_depth():
             self.messages.append("The dungeon goes no deeper.")
             return
+        if self.descent_sealed():
+            left = len(self.seals_left())
+            self.messages.append(f"A seal bars the stair. Claim the seal shard{'s' if left != 1 else ''} "
+                                 f"of {left} more dungeon{'s' if left != 1 else ''} to break it.")
+            return
         self.messages.append(f"You descend to dungeon level {self.dungeon_level + 1}.")
         self._travel_to(self.dungeon_level + 1, 'down')
 
@@ -2284,7 +2385,7 @@ class Game:
             elif direction == 'down' and self.player.x == self.stairs_x and self.player.y == self.stairs_y:
                 self.next_level()
             elif direction == 'up' and self.player.x == self.stairs_up_x and self.player.y == self.stairs_up_y:
-                if self.dungeon_level > 1:
+                if self.dungeon_level > self.first_depth:
                     self.previous_level()
                 else:
                     self.leave_location()
@@ -2827,8 +2928,28 @@ class Game:
             for _ in range(return_spawn_rolls(elapsed, respawn.interval)):
                 if random.random() < respawn.chance:
                     self._spawn_away_from_player()
+        self._clear_player_tile()
         self.update_fov()
         return True
+
+    def _clear_player_tile(self) -> None:
+        """Move a monster that stands where the player arrived to the nearest free tile."""
+        start = (self.player.x, self.player.y)
+        for enemy in [e for e in self.enemies if (e.x, e.y) == start]:
+            taken = {(e.x, e.y) for e in self.enemies} | {start}
+            seen = {start}
+            queue: deque[tuple[int, int]] = deque([start])
+            while queue:
+                x, y = queue.popleft()
+                if (x, y) not in taken and self.is_valid_move(x, y):
+                    enemy.x, enemy.y = x, y
+                    break
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        nxt = (x + dx, y + dy)
+                        if nxt not in seen and self.is_valid_move(*nxt):
+                            seen.add(nxt)
+                            queue.append(nxt)
 
     def _place_on_stairs(self, via: str) -> None:
         """Put the player on the stair they would arrive by, or the other one if it is missing."""
