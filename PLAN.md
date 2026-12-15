@@ -35,7 +35,7 @@ no window can open; `c010b4a` keeps it off other displays (`x11` when only `DISP
 CI (tags and manual runs) checks on Windows and macOS that the window opens by default (`tools/ci_window_check.py`).
 Chunks 48-49 (`b1050bc`, `3305f1b`) speed health and mana regen while resting (Con speeds healing) and cut the
 borg's mana rests.
-Chunk 50 gives side dungeons random depth ranges, seals the Crypt's last stair behind one shard per side dungeon
+Chunk 50 (`dfd23e5`) gives side dungeons random depth ranges, seals the Crypt's last stair behind one shard per side dungeon
 (save 2.24) and has the borg tour the valley; the gold Crown no longer turns into coins.
 
 ## Next, in order

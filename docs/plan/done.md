@@ -786,6 +786,8 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 
 ### Chunk 50 — Dungeon depth ranges, the seal, the borg's tour (session 49)
 
+- **Built in `dfd23e5`.**
+
 - Side dungeons cover random depth ranges (`side_depth_ranges`, spread over bands, 3-6 levels); you enter on the
   first depth. The Crypt's last stair is sealed until the seal shard at the bottom of every side dungeon is
   claimed (`cleared_dungeons`, save 2.24, older saves unsealed). The goal is told at the start and on the
