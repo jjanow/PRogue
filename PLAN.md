@@ -40,7 +40,7 @@ Chunk 50 (`dfd23e5`) gives side dungeons random depth ranges, seals the Crypt's 
 
 ## Next, in order
 
-Nothing planned. New chunks start at 50.
+Nothing planned. New chunks start at 51.
 
 ## Parked
 
