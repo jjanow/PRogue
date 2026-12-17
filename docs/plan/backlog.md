@@ -10,7 +10,7 @@ This plan breaks the remaining work into chunks, each about one commit (or a sma
 
 - `python -m pytest tests/` is green, and new functions and methods have tests in `tests/` that mirror `classes/`.
 - Code passes pyright strict, like the rest of the codebase.
-- `AGENTS.md` is updated as its maintenance rules require (new files go in "Other Key Classes", new data goes in "Data Files", new fields go in "Adding Content", architecture changes go in "ECS Architecture" or "Game Object").
+- `AGENTS.md` is updated as its maintenance rules require (new files go in the "Other Key Classes" table, new data goes in "Data Files", new fields go in "Adding Content" — all in `docs/reference/` — and architecture changes go in the relevant `docs/reference/` file).
 - `README.md` controls and mechanics reflect any player-visible change.
 - Any new persistent state round-trips through `save_manager` (save → load → equal), and older saves load through the existing `version` check.
 - New content stays data-driven: if a feature can be expressed in `data/` JSON, it is.
