@@ -12,7 +12,15 @@ from classes.game import Game
 from classes.game_config import OverworldConfig, load_game_config
 from classes.item import Item
 from classes.item_loader import all_consumables, consumables_for_depth
-from classes.overworld import MOUNTAIN_TILE, OVERWORLD_PATH, TREE_TILE, WATER_TILE, generate_overworld, load_overworld
+from classes.overworld import (
+    MOUNTAIN_TILE,
+    OVERWORLD_PATH,
+    TREE_TILE,
+    WATER_TILE,
+    WORLD_WALKABLE,
+    generate_overworld,
+    load_overworld,
+)
 from classes.save_manager import SaveManager
 from classes.shop import BOOKSHOP_ID, SHOPKEEPER_TILE, clone_item
 
@@ -212,7 +220,10 @@ class TestOverworld(unittest.TestCase):
 
     def test_all_world_terrain_except_mountains_is_walkable(self) -> None:
         game = self.game
-        distances, _ = game.get_flow_field()
+        game.in_overworld = False  # the flow field covers the whole map only off the overworld
+        with patch.object(Game, '_walkable_terrain', return_value=WORLD_WALKABLE):
+            distances, _ = game.get_flow_field()
+        game.in_overworld = True
         self.assertEqual((game.width, game.height), (140, 40))
         for y, row in enumerate(game.map):
             for x, tile in enumerate(row):

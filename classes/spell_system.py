@@ -283,14 +283,17 @@ class CastResult:
 def _teleport(
     caster: Entity, spell: Spell, grid: Sequence[Sequence[str]],
     creatures: Sequence[Entity], rng: random.Random | Any,
+    ground: Collection[tuple[int, int]] | None = None,
 ) -> bool:
+    """Blink to a free walkable tile in range; ``ground`` replaces the floor test (the overworld,
+    where a blink over water or a ridge could strand the caster)."""
     occupied = {(c.x, c.y) for c in creatures if c.health > 0}
     spots = [
         (x, y)
         for y in range(caster.y - spell.range, caster.y + spell.range + 1)
         for x in range(caster.x - spell.range, caster.x + spell.range + 1)
         if 0 <= y < len(grid) and 0 <= x < len(grid[y])
-        and grid[y][x] in _WALKABLE and (x, y) not in occupied
+        and (grid[y][x] in _WALKABLE if ground is None else (x, y) in ground) and (x, y) not in occupied
         and chebyshev((x, y), (caster.x, caster.y)) >= 2
     ]
     if not spots:
@@ -375,7 +378,9 @@ def cast(
     result = CastResult()
     if spell.targeting == 'self':
         if spell.effect == 'teleport':
-            if not _teleport(caster, spell, grid, creatures, r):
+            ground: set[tuple[int, int]] | None = (
+                game.overworld_ground() if game is not None and game.in_overworld else None)
+            if not _teleport(caster, spell, grid, creatures, r, ground):
                 messages.append("The spell fizzles: there is nowhere to go.")
             elif caster is player:
                 messages.append("You blink to a new spot.")

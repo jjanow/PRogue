@@ -8,6 +8,12 @@
     "side_levels_min": 3,
     "side_levels_max": 6
   },
+  "world_sizes": [
+    {"id": "small", "name": "Small", "width": 140, "height": 40, "town_count": 4, "dungeon_count": 5},
+    {"id": "medium", "name": "Medium", "width": 192, "height": 128, "town_count": 6, "dungeon_count": 5, "default": true},
+    {"id": "large", "name": "Large", "width": 320, "height": 224, "town_count": 9, "dungeon_count": 5},
+    {"id": "huge", "name": "Huge", "width": 512, "height": 384, "town_count": 12, "dungeon_count": 5}
+  ],
   "deep_scaling": {
     "from_cr": 4,
     "per_cr": 0.12

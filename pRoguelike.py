@@ -14,6 +14,7 @@ except ImportError as exc:
 import sys
 import traceback
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from textwrap import wrap
@@ -32,7 +33,9 @@ from classes import rng as random
 from classes.display import CLOSE_WINDOW, NO_KEY, TEXT_INPUT_BASE, Display, Screen, TerminalDisplay, as_display
 from classes.ecs import STAT_NAMES
 from classes.game import Game
+from classes.game_config import load_game_config
 from classes.hints import check_hints
+from classes.options import load_options, save_options
 from classes.race_loader import Race, all_races
 from classes.spell_system import apply_starting_magic
 from classes.skill_system import SETTINGS as SKILL_SETTINGS, SKILL_CONFIG, apply_starting_skills
@@ -48,6 +51,7 @@ from classes.class_loader import (
 )
 from classes.save_manager import EMERGENCY_SLOT, SaveManager, SaveInfo
 from classes.renderer import draw_safely, terminal_too_small
+from classes.world_settings import CLIMATE, WORLD_SIZES, WorldChoice, WorldSize
 
 ENTER_KEYS = (10, 13, curses.KEY_ENTER)
 
@@ -220,9 +224,6 @@ def character_creation(display: Display) -> dict[str, Any]:
                 break
 
     skills = choose_free_skills(display, cls)
-    seed = random.parse_seed(menu_text(
-        display, "The same seed and character give the same dungeon.", "Seed (blank for a random one): ",
-    ))
     return {
         "name": name,
         "gender": gender,
@@ -231,8 +232,61 @@ def character_creation(display: Display) -> dict[str, Any]:
         "class": cls.name,
         "stats": {attr: max(1, base + bonuses.get(attr, 0)) for attr, base in base_stats.items()},
         "skills": skills,
-        "seed": random.new_seed() if seed is None else seed,
     }
+
+
+def choose_world_size(display: Display, current: WorldSize) -> WorldSize:
+    """A preset, or a typed width and height; a blank size keeps ``current``."""
+    options = [*(size.label() for size in WORLD_SIZES.presets), "Custom"]
+    choice = choose_option(display, "World Size", options)
+    if choice < len(WORLD_SIZES.presets):
+        return WORLD_SIZES.presets[choice]
+    title = "Custom World Size"
+    while True:
+        text = menu_text(display, title, "Width x height, such as 200x120: ")
+        if not text.strip():
+            return current
+        try:
+            return WORLD_SIZES.parse(text)
+        except ValueError as error:
+            title = str(error)
+
+
+def shape_world(display: Display, world_size: WorldSize | None = None) -> tuple[WorldChoice, int | None]:
+    """The World step of a new run: the size, the climate and the run's seed (None: a random one).
+
+    It starts from the last choice, which Enter accepts, and remembers the new one.
+    ``world_size`` (``--world-size``) replaces the remembered size without being remembered."""
+    options = load_options()
+    remembered = options.world
+    choice = remembered if world_size is None else replace(remembered, size=world_size)
+    size_chosen = False
+    seed: int | None = None
+    while True:
+        rows = [("Size", choice.size.label()),
+                *((label, levels[choice.level(setting) + 2]) for setting, label, levels in CLIMATE),
+                ("Seed", "random" if seed is None else str(seed))]
+        key = menu_key(display, ["World - Enter accepts, a number changes a setting", "",
+                                 *(f"  {idx}) {label:<12} {value}" for idx, (label, value) in enumerate(rows, 1))])
+        if key in ENTER_KEYS:
+            break
+        index = key - ord('1')
+        if index == 0:
+            choice = replace(choice, size=choose_world_size(display, choice.size))
+            size_chosen = True
+        elif 1 <= index <= len(CLIMATE):
+            setting, label, levels = CLIMATE[index - 1]
+            choice = choice.with_level(setting, choose_option(display, label, list(levels)) - 2)
+        elif index == len(CLIMATE) + 1:
+            seed = random.parse_seed(menu_text(
+                display, "The same seed, world and character give the same dungeon.",
+                "Seed (blank for a random one): ",
+            ))
+    keep = choice if world_size is None or size_chosen else replace(choice, size=remembered.size)
+    if keep != remembered:
+        options.world = keep
+        save_options(options)
+    return choice, seed
 
 
 # Keys that turn a "more" page; Esc skips the rest. Any other key also skips the rest and
@@ -470,7 +524,11 @@ def main(display: Display, char_data: dict[str, Any]) -> bool:
     data_packs.activate_configured()
     height, width = display.getmaxyx()
     seed = char_data.get("seed")
-    game = Game(height - 3, width, display, seed=int(seed) if seed is not None else random.new_seed())
+    world: WorldChoice | None = char_data.get("world")
+    if world is not None:
+        draw_safely(display, lambda screen: draw_menu(screen, ["Shaping the world..."]))
+    game = Game(height - 3, width, display, seed=int(seed) if seed is not None else random.new_seed(),
+                world_config=world.config(load_game_config().overworld) if world is not None else None)
     game.player.name = char_data.get("name", game.player.name)
     game.player.gender = char_data.get("gender", "")
     game.player.sex = char_data.get("sex", "")
@@ -640,7 +698,7 @@ def pack_notes() -> list[str]:
     return [f"Mods: {d}" for d in problems]
 
 
-def main_menu(display: Display, notes: list[str] | None = None) -> None:
+def main_menu(display: Display, notes: list[str] | None = None, world_size: WorldSize | None = None) -> None:
     lines = [
         "PRogue", "",
         "  1) Create New Character",
@@ -660,6 +718,7 @@ def main_menu(display: Display, notes: list[str] | None = None) -> None:
                 return
             if choice in (ord('1'), ord('5')):
                 character = character_creation(display) if choice == ord('1') else generate_random_character()
+                character["world"], character["seed"] = shape_world(display, world_size)
                 if not main(display, character):
                     return
             elif choice == ord('2'):
@@ -674,13 +733,13 @@ def main_menu(display: Display, notes: list[str] | None = None) -> None:
         return
 
 
-def run_terminal(window: curses.window, notes: list[str]) -> None:
+def run_terminal(window: curses.window, notes: list[str], world_size: WorldSize | None = None) -> None:
     init_colours()
     try:
         curses.curs_set(0)
     except curses.error:
         pass
-    main_menu(TerminalDisplay(window), notes)
+    main_menu(TerminalDisplay(window), notes, world_size)
 
 
 def no_display_reason(environ: Mapping[str, str] | None = None, platform: str | None = None) -> str | None:
@@ -704,7 +763,8 @@ def video_driver_for(environ: Mapping[str, str], platform: str) -> str | None:
     return None
 
 
-def run_graphics(size: int, tileset: Path | None, notes: list[str]) -> str | None:
+def run_graphics(size: int, tileset: Path | None, notes: list[str],
+                 world_size: WorldSize | None = None) -> str | None:
     """Play in the window. Returns why it could not open (pygame-ce missing, no display) so the
     caller can fall back to the terminal; ``None`` once a game in the window has ended."""
     reason = no_display_reason()
@@ -724,7 +784,7 @@ def run_graphics(size: int, tileset: Path | None, notes: list[str]) -> str | Non
             return f"the window could not open ({error})"
         except (OSError, ValueError) as error:
             raise SystemExit(f"Could not open the PRogue window: {error}") from error
-        main_menu(display, notes)
+        main_menu(display, notes, world_size)
         return None
     finally:
         close_graphics()
@@ -749,6 +809,13 @@ def mods_report() -> list[str]:
     return [*lines, *mods_menu.setup_report(installed, enabled, notes)]
 
 
+def world_size_argument(text: str) -> WorldSize:
+    try:
+        return WORLD_SIZES.parse(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
 def run_game(argv: list[str] | None = None) -> None:
     """Console entry point for both displays."""
     parser = argparse.ArgumentParser(prog="progue", description="Play PRogue in a graphical window or the terminal.")
@@ -760,6 +827,8 @@ def run_game(argv: list[str] | None = None) -> None:
     modes.add_argument("--uninstall", action="store_true", help="delete user data and uninstall PRogue (asks first)")
     parser.add_argument("--tile-size", type=int, help="native tile size in pixels (default 40, compact 24)")
     parser.add_argument("--tileset", type=Path, help="JSON manifest for replacement tiles")
+    parser.add_argument("--world-size", type=world_size_argument, metavar="PRESET|WxH",
+                        help=f"world size for new runs: {', '.join(s.id for s in WORLD_SIZES.presets)}, or 200x120")
     args = parser.parse_args(argv)
     if args.terminal and (args.tile_size is not None or args.tileset is not None):
         parser.error("--tile-size and --tileset apply to the window, not --terminal")
@@ -776,11 +845,11 @@ def run_game(argv: list[str] | None = None) -> None:
     notes = paths.import_legacy_files()
     try:
         if not args.terminal:
-            reason = run_graphics(args.tile_size or 40, args.tileset, notes)
+            reason = run_graphics(args.tile_size or 40, args.tileset, notes, args.world_size)
             if reason is None:
                 return
             notes = [terminal_fallback_note(reason), *notes]
-        wrapper(run_terminal, notes)
+        wrapper(run_terminal, notes, args.world_size)
     except GameCrashed as crash:
         print(crash.report(), file=sys.stderr)
         sys.exit(1)

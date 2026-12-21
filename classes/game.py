@@ -21,7 +21,18 @@ from classes import data_packs, scripting
 from classes.data_packs import PackRef
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
-from classes.overworld import TRAVEL_PAGE_SIZE, WORLD_WALKABLE, Location, Overworld, generate_overworld, load_overworld
+from classes.overworld import (
+    MOUNTAIN_TILE,
+    PEAK_TILE,
+    TRAVEL_PAGE_SIZE,
+    TREE_TILE,
+    WORLD_BLOCKED,
+    WORLD_WALKABLE,
+    Location,
+    Overworld,
+    generate_overworld,
+    load_overworld,
+)
 from classes.item_loader import (
     DETECT_MAGIC_RADIUS, consumables_for_depth,
     all_ammo,
@@ -35,7 +46,7 @@ from classes.item_loader import (
     quest_artifact_names,
     spellbook_spells,
 )
-from classes.game_config import GameConfig, load_game_config
+from classes.game_config import GameConfig, OverworldConfig, load_game_config
 from classes.level_state import (
     LevelState,
     return_spawn_rolls,
@@ -97,6 +108,14 @@ VAULT_ITEMS = (5, 8)
 # Hunger states in which going down the stairs asks first.
 DANGEROUS_HUNGER = frozenset({'Weak', 'Fainting', 'Starving'})
 DUNGEON_WALKABLE_TILES = frozenset({'.', '<', '>', '/', '^', 'A', '~', 'f', 'b'})
+# Tiles that hide what lies behind them, and the ones whose touching corners do too.
+SIGHT_BLOCKERS = frozenset({'#', '+', 'T'})
+WALL_CORNERS = frozenset({'#'})
+WORLD_SIGHT_BLOCKERS = frozenset({MOUNTAIN_TILE, PEAK_TILE, TREE_TILE})
+WORLD_WALL_CORNERS = frozenset({MOUNTAIN_TILE, PEAK_TILE})
+# Overworld monsters follow the player over at most this many steps and give up beyond it.
+# It bounds the flow field, so an encounter costs the same on a world of any size.
+OVERWORLD_PURSUIT_STEPS = 32
 
 
 class ConfirmPrompt:
@@ -116,7 +135,8 @@ _FlowField = tuple[
 
 class Game:
     def __init__(self, height: int, width: int, stdscr: Screen | None, seed: int | None = None,
-                 *, start_in_town: bool = False) -> None:
+                 *, start_in_town: bool = False, world_config: OverworldConfig | None = None) -> None:
+        """Start a run. ``world_config`` shapes its world (None: ``overworld`` in ``data/game.json``)."""
         # The run seed: given, the run RNG is seeded with it first, so everything below (the
         # identification table included) follows from it; None leaves the RNG as it is.
         if seed is not None:
@@ -156,8 +176,8 @@ class Game:
         self.allow_enemy_spawning: bool = True
         self.game_config: GameConfig = load_game_config()
         world_seed = seed if seed is not None else random.new_seed()
-        self._init_world_state(generate_overworld(world_seed, self.game_config.overworld, load_overworld(),
-                                                  self.game_config.final_depth))
+        self._init_world_state(generate_overworld(world_seed, world_config or self.game_config.overworld,
+                                                 load_overworld(), self.game_config.final_depth))
         self.max_depth: int = 0
         # Shopkeepers on the current map by position (town shops, or a dungeon shop).
         self.shops: dict[tuple[int, int], Shop] = {}
@@ -269,6 +289,8 @@ class Game:
         self._overworld_explored: list[list[bool]] | None = None
         self._overworld_items: list[Item] = []
         self._overworld_enemies: list[Entity] = []
+        # The visible grid update_fov last drew on the overworld and the cells it lit there.
+        self._world_sight: tuple[list[list[bool]], tuple[tuple[int, int], ...]] | None = None
         self.travel_mode: bool = False
         self.travel_local: bool = False
         self.travel_page: int = 0
@@ -1062,7 +1084,12 @@ class Game:
             self.messages.append(f"The {name} breaks.")
         else:
             landed = create_ammo(item) if item.is_ammo else copy.copy(item)
-            self.place_on_floor(landed, *flight.landing)
+            landing = flight.landing
+            if self.in_overworld:
+                # Over deep water or a peak it comes down on the last ground the player can reach.
+                landing = next(((x, y) for x, y in reversed(flight.path)
+                                if self.map[y][x] not in WORLD_BLOCKED), origin)
+            self.place_on_floor(landed, *landing)
         self.process_turn()
 
     # ------------------------------------------------------------------
@@ -1433,7 +1460,9 @@ class Game:
             [False] * self.width for _ in range(self.height)
         ]
         self._overworld_explored = None
+        self._world_sight = None
         self.invalidate_flow_field()
+        self._drop_lost_pursuers()
         self.update_fov()
 
     def _remember_overworld(self) -> None:
@@ -1546,9 +1575,9 @@ class Game:
             return
         distance, _ = self.get_flow_field()
         radius = self.world.sight_radius
+        sites = {site.position for site in self.world.locations.values()}
         spots = self.monster_spawn_tiles(
-            (x, y) for (x, y), steps in distance.items()
-            if 3 <= steps <= radius and self.world.at((x, y)) is None
+            point for point, steps in distance.items() if 3 <= steps <= radius and point not in sites
         )
         if not spots:
             return
@@ -1559,6 +1588,22 @@ class Game:
         enemy.ai_state.state = 'alert'
         self.enemies.append(enemy)
         self.messages.append('You hear something following you.')
+
+    def _drop_lost_pursuers(self) -> list[Entity]:
+        """Remove (and return) the overworld monsters with no path to the player within
+        ``OVERWORLD_PURSUIT_STEPS``."""
+        if not self.enemies:
+            return []
+        distance, _ = self.get_flow_field()
+        lost = [e for e in self.enemies if e.health > 0 and (e.x, e.y) not in distance]
+        if lost:
+            self.enemies = [e for e in self.enemies if e not in lost]
+        return lost
+
+    def overworld_ground(self) -> set[tuple[int, int]]:
+        """Open cells a creature near the player can walk to on the overworld (no sites)."""
+        distance, _ = self.get_flow_field()
+        return set(distance) - {site.position for site in self.world.locations.values()}
 
     def _remember_town(self) -> None:
         self.town_cache[self.town_id] = town_life.TownVisit(self.explored, self.items)
@@ -2170,7 +2215,8 @@ class Game:
 
     def _compute_flow_field(self, doors: bool = True) -> _FlowField:
         """BFS from the player outward: (distance, predecessor) per tile. With ``doors`` false,
-        closed doors are walls (the field for monsters that cannot open them)."""
+        closed doors are walls (the field for monsters that cannot open them). On the overworld
+        it reaches ``OVERWORLD_PURSUIT_STEPS`` at most."""
         px, py = self.player.x, self.player.y
         passable = self._walkable_terrain()
         if doors:
@@ -2179,8 +2225,11 @@ class Game:
         prev: dict[tuple[int, int], tuple[int, int] | None] = {(px, py): None}
         queue: deque[tuple[int, int]] = deque([(px, py)])
         directions = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]
+        limit = max(OVERWORLD_PURSUIT_STEPS, self.world.sight_radius) if self.in_overworld else None
         while queue:
             x, y = queue.popleft()
+            if limit is not None and dist[(x, y)] >= limit:
+                break  # breadth first: every cell still queued is as far
             for dx, dy in directions:
                 nx, ny = x + dx, y + dy
                 if (nx, ny) not in dist and 0 <= nx < self.width and 0 <= ny < self.height:
@@ -2219,6 +2268,9 @@ class Game:
         return best
 
     def process_turn(self) -> StatusTickResult:
+        if self.in_overworld:
+            for enemy in self._drop_lost_pursuers():
+                self.messages.append(f"The {enemy.name} gives up the chase.")
         result = self.turn_system.process(self)  # type: ignore[arg-type]
         trap_system.passive_detect(self)
         if self.in_town:
@@ -2994,7 +3046,8 @@ class Game:
         goal_pos: tuple[int, int] = (goal.x, goal.y) if hasattr(goal, "x") else goal
         passable = self._walkable_terrain() | {'+'}
         destinations = (SHOPKEEPER_TILE, BOARD_TILE, BANK_TILE) if self.in_town else (SHOPKEEPER_TILE,)
-        distance_estimate = chebyshev if self.in_overworld else self.heuristic
+        in_overworld = self.in_overworld
+        distance_estimate = chebyshev if in_overworld else self.heuristic
 
         avoid: set[tuple[int, int]] = set()
         if consider_enemies:
@@ -3012,12 +3065,15 @@ class Game:
         close_set: set[tuple[int, int]] = set()
         came_from: dict[tuple[int, int], tuple[int, int]] = {}
         gscore: dict[tuple[int, int], float] = {start_pos: 0}
-        fscore: dict[tuple[int, int], float] = {start_pos: distance_estimate(start_pos, goal_pos)}
-        open_heap: list[tuple[float, tuple[int, int]]] = []
-        heapq.heappush(open_heap, (fscore[start_pos], start_pos))
+        # Open country has very many equally short paths. There, ties go to the cell nearest the
+        # goal, which heads straight for it instead of searching all of them.
+        open_heap: list[tuple[float, int, tuple[int, int]]] = []
+        heapq.heappush(open_heap, (distance_estimate(start_pos, goal_pos), 0, start_pos))
 
         while open_heap:
-            current = heapq.heappop(open_heap)[1]
+            current = heapq.heappop(open_heap)[2]
+            if current in close_set:
+                continue
             if current == goal_pos:
                 path: list[tuple[int, int]] = []
                 while current in came_from:
@@ -3034,7 +3090,7 @@ class Game:
                 if 0 <= neighbor[0] < self.width and 0 <= neighbor[1] < self.height:
                     tile = self.map[neighbor[1]][neighbor[0]]
                     if (neighbor in self.locked_doors
-                            or (self.in_overworld and tile not in WORLD_WALKABLE)):
+                            or (in_overworld and tile not in WORLD_WALKABLE)):
                         continue
                     if tile not in passable and not (neighbor == goal_pos and tile in destinations):
                         continue
@@ -3046,8 +3102,9 @@ class Game:
                     if tentative_g_score < gscore.get(neighbor, float('inf')):
                         came_from[neighbor] = current
                         gscore[neighbor] = tentative_g_score
-                        fscore[neighbor] = tentative_g_score + distance_estimate(neighbor, goal_pos)
-                        heapq.heappush(open_heap, (fscore[neighbor], neighbor))
+                        estimate = distance_estimate(neighbor, goal_pos)
+                        heapq.heappush(open_heap, (tentative_g_score + estimate,
+                                                   estimate if in_overworld else 0, neighbor))
 
         return None
 
@@ -3117,14 +3174,16 @@ class Game:
 
     def has_line_of_sight(self, x1: int, y1: int, x2: int, y2: int) -> bool:
         """Return True if there is a clear line of sight between two points."""
+        blockers, corners = ((WORLD_SIGHT_BLOCKERS, WORLD_WALL_CORNERS) if self.in_overworld
+                             else (SIGHT_BLOCKERS, WALL_CORNERS))
         prev_x, prev_y = x1, y1
         for x, y in self.line(x1, y1, x2, y2):
             if (x, y) == (x1, y1):
                 continue
             if x != prev_x and y != prev_y and (x, y) != (x2, y2):
-                if self.map[prev_y][x] == '#' and self.map[y][prev_x] == '#':
+                if self.map[prev_y][x] in corners and self.map[y][prev_x] in corners:
                     return False
-            if (x, y) != (x2, y2) and self.map[y][x] in ('#', '+', 'T'):
+            if (x, y) != (x2, y2) and self.map[y][x] in blockers:
                 return False
             prev_x, prev_y = x, y
         return True
@@ -3154,14 +3213,26 @@ class Game:
 
         # The visible set depends only on these inputs, so the last one is reused when nothing
         # changed (resting, fighting in place): same result, a fraction of the cost.
-        key = (px, py, radius, perception, open_sight, doorway_reach, limited_sight, tuple(self.rooms),
-               ''.join(map(''.join, self.map)))
+        # Sight on the overworld never leaves the square of ``radius`` around the player, so only
+        # that part of the map counts there.
+        rows = self.map
+        if self.in_overworld:
+            x_lo, x_hi = max(0, px - radius), px + radius + 1
+            rows = [row[x_lo:x_hi] for row in self.map[max(0, py - radius):py + radius + 1]]
+        key = (px, py, radius, perception, open_sight, doorway_reach, limited_sight, self.in_overworld,
+               self.width, self.height, tuple(self.rooms), ''.join(map(''.join, rows)))
         if self._fov_cache is not None and self._fov_cache[0] == key:
             seen = self._fov_cache[1]
         else:
             seen = self._compute_visible(px, py, radius, player_room, doorway_reach)
             self._fov_cache = (key, seen)
-        self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
+        if self.in_overworld and self._world_sight is not None and self._world_sight[0] is self.visible:
+            # The same grid as last time: clear what it showed instead of building a new one.
+            for x, y in self._world_sight[1]:
+                self.visible[y][x] = False
+        else:
+            self.visible = [[False for _ in range(self.width)] for _ in range(self.height)]
+        self._world_sight = (self.visible, seen) if self.in_overworld else None
         for x, y in seen:
             self.visible[y][x] = True
             self.explored[y][x] = True

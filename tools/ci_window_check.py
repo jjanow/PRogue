@@ -23,7 +23,7 @@ def main() -> int:
 
     seen: list[str] = []
 
-    def opened(display: object, notes: list[str]) -> None:
+    def opened(display: object, notes: list[str], world_size: object = None) -> None:
         seen.append(pygame.display.get_driver())
 
     pRoguelike.main_menu = opened  # type: ignore[assignment]

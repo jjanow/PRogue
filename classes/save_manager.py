@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.24'
+SAVE_VERSION = '2.25'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -79,6 +79,10 @@ PACKS_SAVE_VERSION = '2.22'
 MOD_STATE_SAVE_VERSION = '2.23'
 # Saves record conquered dungeons (``Game.cleared_dungeons``); dungeons keep their first depth.
 CONQUEST_SAVE_VERSION = '2.24'
+# The world snapshot may hold the terrain of generated geography (rivers, deep water, peaks and
+# the climate biomes). An older snapshot has only the valley's glyphs, which kept their meaning,
+# so it loads as it is.
+GEOGRAPHY_SAVE_VERSION = '2.25'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -634,7 +638,7 @@ class SaveManager:
         # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
-        # and conquered dungeons (< 2.24).
+        # and conquered dungeons (< 2.24). The terrain added in 2.25 needs no migration.
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)

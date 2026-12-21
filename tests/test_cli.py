@@ -20,22 +20,22 @@ def _run(argv: list[str], graphics_result: str | None = None) -> tuple[MagicMock
 
 def test_the_window_is_the_default() -> None:
     graphics, terminal = _run([])
-    graphics.assert_called_once_with(40, None, ['moved a file'])
+    graphics.assert_called_once_with(40, None, ['moved a file'], None)
     terminal.assert_not_called()
 
 
 def test_graphics_flag_is_an_alias_and_tile_options_need_no_flag(tmp_path: Any) -> None:
     graphics, _ = _run(['--graphics', '--tile-size', '24'])
-    graphics.assert_called_once_with(24, None, ['moved a file'])
+    graphics.assert_called_once_with(24, None, ['moved a file'], None)
     manifest = tmp_path / 'tileset.json'
     graphics, _ = _run(['--tileset', str(manifest)])
-    graphics.assert_called_once_with(40, manifest, ['moved a file'])
+    graphics.assert_called_once_with(40, manifest, ['moved a file'], None)
 
 
 def test_terminal_flag_plays_in_curses() -> None:
     graphics, terminal = _run(['--terminal'])
     graphics.assert_not_called()
-    terminal.assert_called_once_with(pRoguelike.run_terminal, ['moved a file'])
+    terminal.assert_called_once_with(pRoguelike.run_terminal, ['moved a file'], None)
 
 
 @pytest.mark.parametrize('extra', [['--tile-size', '24'], ['--tileset', 'x.json']])
@@ -56,7 +56,7 @@ def test_falls_back_to_the_terminal_with_a_note() -> None:
     graphics.assert_called_once()
     terminal.assert_called_once_with(pRoguelike.run_terminal, [
         'Playing in the terminal: no graphical display is available. Use --terminal to skip the window.',
-        'moved a file'])
+        'moved a file'], None)
 
 
 def test_no_display_reason() -> None:

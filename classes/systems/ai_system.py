@@ -5,6 +5,7 @@ from collections import deque
 from typing import TYPE_CHECKING, Protocol
 
 from classes.message_log import with_article
+from classes.overworld import DUNGEON_TILE, TOWN_TILE, WORLD_WALKABLE
 from classes.stat_effects import resists_drain
 
 if TYPE_CHECKING:
@@ -35,6 +36,8 @@ MONSTER_HEAL_BELOW: float = 0.5
 # Tiles monsters can step on (open doors included).
 _WALKABLE = ('.', '/')
 _STAIRS = ('<', '>')
+# On the overworld they step on any open country, but not onto a town or dungeon.
+_OPEN_COUNTRY = WORLD_WALKABLE - {TOWN_TILE, DUNGEON_TILE}
 
 # Monster ecology (``uses_items`` flag): a monster below this share of its health drinks a
 # healing potion it carries, with this chance per action.
@@ -60,6 +63,7 @@ class _GameLike(Protocol):
     width: int
     height: int
     visible: list[list[bool]]
+    in_overworld: bool
 
     def distance(self, entity1: Entity, entity2: Entity) -> float: ...
     def has_line_of_sight(self, x1: int, y1: int, x2: int, y2: int) -> bool: ...
@@ -422,7 +426,7 @@ class AISystem:
     @staticmethod
     def _free(x: int, y: int, game: _GameLike, occupied: set[tuple[int, int]]) -> bool:
         return (0 <= x < game.width and 0 <= y < game.height
-                and game.map[y][x] in _WALKABLE
+                and game.map[y][x] in (_OPEN_COUNTRY if game.in_overworld else _WALKABLE)
                 and (x, y) not in occupied
                 and (x, y) != (game.player.x, game.player.y))
 
@@ -533,10 +537,7 @@ class AISystem:
 
         nx, ny = enemy.x + dx, enemy.y + dy
         occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
-        if (0 <= nx < game.width and 0 <= ny < game.height and
-                game.map[ny][nx] in ('.', '/') and
-                (nx, ny) not in occupied and
-                (nx, ny) != (game.player.x, game.player.y)):
+        if self._free(nx, ny, game, occupied):
             enemy.x, enemy.y = nx, ny
         else:
             enemy.ai_state.wander_turns_left = 0
