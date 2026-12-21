@@ -165,6 +165,20 @@ def cut_out(master: Image.Image, width: int, height: int, codes: str, stretch: b
     return grid
 
 
+def shaded(master: Image.Image, width: int, height: int, ramp: str, cover: float) -> Grid:
+    """Reduce a cut-out to ``width`` x ``height`` cells and share its cells out over a dark-to-light ``ramp`` by
+    brightness. A cell is drawn where at least ``cover`` of it is opaque."""
+    rgba = master.convert("RGBA")
+    box = rgba.getchannel("A").point(BINARY_ALPHA).getbbox()
+    if box is None:
+        raise ValueError("master has no opaque pixels")
+    small = rgba.crop(box).convert("RGBa").resize((width, height), Image.Resampling.BOX).convert("RGBA")
+    alpha, grey = small.getchannel("A").tobytes(), small.convert("RGB").convert("L").tobytes()
+    drawn = sorted((at for at in range(width * height) if alpha[at] >= cover * 255), key=lambda at: (grey[at], at))
+    codes = {at: ramp[rank * len(ramp) // len(drawn)] for rank, at in enumerate(drawn)}
+    return [[codes.get(y * width + x, CLEAR) for x in range(width)] for y in range(height)]
+
+
 def outlined(grid: Grid, code: str = "k") -> Grid:
     """The grid grown by one cell on every side, with an outline round its opaque cells."""
     height, width = len(grid) + 2, len(grid[0]) + 2
@@ -217,7 +231,9 @@ def ground_grid(master: Image.Image, cells: int, asset: dict[str, Any], variant:
     """An opaque terrain tile: the motif scattered over ``base``, with a few loose ``specks``."""
     scale = cells / 20
     width, height = asset["size"]
-    piece = cut_out(master, round(width * scale), round(height * scale), asset["colours"], True)
+    shape = round(width * scale), round(height * scale)
+    piece = (shaded(master, *shape, asset["ramp"], asset.get("cover", 0.5)) if "ramp" in asset else
+             cut_out(master, *shape, asset["colours"], True))
     if asset.get("outline"):
         piece = outlined(piece, asset["outline"])
     size = len(piece[0]) / scale, len(piece) / scale

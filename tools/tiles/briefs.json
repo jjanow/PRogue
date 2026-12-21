@@ -733,7 +733,16 @@
       "world.grass"
      ],
      "prompt": "Single small tuft of five upright green grass blades fanning out, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6101
+     "seed": 6101,
+     "base": "f",
+     "size": [
+      5,
+      4
+     ],
+     "spacing": 6.4,
+     "specks": "FFFFF",
+     "ramp": "Fhh",
+     "cover": 0.3
     },
     {
      "key": "world_hill",
@@ -742,7 +751,17 @@
       "world.hill"
      ],
      "prompt": "Single rounded brown grassy hill hump, a wide low dome with a lighter left side and a dark right side, thick black outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6111
+     "seed": 6111,
+     "base": "f",
+     "size": [
+      9,
+      6
+     ],
+     "outline": "k",
+     "spacing": 8,
+     "crossing": true,
+     "specks": "hh",
+     "ramp": "rRmmM"
     },
     {
      "key": "world_forest",
@@ -751,7 +770,16 @@
       "world.forest"
      ],
      "prompt": "Single round leafy green treetop clump, a ball of foliage lit from the upper left, thick black outline, no trunk, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6121
+     "seed": 6121,
+     "base": "e",
+     "size": [
+      7,
+      6
+     ],
+     "outline": "k",
+     "spacing": 5.5,
+     "crossing": true,
+     "ramp": "fFFhh"
     },
     {
      "key": "world_water",
@@ -760,7 +788,16 @@
       "world.water"
      ],
      "prompt": "Single small curling light blue wavelet, a wide low wave crest shape, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6131
+     "seed": 6131,
+     "base": "B",
+     "size": [
+      6,
+      2
+     ],
+     "spacing": 6,
+     "specks": "bb",
+     "ramp": "cC",
+     "cover": 0.35
     },
     {
      "key": "world_marsh",
@@ -769,7 +806,15 @@
       "world.marsh"
      ],
      "prompt": "Single clump of swamp reeds with two brown cattails standing in a small dark blue puddle, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6141
+     "seed": 6141,
+     "base": "e",
+     "colours": "obyhc",
+     "size": [
+      6,
+      7
+     ],
+     "spacing": 7,
+     "specks": "FFFFbb"
     },
     {
      "key": "world_sand",
@@ -778,7 +823,15 @@
       "world.sand"
      ],
      "prompt": "Single small wide curved ripple of pale yellow desert sand, a low dune crest, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6151
+     "seed": 6151,
+     "base": "p",
+     "size": [
+      6,
+      2
+     ],
+     "spacing": 7,
+     "specks": "MMP",
+     "ramp": "MP"
     },
     {
      "key": "world_scrub",
@@ -787,7 +840,15 @@
       "world.scrub"
      ],
      "prompt": "Single low dry thorny round bush, olive green leaves with brown twigs, dark outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6161
+     "seed": 6161,
+     "base": "o",
+     "size": [
+      5,
+      4
+     ],
+     "spacing": 6.5,
+     "specks": "OOOO",
+     "ramp": "roOy"
     },
     {
      "key": "world_savanna",
@@ -796,7 +857,16 @@
       "world.savanna"
      ],
      "prompt": "Single tuft of tall dry golden yellow grass blades fanning out, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6171
+     "seed": 6171,
+     "base": "y",
+     "size": [
+      4,
+      5
+     ],
+     "spacing": 6,
+     "specks": "OOYY",
+     "ramp": "OYY",
+     "cover": 0.3
     },
     {
      "key": "world_tundra",
@@ -805,7 +875,15 @@
       "world.tundra"
      ],
      "prompt": "Single small grey stone with a patch of dull teal moss beside it, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6181
+     "seed": 6181,
+     "base": "O",
+     "size": [
+      5,
+      3
+     ],
+     "spacing": 7,
+     "specks": "ssTToo",
+     "ramp": "osw"
     },
     {
      "key": "world_snow",
@@ -814,7 +892,15 @@
       "world.snow"
      ],
      "prompt": "Single small wide soft white snow drift with a pale blue shadow on its lower right side, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6191
+     "seed": 6191,
+     "base": "W",
+     "size": [
+      7,
+      3
+     ],
+     "spacing": 7,
+     "specks": "CC",
+     "ramp": "CWW"
     },
     {
      "key": "world_ice",
@@ -823,7 +909,16 @@
       "world.ice"
      ],
      "prompt": "Single jagged forked crack line in pale blue ice with a bright white edge, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6201
+     "seed": 6201,
+     "base": "C",
+     "size": [
+      8,
+      7
+     ],
+     "spacing": 9,
+     "specks": "WWWW",
+     "ramp": "cW",
+     "cover": 0.25
     },
     {
      "key": "world_jungle",
@@ -832,7 +927,16 @@
       "world.jungle"
      ],
      "prompt": "Single lush tropical palm treetop seen from above at an angle, broad bright green drooping fronds, thick black outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6211
+     "seed": 6211,
+     "base": "e",
+     "size": [
+      8,
+      7
+     ],
+     "outline": "k",
+     "spacing": 6,
+     "crossing": true,
+     "ramp": "fFhhH"
     },
     {
      "key": "world_taiga",
@@ -841,7 +945,16 @@
       "world.taiga"
      ],
      "prompt": "Single narrow pointed snow-dusted spruce conifer, dark teal green, triangular layered branches, thick black outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6221
+     "seed": 6221,
+     "base": "t",
+     "size": [
+      6,
+      8
+     ],
+     "outline": "k",
+     "spacing": 6,
+     "crossing": true,
+     "ramp": "tTTs"
     },
     {
      "key": "world_badlands",
@@ -850,7 +963,17 @@
       "world.badlands"
      ],
      "prompt": "Single small red-orange flat-topped desert mesa rock with horizontal dark brown strata, dark outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6231
+     "seed": 6231,
+     "base": "m",
+     "size": [
+      8,
+      5
+     ],
+     "outline": "r",
+     "spacing": 8,
+     "crossing": true,
+     "specks": "qRR",
+     "ramp": "RXqM"
     },
     {
      "key": "world_deep_water",
@@ -859,7 +982,15 @@
       "world.deep_water"
      ],
      "prompt": "Single long low dark blue ocean swell, a wide shallow wave line, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6241
+     "seed": 6241,
+     "base": "b",
+     "size": [
+      7,
+      2
+     ],
+     "spacing": 8,
+     "specks": "n",
+     "ramp": "B"
     },
     {
      "key": "world_road",
@@ -904,7 +1035,10 @@
       "world.mountain"
      ],
      "prompt": "Single wide craggy grey stone mountain with two jagged summits, bright light grey left faces and dark grey right faces, wide base, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6291
+     "seed": 6291,
+     "bleed": true,
+     "colours": "gGswW",
+     "height": 0.9
     },
     {
      "key": "world_peak",
@@ -913,7 +1047,9 @@
       "world.peak"
      ],
      "prompt": "Single tall jagged mountain peak with a big bright white snowcap, light grey left face and dark grey right face, wide base, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6301
+     "seed": 6301,
+     "bleed": true,
+     "colours": "gGswW"
     },
     {
      "key": "world_town",
