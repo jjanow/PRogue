@@ -227,29 +227,41 @@ def _scatter(rng: Random, taken: list[tuple[float, float]], spacing: float, cros
     return found
 
 
-def ground_grid(master: Image.Image, cells: int, asset: dict[str, Any], variant: int) -> Grid:
-    """An opaque terrain tile: the motif scattered over ``base``, with a few loose ``specks``."""
-    scale = cells / 20
-    width, height = asset["size"]
-    shape = round(width * scale), round(height * scale)
-    piece = (shaded(master, *shape, asset["ramp"], asset.get("cover", 0.5)) if "ramp" in asset else
-             cut_out(master, *shape, asset["colours"], True))
+def ground_motif(master: Image.Image, cells: int, asset: dict[str, Any]) -> Grid:
+    shape = tuple(round(side * cells / 20) for side in asset["size"])
+    piece = (shaded(master, shape[0], shape[1], asset["ramp"], asset.get("cover", 0.5)) if "ramp" in asset else
+             cut_out(master, shape[0], shape[1], asset["colours"], True))
     if "swap" in asset:  # match one code but draw another
         piece = [[asset["swap"][1] if code == asset["swap"][0] else code for code in row] for row in piece]
-    if asset.get("outline"):
-        piece = outlined(piece, asset["outline"])
+    return outlined(piece, asset["outline"]) if asset.get("outline") else piece
+
+
+def ground_layers(master: Image.Image, cells: int, asset: dict[str, Any], variant: int) -> tuple[Grid, Grid]:
+    """The motifs inside a terrain tile, and those crossing its edges, which are the same in every variant."""
+    scale = cells / 20
+    piece = ground_motif(master, cells, asset)
     size = len(piece[0]) / scale, len(piece) / scale
-    seed = asset["seed"] + asset.get("scatter", 0)
+    seed = asset["seed"]
     shared = _scatter(Random(seed), [], asset["spacing"], True, size) if asset.get("crossing") else []
-    places = shared + _scatter(Random(seed * 10 + variant), shared, asset["spacing"], False, size)
+    inner = _scatter(Random(seed * 10 + variant), shared, asset["spacing"], False, size)
+    layers = new_grid(cells), new_grid(cells)
+    for layer, places in zip(layers, (inner, shared)):
+        copies = [(round(y * scale) + dy, round(x * scale) + dx) for x, y in places
+                  for dx in (0, -cells) for dy in (0, -cells)]
+        for top, left in sorted(copies):
+            stamp(layer, piece, left, top)
+    return layers
+
+
+def ground_grid(master: Image.Image, cells: int, asset: dict[str, Any], variant: int) -> Grid:
+    """An opaque terrain tile: the motif scattered over ``base``, with a few loose ``specks``. Crossing motifs go on
+    top, so nothing in one variant covers half of a motif that goes on in the next tile."""
     grid = new_grid(cells, asset["base"])
-    rng = Random(seed * 10 + variant + 5)
+    rng = Random(asset["seed"] * 10 + variant + 5)
     for code in asset.get("specks", ""):
         grid[rng.randrange(cells)][rng.randrange(cells)] = code
-    copies = [(round(y * scale) + dy, round(x * scale) + dx) for x, y in places
-              for dx in (0, -cells) for dy in (0, -cells)]
-    for top, left in sorted(copies):
-        stamp(grid, piece, left, top)
+    for layer in ground_layers(master, cells, asset, variant):
+        stamp(grid, layer, 0, 0)
     return grid
 
 

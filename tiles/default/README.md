@@ -44,7 +44,7 @@ earths  310 630 953 c84 eb6 fe9        accents 800 d22 f82 639
 - **Roads and rivers** have a tile for each set of connected sides (`world.road.ns`, `world.river.esw`), cut from a
   generated texture with a winding mask. They cross every edge at the same cells: 4 wide plus outline for roads and
   6 for rivers on the 20 grid, 5 and 7 on the 24 grid. `world.bridge.ew` and `.ns` already hold the river below and
-  the road on either side.
+  the road on either side, so they suit a road crossing a river that runs straight on.
 - **Shores** (`world.shore.n` ... `.nw`) are beach and surf to lay over a water tile. Surf stops short of the corners,
   so neighbouring sides can be drawn together in any order. A corner tile is for land on that diagonal only.
 

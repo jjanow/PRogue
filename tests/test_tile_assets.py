@@ -109,10 +109,11 @@ class WorldTileTests(unittest.TestCase):
             for kind in ("road", "river"):
                 crossing = self.edge(tiles[f"world.{kind}.nesw"], "n")
                 self.assertTrue(any(cell[3] for cell in crossing) and not all(cell[3] for cell in crossing))
-                for sides in connections():
+                for sides in ("", *connections()):
+                    tile = tiles[f"world.{kind}" + (f".{sides}" if sides else "")]
                     for side in SIDES:
                         with self.subTest(size=size, tile=f"{kind}.{sides}", side=side):
-                            edge = self.edge(tiles[f"world.{kind}.{sides}"], side)
+                            edge = self.edge(tile, side)
                             if side in sides:
                                 self.assertEqual(edge, crossing)
                             else:
@@ -127,9 +128,10 @@ class WorldTileTests(unittest.TestCase):
     def test_shores_join_along_a_coast_and_round_its_corners(self) -> None:
         for size, tiles in self.tiles.items():
             shore = {side: tiles[f"world.shore.{side}"] for side in (*SIDES, *CORNERS)}
-            north, west = shore["n"], shore["w"]
-            self.assertTrue(all(cell[3] for cell in north[0]) and all(row[0][3] for row in west))
-            self.assertEqual(self.edge(north, "e"), self.edge(north, "w"))
+            for side in SIDES:
+                self.assertTrue(all(cell[3] for cell in self.edge(shore[side], side)))
+                ends = "ew" if side in "ns" else "ns"
+                self.assertEqual(self.edge(shore[side], ends[0]), self.edge(shore[side], ends[1]))
             for corner in CORNERS:
                 # The coast turns: the beach goes on along the two water cells that share this corner's land.
                 with self.subTest(size=size, corner=corner):
@@ -141,19 +143,26 @@ class WorldTileTests(unittest.TestCase):
                     self.assertTrue(both)
                     self.assertTrue(all(a == b for a, b in both))
 
-    def test_ground_variants_join_without_a_seam(self) -> None:
-        """Motifs that cross an edge are the same in every variant, so the edge cells they colour agree."""
-        from tools.tiles.tilegen import assets, load_briefs
+    def test_motifs_crossing_an_edge_are_whole_in_every_variant(self) -> None:
+        from PIL import Image
 
-        crossing = [asset["ids"][0] for asset in assets(load_briefs()) if asset.get("crossing")]
+        from tools.tiles.process import CLEAR, COLOURS, WORLD_GRIDS, ground_layers
+        from tools.tiles.tilegen import MASTERS, assets, load_briefs
+
+        crossing = [asset for asset in assets(load_briefs()) if asset.get("crossing")]
         self.assertTrue(crossing)
-        for size, tiles in self.tiles.items():
-            for name in crossing:
-                for side in SIDES:
-                    with self.subTest(size=size, tile=name, side=side):
-                        edges = [self.edge(tiles[name + variant], side) for variant in ("", ".v1", ".v2")]
-                        same = sum(a == b == c for a, b, c in zip(*edges))
-                        self.assertGreaterEqual(same, len(edges[0]) * 3 // 4)
+        for asset in crossing:
+            master = Image.open(MASTERS / f"{asset['key']}.png")
+            for size, tiles in self.tiles.items():
+                _, shared = ground_layers(master, WORLD_GRIDS[size], asset, 0)
+                expected = {(x, y): (*COLOURS[code], 255) for y, row in enumerate(shared)
+                            for x, code in enumerate(row) if code != CLEAR}
+                edge = WORLD_GRIDS[size] - 1
+                self.assertTrue({0, edge} <= {x for x, _ in expected} and {0, edge} <= {y for _, y in expected})
+                for variant in ("", ".v1", ".v2"):
+                    with self.subTest(size=size, tile=asset["ids"][0] + variant):
+                        tile = tiles[asset["ids"][0] + variant]
+                        self.assertEqual({(x, y): tile[y][x] for x, y in expected}, expected)
 
 
 @unittest.skipUnless(find_spec("pygame") is not None, "pygame-ce is optional")
