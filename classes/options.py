@@ -16,6 +16,7 @@ from classes.atomic_io import write_json_atomic
 from classes.item import Equipment, Item
 from classes.item_loader import is_artifact
 from classes.paths import user_data_dir
+from classes.world_settings import WorldChoice
 
 OPTIONS_PATH = os.path.join(user_data_dir(), 'options.json')
 
@@ -68,6 +69,8 @@ class Options:
     # Tutorial hints already shown (each is shown once, across runs).
     seen_hints: set[str] = field(default_factory=_empty_seen)
     regenerate_levels: bool = False
+    # The last world shaped for a new run (the World step offers it again).
+    world: WorldChoice = field(default_factory=WorldChoice)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -79,6 +82,7 @@ class Options:
             'borg_speed': self.borg_speed,
             'seen_hints': sorted(self.seen_hints),
             'regenerate_levels': self.regenerate_levels,
+            'world': self.world.to_dict(),
         }
 
     @classmethod
@@ -94,6 +98,7 @@ class Options:
             borg_speed=_speed_value(data.get('borg_speed'), defaults.borg_speed),
             seen_hints={str(s) for s in seen} if isinstance(seen, list) else set(),  # type: ignore[misc]
             regenerate_levels=bool(data.get('regenerate_levels', defaults.regenerate_levels)),
+            world=WorldChoice.from_dict(data.get('world')),
         )
 
     def toggle(self, letter: str) -> str | None:

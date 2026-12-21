@@ -81,7 +81,9 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.keys("1", "1", "1", "p", pg.K_RIGHT, pg.K_RETURN)
         picks = min(CLASS_CONFIG.free_skill_picks, len(free_pick_options(all_classes[0])))
         self.keys(*(chr(ord("a") + index) for index in range(picks)), pg.K_RETURN)
+        self.keys("6")
         self.text("4242")
+        self.keys(pg.K_RETURN)
         self.keys("i", pg.K_ESCAPE, "x", pg.K_RETURN, pg.K_ESCAPE, "s", "1", "y")
         self.close_request()
         self.keys("y")
@@ -117,7 +119,9 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.keys("1", "1", "1", "p", pg.K_RIGHT, pg.K_RETURN)
         picks = min(CLASS_CONFIG.free_skill_picks, len(free_pick_options(all_classes[0])))
         self.keys(*(chr(ord("a") + index) for index in range(picks)), pg.K_RETURN)
+        self.keys("6")
         self.text("777")
+        self.keys(pg.K_RETURN)
         self.keys(pg.K_ESCAPE, "s", "1", "y")
         self.close_request()
         self.keys("y")
@@ -141,7 +145,7 @@ class GraphicsDisplayTests(unittest.TestCase):
 
     def test_quick_start_close_from_a_menu_and_return_to_it_on_cancel(self) -> None:
         pg = self.pygame
-        self.keys("5", "i")
+        self.keys("5", pg.K_RETURN, "i")
         self.close_request()
         self.keys("n", pg.K_ESCAPE)
         self.close_request()

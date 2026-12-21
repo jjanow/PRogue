@@ -216,7 +216,10 @@ class TestOverworld(unittest.TestCase):
 
     def test_open_terrain_is_walkable_and_every_site_can_be_reached(self) -> None:
         game = self.game
-        distances, _ = game.get_flow_field()
+        game.in_overworld = False  # the flow field covers the whole map only off the overworld
+        with patch.object(Game, '_walkable_terrain', return_value=WORLD_WALKABLE):
+            distances, _ = game.get_flow_field()
+        game.in_overworld = True
         self.assertEqual((game.width, game.height), (140, 40))
         for y, row in enumerate(game.map):
             for x, tile in enumerate(row):
