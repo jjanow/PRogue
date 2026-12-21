@@ -56,7 +56,7 @@ from curses import KEY_DOWN, KEY_NPAGE, KEY_PPAGE, KEY_UP
 from classes.input_handler import InputHandler
 from classes.message_log import MessageLog, more_pages, plural, unread_lines, with_article
 from classes.options import Options, auto_pickup_wanted, is_gold, load_options
-from classes.targeting import TargetingState, chebyshev, describe_tile, enemy_seen, visible_targets
+from classes.targeting import TargetingState, blocking_tiles, chebyshev, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.borg import Borg
@@ -488,7 +488,8 @@ class Game:
         if spell.targeting != 'ball' or spell.effect not in ('damage', 'poison'):
             return None
         _center, hits = ball_hits(self.map, (self.player.x, self.player.y), aim,
-                                  [self.player, *self.enemies], spell.range, spell.radius)
+                                  [self.player, *self.enemies], spell.range, spell.radius,
+                                  blocking_tiles(self.in_overworld))
         if self.player in hits:
             return f"You are inside the {spell.name}'s blast. Cast it anyway?"
         return None
@@ -1033,7 +1034,7 @@ class Game:
         from classes.systems.ai_system import COMBAT_NOISE
         from classes.targeting import chebyshev
         origin = (self.player.x, self.player.y)
-        flight = trace_flight(self.map, origin, aim, self.enemies, max_range)
+        flight = trace_flight(self.map, origin, aim, self.enemies, max_range, blocking_tiles(self.in_overworld))
         name = self.item_name(item)
         name = name if name != item.name else name.lower()
         verb = "fire" if fired else "throw"

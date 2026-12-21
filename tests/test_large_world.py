@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 
@@ -162,13 +161,55 @@ def test_thrown_things_land_where_they_can_be_fetched(tile: str) -> None:
         for x in range(8, 40):
             grid[y][x] = tile
     game = _world(_joined(grid), (5, 5))
-    # The projectile rules may let a missile fly over some of this terrain.
-    def fly_over(_grid: object, start: tuple[int, int], target: tuple[int, int]) -> list[tuple[int, int]]:
-        return [(x, start[1]) for x in range(start[0] + 1, min(target[0], 39))]
-
-    with patch('classes.ranged.project_path', side_effect=fly_over):
-        game._launch(Item('Stone', None, weight=1), (12, 5), 10, {'min': 1, 'max': 2}, fired=False)  # pyright: ignore[reportPrivateUsage]
+    game._launch(Item('Stone', None, weight=1), (12, 5), 10, {'min': 1, 'max': 2}, fired=False)  # pyright: ignore[reportPrivateUsage]
     assert [(item.x, item.y) for item in game.items] == [(7, 5)]
+
+
+@pytest.mark.parametrize(('tile', 'crossed'), [('=', True), ('N', False), ('#', False)])
+def test_shots_cross_deep_water_but_not_peaks(tile: str, crossed: bool) -> None:
+    grid = _field()
+    for y in range(20):
+        grid[y][8] = tile
+    game = _world(_joined(grid), (5, 5))
+    game._launch(Item('Stone', None, weight=1), (12, 5), 10, {'min': 1, 'max': 2}, fired=False)  # pyright: ignore[reportPrivateUsage]
+    assert [item.x is not None and item.x > 8 for item in game.items] == [crossed]
+
+
+@pytest.mark.parametrize(('tile', 'warned'), [('=', False), ('N', True), ('#', True)])
+def test_the_ball_warning_knows_what_stops_a_blast(tile: str, warned: bool) -> None:
+    spell = get_spell('fireball')
+    assert spell is not None and spell.radius == 2
+    grid = _field()
+    for y in range(20):
+        grid[y][6] = tile
+    game = _world(_joined(grid), (5, 5))
+    # Over water it bursts on the aimed cell; a ridge makes it burst on the caster.
+    assert (game.ball_blast_warning(spell, (9, 5)) is not None) == warned
+
+
+@pytest.mark.parametrize('tile', sorted(WORLD_WALKABLE))
+def test_blink_works_on_every_walkable_terrain_but_never_onto_a_site(tile: str) -> None:
+    spell = get_spell('blink')
+    assert spell is not None
+    game = _world(_joined(_field(tile=tile)), (5, 17))  # the sites are in the last row, in range
+    game.player.mana = game.player.max_mana = 50
+    ground = game.overworld_ground()
+    assert not ground & {site.position for site in game.world.locations.values()}
+    assert (5, 19) in ground and (4, 19) not in ground
+    game.cast_spell(spell, (5, 17))
+    assert (game.player.x, game.player.y) in ground - {(5, 17)}
+
+
+def test_blink_in_town_and_dungeon_still_wants_plain_floor() -> None:
+    spell = get_spell('blink')
+    assert spell is not None
+    grid = _field(tile='v')
+    grid[5][8] = '.'
+    game = _world(_joined(grid), (5, 5))
+    game.in_overworld = False
+    game.player.mana = game.player.max_mana = 50
+    game.cast_spell(spell, (5, 5))
+    assert (game.player.x, game.player.y) == (8, 5)
 
 
 # ----------------------------------------------------------------------
