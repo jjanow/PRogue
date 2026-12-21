@@ -234,6 +234,8 @@ def ground_grid(master: Image.Image, cells: int, asset: dict[str, Any], variant:
     shape = round(width * scale), round(height * scale)
     piece = (shaded(master, *shape, asset["ramp"], asset.get("cover", 0.5)) if "ramp" in asset else
              cut_out(master, *shape, asset["colours"], True))
+    if "swap" in asset:  # match one code but draw another
+        piece = [[asset["swap"][1] if code == asset["swap"][0] else code for code in row] for row in piece]
     if asset.get("outline"):
         piece = outlined(piece, asset["outline"])
     size = len(piece[0]) / scale, len(piece) / scale
@@ -314,10 +316,10 @@ RIVER_WIDTH = {20: 6, 24: 7}
 
 
 def road_grid(master: Image.Image, cells: int, sides: str) -> Grid:
-    return path_grid(cells, sides, ROAD_WIDTH[cells], texture_grid(master, cells, "mMp"), "r", "M", 1.6)
+    return path_grid(cells, sides, ROAD_WIDTH[cells], texture_grid(master, cells, "mMp"), "r", "M", 1.0)
 
 
-def river_grid(master: Image.Image, cells: int, sides: str, wiggle: float = 1.6) -> Grid:
+def river_grid(master: Image.Image, cells: int, sides: str, wiggle: float = 1.3) -> Grid:
     return path_grid(cells, sides, RIVER_WIDTH[cells], texture_grid(master, cells, "BBc"), "n", "B", wiggle)
 
 
@@ -327,12 +329,13 @@ def bridge_grid(planks: Image.Image, road: Image.Image, river: Image.Image, cell
     stamp(grid, path_grid(cells, "ew", ROAD_WIDTH[cells], texture_grid(road, cells, "MMM"), "r", "M", 0.0), 0, 0)
     first, last = profile(cells, ROAD_WIDTH[cells])
     left, right = profile(cells, RIVER_WIDTH[cells])
-    shades = texture_grid(planks, cells, "mMM")
+    shades = texture_grid(planks, cells, "RmM")
     for x in range(left - 2, right + 3):
-        for y in range(first - 1, last + 2):
-            grid[y][x] = "R" if (x - left) % 3 == 2 else shades[y][x]
-        for y in (first - 2, last + 2):
-            grid[y][x] = "k" if (x - left) % 3 != 2 else "m"
+        gap = (x - left) % 3 == 2
+        for y in range(first - 2, last + 3):
+            grid[y][x] = "r" if gap else shades[y][x]
+        for y in (first - 3, last + 3):
+            grid[y][x] = "M" if gap else "k"
     return grid if direction == "ew" else [list(column) for column in zip(*grid)]
 
 

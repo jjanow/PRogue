@@ -627,9 +627,9 @@
       5,
       4
      ],
-     "spacing": 6.4,
+     "spacing": 7.0,
      "specks": "FFFFF",
-     "ramp": "Fhh",
+     "ramp": "FFh",
      "cover": 0.3,
      "accepted": true
     },
@@ -698,16 +698,17 @@
       "world.marsh"
      ],
      "prompt": "Single clump of swamp reeds with two brown cattails standing in a small dark blue puddle, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6141,
+     "seed": 6143,
      "base": "e",
-     "colours": "obyhc",
+     "colours": "obhF",
      "size": [
-      6,
+      7,
       7
      ],
-     "spacing": 7,
-     "specks": "FFFFbb",
-     "accepted": true
+     "spacing": 7.5,
+     "specks": "FFFBB",
+     "accepted": true,
+     "swap": "bB"
     },
     {
      "key": "world_sand",
@@ -778,7 +779,7 @@
       5,
       3
      ],
-     "spacing": 7,
+     "spacing": 8,
      "specks": "ssTToo",
      "ramp": "osw",
      "accepted": true
@@ -946,7 +947,7 @@
      "prompt": "Single wide craggy grey stone mountain with two jagged summits, bright light grey left faces and dark grey right faces, wide base, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6292,
      "bleed": true,
-     "colours": "gGswW",
+     "colours": "kgGs",
      "height": 0.9,
      "accepted": true
     },
@@ -968,8 +969,8 @@
      "ids": [
       "world.town"
      ],
-     "prompt": "Single tiny village of two small cottages with red roofs and white walls side by side, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6312,
+     "prompt": "Single village icon, one large front-facing white cottage with a big pointed red gable roof, a dark door and one window, and a tall narrow white church tower with a red pointed roof beside it, front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6315,
      "colours": "kgswWxXRmh",
      "accepted": true
     },
@@ -1034,8 +1035,8 @@
      "ids": [
       "world.dungeon.forges"
      ],
-     "prompt": "Single squat dark stone furnace building with a glowing orange fire mouth and a smoking chimney, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6372,
+     "prompt": "Single front-facing blacksmith furnace built of light grey stone blocks, a wide arched mouth filled with bright orange and yellow fire, and a tall brick chimney, front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6376,
      "colours": "kgGsRqYXyx",
      "accepted": true
     },
