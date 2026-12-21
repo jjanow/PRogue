@@ -264,10 +264,10 @@ def _world_appearance(glyph: str, visible: bool, variant: int = 0, around: str =
     return replace(base, tile_id=tile_id, dim=not visible, ground=below, overlays=overlays)
 
 
-def _site_kind(game: Game, x: int, y: int) -> str:
+def _site_kind(game: Game, glyph: str, x: int, y: int) -> str:
     """What sets the site at (x, y) apart: the home town, the main dungeon or a dungeon's theme."""
     site = game.world.at((x, y))
-    if site is None:
+    if site is None or (site.kind == 'town') != (glyph == TOWN_TILE):
         return ''
     if site.kind == 'town':
         return 'home' if site.id == game.world.town_id else ''
@@ -312,7 +312,7 @@ def _world_cells(game: Game, view: Viewport) -> list[MapCell]:
                             [line[col - size:col + size + 1] for line in known[row - size:row + size + 1]]))
                     ground = ground or 'world.grass'
                     if glyph in (TOWN_TILE, DUNGEON_TILE):
-                        site = _site_kind(game, x, y)
+                        site = _site_kind(game, glyph, x, y)
                     if glyph not in _CONNECTED:
                         around = ''  # Only the ground depends on the neighbours: share the entry.
                 variant = _variant(x, y) if glyph in _WATERS else 0
