@@ -224,6 +224,20 @@ def test_a_monster_too_far_behind_gives_up() -> None:
     assert 'The Wolf gives up the chase.' in list(game.messages)
 
 
+def test_a_monster_in_view_across_water_does_not_vanish() -> None:
+    grid = _field()
+    for y in range(20):
+        grid[y][8] = '='
+    game = _world(_joined(grid), (5, 5))
+    wolf = _wolf(game, 10, 5)
+    game.process_turn()
+    assert game.enemies == [wolf]
+    game.map[5][7] = '#'
+    game.update_fov()
+    game.process_turn()
+    assert game.enemies == []
+
+
 def test_coming_out_elsewhere_leaves_an_old_encounter_behind() -> None:
     game = _world(_joined(_field(100)), (5, 5))
     _wolf(game, 9, 5)
@@ -320,6 +334,11 @@ def test_an_encounter_costs_the_same_on_any_size() -> None:
 
 def test_a_blocked_chase_costs_the_same_on_any_size() -> None:
     small, huge = _counts(lambda game: _wolf(game, 48, 39), _stroll)
+    assert small == huge
+
+
+def test_finding_somewhere_to_explore_costs_the_same_on_any_size() -> None:
+    small, huge = _counts(lambda game: None, lambda game: game.find_nearest_unexplored())
     assert small == huge
 
 

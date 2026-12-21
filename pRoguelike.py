@@ -115,10 +115,14 @@ def menu_text(display: Display, title: str, prompt: str) -> str:
                 value += chr(key - TEXT_INPUT_BASE)
 
 
-def choose_option(display: Display, prompt: str, options: list[str]) -> int:
+def choose_option(display: Display, prompt: str, options: list[str], keep: int | None = None) -> int:
+    """The index of the option picked by number; Esc returns ``keep`` when one is given."""
     lines = [prompt, "", *(f"  {idx}) {name}" for idx, name in enumerate(options, 1))]
     while True:
-        choice = menu_key(display, lines) - ord('1')
+        key = menu_key(display, lines)
+        if key == 27 and keep is not None:
+            return keep
+        choice = key - ord('1')
         if 0 <= choice < len(options):
             return choice
 
@@ -236,9 +240,11 @@ def character_creation(display: Display) -> dict[str, Any]:
 
 
 def choose_world_size(display: Display, current: WorldSize) -> WorldSize:
-    """A preset, or a typed width and height; a blank size keeps ``current``."""
+    """A preset, or a typed width and height; Esc or a blank size keeps ``current``."""
     options = [*(size.label() for size in WORLD_SIZES.presets), "Custom"]
-    choice = choose_option(display, "World Size", options)
+    choice = choose_option(display, "World Size", options, keep=-1)
+    if choice < 0:
+        return current
     if choice < len(WORLD_SIZES.presets):
         return WORLD_SIZES.presets[choice]
     title = "Custom World Size"
@@ -272,11 +278,13 @@ def shape_world(display: Display, world_size: WorldSize | None = None) -> tuple[
             break
         index = key - ord('1')
         if index == 0:
-            choice = replace(choice, size=choose_world_size(display, choice.size))
-            size_chosen = True
+            size = choose_world_size(display, choice.size)
+            size_chosen = size_chosen or size != choice.size
+            choice = replace(choice, size=size)
         elif 1 <= index <= len(CLIMATE):
             setting, label, levels = CLIMATE[index - 1]
-            choice = choice.with_level(setting, choose_option(display, label, list(levels)) - 2)
+            choice = choice.with_level(setting, choose_option(
+                display, label, list(levels), keep=choice.level(setting) + 2) - 2)
         elif index == len(CLIMATE) + 1:
             seed = random.parse_seed(menu_text(
                 display, "The same seed, world and character give the same dungeon.",

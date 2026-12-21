@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import curses
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -167,18 +168,40 @@ def test_both_kinds_of_new_run_use_the_world_step(menu_choice: str) -> None:
     assert 'Shaping the world...' in [str(call.args[2]) for call in display.addstr.call_args_list]
 
 
-@pytest.mark.parametrize('size', WORLD_SIZES.presets, ids=lambda size: size.id)
-def test_a_run_at_every_preset_travels_saves_and_loads(size: Any) -> None:
+def test_esc_keeps_a_setting() -> None:
+    choice = WorldChoice(WORLD_SIZES.parse('large'), rainfall=2)
+    options.save_options(options.Options(world=choice))
+    assert pRoguelike.shape_world(_display('1', 27, '4', 27, '1', '5', 10, 10)) == (choice, None)
+
+
+@pytest.mark.parametrize('name', ['small', 'medium', 'large', 'huge', '64x32', '512x32', '64x512'])
+def test_a_run_at_every_size_travels_saves_and_loads(name: str) -> None:
+    size = WORLD_SIZES.parse(name)
     base = load_game_config().overworld
     game = Game(24, 80, None, seed=11, world_config=WorldChoice(size).config(base))
+    game.world = replace(game.world, encounter_chances={})
     assert (game.width, game.height) == (size.width, size.height)
     kinds = [site.kind for site in game.world.locations.values()]
     assert (kinds.count('town'), kinds.count('dungeon')) == (size.town_count, 5)
-    start = (game.player.x, game.player.y)
-    game.walk_to(*game.world.locations[game.world.primary_dungeon].position)
-    assert not game.in_overworld or (game.player.x, game.player.y) != start
-    SaveManager().save_game(game, 1)
-    loaded = Game.create_minimal(24, 80, None)
-    SaveManager().load_game(loaded, 1)
-    assert loaded.world == game.world and loaded.map == game.map
-    assert (loaded.visible, loaded.explored) == (game.visible, game.explored)
+
+    def reload() -> Game:
+        SaveManager().save_game(game, 1)
+        loaded = Game.create_minimal(24, 80, None)
+        SaveManager().load_game(loaded, 1)
+        assert loaded.world == game.world and loaded.map == game.map
+        assert (loaded.visible, loaded.explored) == (game.visible, game.explored)
+        return loaded
+
+    crypt = game.world.locations[game.world.primary_dungeon]
+    path = game.find_path(game.world.start, crypt.position, avoid_other_locations=True)
+    assert path is not None and len(path) > 2
+    for x, y in path[1:3]:
+        game.player_move_or_attack(x - game.player.x, y - game.player.y)
+    assert game.in_overworld
+    game = reload()
+    assert (game.player.x, game.player.y) == path[2]
+    game.walk_to(*crypt.position)
+    assert not game.in_overworld and game.dungeon_id == crypt.id
+    game = reload()
+    game.leave_location()
+    assert (game.player.x, game.player.y) == crypt.position

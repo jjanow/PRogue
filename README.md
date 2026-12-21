@@ -351,7 +351,7 @@ Tiles you have seen before are shown in a dimmed color even when out of sight. I
 
 ### Millhaven Valley
 
-New runs start beside Millhaven in a valley generated from the run seed. You choose its size and climate in the World step. The map scrolls on both axes and adjusts to the terminal as you resize it. Roads connect every town and dungeon, winding through wooded hills, mountains, and river crossings. Mountains (`#`), peaks (`N`) and deep water (`=`) cannot be entered. Trees are walkable in towns and on the overworld. Trees, mountains and peaks block line of sight. A monster left more than 32 steps behind gives up the chase.
+New runs start beside Millhaven in a valley generated from the run seed. You choose its size and climate in the World step. The map scrolls on both axes and adjusts to the terminal as you resize it. Roads connect every town and dungeon, winding through wooded hills, mountains, and river crossings. Mountains (`#`), peaks (`N`) and deep water (`=`) cannot be entered. Trees are walkable in towns and on the overworld. Trees, mountains and peaks block line of sight. A monster out of sight and more than 32 steps behind gives up the chase.
 
 Walk onto `M` to enter a town. By default the valley has Millhaven, Eldercross, Saltmere, and Ridgewatch. Towns have their own shops, exploration, and dropped items. The bank and quest log are shared. Walk through a town gate (`<`) to return to the world map.
 

@@ -1463,8 +1463,8 @@ class Game:
         self._overworld_explored = None
         self._world_sight = None
         self.invalidate_flow_field()
-        self._drop_lost_pursuers()
         self.update_fov()
+        self._drop_lost_pursuers()
 
     def _remember_overworld(self) -> None:
         self._overworld_explored = self.explored
@@ -1591,12 +1591,12 @@ class Game:
         self.messages.append('You hear something following you.')
 
     def _drop_lost_pursuers(self) -> list[Entity]:
-        """Remove (and return) the overworld monsters with no path to the player within
-        ``OVERWORLD_PURSUIT_STEPS``."""
+        """Remove (and return) the overworld monsters out of sight with no path to the player
+        within ``OVERWORLD_PURSUIT_STEPS``."""
         if not self.enemies:
             return []
         distance, _ = self.get_flow_field()
-        lost = [e for e in self.enemies if e.health > 0 and (e.x, e.y) not in distance]
+        lost = [e for e in self.enemies if e.health > 0 and (e.x, e.y) not in distance and not self.visible[e.y][e.x]]
         if lost:
             self.enemies = [e for e in self.enemies if e not in lost]
         return lost
