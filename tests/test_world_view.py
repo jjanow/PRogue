@@ -13,6 +13,7 @@ from classes.map_view import _WORLD_TERRAIN  # pyright: ignore[reportPrivateUsag
 from classes.map_view import Appearance, snapshot_map, tile_ids
 from classes.overworld import WORLD_BLOCKED, WORLD_WALKABLE
 from classes.ranged import trace_flight
+from classes.spell_system import SPELLS, cast
 from classes.targeting import (
     BLOCKING_TILES, WORLD_BLOCKING_TILES, blocking_tiles, describe_tile, project_path, tile_name,
 )
@@ -260,6 +261,18 @@ class TestContext(TestCase):
         self.assertEqual(project_path(water, (0, 0), (4, 0)), [])
         self.assertEqual(trace_flight(water, (0, 0), (1, 0), [], 3, blocking_tiles(True)).landing, (3, 0))
         self.assertEqual(project_path([list('..N..')], (0, 0), (4, 0), blocking_tiles(True)), [(1, 0)])
+
+    def test_spells_cross_deep_water_but_not_a_counter(self) -> None:
+        bolt = next(spell for spell in SPELLS.values() if spell.targeting == 'bolt' and spell.range >= 4)
+        for in_overworld in (True, False):
+            with self.subTest(in_overworld=in_overworld):
+                game = _world('.==..')
+                game.in_overworld = in_overworld
+                rat = Entity(4, 0, 'r', 'Giant Rat', 5, 0, 0)
+                game.player.mana = bolt.mana_cost
+                result = cast(game.player, bolt, (4, 0), game.map, [game.player, rat], [], game.player, game=game)
+                assert result is not None
+                self.assertEqual(result.hits, [rat] if in_overworld else [])
 
     def test_the_targeting_path_follows_the_context(self) -> None:
         game = _world('.==..')

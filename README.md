@@ -113,6 +113,23 @@ map glyph is the last resort, also when an image is missing or the wrong size. `
 drawn beneath a terrain sprite's transparent pixels, looked up the same way (here every dungeon sprite gets the
 floor). Supply both `40` and `24` entries if you play at both sizes.
 
+The overworld has connected tiles; every one is optional, because an ID without art uses the shorter one:
+
+| Tile IDs | Shows |
+| --- | --- |
+| `world.<terrain>.v1`, `.v2` | Now and then, another look for open terrain (`grass`, `forest`, `water`, ...) |
+| `world.road.<sides>`, `world.river.<sides>` | A road or river joined on those sides, any of `nesw` in that order (`ns`, `esw`) |
+| `world.bridge.ew`, `world.bridge.ns` | A bridge walked east-west or north-south |
+| `world.shore.n` (`e`, `s`, `w`) and `world.shore.ne` (`se`, `sw`, `nw`) | See-through edges drawn on water with land on that side, or only on that diagonal; used only on water from the same tileset |
+| `world.town.home`, `world.dungeon.primary`, `world.dungeon.<theme>` | Millhaven, the Crypt and themed dungeons |
+| `player.world`, `world.monster.<name>`, `world.monster.family.<archetype>`, `world.monster` | Figures on the overworld, before the usual ones |
+
+See-through roads, rivers, bridges, sites, trees, mountains and peaks lie on the open terrain around them, and a
+bridge on its river; `underlays` applies when that terrain has no art. The full list is in `classes/world_tiles.py`.
+
+In the terminal the overworld's terrain is punctuation, told apart by colour: `~` for water, rivers and marsh, `%` for
+trees and forests, `^` for hills and peaks, `#` for mountains, and `.`, `'`, `"` and `_` for open ground. Look (`x`) names it.
+
 ### Running the tests
 
 The test suite requires `pytest`:
