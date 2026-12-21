@@ -11,7 +11,11 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from classes.message_log import with_article
-from classes.overworld import FOREST_TILE, HILL_TILE, MARSH_TILE, MOUNTAIN_TILE, ROAD_TILE, SAND_TILE, WATER_TILE
+from classes.overworld import (
+    BADLANDS_TILE, BRIDGE_TILE, DEEP_WATER_TILE, DUNGEON_TILE, FOREST_TILE, HILL_TILE, ICE_TILE, JUNGLE_TILE,
+    MARSH_TILE, MOUNTAIN_TILE, PEAK_TILE, RIVER_TILE, ROAD_TILE, SAND_TILE, SAVANNA_TILE, SCRUB_TILE, SNOW_TILE,
+    TAIGA_TILE, TOWN_TILE, TREE_TILE, TUNDRA_TILE, WATER_TILE,
+)
 from classes.stat_effects import notices_sleep
 from classes.traps import known_trap_at, trap_type
 
@@ -19,8 +23,10 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.game import Game
 
-# Tiles a projected path cannot pass through ('$' is a shopkeeper).
+# Tiles a projected path cannot pass through in towns and dungeons ('$' is a shopkeeper, '=' a counter).
 BLOCKING_TILES: frozenset[str] = frozenset({'#', '+', 'T', '$', '%', '_', '='})
+# The same on the overworld, where '=' is deep water, which missiles cross.
+WORLD_BLOCKING_TILES: frozenset[str] = frozenset({MOUNTAIN_TILE, PEAK_TILE, TREE_TILE})
 
 _TILE_NAMES: dict[str, str] = {
     '#': "a wall",
@@ -39,12 +45,32 @@ _TILE_NAMES: dict[str, str] = {
     'f': "a forge",
     'b': "a herb bush",
     '^': "a trap",
-    FOREST_TILE: 'woodland',
-    HILL_TILE: 'a hill',
+}
+# The overworld reuses some of those characters, so it has its own names.
+_WORLD_TILE_NAMES: dict[str, str] = {
+    '.': 'grassland',
+    TOWN_TILE: 'a town',
+    DUNGEON_TILE: 'a dungeon entrance',
     ROAD_TILE: 'a road',
+    BRIDGE_TILE: 'a bridge',
+    RIVER_TILE: 'a river',
     WATER_TILE: 'water',
+    DEEP_WATER_TILE: 'deep water',
     MARSH_TILE: 'marshland',
     SAND_TILE: 'sand dunes',
+    SCRUB_TILE: 'scrubland',
+    SAVANNA_TILE: 'savanna',
+    TUNDRA_TILE: 'tundra',
+    SNOW_TILE: 'a snowfield',
+    ICE_TILE: 'ice',
+    BADLANDS_TILE: 'badlands',
+    FOREST_TILE: 'woodland',
+    TREE_TILE: 'a tree',
+    JUNGLE_TILE: 'jungle',
+    TAIGA_TILE: 'taiga',
+    HILL_TILE: 'a hill',
+    MOUNTAIN_TILE: 'a mountain',
+    PEAK_TILE: 'a mountain peak',
 }
 
 SLEEP_UNKNOWN_TEXT = "too far to tell if it sleeps"
@@ -123,6 +149,11 @@ def bresenham(x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int]]:
         if e2 <= dx:
             err += dx
             y += sy
+
+
+def blocking_tiles(in_overworld: bool) -> frozenset[str]:
+    """The tiles that stop a missile, spell or targeting path on this kind of map."""
+    return WORLD_BLOCKING_TILES if in_overworld else BLOCKING_TILES
 
 
 def project_path(
@@ -213,7 +244,9 @@ def health_colour(health: float, max_health: float) -> tuple[int, bool]:
     return HEALTH_RED, ratio < 0.25
 
 
-def tile_name(tile: str, in_town: bool) -> str:
+def tile_name(tile: str, in_town: bool, in_overworld: bool = False) -> str:
+    if in_overworld:
+        return _WORLD_TILE_NAMES.get(tile, f"'{tile}'")
     if tile == '~':
         return "water" if in_town else "a fountain"
     if tile == '>' and in_town:
@@ -261,10 +294,6 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
         lines.append(f"{where} a locked door.")
     elif game.in_overworld and (site := game.world.at((x, y))) is not None:
         lines.append(f'{where} {site.name}. Walk onto it to enter.')
-    elif game.in_overworld and game.map[y][x] == '.':
-        lines.append(f'{where} grassland.')
-    elif game.in_overworld and game.map[y][x] == MOUNTAIN_TILE:
-        lines.append(f'{where} a mountain.')
     else:
-        lines.append(f"{where} {tile_name(game.map[y][x], game.in_town)}.")
+        lines.append(f"{where} {tile_name(game.map[y][x], game.in_town, game.in_overworld)}.")
     return lines

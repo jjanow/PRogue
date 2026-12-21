@@ -10,12 +10,14 @@ from classes.item import SEAL_SHARD_MATERIAL, Equipment, Item
 from classes.item_loader import is_artifact
 from classes.monster_loader import find_template
 from classes.overworld import (
-    BRIDGE_TILE as WORLD_BRIDGE_TILE, DUNGEON_TILE, FOREST_TILE, HILL_TILE, MARSH_TILE,
-    MOUNTAIN_TILE, ROAD_TILE, SAND_TILE, TOWN_TILE, TREE_TILE, WATER_TILE,
+    BADLANDS_TILE, BRIDGE_TILE as WORLD_BRIDGE_TILE, DEEP_WATER_TILE, DUNGEON_TILE, FOREST_TILE, HILL_TILE,
+    ICE_TILE, JUNGLE_TILE, MARSH_TILE, MOUNTAIN_TILE, PEAK_TILE, RIVER_TILE, ROAD_TILE, SAND_TILE, SAVANNA_TILE,
+    SCRUB_TILE, SNOW_TILE, TAIGA_TILE, TOWN_TILE, TREE_TILE, TUNDRA_TILE, WATER_TILE,
 )
 from classes.shop import SHOP_CONFIG, SHOPKEEPER_TILE
-from classes.targeting import enemy_seen, health_colour, project_path, shows_asleep
+from classes.targeting import blocking_tiles, enemy_seen, health_colour, project_path, shows_asleep
 from classes.town import BANK_TILE, BOARD_TILE, BRIDGE_TILE, COUNTER_TILE, INDOOR_FLOOR
+from classes.world_tiles import CORNERS, GROUND, RAISED, SIDES, world_tile_ids
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -24,7 +26,10 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class Appearance:
-    """A semantic tile with the glyph and style used for text fallback."""
+    """A semantic tile with the glyph and style used for text fallback.
+
+    ``ground`` lists the tiles beneath transparent art, bottom first, and ``overlays`` those drawn
+    on top. Both share ``dim`` and only matter to tile art: a terminal shows the one glyph."""
 
     tile_id: str
     glyph: str
@@ -34,6 +39,8 @@ class Appearance:
     reverse: bool = False
     monster_name: str | None = None
     monster_family: str | None = None
+    ground: tuple[str, ...] = ()
+    overlays: tuple[str, ...] = ()
 
 
 class MapCell(NamedTuple):
@@ -83,19 +90,33 @@ class MapView:
     cells: tuple[MapCell, ...]
 
 
+# The map stores letters for much of the terrain; monsters use letters too, so the screen shows
+# punctuation, and colour tells related terrain apart. Pairs 3 and 8 look the same in a terminal,
+# and so do 6 and 9. Only sites keep their letter.
 _WORLD_TERRAIN = {
-    '.': Appearance('world.grass', '.'),
-    TOWN_TILE: Appearance('world.town', TOWN_TILE, 6, bold=True),
-    DUNGEON_TILE: Appearance('world.dungeon', DUNGEON_TILE, 4, bold=True),
-    ROAD_TILE: Appearance('world.road', ROAD_TILE, 6),
-    HILL_TILE: Appearance('world.hill', HILL_TILE, 4),
-    MARSH_TILE: Appearance('world.marsh', MARSH_TILE, 3),
-    FOREST_TILE: Appearance('world.forest', FOREST_TILE, 8),
-    TREE_TILE: Appearance('world.tree', TREE_TILE, 8),
-    WATER_TILE: Appearance('world.water', WATER_TILE, 9),
-    SAND_TILE: Appearance('world.sand', SAND_TILE, 4),
-    MOUNTAIN_TILE: Appearance('world.mountain', MOUNTAIN_TILE),
-    WORLD_BRIDGE_TILE: Appearance('world.bridge', WORLD_BRIDGE_TILE, 6),
+    '.': Appearance('world.grass', '.', 3),
+    SCRUB_TILE: Appearance('world.scrub', '"', 3),
+    SAVANNA_TILE: Appearance('world.savanna', "'", 4),
+    TUNDRA_TILE: Appearance('world.tundra', "'", 6),
+    SNOW_TILE: Appearance('world.snow', '.', 1, bold=True),
+    ICE_TILE: Appearance('world.ice', '_', 6),
+    SAND_TILE: Appearance('world.sand', '.', 4),
+    BADLANDS_TILE: Appearance('world.badlands', '.', 2),
+    MARSH_TILE: Appearance('world.marsh', '~', 3),
+    FOREST_TILE: Appearance('world.forest', '%', 8),
+    TREE_TILE: Appearance('world.tree', '%', 8, bold=True),
+    JUNGLE_TILE: Appearance('world.jungle', '%', 4),
+    TAIGA_TILE: Appearance('world.taiga', '%', 6),
+    HILL_TILE: Appearance('world.hill', '^', 3),
+    MOUNTAIN_TILE: Appearance('world.mountain', '#'),
+    PEAK_TILE: Appearance('world.peak', '^', 1, bold=True),
+    WATER_TILE: Appearance('world.water', '~', 9),
+    DEEP_WATER_TILE: Appearance('world.deep_water', '~', 5),
+    RIVER_TILE: Appearance('world.river', '~', 5, bold=True),
+    ROAD_TILE: Appearance('world.road', ':', 6),
+    WORLD_BRIDGE_TILE: Appearance('world.bridge', '-', 6),
+    TOWN_TILE: Appearance('world.town', 'M', 6, bold=True),
+    DUNGEON_TILE: Appearance('world.dungeon', 'O', 4, bold=True),
 }
 _LOCAL_TERRAIN = {
     '.': ('.', 'floor', 1, False),
@@ -130,7 +151,7 @@ def _terrain_at(game: Game, x: int, y: int, wall_pair: int, theme: str) -> Appea
     if not game.explored[y][x]:
         return _UNEXPLORED
     glyph = game.map[y][x]
-    context = 'world' if game.in_overworld else 'town' if game.in_town else 'dungeon'
+    context = 'town' if game.in_town else 'dungeon'
     locked = glyph == '+' and (x, y) in game.locked_doors
     shop = game.shops.get((x, y)) if glyph == SHOPKEEPER_TILE and game.shops else None
     return _terrain_appearance(context, glyph, locked, wall_pair, theme, game.visible[y][x],
@@ -145,9 +166,7 @@ def _terrain_appearance(context: str, glyph: str, locked: bool, wall_pair: int, 
     Dungeon walls carry the level's theme (``dungeon.wall.caves``) so a tileset can give a theme
     its own wall and fall back to ``dungeon.wall``. A shopkeeper carries its shop kind
     (``town.shopkeeper.armorer``), falling back to ``town.shopkeeper``."""
-    if context == 'world':
-        appearance = _WORLD_TERRAIN.get(glyph) or Appearance('world.unknown', glyph)
-    elif glyph == '#':
+    if glyph == '#':
         wall = f'{context}.wall.{theme}' if context == 'dungeon' and theme else f'{context}.wall'
         appearance = Appearance(wall, glyph, wall_pair)
     elif locked:
@@ -158,6 +177,148 @@ def _terrain_appearance(context: str, glyph: str, locked: bool, wall_pair: int, 
         tile_id = f'{context}.{kind}.{shop}' if shop and glyph == SHOPKEEPER_TILE else f'{context}.{kind}'
         appearance = Appearance(tile_id, symbol, pair, bold=bold)
     return appearance if visible else replace(appearance, dim=True)
+
+
+def _world_glyphs(names: tuple[str, ...]) -> tuple[str, ...]:
+    ids = {appearance.tile_id: glyph for glyph, appearance in _WORLD_TERRAIN.items()}
+    return tuple(ids[f'world.{name}'] for name in names)
+
+
+_UNKNOWN = ' '  # An unexplored tile, or one off the map, as a neighbour.
+_WATERS = frozenset({WATER_TILE, DEEP_WATER_TILE})
+_NOT_LAND = _WATERS | {RIVER_TILE, WORLD_BRIDGE_TILE, _UNKNOWN}
+_OPEN = frozenset(_world_glyphs(GROUND)) - _WATERS
+_RAISED = frozenset(_world_glyphs(RAISED))
+# Dry open terrain that raised tiles can stand on, in the order that settles a draw.
+_DRY_GROUND = tuple(glyph for glyph in _world_glyphs(GROUND) if glyph not in _WATERS)
+_ROAD_LINKS = frozenset({ROAD_TILE, WORLD_BRIDGE_TILE, TOWN_TILE, DUNGEON_TILE})
+_RIVER_LINKS = _WATERS | {RIVER_TILE, WORLD_BRIDGE_TILE}
+_CONNECTED = frozenset({ROAD_TILE, RIVER_TILE, WORLD_BRIDGE_TILE})
+# Where each neighbour sits in the nine characters around a tile, read row by row.
+_AROUND = {'nw': 0, 'n': 1, 'ne': 2, 'w': 3, 'e': 5, 'sw': 6, 's': 7, 'se': 8}
+# How far to look for the ground beneath a raised tile, such as one deep inside a mountain range.
+_GROUND_REACH = 4
+
+
+@lru_cache(maxsize=1 << 15)
+def _variant(x: int, y: int) -> int:
+    """Which look open terrain has at (x, y): 0 (plain) three times in four, else 1 or 2."""
+    mixed = (x * 374761393 + y * 668265263) & 0xffffffff
+    mixed = ((mixed ^ (mixed >> 13)) * 1274126177) & 0xffffffff
+    return {0: 1, 1: 2}.get((mixed ^ (mixed >> 16)) % 8, 0)
+
+
+@lru_cache(maxsize=4096)
+def _common_ground(area: str) -> str:
+    """The tile ID of the commonest dry open terrain in ``area``, or '' when it has none."""
+    glyph = max(_DRY_GROUND, key=area.count)
+    return _WORLD_TERRAIN[glyph].tile_id if glyph in area else ''
+
+
+def _links(around: str, to: frozenset[str]) -> str:
+    return ''.join(side for side in SIDES if around[_AROUND[side]] in to)
+
+
+def _shores(around: str) -> tuple[str, ...]:
+    """The shore overlays of a water tile: its land sides, and corners where only the diagonal is land."""
+    land = {side for side, index in _AROUND.items() if around[index] not in _NOT_LAND}
+    return tuple(f'world.shore.{side}' for side in (*SIDES, *CORNERS)
+                 if side in land and (len(side) == 1 or land.isdisjoint(side)))
+
+
+def _bridge(around: str, ground: str) -> tuple[str, tuple[str, ...]]:
+    """The direction a bridge is walked (``ew`` or ``ns``) and what it lies on."""
+    walked, wet = _links(around, _ROAD_LINKS), _links(around, _WATERS | {RIVER_TILE})
+
+    def eastward(sides: str) -> int:
+        return sum(1 if side in 'ew' else -1 for side in sides)
+
+    direction = 'ew' if (eastward(walked) or -eastward(wet)) >= 0 else 'ns'
+    across = 'ns' if direction == 'ew' else 'ew'
+    below = {around[_AROUND[side]] for side in wet if side in across} or {around[_AROUND[side]] for side in wet}
+    if below and RIVER_TILE not in below:
+        water = WATER_TILE if WATER_TILE in below else DEEP_WATER_TILE
+        return direction, (_WORLD_TERRAIN[water].tile_id, *_shores(around))
+    return direction, (ground, f'world.river.{wet if len(wet) > 1 else across}')
+
+
+@lru_cache(maxsize=8192)
+def _world_appearance(glyph: str, visible: bool, variant: int = 0, around: str = '', ground: str = '',
+                      site: str = '') -> Appearance:
+    """One shared appearance per overworld look. ``around`` holds the explored terrain of the nine
+    tiles centred on this one, given only for terrain whose look depends on it."""
+    base = _WORLD_TERRAIN.get(glyph) or Appearance('world.unknown', glyph)
+    tile_id, below, overlays = base.tile_id, (ground,) if ground else (), ()
+    if site:
+        tile_id = f'{tile_id}.{site}'
+    elif variant:
+        tile_id = f'{tile_id}.v{variant}'
+    elif glyph == WORLD_BRIDGE_TILE:
+        direction, below = _bridge(around, ground)
+        tile_id = f'{tile_id}.{direction}'
+    elif glyph in (ROAD_TILE, RIVER_TILE):
+        sides = _links(around, _ROAD_LINKS if glyph == ROAD_TILE else _RIVER_LINKS)
+        tile_id = f'{tile_id}.{sides}' if sides else tile_id
+    if glyph in _WATERS:
+        overlays = _shores(around)
+    return replace(base, tile_id=tile_id, dim=not visible, ground=below, overlays=overlays)
+
+
+def _site_kind(game: Game, x: int, y: int) -> str:
+    """What sets the site at (x, y) apart: the home town, the main dungeon or a dungeon's theme."""
+    site = game.world.at((x, y))
+    if site is None:
+        return ''
+    if site.kind == 'town':
+        return 'home' if site.id == game.world.town_id else ''
+    return 'primary' if site.id == game.world.primary_dungeon else site.theme or ''
+
+
+def _world_cells(game: Game, view: Viewport) -> list[MapCell]:
+    """The overworld in the viewport. Neighbours count only once explored, so the way a road
+    bends or a shore runs never gives away land the player has not seen."""
+    reach = _GROUND_REACH
+    map_height, map_width = len(game.map), len(game.map[0])
+    first, last = max(0, view.map_x - reach), min(map_width, view.map_x + view.width + reach)
+    left = _UNKNOWN * (first - view.map_x + reach)
+    right = _UNKNOWN * (view.map_x + view.width + reach - last)
+    blank = _UNKNOWN * (view.width + 2 * reach)
+    known = [
+        left + ''.join([glyph if seen else _UNKNOWN for glyph, seen in
+                        zip(game.map[y][first:last], game.explored[y][first:last])]) + right
+        if 0 <= y < map_height else blank
+        for y in range(view.map_y - reach, view.map_y + view.height + reach)
+    ]
+    cells: list[MapCell] = []
+    for dy in range(view.height):
+        row, y = dy + reach, view.map_y + dy
+        above, here, under, lit = known[row - 1], known[row], known[row + 1], game.visible[y]
+        for dx in range(view.width):
+            col, x = dx + reach, view.map_x + dx
+            glyph = here[col]
+            if glyph == _UNKNOWN:
+                appearance = _UNEXPLORED
+            elif glyph in _OPEN:
+                appearance = _world_appearance(glyph, bool(lit[x]), _variant(x, y))
+            else:
+                around = above[col - 1:col + 2] + here[col - 1:col + 2] + under[col - 1:col + 2]
+                ground = site = ''
+                if glyph in _RAISED:
+                    ground = _common_ground(around)
+                    for size in range(2, reach + 1):
+                        if ground:
+                            break
+                        ground = _common_ground(''.join(
+                            [line[col - size:col + size + 1] for line in known[row - size:row + size + 1]]))
+                    ground = ground or 'world.grass'
+                    if glyph in (TOWN_TILE, DUNGEON_TILE):
+                        site = _site_kind(game, x, y)
+                    if glyph not in _CONNECTED:
+                        around = ''  # Only the ground depends on the neighbours: share the entry.
+                variant = _variant(x, y) if glyph in _WATERS else 0
+                appearance = _world_appearance(glyph, bool(lit[x]), variant, around, ground, site)
+            cells.append(MapCell(view.x + dx, view.y + dy, appearance))
+    return cells
 
 
 ITEM_ICONS = {
@@ -218,8 +379,8 @@ def monster_family(name: str) -> str | None:
 def tile_ids() -> frozenset[str]:
     """Every tile ID ``snapshot_map`` can emit, apart from per-monster keys and theme walls."""
     ids = {'player', 'npc', 'monster', 'trap.found', 'target.path', 'target.cursor', 'unexplored',
-           'world.unknown', 'item.artifact', 'item.ammo', 'item.equipment', 'item.other', 'item.ring'}
-    ids.update(appearance.tile_id for appearance in _WORLD_TERRAIN.values())
+           'world.unknown', 'world.monster', 'item.artifact', 'item.ammo', 'item.equipment', 'item.other', 'item.ring'}
+    ids |= world_tile_ids()
     for context, palette in (('town', _TOWN_TERRAIN), ('dungeon', _DUNGEON_TERRAIN)):
         ids.update({f'{context}.wall', f'{context}.door.locked', f'{context}.unknown'})
         ids.update(f'{context}.{kind}' for _, kind, _, _ in (*palette.values(), *_LOCAL_TERRAIN.values()))
@@ -233,7 +394,8 @@ def targeting_path(game: Game) -> list[tuple[int, int]]:
     state = game.targeting if game.targeting_mode else None
     if state is None:
         return []
-    return project_path(game.map, (game.player.x, game.player.y), (state.x, state.y))
+    return project_path(game.map, (game.player.x, game.player.y), (state.x, state.y),
+                        blocking_tiles(game.in_overworld))
 
 
 def targeted_enemy(game: Game) -> Entity | None:
@@ -254,7 +416,7 @@ def snapshot_map(game: Game, width: int, height: int) -> MapView:
     view = Viewport.for_map(width, height, map_width, map_height, *origin)
     theme = get_theme('' if game.in_town else game.level_theme)
     wall_pair, theme_id = theme.wall_pair, ('' if game.in_town or not game.level_theme else theme.id)
-    cells = [
+    cells = _world_cells(game, view) if game.in_overworld else [
         MapCell(view.x + dx, view.y + dy, _terrain_at(game, view.map_x + dx, view.map_y + dy, wall_pair, theme_id))
         for dy in range(view.height) for dx in range(view.width)
     ]
@@ -283,13 +445,13 @@ def snapshot_map(game: Game, width: int, height: int) -> MapView:
         pos = view.position(enemy.x, enemy.y)
         if pos is not None and enemy_seen(enemy, game.visible, origin):
             pair, bold = health_colour(enemy.health, enemy.max_health)
-            appearance = Appearance('monster', enemy.char, pair, bold=bold,
+            appearance = Appearance('world.monster' if game.in_overworld else 'monster', enemy.char, pair, bold=bold,
                                     reverse=shows_asleep(enemy, player), monster_name=enemy.name,
                                     monster_family=monster_family(enemy.name))
             cells.append(MapCell(*pos, appearance))
 
     if (pos := view.position(*origin)) is not None:
-        cells.append(MapCell(*pos, Appearance('player', player.char, 2)))
+        cells.append(MapCell(*pos, Appearance('player.world' if game.in_overworld else 'player', player.char, 2)))
 
     state = game.targeting if game.targeting_mode else None
     if state is not None:

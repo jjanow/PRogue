@@ -24,7 +24,7 @@ from classes.monster_loader import all_monsters
 from classes.ranged import THROW_RANGE, range_factor, trace_flight
 from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer, sell_price
 from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits, learn_fail_chance
-from classes.targeting import enemy_seen
+from classes.targeting import blocking_tiles, enemy_seen
 from classes.traps import known_trap_at, safe_path
 
 if TYPE_CHECKING:
@@ -507,12 +507,13 @@ class Borg:
         """Trace the real projectile and exclude any burst that would hit the caster."""
         g, p = self.game, self.player
         origin, aim = (p.x, p.y), (target.x, target.y)
+        blocking = blocking_tiles(g.in_overworld)
         if spell.targeting == 'beam':
-            return beam_hits(g.map, origin, aim, g.enemies, spell.range)[1]
+            return beam_hits(g.map, origin, aim, g.enemies, spell.range, blocking)[1]
         if spell.targeting == 'ball':
-            hits = ball_hits(g.map, origin, aim, [p, *g.enemies], spell.range, spell.radius)[1]
+            hits = ball_hits(g.map, origin, aim, [p, *g.enemies], spell.range, spell.radius, blocking)[1]
             return [] if p in hits else hits
-        return bolt_hits(g.map, origin, aim, g.enemies, spell.range)[1]
+        return bolt_hits(g.map, origin, aim, g.enemies, spell.range, blocking)[1]
 
     def _spell_value(self, spell: Spell, power: float, enemy: Entity) -> float:
         """Discount delayed damage and count only the extra poison a cast would apply."""
@@ -533,13 +534,14 @@ class Borg:
     def _try_ranged(self, target: Entity, dist: int) -> bool:
         g, p = self.game, self.player
         origin, aim = (p.x, p.y), (target.x, target.y)
+        blocking = blocking_tiles(g.in_overworld)
         launcher = g.missile_weapon()
         if launcher is not None and g.quiver() is not None and dist <= max(1, launcher.range):
-            if trace_flight(g.map, origin, aim, g.enemies, max(1, launcher.range)).target is target:
+            if trace_flight(g.map, origin, aim, g.enemies, max(1, launcher.range), blocking).target is target:
                 self.result.shots += 1
                 g._fire_at(*aim)  # pyright: ignore[reportPrivateUsage]
                 return True
-        if trace_flight(g.map, origin, aim, g.enemies, dist).target is not target:
+        if trace_flight(g.map, origin, aim, g.enemies, dist, blocking).target is not target:
             return False
         toxin = self._find(lambda item: item.material_type == 'toxin' and item.effect_type == 'inflict_poison'
                            and dist <= max(2, THROW_RANGE - item.weight // 3))
