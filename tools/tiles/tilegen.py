@@ -31,6 +31,7 @@ MASTERS = Path(__file__).with_name("masters")
 TILESET_DIR = ROOT / "tiles" / "default"
 SIZES = (40, 24)
 ATLAS_COLUMNS = 8
+TEXTURES = ("terrain", "texture")  # kinds kept as a full frame; the others are cut out and pixelized
 UNDERLAYS = {
     "dungeon": "dungeon.floor",
     "town": "town.floor",
@@ -66,7 +67,7 @@ def make_tile(asset: dict[str, Any], master: Image.Image, size: int) -> Image.Im
 
 
 def candidate_master(asset: dict[str, Any], folder: Path) -> Image.Image:
-    if asset["kind"] == "terrain":
+    if asset["kind"] in TEXTURES:
         return terrain_master(Image.open(folder / "raw.png"))
     return Image.open(folder / "px.png").convert("RGBA")
 
@@ -79,11 +80,11 @@ def generate(briefs: dict[str, Any], args: argparse.Namespace) -> None:
             continue
         for seed in range(asset["seed"], asset["seed"] + args.candidates):
             folder = args.work / asset["key"] / str(seed)
-            if (folder / ("raw.png" if asset["kind"] == "terrain" else "px.png")).exists():
+            if (folder / ("raw.png" if asset["kind"] in TEXTURES else "px.png")).exists():
                 continue
             command = [sys.executable, str(local_llm / "comfy" / "run.py"), "pixel-sprite", "--host", args.host,
                        "--seed", str(seed), "--prompt", asset["prompt"]]
-            if asset["kind"] == "sprite":
+            if asset["kind"] not in TEXTURES:
                 command.append("--pixelize")
             result = subprocess.run(command, capture_output=True, text=True, check=False)
             lines = [line for line in result.stdout.splitlines() if line.startswith("{")]

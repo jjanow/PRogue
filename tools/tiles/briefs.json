@@ -722,6 +722,347 @@
      "accepted": true
     }
    ]
+  },
+  {
+   "name": "World map",
+   "assets": [
+    {
+     "key": "world_grass",
+     "kind": "motif",
+     "ids": [
+      "world.grass"
+     ],
+     "prompt": "Single small tuft of five upright green grass blades fanning out, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6101
+    },
+    {
+     "key": "world_hill",
+     "kind": "motif",
+     "ids": [
+      "world.hill"
+     ],
+     "prompt": "Single rounded brown grassy hill hump, a wide low dome with a lighter left side and a dark right side, thick black outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6111
+    },
+    {
+     "key": "world_forest",
+     "kind": "motif",
+     "ids": [
+      "world.forest"
+     ],
+     "prompt": "Single round leafy green treetop clump, a ball of foliage lit from the upper left, thick black outline, no trunk, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6121
+    },
+    {
+     "key": "world_water",
+     "kind": "motif",
+     "ids": [
+      "world.water"
+     ],
+     "prompt": "Single small curling light blue wavelet, a wide low wave crest shape, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6131
+    },
+    {
+     "key": "world_marsh",
+     "kind": "motif",
+     "ids": [
+      "world.marsh"
+     ],
+     "prompt": "Single clump of swamp reeds with two brown cattails standing in a small dark blue puddle, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6141
+    },
+    {
+     "key": "world_sand",
+     "kind": "motif",
+     "ids": [
+      "world.sand"
+     ],
+     "prompt": "Single small wide curved ripple of pale yellow desert sand, a low dune crest, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6151
+    },
+    {
+     "key": "world_scrub",
+     "kind": "motif",
+     "ids": [
+      "world.scrub"
+     ],
+     "prompt": "Single low dry thorny round bush, olive green leaves with brown twigs, dark outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6161
+    },
+    {
+     "key": "world_savanna",
+     "kind": "motif",
+     "ids": [
+      "world.savanna"
+     ],
+     "prompt": "Single tuft of tall dry golden yellow grass blades fanning out, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6171
+    },
+    {
+     "key": "world_tundra",
+     "kind": "motif",
+     "ids": [
+      "world.tundra"
+     ],
+     "prompt": "Single small grey stone with a patch of dull teal moss beside it, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6181
+    },
+    {
+     "key": "world_snow",
+     "kind": "motif",
+     "ids": [
+      "world.snow"
+     ],
+     "prompt": "Single small wide soft white snow drift with a pale blue shadow on its lower right side, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6191
+    },
+    {
+     "key": "world_ice",
+     "kind": "motif",
+     "ids": [
+      "world.ice"
+     ],
+     "prompt": "Single jagged forked crack line in pale blue ice with a bright white edge, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6201
+    },
+    {
+     "key": "world_jungle",
+     "kind": "motif",
+     "ids": [
+      "world.jungle"
+     ],
+     "prompt": "Single lush tropical palm treetop seen from above at an angle, broad bright green drooping fronds, thick black outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6211
+    },
+    {
+     "key": "world_taiga",
+     "kind": "motif",
+     "ids": [
+      "world.taiga"
+     ],
+     "prompt": "Single narrow pointed snow-dusted spruce conifer, dark teal green, triangular layered branches, thick black outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6221
+    },
+    {
+     "key": "world_badlands",
+     "kind": "motif",
+     "ids": [
+      "world.badlands"
+     ],
+     "prompt": "Single small red-orange flat-topped desert mesa rock with horizontal dark brown strata, dark outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6231
+    },
+    {
+     "key": "world_deep_water",
+     "kind": "motif",
+     "ids": [
+      "world.deep_water"
+     ],
+     "prompt": "Single long low dark blue ocean swell, a wide shallow wave line, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6241
+    },
+    {
+     "key": "world_road",
+     "kind": "texture",
+     "ids": [
+      "world.road"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of packed light brown dirt road with a few small pebbles, directly overhead, the entire frame is flat dirt, drawn like a late-1980s 16-bit home computer RPG map tile, few flat colours, no gradients, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 6251
+    },
+    {
+     "key": "world_river",
+     "kind": "texture",
+     "ids": [
+      "world.river"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of flowing bright blue river water with a few short white ripples, directly overhead, the entire frame is flat water, drawn like a late-1980s 16-bit home computer RPG map tile, few flat colours, no gradients, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 6261
+    },
+    {
+     "key": "world_bridge",
+     "kind": "texture",
+     "ids": [
+      "world.bridge"
+     ],
+     "prompt": "An edge-to-edge seamless square game texture of weathered brown wooden bridge planks running vertically with black gaps, directly overhead, the entire frame is flat planks, drawn like a late-1980s 16-bit home computer RPG map tile, few flat colours, no gradients, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
+     "seed": 6271
+    },
+    {
+     "key": "world_tree",
+     "kind": "icon",
+     "ids": [
+      "world.tree"
+     ],
+     "prompt": "Single round leafy green oak tree with a short brown trunk, lit from the upper left, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6281
+    },
+    {
+     "key": "world_mountain",
+     "kind": "icon",
+     "ids": [
+      "world.mountain"
+     ],
+     "prompt": "Single wide craggy grey stone mountain with two jagged summits, bright light grey left faces and dark grey right faces, wide base, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6291
+    },
+    {
+     "key": "world_peak",
+     "kind": "icon",
+     "ids": [
+      "world.peak"
+     ],
+     "prompt": "Single tall jagged mountain peak with a big bright white snowcap, light grey left face and dark grey right face, wide base, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6301
+    },
+    {
+     "key": "world_town",
+     "kind": "icon",
+     "ids": [
+      "world.town"
+     ],
+     "prompt": "Single tiny village of two small cottages with red roofs and white walls side by side, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6311
+    },
+    {
+     "key": "world_home",
+     "kind": "icon",
+     "ids": [
+      "world.town.home"
+     ],
+     "prompt": "Single small grey stone castle keep with two square towers, battlements, a dark arched gate and a red flag, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6321
+    },
+    {
+     "key": "world_dungeon",
+     "kind": "icon",
+     "ids": [
+      "world.dungeon"
+     ],
+     "prompt": "Single dark arched dungeon doorway of grey stone set in a small rocky brown mound, black opening, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6331
+    },
+    {
+     "key": "world_dungeon_primary",
+     "kind": "icon",
+     "ids": [
+      "world.dungeon.primary"
+     ],
+     "prompt": "Single sinister black stone temple gate with a large white skull above a glowing red doorway, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6341
+    },
+    {
+     "key": "world_dungeon_caves",
+     "kind": "icon",
+     "ids": [
+      "world.dungeon.caves"
+     ],
+     "prompt": "Single brown rocky cave mouth with a jagged black opening and stalactites like teeth, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6351
+    },
+    {
+     "key": "world_dungeon_crypts",
+     "kind": "icon",
+     "ids": [
+      "world.dungeon.crypts"
+     ],
+     "prompt": "Single small grey stone mausoleum with a triangular roof, two columns, a black doorway and a cross on top, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6361
+    },
+    {
+     "key": "world_dungeon_forges",
+     "kind": "icon",
+     "ids": [
+      "world.dungeon.forges"
+     ],
+     "prompt": "Single squat dark stone furnace building with a glowing orange fire mouth and a smoking chimney, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6371
+    },
+    {
+     "key": "world_dungeon_maze",
+     "kind": "icon",
+     "ids": [
+      "world.dungeon.maze"
+     ],
+     "prompt": "Single square stone gate with a yellow square spiral maze symbol above a black doorway, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6381
+    },
+    {
+     "key": "world_player",
+     "kind": "icon",
+     "ids": [
+      "player.world"
+     ],
+     "prompt": "Single tiny iconic adventurer figure facing front, blue tunic, brown boots, short brown hair, holding a sword upright in one hand and a round shield in the other, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6391
+    },
+    {
+     "key": "world_giant_rat",
+     "kind": "icon",
+     "ids": [
+      "world.monster.giant_rat"
+     ],
+     "prompt": "Single fat brown giant rat in side view with a long curling pink tail, red eye and big ear, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6401,
+     "height": 0.9
+    },
+    {
+     "key": "world_kobold",
+     "kind": "icon",
+     "ids": [
+      "world.monster.kobold"
+     ],
+     "prompt": "Single tiny iconic kobold figure facing front, small reddish-orange scaly dog-headed creature with pointed ears and horns holding a short spear, legs apart, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6411
+    },
+    {
+     "key": "world_wolf",
+     "kind": "icon",
+     "ids": [
+      "world.monster.wolf"
+     ],
+     "prompt": "Single grey wolf in side view standing on four legs with raised bushy tail and open jaws, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6421,
+     "height": 0.9
+    },
+    {
+     "key": "world_animal",
+     "kind": "icon",
+     "ids": [
+      "world.monster.family.animal"
+     ],
+     "prompt": "Single brown wild boar beast in side view with white tusks, standing on four legs, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6431,
+     "height": 0.9
+    },
+    {
+     "key": "world_humanoid",
+     "kind": "icon",
+     "ids": [
+      "world.monster.family.humanoid"
+     ],
+     "prompt": "Single tiny iconic green-skinned orc warrior figure facing front holding a raised axe, brown leather armour, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6441
+    },
+    {
+     "key": "world_undead",
+     "kind": "icon",
+     "ids": [
+      "world.monster.family.undead"
+     ],
+     "prompt": "Single tiny iconic white skeleton warrior figure facing front holding a sword, bones white with black gaps, legs apart, big skull, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6451
+    },
+    {
+     "key": "world_monster",
+     "kind": "icon",
+     "ids": [
+      "world.monster"
+     ],
+     "prompt": "Single tiny iconic purple horned demon figure facing front with two small spread wings and yellow eyes, legs apart, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 6461
+    }
+   ]
   }
  ]
 }
