@@ -613,6 +613,9 @@
   },
   {
    "name": "World map",
+   "host": "u2",
+   "workflow": "local-llm comfy/workflows/pixel-sprite.json",
+   "revision": "afd23a1 (workflow last changed in aea2c8b)",
    "assets": [
     {
      "key": "world_grass",

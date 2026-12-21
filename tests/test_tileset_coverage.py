@@ -9,6 +9,7 @@ from classes.dungeon_themes import THEME_CONFIG
 from classes.map_view import tile_ids
 from classes.monster_loader import all_monsters
 from classes.tileset import fallback_keys, load_manifest
+from classes.world_tiles import world_tile_ids
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "tiles" / "default" / "tileset.json"
@@ -56,6 +57,8 @@ class TilesetCoverageTests(unittest.TestCase):
         known = set(tile_ids())
         known |= {f"monster.{'_'.join(m.name.casefold().split())}" for m in all_monsters}
         known |= {f"monster.family.{m.archetype}" for m in all_monsters}
+        known |= {f"world.{key}" for key in known if key.startswith("monster")}
+        known |= world_tile_ids()
         known |= {f"dungeon.wall.{theme}" for theme in THEME_CONFIG.themes}
         known |= {"dungeon.door", "town.door"}  # Category fallbacks for the door states.
         for tile_id in self.sizes[40]:
