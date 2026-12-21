@@ -67,7 +67,7 @@ def test_mountains_that_touch_at_a_corner_block_sight(pair: str) -> None:
     grid = _field()
     grid[5][6], grid[6][5] = pair
     assert not _world(_joined(grid), (5, 5)).has_line_of_sight(5, 5, 7, 7)
-    grid[5][6], grid[6][5] = '==' 
+    grid[5][6], grid[6][5] = '=='
     assert _world(_joined(grid), (5, 5)).has_line_of_sight(5, 5, 7, 7)
 
 
@@ -163,8 +163,10 @@ def test_thrown_things_land_where_they_can_be_fetched(tile: str) -> None:
             grid[y][x] = tile
     game = _world(_joined(grid), (5, 5))
     # The projectile rules may let a missile fly over some of this terrain.
-    with patch('classes.ranged.project_path', side_effect=lambda _grid, start, target: [
-            (x, start[1]) for x in range(start[0] + 1, min(target[0], 39))]):
+    def fly_over(_grid: object, start: tuple[int, int], target: tuple[int, int]) -> list[tuple[int, int]]:
+        return [(x, start[1]) for x in range(start[0] + 1, min(target[0], 39))]
+
+    with patch('classes.ranged.project_path', side_effect=fly_over):
         game._launch(Item('Stone', None, weight=1), (12, 5), 10, {'min': 1, 'max': 2}, fired=False)  # pyright: ignore[reportPrivateUsage]
     assert [(item.x, item.y) for item in game.items] == [(7, 5)]
 
@@ -205,8 +207,9 @@ class _Row(list[Any]):
         self.counter = counter
 
     def __getitem__(self, key: Any) -> Any:
-        self.counter.cells += len(range(*key.indices(len(self)))) if isinstance(key, slice) else 1
-        return super().__getitem__(key)
+        found: Any = super().__getitem__(key)
+        self.counter.cells += len(found) if isinstance(key, slice) else 1
+        return found
 
     def __setitem__(self, key: Any, value: Any) -> None:
         self.counter.cells += 1
