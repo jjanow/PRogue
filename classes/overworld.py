@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, replace
+from bisect import bisect_left
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from math import isqrt
+from heapq import heapify, heappop, heappush
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +75,8 @@ class Overworld:
     sight_radius: int
     encounter_chances: dict[str, float]
     encounter_monsters: tuple[str, ...]
+    # Names for generated sites by 'town' or dungeon theme, and 'prefixes'; empty once generated.
+    extra_names: dict[str, tuple[str, ...]] = field(default_factory=lambda: {}, compare=False)
 
     @property
     def town(self) -> Location:
@@ -161,91 +165,516 @@ def load_overworld(path: Path = OVERWORLD_PATH) -> Overworld:
         raise ValueError('Overworld sight_radius must be at least 3')
     return Overworld(meta['name'], tuple(map(tuple, grid)), tuple(rooms), spawns['player_start'],
                      locations, home, primary, sight_radius, chances,
-                     tuple(encounters.get('monsters', ())))
+                     tuple(encounters.get('monsters', ())),
+                     {kind: tuple(names) for kind, names in data.get('extra_names', {}).items()})
 
 
-def _site_templates(world: Overworld, kind: str, first_id: str, count: int) -> list[Location]:
+def _place_names(world: Overworld, kind: str, random: rng.Random) -> Iterator[str]:
+    """Unused names for extra sites, in random order; prefixed ones once the plain ones run out."""
+    names = list(world.extra_names.get(kind, ()))
+    random.shuffle(names)
+    prefixes = ['', *world.extra_names.get('prefixes', ())]
+    for prefix in prefixes:
+        for name in names:
+            yield f'{prefix} {name.removeprefix("The ")}' if prefix else name
+
+
+def _site_templates(world: Overworld, kind: str, first_id: str, count: int, random: rng.Random) -> list[Location]:
     sites = [world.locations[first_id]]
     sites.extend(site for site in world.locations.values() if site.kind == kind and site.id != first_id)
-    # Extra sites reuse authored town maps or side-dungeon rules, with their own IDs and visits.
+    # Extra sites reuse authored town maps or side-dungeon rules, with their own IDs, names and visits.
     templates = sites[1:] or sites
+    names: dict[str | None, Iterator[str]] = {}
     suffix = len(sites) + 1
     while len(sites) < count:
         template = templates[(len(sites) - 1) % len(templates)]
         site_id = f'generated-{kind}-{suffix}'
         if site_id not in world.locations:
             depth = (template.final_depth or 5) if kind == 'dungeon' else None
-            sites.append(replace(template, id=site_id, name=f'{template.name} {suffix}', final_depth=depth))
+            if template.theme not in names:
+                names[template.theme] = _place_names(world, template.theme or kind, random)
+            name = next(names[template.theme], f'{template.name} {suffix}')
+            sites.append(replace(template, id=site_id, name=name, final_depth=depth))
         suffix += 1
     return sites[:count]
 
 
-def _terrain(width: int, height: int, random: rng.Random) -> list[list[str]]:
-    grid = [['.'] * width for _ in range(height)]
-    # Overlapping patches make irregular woods, hills and mountain ranges.
-    for tile, count in ((HILL_TILE, 8), (FOREST_TILE, 7), (TREE_TILE, 14), (MOUNTAIN_TILE, 10)):
-        for _ in range(count):
-            cx, cy = random.randrange(width), random.randrange(height)
-            scale = 2 if tile == TREE_TILE else 1
-            rx = max(1, int(width * random.uniform(0.04, 0.16) / scale))
-            ry = max(1, int(height * random.uniform(0.05, 0.24) / scale))
-            for y in range(max(0, cy - ry), min(height, cy + ry + 1)):
-                for x in range(max(0, cx - rx), min(width, cx + rx + 1)):
-                    if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1:
-                        grid[y][x] = tile
+# --- Generated geography -------------------------------------------------------------------
+#
+# Every layer is a flat list over a grid padded with one ring of open sea, so neighbour offsets
+# (-1, +1, -width, +width) never need a bounds check. The ring is cut off at the end.
 
-    river_x = random.randrange(width // 4, width - width // 4)
-    half_width = min(width // 4, width // 70)
-    for row in grid:
-        left, right = river_x - half_width, river_x + half_width
-        for x in range(max(0, left - 1), min(width, right + 2)):
-            if left <= x <= right:
-                row[x] = WATER_TILE
-            elif row[x] != MOUNTAIN_TILE:
-                row[x] = MARSH_TILE if row[x] in (FOREST_TILE, TREE_TILE) else SAND_TILE
-        river_x = max(half_width, min(width - half_width - 1, river_x + random.randint(-2, 2)))
-    return grid
+# Longest walk from home to another site, in steps: a return trip costs about a quarter of the
+# way from full to Hungry, whatever the size of the world.
+MAX_SITE_WALK = 240
+# By level, -2 to 2: the share of the world under the sea, and the shares of the land that are
+# mountains (peaks included) and hills.
+SEA_SHARES = (0.24, 0.34, 0.45, 0.57, 0.69)
+MOUNTAIN_SHARES = (0.015, 0.04, 0.08, 0.13, 0.19)
+HILL_SHARES = (0.05, 0.09, 0.14, 0.20, 0.27)
+CLIMATE_STEP = 0.16  # how far one temperature or rainfall level moves the 0..1 climate scales
+# Successive tries at a world with room for its sites: (share of the normal sea, mountains).
+# The last always fits: no sea and nothing that blocks the way.
+ATTEMPTS = ((1.0, True), (1.0, True), (1.0, True), (0.6, True), (0.3, True), (0.0, False))
+# Road-building cost by terrain. Terrain that is missing can't carry a road.
+ROAD_COSTS = {
+    ROAD_TILE: 1, BRIDGE_TILE: 1, '.': 5, SAVANNA_TILE: 5, SCRUB_TILE: 5, SAND_TILE: 6, TUNDRA_TILE: 6,
+    FOREST_TILE: 8, TAIGA_TILE: 8, TREE_TILE: 9, SNOW_TILE: 9, BADLANDS_TILE: 10, JUNGLE_TILE: 11,
+    HILL_TILE: 11, MARSH_TILE: 13, ICE_TILE: 13, RIVER_TILE: 32, WATER_TILE: 36,
+}
+_SITE_GROUND = frozenset(ROAD_COSTS) - {ROAD_TILE, BRIDGE_TILE, RIVER_TILE, WATER_TILE}
+_HOME_GROUND = frozenset({'.', SAVANNA_TILE, FOREST_TILE})
+_WILD_GROUND = frozenset({HILL_TILE, BADLANDS_TILE, MARSH_TILE, TREE_TILE, JUNGLE_TILE, TAIGA_TILE})
 
 
-def _connect_sites(grid: list[list[str]], positions: list[tuple[int, int]], start: tuple[int, int]) -> None:
-    height, width = len(grid), len(grid[0])
+@dataclass
+class _Geography:
+    """A padded grid of terrain. ``ocean`` marks the open sea and its shallows, not lakes."""
+    width: int
+    height: int
+    tiles: list[str]
+    ocean: bytearray
 
-    def pave(x: int, y: int) -> None:
-        if grid[y][x] == WATER_TILE:
-            grid[y][x] = BRIDGE_TILE
-        elif grid[y][x] != BRIDGE_TILE:
-            grid[y][x] = ROAD_TILE
 
-    # Site coordinates are odd on both axes. Use even rows and columns so no road crosses a site.
-    band_height = isqrt(width * height // len(positions))
-    ordered = positions[:2] + sorted(positions[2:], key=lambda p: (
-        p[1] // band_height, p[0] if p[1] // band_height % 2 == 0 else -p[0],
-    ))
-    for x, y in ordered:
-        pave(x - 1, y)
-        pave(x - 1, y - 1)
-    for (x1, y1), (x2, y2) in zip(ordered, ordered[1:]):
-        for x in range(min(x1, x2) - 1, max(x1, x2)):
-            pave(x, y1 - 1)
-        for y in range(min(y1, y2) - 1, max(y1, y2)):
-            pave(x2 - 1, y)
+def _noise(width: int, height: int, random: rng.Random, octaves: list[tuple[float, float]]) -> list[float]:
+    """Seeded value noise around 0, about -1..1: a smoothly blended lattice for each
+    ``(spacing, weight)`` octave, spacing in cells."""
+    layers: list[tuple[list[list[float]], list[int], list[float], float, float]] = []
+    total = sum(weight for _, weight in octaves)
+    for spacing, weight in octaves:
+        spacing = max(1.5, spacing)
+        columns, rows = int(width / spacing) + 3, int(height / spacing) + 3
+        amount = weight / total
+        lattice = [[(random.random() * 2 - 1) * amount for _ in range(columns)] for _ in range(rows)]
+        offset_x, offset_y = random.random(), random.random()
+        places = [x / spacing + offset_x for x in range(width)]
+        cells = [int(place) for place in places]
+        blends = [(place - cell) ** 2 * (3 - 2 * (place - cell)) for place, cell in zip(places, cells)]
+        layers.append((lattice, cells, blends, spacing, offset_y))
+    out: list[float] = []
+    for y in range(height):
+        values = [0.0] * width
+        for lattice, cells, blends, spacing, offset_y in layers:
+            place = y / spacing + offset_y
+            row = int(place)
+            blend = place - row
+            blend *= blend * (3 - 2 * blend)
+            line = [a + (b - a) * blend for a, b in zip(lattice[row], lattice[row + 1])]
+            steps = [b - a for a, b in zip(line, line[1:])]
+            values = [value + line[cell] + steps[cell] * t for value, cell, t in zip(values, cells, blends)]
+        out += values
+    return out
 
-    # Close pockets that are cut off by mountains. Sites are entered automatically, so they
-    # cannot count as through-roads when checking reachability.
-    reachable = {start}
-    pending = [start]
-    while pending:
-        x, y = pending.pop()
-        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-            if (0 <= nx < width and 0 <= ny < height and (nx, ny) not in reachable
-                    and grid[ny][nx] not in (MOUNTAIN_TILE, TOWN_TILE, DUNGEON_TILE)):
-                reachable.add((nx, ny))
-                pending.append((nx, ny))
-    site_positions = set(positions)
-    for y, row in enumerate(grid):
+
+def _quantile(ordered: list[float], share: float) -> float:
+    """The value below which ``share`` of ``ordered`` (sorted, not empty) lies."""
+    return ordered[max(0, min(len(ordered) - 1, int(share * len(ordered))))]
+
+
+def _elevation(width: int, height: int, random: rng.Random, scale: float) -> list[float]:
+    """Continents: noise that sinks towards the edges, bent by a second noise so that coasts
+    don't follow the lattice."""
+    base = _noise(width, height, random, [(scale, 1.0), (scale / 2, 0.55), (scale / 4, 0.3),
+                                          (scale / 8, 0.2), (scale / 16, 0.13)])
+    reach = max(1.0, scale / 5)
+    bend_x = _noise(width, height, random, [(scale / 2.5, 1.0), (scale / 6, 0.6), (scale / 14, 0.3)])
+    bend_y = _noise(width, height, random, [(scale / 2.5, 1.0), (scale / 6, 0.6), (scale / 14, 0.3)])
+
+    def sink(size: int, depth: float, margin: float) -> list[float]:
+        return [max(0.0, 1 - min(i, size - 1 - i) / margin) ** 2 * depth for i in range(size)]
+
+    # A wide slope that bends with the coast, and a steep one that keeps the very edge at sea.
+    slope_x, slope_y = (sink(size, 0.8, max(1.0, min(scale * 0.7, size * 0.22))) for size in (width, height))
+    edge_x, edge_y = (sink(size, 1.2, max(1.0, min(6.0, size * 0.08))) for size in (width, height))
+    out: list[float] = []
+    index = 0
+    for y in range(height):
+        fall = edge_y[y]
         for x in range(width):
-            if (x, y) not in reachable and (x, y) not in site_positions:
-                row[x] = MOUNTAIN_TILE
+            from_x = x + int(bend_x[index] * reach)
+            from_y = y + int(bend_y[index] * reach)
+            from_x = 0 if from_x < 0 else width - 1 if from_x >= width else from_x
+            from_y = 0 if from_y < 0 else height - 1 if from_y >= height else from_y
+            out.append(base[from_y * width + from_x] - slope_x[from_x] - slope_y[from_y] - fall - edge_x[x])
+            index += 1
+    return out
+
+
+def _drain(width: int, surface: list[float], ocean: bytearray) -> tuple[list[int], list[int], list[float]]:
+    """Flood the land inwards from the sea, lowest ground first. Returns the land cells from the
+    mouth up, the cell each one drains into and the water level that lets it drain: above the
+    surface in hollows, which are lakes."""
+    count = len(surface)
+    level = list(surface)
+    downhill = [-1] * count
+    seen = bytearray(ocean)
+    heap: list[tuple[float, int]] = []
+    for cell in range(width, count - width):
+        if not ocean[cell]:
+            for near in (cell - 1, cell + 1, cell - width, cell + width):
+                if ocean[near]:
+                    seen[cell] = 1
+                    downhill[cell] = near
+                    heap.append((surface[cell], cell))
+                    break
+    order: list[int] = []
+    heapify(heap)
+    while heap:
+        here, cell = heappop(heap)
+        order.append(cell)
+        for near in (cell - 1, cell + 1, cell - width, cell + width):
+            if not seen[near]:
+                seen[near] = 1
+                downhill[near] = cell
+                if level[near] < here:
+                    level[near] = here
+                heappush(heap, (level[near], near))
+    return order, downhill, level
+
+
+def _rainfall(width: int, height: int, random: rng.Random, scale: float, heights: list[float],
+              ocean: bytearray) -> list[float]:
+    """Noise plus what the prevailing wind carries: air gathers water over the sea, drops it on
+    rising ground and arrives dry behind the mountains."""
+    noise = _noise(width, height, random, [(scale * 0.8, 1.0), (scale / 3, 0.4), (scale / 9, 0.15), (scale / 20, 0.1)])
+    rain = [0.0] * len(heights)
+    gather, dry = min(0.5, 5 / scale), min(0.3, 1.1 / scale)
+    lift = 5.0
+    columns = range(width) if random.random() < 0.5 else range(width - 1, -1, -1)
+    air = [0.8] * height
+    before = [0.0] * height
+    for x in columns:
+        # Air mixes with the rows beside it, or every row would leave its own streak.
+        air = [(a + b * 2 + c) / 4 for a, b, c in zip([air[0], *air], air, [*air[1:], air[-1]])]
+        index = x
+        for y in range(height):
+            wet = air[y]
+            if ocean[index]:
+                air[y] = wet + (1 - wet) * gather
+                before[y] = 0.0
+            else:
+                ground = heights[index]
+                rise = ground - before[y]
+                before[y] = ground
+                drop = wet * (dry + rise * lift if rise > 0 else dry)
+                if drop > wet * 0.4:
+                    drop = wet * 0.4
+                air[y] = wet - drop
+                rain[index] = wet + noise[index] * 0.75
+            index += width
+    return rain
+
+
+def _ranked(values: list[float], cells: list[int]) -> list[float]:
+    """``values`` at ``cells`` as their 0..1 rank among those cells; 0 elsewhere."""
+    ordered = sorted(values[cell] for cell in cells)
+    marks = [_quantile(ordered, step / 200) for step in range(1, 200)]
+    out = [0.0] * len(values)
+    for cell in cells:
+        out[cell] = bisect_left(marks, values[cell]) / 199
+    return out
+
+
+def _biome(heat: float, rain: float, drainage: float) -> str:
+    """The open ground for a climate. All three run from about 0 to 1."""
+    if heat < 0.09:
+        return ICE_TILE if rain > 0.35 else SNOW_TILE
+    if heat < 0.19:
+        return SNOW_TILE if rain > 0.3 else TUNDRA_TILE
+    if heat < 0.33:
+        if rain < 0.45:
+            return TUNDRA_TILE
+        return MARSH_TILE if drainage < 0.16 else TAIGA_TILE
+    if rain > 0.5 and drainage < 0.18:
+        return MARSH_TILE
+    if heat < 0.66:
+        return SCRUB_TILE if rain < 0.15 else '.' if rain < 0.55 else FOREST_TILE
+    if rain < 0.24:
+        return SAND_TILE
+    return SCRUB_TILE if rain < 0.36 else SAVANNA_TILE if rain < 0.66 else JUNGLE_TILE
+
+
+def _geography(config: OverworldConfig, random: rng.Random, sea_factor: float, mountains: bool) -> _Geography:
+    """Terrain from elevation, climate and drainage. Without ``mountains`` nothing blocks the way."""
+    width, height = config.width + 2, config.height + 2
+    count = width * height
+    # Continents grow with the world up to a point; then there are more of them.
+    scale = min(105.0, max(5.0, (config.width * config.height) ** 0.5 * 0.36))
+    raw = _elevation(width, height, random, scale)
+    inside = [cell for y in range(1, height - 1) for cell in range(y * width + 1, (y + 1) * width - 1)]
+    share = SEA_SHARES[config.sea_level + 2] * sea_factor
+    sea = _quantile(sorted(raw[cell] for cell in inside), share) if share else min(raw) - 1
+    ocean = bytearray(b'\1') * count
+    land = [cell for cell in inside if raw[cell] >= sea]
+    for cell in land:
+        ocean[cell] = 0
+    if not land:
+        return _Geography(width, height, [DEEP_WATER_TILE] * count, ocean)
+
+    # Mountain ranges follow the crests of a ridged noise, only in some regions and off the coast.
+    crest = _noise(width, height, random, [(scale * 0.55, 1.0), (scale * 0.22, 0.4), (scale * 0.09, 0.2)])
+    region = _noise(width, height, random, [(scale * 0.9, 1.0), (scale * 0.4, 0.4)])
+    heights = [0.0] * count
+    for cell in land:
+        rise = raw[cell] - sea
+        ridge = 1 - abs(crest[cell]) * 3
+        where = region[cell] + 0.45
+        inland = min(1.0, rise * 5)
+        heights[cell] = rise * 0.6 + (ridge * where * inland if ridge > 0 and where > 0 else 0.0)
+
+    rainfall = _ranked(_rainfall(width, height, random, scale, heights, ocean), land)
+    drainage = _noise(width, height, random, [(scale * 0.35, 1.0), (scale * 0.12, 0.5), (scale * 0.05, 0.3)])
+    # Small bumps keep streams on even ground from running straight.
+    surface = [ground + random.random() * 0.035 for ground in heights]
+    order, downhill, level = _drain(width, surface, ocean)
+
+    # Drainage from slope and soil: flat, sunken land holds its water.
+    wet = config.rainfall * CLIMATE_STEP
+    lakes = bytearray(count)
+    flow = [0.0] * count
+    source = 14 + count ** 0.5 * 0.35
+    for cell in reversed(order):
+        rain = rainfall[cell] + wet
+        flow[cell] += rain if rain > 0.04 else 0.04
+        flow[downhill[cell]] += flow[cell]
+        if level[cell] - surface[cell] > 0.045 - 0.012 * config.rainfall and flow[cell] > source * 0.25:
+            lakes[cell] = 1
+
+    ordered = sorted(heights[cell] for cell in land)
+    high = MOUNTAIN_SHARES[config.ruggedness + 2]
+    mountain_line = _quantile(ordered, 1 - high)
+    peak_line = _quantile(ordered, 1 - high * 0.17)
+    hill_line = _quantile(ordered, 1 - high - HILL_SHARES[config.ruggedness + 2])
+    warmth = _noise(width, height, random, [(scale * 0.6, 1.0), (scale * 0.15, 0.4), (scale * 0.05, 0.2)])
+    trees = _noise(width, height, random, [(scale * 0.2, 1.0), (scale * 0.07, 0.6)])
+    warm = config.temperature * CLIMATE_STEP
+    roll = random.random
+    tiles = [DEEP_WATER_TILE] * count
+    heats = [((cell // width) - 1) / max(1, height - 3) * 0.98 + 0.01 + warm + warmth[cell] * 0.16
+             for cell in range(count)]
+    for cell in land:
+        ground = heights[cell]
+        # Mountain valleys are cold too, but altitude counts for less on the hills below.
+        heat = heats[cell] - 0.16 * min(1.0, ground / mountain_line) ** 2
+        rain = rainfall[cell] + wet
+        if lakes[cell]:
+            tile = WATER_TILE
+        elif flow[cell] > source:
+            tile = RIVER_TILE
+        elif ground >= mountain_line and mountains:
+            tile = PEAK_TILE if ground >= peak_line else MOUNTAIN_TILE
+        elif ground >= hill_line:
+            if rain < 0.34 and heat > 0.4:
+                tile = BADLANDS_TILE
+            else:
+                tile = SNOW_TILE if heat < 0.1 else HILL_TILE
+        else:
+            tile = _biome(heat, rain, drainage[cell] + 0.42 + ground * 0.8)
+            if tile in (FOREST_TILE, JUNGLE_TILE, TAIGA_TILE):
+                if trees[cell] > 0.12 and roll() < 0.3:
+                    tile = TREE_TILE
+        tiles[cell] = tile
+
+    beaches = _noise(width, height, random, [(scale * 0.25, 1.0)])
+    for cell in land:
+        near = (cell - 1, cell + 1, cell - width, cell + width)
+        tile = tiles[cell]
+        if tile in (MOUNTAIN_TILE, PEAK_TILE):
+            # Ranges, not lone rocks: a summit stands among mountains, a mountain beside others.
+            around = sum(tiles[other] in WORLD_BLOCKED and not ocean[other] for other in near)
+            if around < 1:
+                tiles[cell] = HILL_TILE
+            elif around < 3 and tile == PEAK_TILE:
+                tiles[cell] = MOUNTAIN_TILE
+        elif lakes[cell]:
+            if mountains and all(lakes[other] for other in near) and all(
+                    lakes[other] for other in (cell - width - 1, cell - width + 1, cell + width - 1, cell + width + 1)):
+                tiles[cell] = DEEP_WATER_TILE
+        elif (tile not in (RIVER_TILE, HILL_TILE, BADLANDS_TILE, MARSH_TILE) and beaches[cell] > -0.25
+                and heats[cell] > 0.24 and any(ocean[other] for other in near)):
+            tiles[cell] = SAND_TILE
+
+    # Shallows hug the coast, wider where the sea floor slopes gently.
+    shallow = _quantile(sorted(raw[cell] for cell in inside), share * 0.72) if share else sea
+    edge = [cell for cell in land if ocean[cell - 1] or ocean[cell + 1] or ocean[cell - width] or ocean[cell + width]]
+    for distance in range(4):
+        reached: list[int] = []
+        for cell in edge:
+            for near in (cell - 1, cell + 1, cell - width, cell + width):
+                if (0 < near % width < width - 1 and 0 <= near < count and ocean[near]
+                        and tiles[near] == DEEP_WATER_TILE and (distance == 0 or raw[near] > shallow)):
+                    tiles[near] = ICE_TILE if heats[near] < 0.04 and distance else WATER_TILE
+                    reached.append(near)
+        edge = reached
+    return _Geography(width, height, tiles, ocean)
+
+
+def _landmass(land: _Geography) -> list[int]:
+    """The largest stretch of ground that can be walked without entering the sea."""
+    tiles, width = land.tiles, land.width
+    todo = bytearray(tile not in WORLD_BLOCKED and not sea for tile, sea in zip(tiles, land.ocean))
+    best: list[int] = []
+    for first in range(len(tiles)):
+        if not todo[first]:
+            continue
+        todo[first] = 0
+        mass = [first]
+        for cell in mass:
+            for near in (cell - 1, cell + 1, cell - width, cell + width):
+                if todo[near]:
+                    todo[near] = 0
+                    mass.append(near)
+        if len(mass) > len(best):
+            best = mass
+    return best
+
+
+def _walks(start: int, width: int, ground: bytearray, limit: int) -> dict[int, int]:
+    """Steps from ``start`` over ``ground``, up to ``limit``."""
+    steps = {start: 0}
+    edge = [start]
+    around = (-1, 1, -width, width, -width - 1, -width + 1, width - 1, width + 1)
+    for distance in range(1, limit + 1):
+        reached: list[int] = []
+        for cell in edge:
+            for offset in around:
+                near = cell + offset
+                if ground[near] and near not in steps:
+                    steps[near] = distance
+                    reached.append(near)
+        if not reached:
+            break
+        edge = reached
+    return steps
+
+
+def _place_sites(land: _Geography, kinds: list[str], random: rng.Random, last_try: bool) -> list[int] | None:
+    """Cells for home, the main dungeon and the other ``kinds``, or None when they don't fit.
+
+    Sites lie on odd map coordinates (even on the padded grid), so none touch. Each one leaves
+    the ground around it connected, so no site can bar the way to another."""
+    width, tiles = land.width, land.tiles
+    ground = bytearray(len(tiles))
+    mass = _landmass(land)
+    for cell in mass:
+        ground[cell] = 1
+    ring = (-width - 1, -width, -width + 1, 1, width + 1, width, width - 1, -1)
+
+    def open_around(cell: int) -> bool:
+        # Walking the ring, the stretches of ground that touch the cell's sides must be one.
+        states = [ground[cell + offset] for offset in ring]
+        if 0 not in states:
+            return True
+        gap = states.index(0)
+        stretches, touches = 0, False
+        for i in range(gap, gap + 9):
+            if states[i % 8]:
+                touches = touches or i % 2 == 1
+            else:
+                stretches += touches
+                touches = False
+        return stretches == 1
+
+    def near_water(cell: int) -> bool:
+        return any(0 <= cell + dy * width + dx < len(tiles) and tiles[cell + dy * width + dx] in (RIVER_TILE, WATER_TILE)
+                   for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, -2), (-2, 2), (2, 2)))
+
+    def apart(a: int, b: int) -> int:
+        return max(abs(a % width - b % width), abs(a // width - b // width))
+
+    spots = sorted(cell for cell in mass if not cell % width % 2 and not cell // width % 2
+                   and tiles[cell] in _SITE_GROUND and open_around(cell))
+    if last_try:
+        spots = sorted(cell for cell in mass if not cell % width % 2 and not cell // width % 2)
+    elif len(spots) < len(kinds) * 4:
+        return None
+
+    homes = [cell for cell in spots if ground[cell - 1] and tiles[cell - 1] in _SITE_GROUND] or spots
+    best_score, home = -1.0, homes[0]
+    for cell in random.sample(homes, min(24, len(homes))):
+        # A mild place with fresh water near and open land all around, for the first walks.
+        x, y = cell % width, cell // width
+        room = 0
+        for dx in range(-16, 17, 4):
+            for dy in range(-16, 17, 4):
+                if 0 < x + dx < width - 1 and 0 < y + dy < land.height - 1:
+                    room += ground[cell + dy * width + dx]
+        score = (tiles[cell] in _HOME_GROUND) * 1.5 + near_water(cell) * 0.4 + room / 40 + random.random() * 0.3
+        if score > best_score:
+            best_score, home = score, cell
+    steps = _walks(home - 1, width, ground, len(tiles) if last_try else MAX_SITE_WALK)
+    pool = [cell for cell in spots if cell != home and cell in steps]
+    if len(pool) < len(kinds) * (1 if last_try else 3) - 1:
+        return None
+    # Keep the main quest within a short walk even on very large worlds.
+    crypts = [cell for cell in pool if 8 <= apart(cell, home) <= 16 and steps[cell] <= 32]
+    chosen = [home]
+    if len(kinds) > 1:
+        wild = [cell for cell in crypts if tiles[cell] in _WILD_GROUND]
+        chosen.append(random.choice(wild or crypts or pool))
+    spacing = max(2.0, (len(steps) / len(kinds)) ** 0.5 * 0.75)
+    taken = set(chosen)
+    for kind in kinds[2:]:
+        best_score, best = -1.0, -1
+        for cell in random.sample(pool, min(20, len(pool))):
+            if cell in taken:
+                continue
+            tile = tiles[cell]
+            suits = (tile in _HOME_GROUND) + near_water(cell) if kind == 'town' else (tile in _WILD_GROUND) * 1.5
+            gap = min(apart(cell, other) for other in chosen)
+            score = min(1.0, gap / spacing) * 4 + suits * 0.5 + random.random() * 0.5
+            if score > best_score:
+                best_score, best = score, cell
+        if best < 0:
+            best = random.choice([cell for cell in pool if cell not in taken])
+        chosen.append(best)
+        taken.add(best)
+    return chosen
+
+
+def _build_roads(land: _Geography, sites: list[int], random: rng.Random) -> None:
+    """Join every site to home. Each road takes the cheapest way to the nearest part of the
+    network, side by side only, and bridges the water it crosses."""
+    width, tiles = land.width, land.tiles
+    # Uneven costs make roads on open ground wander.
+    rough = _noise(width, land.height, random, [(9.0, 1.0), (4.0, 0.8)])
+    costs = [0 if sea else ROAD_COSTS.get(tile, 0) for tile, sea in zip(tiles, land.ocean)]
+    costs = [cost and cost * 4 + int((bump + 1) * 12) for cost, bump in zip(costs, rough)]
+    for site in sites:
+        costs[site] = 0
+    network: set[int] = set()
+
+    def pave(cell: int) -> None:
+        tiles[cell] = BRIDGE_TILE if tiles[cell] in (RIVER_TILE, WATER_TILE, BRIDGE_TILE) else ROAD_TILE
+        costs[cell] = 4
+        network.add(cell)
+
+    pave(sites[0] - 1)
+    nearest = {site: abs(site % width - sites[0] % width) + abs(site // width - sites[0] // width)
+               for site in sites[1:]}
+    while nearest:
+        site = min(nearest, key=lambda cell: (nearest[cell], cell))
+        del nearest[site]
+        for other in nearest:
+            nearest[other] = min(nearest[other], abs(site % width - other % width) + abs(site // width - other // width))
+        spent = {site: 0}
+        back: dict[int, int] = {}
+        heap = [(0, site)]
+        while heap:
+            cost, cell = heappop(heap)
+            if cell in network:
+                while cell != site:
+                    pave(cell)
+                    cell = back[cell]
+                break
+            if cost > spent[cell]:
+                continue
+            for near in (cell - 1, cell + 1, cell - width, cell + width):
+                step = costs[near]
+                if step and cost + step < spent.get(near, 1 << 60):
+                    spent[near] = cost + step
+                    back[near] = cell
+                    heappush(heap, (cost + step, near))
 
 
 def side_depth_ranges(seed: int, count: int, config: OverworldConfig,
@@ -271,32 +700,31 @@ def side_depth_ranges(seed: int, count: int, config: OverworldConfig,
 
 def generate_overworld(seed: int, config: OverworldConfig, template: Overworld,
                        final_depth: int | None = None) -> Overworld:
-    """Generate a valley without advancing the run's gameplay RNG. With ``final_depth`` (the
+    """Generate a world without advancing the run's gameplay RNG. With ``final_depth`` (the
     main dungeon's), side dungeons get random depth ranges (``side_depth_ranges``)."""
-    random = rng.Random(f'{seed}:overworld')
-    width, height = config.width, config.height
-    towns = _site_templates(template, 'town', template.town_id, config.town_count)
-    dungeons = _site_templates(template, 'dungeon', template.primary_dungeon, config.dungeon_count)
+    names = rng.Random(f'{seed}:names')
+    towns = _site_templates(template, 'town', template.town_id, config.town_count, names)
+    dungeons = _site_templates(template, 'dungeon', template.primary_dungeon, config.dungeon_count, names)
     if final_depth is not None:
         ranges = side_depth_ranges(seed, len(dungeons) - 1, config, final_depth)
         dungeons[1:] = [replace(site, first_depth=first, final_depth=last)
                         for site, (first, last) in zip(dungeons[1:], ranges)]
-    candidates = [(x, y) for y in range(1, height, 2) for x in range(1, width, 2)]
-    home_x, home_y = random.choice(candidates)
-    home = (home_x, home_y)
-    candidates.remove(home)
-    # Keep the main quest within a short walk even on very large worlds.
-    nearby = [point for point in candidates
-              if 8 <= max(abs(point[0] - home_x), abs(point[1] - home_y)) <= 16]
-    crypt = random.choice(nearby or candidates)
-    candidates.remove(crypt)
     sites = [towns[0], dungeons[0], *towns[1:], *dungeons[1:]]
-    positions = [home, crypt, *random.sample(candidates, len(sites) - 2)]
-    locations = {site.id: replace(site, position=point) for site, point in zip(sites, positions)}
-    start = (home_x - 1, home_y)
-    grid = _terrain(width, height, random)
-    for site in locations.values():
-        x, y = site.position
-        grid[y][x] = TOWN_TILE if site.kind == 'town' else DUNGEON_TILE
-    _connect_sites(grid, positions, start)
-    return replace(template, tiles=tuple(map(tuple, grid)), rooms=(), start=start, locations=locations)
+    for number, (sea_factor, mountains) in enumerate(ATTEMPTS):
+        random = rng.Random(f'{seed}:overworld:{number}')
+        land = _geography(config, random, sea_factor, mountains)
+        cells = _place_sites(land, [site.kind for site in sites], random, not mountains)
+        if cells is not None:
+            break
+    else:
+        raise AssertionError('The last attempt fits every site')
+    _build_roads(land, cells, random)
+    width = land.width
+    for site, cell in zip(sites, cells):
+        land.tiles[cell] = TOWN_TILE if site.kind == 'town' else DUNGEON_TILE
+    points = [(cell % width - 1, cell // width - 1) for cell in cells]
+    return replace(
+        template, rooms=(), start=(points[0][0] - 1, points[0][1]), extra_names={},
+        tiles=tuple(tuple(land.tiles[y * width + 1:(y + 1) * width - 1]) for y in range(1, land.height - 1)),
+        locations={site.id: replace(site, position=point) for site, point in zip(sites, points)},
+    )

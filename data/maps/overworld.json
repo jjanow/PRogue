@@ -96,6 +96,34 @@
       "theme": "maze"
     }
   },
+  "extra_names": {
+    "town": [
+      "Alderford", "Ashwick", "Birchhollow", "Blackmoor", "Brackenridge", "Bramblegate", "Briarwell", "Caldbrook",
+      "Copperhill", "Cragfoot", "Dunmere", "Elmstead", "Fairhaven", "Fallowfield", "Fenwick", "Foxbarrow",
+      "Goldmeadow", "Greywater", "Harrowdale", "Hawkstone", "Heatherby", "Holloway", "Kestrel Cross", "Kingsferry",
+      "Larkspur", "Longacre", "Marshend", "Northgate", "Oakhurst", "Otterbourne", "Pinewatch", "Quarrytown",
+      "Ravensford", "Redcliff", "Rushmere", "Silverbrook", "Stonebridge", "Thornbury", "Tidewell", "Umberfield",
+      "Whitepeak", "Willowmere", "Windrush", "Wolfscar", "Wyvern's Rest", "Yarrowby"
+    ],
+    "caves": [
+      "Echoing Hollow", "Glimmerdeep", "The Dripping Dark", "Bat's Gullet", "Mossmaw Caverns", "Spiderfall Grotto",
+      "The Winding Gullet", "Blindfish Caves", "Fungal Reach", "The Howling Pit"
+    ],
+    "crypts": [
+      "The Silent Ossuary", "Gravenhall", "The Pale Mausoleum", "Mourner's Vault", "The Ashen Catacombs",
+      "Widow's Rest", "The Sunken Tombs", "Bonechapel", "The Forgotten Sepulchre", "Wightmound"
+    ],
+    "forges": [
+      "Cinderhall", "The Broken Anvil", "Emberdeep Works", "The Cold Foundry", "Slagpit Mine", "Hammerfall",
+      "The Black Smelter", "Coalheart Mine", "Brasshold", "The Molten Stair"
+    ],
+    "maze": [
+      "The Twisting Halls", "Minotaur's Folly", "The Lost Passages", "The Shifting Warren", "Wanderer's Bane",
+      "The Endless Gallery", "The Tangled Keep", "The Blind Corridors", "Knotstone", "The Mirrored Ways"
+    ],
+    "dungeon": ["Lonely Tower", "The Fallen Keep", "Shadowgate", "The Old Ruins", "Dreadhold"],
+    "prefixes": ["Old", "New", "Upper", "Lower", "Far", "Little", "High", "Lost"]
+  },
   "encounters": {
     "chances": {
       ".": 0.006,
@@ -105,7 +133,16 @@
       "T": 0.025,
       "n": 0.02,
       "m": 0.02,
-      "s": 0.006
+      "s": 0.006,
+      "R": 0.01,
+      "u": 0.012,
+      "v": 0.015,
+      "t": 0.012,
+      "*": 0.012,
+      "i": 0.008,
+      "J": 0.03,
+      "P": 0.025,
+      "d": 0.02
     },
     "monsters": [
       "Giant Rat",

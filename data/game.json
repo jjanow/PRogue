@@ -6,7 +6,11 @@
     "town_count": 4,
     "dungeon_count": 5,
     "side_levels_min": 3,
-    "side_levels_max": 6
+    "side_levels_max": 6,
+    "sea_level": 0,
+    "temperature": 0,
+    "rainfall": 0,
+    "ruggedness": 0
   },
   "deep_scaling": {
     "from_cr": 4,
