@@ -194,6 +194,8 @@ _DRY_GROUND = tuple(glyph for glyph in _world_glyphs(GROUND) if glyph not in _WA
 _ROAD_LINKS = frozenset({ROAD_TILE, WORLD_BRIDGE_TILE, TOWN_TILE, DUNGEON_TILE})
 _RIVER_LINKS = _WATERS | {RIVER_TILE, WORLD_BRIDGE_TILE}
 _CONNECTED = frozenset({ROAD_TILE, RIVER_TILE, WORLD_BRIDGE_TILE})
+_SITES = frozenset({TOWN_TILE, DUNGEON_TILE})
+_ROADS = frozenset({ROAD_TILE, WORLD_BRIDGE_TILE})
 # Where each neighbour sits in the nine characters around a tile, read row by row.
 _AROUND = {'nw': 0, 'n': 1, 'ne': 2, 'w': 3, 'e': 5, 'sw': 6, 's': 7, 'se': 8}
 # How far to look for the ground beneath a raised tile, such as one deep inside a mountain range.
@@ -220,10 +222,12 @@ def _links(around: str, to: frozenset[str]) -> str:
 
 
 def _shores(around: str) -> tuple[str, ...]:
-    """The shore overlays of a water tile: its land sides, and corners where only the diagonal is land."""
+    """The shore overlays of a water tile: its land sides, and corners where only the diagonal is land.
+    A corner beside a river mouth is left open, or its sand would block the river."""
+    mouths = {side for side in SIDES if around[_AROUND[side]] in (RIVER_TILE, WORLD_BRIDGE_TILE)}
     land = {side for side, index in _AROUND.items() if around[index] not in _NOT_LAND}
     return tuple(f'world.shore.{side}' for side in (*SIDES, *CORNERS)
-                 if side in land and (len(side) == 1 or land.isdisjoint(side)))
+                 if side in land and (len(side) == 1 or (land | mouths).isdisjoint(side)))
 
 
 def _bridge(around: str, ground: str) -> tuple[str, tuple[str, ...]]:
@@ -249,8 +253,10 @@ def _world_appearance(glyph: str, visible: bool, variant: int = 0, around: str =
     tiles centred on this one, given only for terrain whose look depends on it."""
     base = _WORLD_TERRAIN.get(glyph) or Appearance('world.unknown', glyph)
     tile_id, below, overlays = base.tile_id, (ground,) if ground else (), ()
-    if site:
-        tile_id = f'{tile_id}.{site}'
+    if glyph in _SITES:
+        tile_id = f'{tile_id}.{site}' if site else tile_id
+        road = _links(around, _ROADS)
+        below = (*below, f'world.road.{road}') if road else below
     elif variant:
         tile_id = f'{tile_id}.v{variant}'
     elif glyph == WORLD_BRIDGE_TILE:
@@ -311,9 +317,9 @@ def _world_cells(game: Game, view: Viewport) -> list[MapCell]:
                         ground = _common_ground(''.join(
                             [line[col - size:col + size + 1] for line in known[row - size:row + size + 1]]))
                     ground = ground or 'world.grass'
-                    if glyph in (TOWN_TILE, DUNGEON_TILE):
+                    if glyph in _SITES:
                         site = _site_kind(game, glyph, x, y)
-                    if glyph not in _CONNECTED:
+                    if glyph not in _CONNECTED and glyph not in _SITES:
                         around = ''  # Only the ground depends on the neighbours: share the entry.
                 variant = _variant(x, y) if glyph in _WATERS else 0
                 appearance = _world_appearance(glyph, bool(lit[x]), variant, around, ground, site)

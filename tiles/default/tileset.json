@@ -76,49 +76,49 @@
     "image": "tiles-40.png",
     "cell": [
      6,
-     6
+     5
     ]
    },
    "dungeon.shopkeeper.armorer": {
     "image": "tiles-40.png",
     "cell": [
      4,
-     6
+     5
     ]
    },
    "dungeon.shopkeeper.bookshop": {
     "image": "tiles-40.png",
     "cell": [
      0,
-     7
+     6
     ]
    },
    "dungeon.shopkeeper.general_store": {
     "image": "tiles-40.png",
     "cell": [
      3,
-     6
+     5
     ]
    },
    "dungeon.shopkeeper.magic_shop": {
     "image": "tiles-40.png",
     "cell": [
      7,
-     6
+     5
     ]
    },
    "dungeon.shopkeeper.temple": {
     "image": "tiles-40.png",
     "cell": [
      1,
-     7
+     6
     ]
    },
    "dungeon.shopkeeper.weaponsmith": {
     "image": "tiles-40.png",
     "cell": [
      5,
-     6
+     5
     ]
    },
    "dungeon.stair.down": {
@@ -138,8 +138,8 @@
    "dungeon.tree": {
     "image": "tiles-40.png",
     "cell": [
-     1,
-     6
+     2,
+     5
     ]
    },
    "dungeon.wall": {
@@ -352,6 +352,13 @@
      0
     ]
    },
+   "player.world": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     17
+    ]
+   },
    "town.bank": {
     "image": "tiles-40.png",
     "cell": [
@@ -362,7 +369,7 @@
    "town.bridge": {
     "image": "tiles-40.png",
     "cell": [
-     2,
+     0,
      5
     ]
    },
@@ -447,56 +454,56 @@
     "image": "tiles-40.png",
     "cell": [
      6,
-     6
+     5
     ]
    },
    "town.shopkeeper.armorer": {
     "image": "tiles-40.png",
     "cell": [
      4,
-     6
+     5
     ]
    },
    "town.shopkeeper.bookshop": {
     "image": "tiles-40.png",
     "cell": [
      0,
-     7
+     6
     ]
    },
    "town.shopkeeper.general_store": {
     "image": "tiles-40.png",
     "cell": [
      3,
-     6
+     5
     ]
    },
    "town.shopkeeper.magic_shop": {
     "image": "tiles-40.png",
     "cell": [
      7,
-     6
+     5
     ]
    },
    "town.shopkeeper.temple": {
     "image": "tiles-40.png",
     "cell": [
      1,
-     7
+     6
     ]
    },
    "town.shopkeeper.weaponsmith": {
     "image": "tiles-40.png",
     "cell": [
      5,
-     6
+     5
     ]
    },
    "town.tree": {
     "image": "tiles-40.png",
     "cell": [
-     1,
-     6
+     2,
+     5
     ]
    },
    "town.wall": {
@@ -509,7 +516,7 @@
    "town.water": {
     "image": "tiles-40.png",
     "cell": [
-     3,
+     1,
      5
     ]
    },
@@ -520,88 +527,746 @@
      3
     ]
    },
-   "world.bridge": {
+   "world.badlands": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     11
+    ]
+   },
+   "world.badlands.v1": {
     "image": "tiles-40.png",
     "cell": [
      2,
-     5
+     11
+    ]
+   },
+   "world.badlands.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     11
+    ]
+   },
+   "world.bridge": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     16
+    ]
+   },
+   "world.bridge.ew": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     15
+    ]
+   },
+   "world.bridge.ns": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     16
+    ]
+   },
+   "world.deep_water": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     11
+    ]
+   },
+   "world.deep_water.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     11
+    ]
+   },
+   "world.deep_water.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     11
     ]
    },
    "world.dungeon": {
     "image": "tiles-40.png",
     "cell": [
+     7,
+     16
+    ]
+   },
+   "world.dungeon.caves": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     17
+    ]
+   },
+   "world.dungeon.crypts": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     17
+    ]
+   },
+   "world.dungeon.forges": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     17
+    ]
+   },
+   "world.dungeon.maze": {
+    "image": "tiles-40.png",
+    "cell": [
      4,
-     4
+     17
+    ]
+   },
+   "world.dungeon.primary": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     17
     ]
    },
    "world.forest": {
     "image": "tiles-40.png",
     "cell": [
-     7,
-     5
-    ]
-   },
-   "world.grass": {
-    "image": "tiles-40.png",
-    "cell": [
      0,
-     5
+     7
     ]
    },
-   "world.hill": {
-    "image": "tiles-40.png",
-    "cell": [
-     6,
-     5
-    ]
-   },
-   "world.marsh": {
-    "image": "tiles-40.png",
-    "cell": [
-     5,
-     5
-    ]
-   },
-   "world.mountain": {
-    "image": "tiles-40.png",
-    "cell": [
-     0,
-     6
-    ]
-   },
-   "world.road": {
+   "world.forest.v1": {
     "image": "tiles-40.png",
     "cell": [
      1,
-     5
+     7
     ]
    },
-   "world.sand": {
+   "world.forest.v2": {
     "image": "tiles-40.png",
     "cell": [
-     4,
-     5
+     2,
+     7
     ]
    },
-   "world.town": {
+   "world.grass": {
     "image": "tiles-40.png",
     "cell": [
      2,
      6
     ]
    },
-   "world.tree": {
+   "world.grass.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     6
+    ]
+   },
+   "world.grass.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     6
+    ]
+   },
+   "world.hill": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     6
+    ]
+   },
+   "world.hill.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     6
+    ]
+   },
+   "world.hill.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     6
+    ]
+   },
+   "world.ice": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     10
+    ]
+   },
+   "world.ice.v1": {
     "image": "tiles-40.png",
     "cell": [
      1,
-     6
+     10
+    ]
+   },
+   "world.ice.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     10
+    ]
+   },
+   "world.jungle": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     10
+    ]
+   },
+   "world.jungle.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     10
+    ]
+   },
+   "world.jungle.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     10
+    ]
+   },
+   "world.marsh": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     7
+    ]
+   },
+   "world.marsh.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     7
+    ]
+   },
+   "world.marsh.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     8
+    ]
+   },
+   "world.monster": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     18
+    ]
+   },
+   "world.monster.family.animal": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     18
+    ]
+   },
+   "world.monster.family.humanoid": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     18
+    ]
+   },
+   "world.monster.family.undead": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     18
+    ]
+   },
+   "world.monster.giant_rat": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     17
+    ]
+   },
+   "world.monster.kobold": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     17
+    ]
+   },
+   "world.monster.wolf": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     18
+    ]
+   },
+   "world.mountain": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     16
+    ]
+   },
+   "world.peak": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     16
+    ]
+   },
+   "world.river": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     13
+    ]
+   },
+   "world.river.e": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     14
+    ]
+   },
+   "world.river.es": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     14
+    ]
+   },
+   "world.river.esw": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     15
+    ]
+   },
+   "world.river.ew": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     15
+    ]
+   },
+   "world.river.n": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     14
+    ]
+   },
+   "world.river.ne": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     14
+    ]
+   },
+   "world.river.nes": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     15
+    ]
+   },
+   "world.river.nesw": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     15
+    ]
+   },
+   "world.river.new": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     15
+    ]
+   },
+   "world.river.ns": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     14
+    ]
+   },
+   "world.river.nsw": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     15
+    ]
+   },
+   "world.river.nw": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     14
+    ]
+   },
+   "world.river.s": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     14
+    ]
+   },
+   "world.river.sw": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     15
+    ]
+   },
+   "world.river.w": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     14
+    ]
+   },
+   "world.road": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     11
+    ]
+   },
+   "world.road.e": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     12
+    ]
+   },
+   "world.road.es": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     12
+    ]
+   },
+   "world.road.esw": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     13
+    ]
+   },
+   "world.road.ew": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     13
+    ]
+   },
+   "world.road.n": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     12
+    ]
+   },
+   "world.road.ne": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     12
+    ]
+   },
+   "world.road.nes": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     13
+    ]
+   },
+   "world.road.nesw": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     13
+    ]
+   },
+   "world.road.new": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     13
+    ]
+   },
+   "world.road.ns": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     12
+    ]
+   },
+   "world.road.nsw": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     13
+    ]
+   },
+   "world.road.nw": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     12
+    ]
+   },
+   "world.road.s": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     12
+    ]
+   },
+   "world.road.sw": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     13
+    ]
+   },
+   "world.road.w": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     12
+    ]
+   },
+   "world.sand": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     8
+    ]
+   },
+   "world.sand.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     8
+    ]
+   },
+   "world.sand.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     8
+    ]
+   },
+   "world.savanna": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     8
+    ]
+   },
+   "world.savanna.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     9
+    ]
+   },
+   "world.savanna.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     9
+    ]
+   },
+   "world.scrub": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     8
+    ]
+   },
+   "world.scrub.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     8
+    ]
+   },
+   "world.scrub.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     8
+    ]
+   },
+   "world.shore.e": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     18
+    ]
+   },
+   "world.shore.n": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     18
+    ]
+   },
+   "world.shore.ne": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     19
+    ]
+   },
+   "world.shore.nw": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     19
+    ]
+   },
+   "world.shore.s": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     18
+    ]
+   },
+   "world.shore.se": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     19
+    ]
+   },
+   "world.shore.sw": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     19
+    ]
+   },
+   "world.shore.w": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     19
+    ]
+   },
+   "world.snow": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     9
+    ]
+   },
+   "world.snow.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     9
+    ]
+   },
+   "world.snow.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     9
+    ]
+   },
+   "world.taiga": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     10
+    ]
+   },
+   "world.taiga.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     10
+    ]
+   },
+   "world.taiga.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     11
+    ]
+   },
+   "world.town": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     16
+    ]
+   },
+   "world.town.home": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     16
+    ]
+   },
+   "world.tree": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     16
+    ]
+   },
+   "world.tundra": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     9
+    ]
+   },
+   "world.tundra.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     9
+    ]
+   },
+   "world.tundra.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     9
     ]
    },
    "world.water": {
     "image": "tiles-40.png",
     "cell": [
      3,
-     5
+     7
+    ]
+   },
+   "world.water.v1": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     7
+    ]
+   },
+   "world.water.v2": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     7
     ]
    }
   },
@@ -680,49 +1345,49 @@
     "image": "tiles-24.png",
     "cell": [
      6,
-     6
+     5
     ]
    },
    "dungeon.shopkeeper.armorer": {
     "image": "tiles-24.png",
     "cell": [
      4,
-     6
+     5
     ]
    },
    "dungeon.shopkeeper.bookshop": {
     "image": "tiles-24.png",
     "cell": [
      0,
-     7
+     6
     ]
    },
    "dungeon.shopkeeper.general_store": {
     "image": "tiles-24.png",
     "cell": [
      3,
-     6
+     5
     ]
    },
    "dungeon.shopkeeper.magic_shop": {
     "image": "tiles-24.png",
     "cell": [
      7,
-     6
+     5
     ]
    },
    "dungeon.shopkeeper.temple": {
     "image": "tiles-24.png",
     "cell": [
      1,
-     7
+     6
     ]
    },
    "dungeon.shopkeeper.weaponsmith": {
     "image": "tiles-24.png",
     "cell": [
      5,
-     6
+     5
     ]
    },
    "dungeon.stair.down": {
@@ -742,8 +1407,8 @@
    "dungeon.tree": {
     "image": "tiles-24.png",
     "cell": [
-     1,
-     6
+     2,
+     5
     ]
    },
    "dungeon.wall": {
@@ -956,6 +1621,13 @@
      0
     ]
    },
+   "player.world": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     17
+    ]
+   },
    "town.bank": {
     "image": "tiles-24.png",
     "cell": [
@@ -966,7 +1638,7 @@
    "town.bridge": {
     "image": "tiles-24.png",
     "cell": [
-     2,
+     0,
      5
     ]
    },
@@ -1051,56 +1723,56 @@
     "image": "tiles-24.png",
     "cell": [
      6,
-     6
+     5
     ]
    },
    "town.shopkeeper.armorer": {
     "image": "tiles-24.png",
     "cell": [
      4,
-     6
+     5
     ]
    },
    "town.shopkeeper.bookshop": {
     "image": "tiles-24.png",
     "cell": [
      0,
-     7
+     6
     ]
    },
    "town.shopkeeper.general_store": {
     "image": "tiles-24.png",
     "cell": [
      3,
-     6
+     5
     ]
    },
    "town.shopkeeper.magic_shop": {
     "image": "tiles-24.png",
     "cell": [
      7,
-     6
+     5
     ]
    },
    "town.shopkeeper.temple": {
     "image": "tiles-24.png",
     "cell": [
      1,
-     7
+     6
     ]
    },
    "town.shopkeeper.weaponsmith": {
     "image": "tiles-24.png",
     "cell": [
      5,
-     6
+     5
     ]
    },
    "town.tree": {
     "image": "tiles-24.png",
     "cell": [
-     1,
-     6
+     2,
+     5
     ]
    },
    "town.wall": {
@@ -1113,7 +1785,7 @@
    "town.water": {
     "image": "tiles-24.png",
     "cell": [
-     3,
+     1,
      5
     ]
    },
@@ -1124,88 +1796,746 @@
      3
     ]
    },
-   "world.bridge": {
+   "world.badlands": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     11
+    ]
+   },
+   "world.badlands.v1": {
     "image": "tiles-24.png",
     "cell": [
      2,
-     5
+     11
+    ]
+   },
+   "world.badlands.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     11
+    ]
+   },
+   "world.bridge": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     16
+    ]
+   },
+   "world.bridge.ew": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     15
+    ]
+   },
+   "world.bridge.ns": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     16
+    ]
+   },
+   "world.deep_water": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     11
+    ]
+   },
+   "world.deep_water.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     11
+    ]
+   },
+   "world.deep_water.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     11
     ]
    },
    "world.dungeon": {
     "image": "tiles-24.png",
     "cell": [
+     7,
+     16
+    ]
+   },
+   "world.dungeon.caves": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     17
+    ]
+   },
+   "world.dungeon.crypts": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     17
+    ]
+   },
+   "world.dungeon.forges": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     17
+    ]
+   },
+   "world.dungeon.maze": {
+    "image": "tiles-24.png",
+    "cell": [
      4,
-     4
+     17
+    ]
+   },
+   "world.dungeon.primary": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     17
     ]
    },
    "world.forest": {
     "image": "tiles-24.png",
     "cell": [
-     7,
-     5
-    ]
-   },
-   "world.grass": {
-    "image": "tiles-24.png",
-    "cell": [
      0,
-     5
+     7
     ]
    },
-   "world.hill": {
-    "image": "tiles-24.png",
-    "cell": [
-     6,
-     5
-    ]
-   },
-   "world.marsh": {
-    "image": "tiles-24.png",
-    "cell": [
-     5,
-     5
-    ]
-   },
-   "world.mountain": {
-    "image": "tiles-24.png",
-    "cell": [
-     0,
-     6
-    ]
-   },
-   "world.road": {
+   "world.forest.v1": {
     "image": "tiles-24.png",
     "cell": [
      1,
-     5
+     7
     ]
    },
-   "world.sand": {
+   "world.forest.v2": {
     "image": "tiles-24.png",
     "cell": [
-     4,
-     5
+     2,
+     7
     ]
    },
-   "world.town": {
+   "world.grass": {
     "image": "tiles-24.png",
     "cell": [
      2,
      6
     ]
    },
-   "world.tree": {
+   "world.grass.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     6
+    ]
+   },
+   "world.grass.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     6
+    ]
+   },
+   "world.hill": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     6
+    ]
+   },
+   "world.hill.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     6
+    ]
+   },
+   "world.hill.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     6
+    ]
+   },
+   "world.ice": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     10
+    ]
+   },
+   "world.ice.v1": {
     "image": "tiles-24.png",
     "cell": [
      1,
-     6
+     10
+    ]
+   },
+   "world.ice.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     10
+    ]
+   },
+   "world.jungle": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     10
+    ]
+   },
+   "world.jungle.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     10
+    ]
+   },
+   "world.jungle.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     10
+    ]
+   },
+   "world.marsh": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     7
+    ]
+   },
+   "world.marsh.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     7
+    ]
+   },
+   "world.marsh.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     8
+    ]
+   },
+   "world.monster": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     18
+    ]
+   },
+   "world.monster.family.animal": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     18
+    ]
+   },
+   "world.monster.family.humanoid": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     18
+    ]
+   },
+   "world.monster.family.undead": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     18
+    ]
+   },
+   "world.monster.giant_rat": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     17
+    ]
+   },
+   "world.monster.kobold": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     17
+    ]
+   },
+   "world.monster.wolf": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     18
+    ]
+   },
+   "world.mountain": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     16
+    ]
+   },
+   "world.peak": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     16
+    ]
+   },
+   "world.river": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     13
+    ]
+   },
+   "world.river.e": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     14
+    ]
+   },
+   "world.river.es": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     14
+    ]
+   },
+   "world.river.esw": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     15
+    ]
+   },
+   "world.river.ew": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     15
+    ]
+   },
+   "world.river.n": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     14
+    ]
+   },
+   "world.river.ne": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     14
+    ]
+   },
+   "world.river.nes": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     15
+    ]
+   },
+   "world.river.nesw": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     15
+    ]
+   },
+   "world.river.new": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     15
+    ]
+   },
+   "world.river.ns": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     14
+    ]
+   },
+   "world.river.nsw": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     15
+    ]
+   },
+   "world.river.nw": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     14
+    ]
+   },
+   "world.river.s": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     14
+    ]
+   },
+   "world.river.sw": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     15
+    ]
+   },
+   "world.river.w": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     14
+    ]
+   },
+   "world.road": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     11
+    ]
+   },
+   "world.road.e": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     12
+    ]
+   },
+   "world.road.es": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     12
+    ]
+   },
+   "world.road.esw": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     13
+    ]
+   },
+   "world.road.ew": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     13
+    ]
+   },
+   "world.road.n": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     12
+    ]
+   },
+   "world.road.ne": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     12
+    ]
+   },
+   "world.road.nes": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     13
+    ]
+   },
+   "world.road.nesw": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     13
+    ]
+   },
+   "world.road.new": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     13
+    ]
+   },
+   "world.road.ns": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     12
+    ]
+   },
+   "world.road.nsw": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     13
+    ]
+   },
+   "world.road.nw": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     12
+    ]
+   },
+   "world.road.s": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     12
+    ]
+   },
+   "world.road.sw": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     13
+    ]
+   },
+   "world.road.w": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     12
+    ]
+   },
+   "world.sand": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     8
+    ]
+   },
+   "world.sand.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     8
+    ]
+   },
+   "world.sand.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     8
+    ]
+   },
+   "world.savanna": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     8
+    ]
+   },
+   "world.savanna.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     9
+    ]
+   },
+   "world.savanna.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     9
+    ]
+   },
+   "world.scrub": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     8
+    ]
+   },
+   "world.scrub.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     8
+    ]
+   },
+   "world.scrub.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     8
+    ]
+   },
+   "world.shore.e": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     18
+    ]
+   },
+   "world.shore.n": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     18
+    ]
+   },
+   "world.shore.ne": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     19
+    ]
+   },
+   "world.shore.nw": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     19
+    ]
+   },
+   "world.shore.s": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     18
+    ]
+   },
+   "world.shore.se": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     19
+    ]
+   },
+   "world.shore.sw": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     19
+    ]
+   },
+   "world.shore.w": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     19
+    ]
+   },
+   "world.snow": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     9
+    ]
+   },
+   "world.snow.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     9
+    ]
+   },
+   "world.snow.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     9
+    ]
+   },
+   "world.taiga": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     10
+    ]
+   },
+   "world.taiga.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     10
+    ]
+   },
+   "world.taiga.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     11
+    ]
+   },
+   "world.town": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     16
+    ]
+   },
+   "world.town.home": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     16
+    ]
+   },
+   "world.tree": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     16
+    ]
+   },
+   "world.tundra": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     9
+    ]
+   },
+   "world.tundra.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     9
+    ]
+   },
+   "world.tundra.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     9
     ]
    },
    "world.water": {
     "image": "tiles-24.png",
     "cell": [
      3,
-     5
+     7
+    ]
+   },
+   "world.water.v1": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     7
+    ]
+   },
+   "world.water.v2": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     7
     ]
    }
   }
@@ -1216,6 +2546,7 @@
   "town.shopkeeper": "town.counter",
   "town.bank": "town.indoor_floor",
   "world": "world.grass",
-  "world.dungeon": "world.grass"
+  "world.dungeon": "world.grass",
+  "world.shore": "world.water"
  }
 }
