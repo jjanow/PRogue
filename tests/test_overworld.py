@@ -12,7 +12,11 @@ from classes.game import Game
 from classes.game_config import OverworldConfig, load_game_config
 from classes.item import Item
 from classes.item_loader import all_consumables, consumables_for_depth
-from classes.overworld import MOUNTAIN_TILE, OVERWORLD_PATH, TREE_TILE, WATER_TILE, generate_overworld, load_overworld
+from classes.overworld import (
+    BRIDGE_TILE, DEEP_WATER_TILE, DUNGEON_TILE, HILL_TILE, ICE_TILE, MAX_SITE_WALK, MOUNTAIN_TILE, OVERWORLD_PATH,
+    PEAK_TILE, RIVER_TILE, ROAD_TILE, SAND_TILE, SCRUB_TILE, SNOW_TILE, TAIGA_TILE, TOWN_TILE, TREE_TILE, TUNDRA_TILE,
+    WATER_TILE, WORLD_BLOCKED, WORLD_WALKABLE, BADLANDS_TILE, Overworld, generate_overworld, load_overworld,
+)
 from classes.save_manager import SaveManager
 from classes.shop import BOOKSHOP_ID, SHOPKEEPER_TILE, clone_item
 
@@ -210,15 +214,13 @@ class TestOverworld(unittest.TestCase):
         game.leave_location()
         self.assertEqual([enemy.name for enemy in game.enemies], ['Giant Rat'])
 
-    def test_all_world_terrain_except_mountains_is_walkable(self) -> None:
+    def test_open_terrain_is_walkable_and_every_site_can_be_reached(self) -> None:
         game = self.game
         distances, _ = game.get_flow_field()
         self.assertEqual((game.width, game.height), (140, 40))
         for y, row in enumerate(game.map):
             for x, tile in enumerate(row):
-                self.assertEqual(game.is_valid_move(x, y), tile != MOUNTAIN_TILE)
-                if tile != MOUNTAIN_TILE:
-                    self.assertIn((x, y), distances)
+                self.assertEqual(game.is_valid_move(x, y), tile not in WORLD_BLOCKED)
         for tile in (TREE_TILE, WATER_TILE):
             self.assertTrue(any(game.map[y][x] == tile for x, y in distances))
         towns = [site for site in game.world.locations.values() if site.kind == 'town']
@@ -439,10 +441,10 @@ class TestOverworld(unittest.TestCase):
     def test_large_world_scrolls_and_revisits_a_generated_town_after_resize_and_load(self) -> None:
         config = replace(load_game_config(), overworld=OverworldConfig(256, 120, 8, 9))
         with patch('classes.game.load_game_config', return_value=config):
-            self.game = Game(24, 80, None, seed=100)
+            self.game = Game(24, 80, None, seed=138)
         game = self.game
         game.world = replace(game.world, encounter_chances={})
-        town = game.world.locations['generated-town-5']
+        town = game.world.locations['generated-town-6']
         sx, sy = game.world.start
         tx, ty = town.position
         self.assertGreater(abs(tx - sx), 2 * 64)
@@ -503,3 +505,133 @@ class TestOverworld(unittest.TestCase):
         self.assertEqual((self.game.player.x, self.game.player.y), site.position)
         self.assertIn(site, self.game.known_destinations())
         self.round_trip()
+
+
+Cell = tuple[int, int]
+
+
+def beside(cell: Cell) -> tuple[Cell, ...]:
+    x, y = cell
+    return (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)
+
+
+class TestGeneratedGeography(unittest.TestCase):
+    def generate(self, seed: int, width: int = 80, height: int = 60, towns: int = 4, **levels: int) -> Overworld:
+        return generate_overworld(seed, OverworldConfig(width, height, towns, 5, **levels), load_overworld(), 20)
+
+    def spread(self, world: Overworld, start: Cell, allowed: frozenset[str]) -> set[Cell]:
+        """Cells joined to ``start`` side by side over ``allowed`` terrain."""
+        cells = {(x, y) for y, row in enumerate(world.tiles) for x, tile in enumerate(row) if tile in allowed}
+        reached, pending = {start}, [start]
+        while pending:
+            for near in beside(pending.pop()):
+                if near in cells and near not in reached:
+                    reached.add(near)
+                    pending.append(near)
+        return reached
+
+    def check(self, world: Overworld, width: int, height: int) -> None:
+        self.assertEqual((len(world.tiles[0]), len(world.tiles)), (width, height))
+        self.assertLessEqual({tile for row in world.tiles for tile in row}, WORLD_WALKABLE | WORLD_BLOCKED)
+        sites = list(world.locations.values())
+        self.assertEqual(len({site.position for site in sites}), len(sites))
+        self.assertEqual(len({site.name for site in sites}), len(sites))
+        x, y = world.town.position
+        self.assertEqual(world.start, (x - 1, y))
+        ways = self.spread(world, world.start, WORLD_WALKABLE - {TOWN_TILE, DUNGEON_TILE})
+        roads = self.spread(world, world.start, frozenset({ROAD_TILE, BRIDGE_TILE}))
+        self.assertIn(world.tiles[y][x - 1], (ROAD_TILE, BRIDGE_TILE))
+        for site in sites:
+            sx, sy = site.position
+            self.assertEqual(world.tiles[sy][sx], TOWN_TILE if site.kind == 'town' else DUNGEON_TILE)
+            self.assertTrue(ways.intersection(beside(site.position)), site)
+            self.assertTrue(roads.intersection(beside(site.position)), site)
+
+    def test_worlds_are_valid_at_every_size_and_extreme(self) -> None:
+        extremes: tuple[dict[str, int], ...] = (
+            {}, {'sea_level': 2, 'ruggedness': 2}, {'sea_level': -2, 'rainfall': 2},
+            {'temperature': 2, 'rainfall': -2}, {'temperature': -2, 'ruggedness': 2},
+        )
+        for width, height, seeds in ((4, 200, 1), (12, 9, 3), (16, 16, 3), (40, 40, 2), (140, 40, 1), (192, 128, 1)):
+            for number, levels in enumerate(extremes):
+                for seed in range(number * 10, number * 10 + seeds):
+                    with self.subTest(size=(width, height), seed=seed, levels=levels):
+                        self.check(self.generate(seed, width, height, **levels), width, height)
+
+    def test_a_world_with_no_spare_room_still_fits_its_sites(self) -> None:
+        for width, height, towns, dungeons in ((4, 4, 2, 2), (4, 4, 1, 1), (5, 5, 1, 3), (20, 10, 25, 25)):
+            with self.subTest(size=(width, height)):
+                config = OverworldConfig(width, height, towns, dungeons, sea_level=2, ruggedness=2)
+                self.check(generate_overworld(3, config, load_overworld()), width, height)
+
+    def test_largest_world_keeps_its_sites_within_a_walk_of_home(self) -> None:
+        world = self.generate(4, 512, 512, towns=8)
+        self.check(world, 512, 512)
+        reached, edge = {world.start}, [world.start]
+        for _ in range(MAX_SITE_WALK):
+            edge = [(x, y) for cx, cy in edge for x in (cx - 1, cx, cx + 1) for y in (cy - 1, cy, cy + 1)
+                    if (x, y) not in reached and world.tiles[y][x] not in WORLD_BLOCKED
+                    and not reached.add((x, y))]
+        self.assertLessEqual({site.position for site in world.locations.values()}, reached)
+
+    def test_main_dungeon_is_near_home(self) -> None:
+        for seed in range(12):
+            world = self.generate(seed)
+            (hx, hy), (x, y) = world.town.position, world.locations[world.primary_dungeon].position
+            self.assertTrue(8 <= max(abs(x - hx), abs(y - hy)) <= 16, seed)
+
+    def test_settings_change_the_world_and_repeat(self) -> None:
+        first = self.generate(8, sea_level=1, rainfall=-1)
+        self.assertEqual(first, self.generate(8, sea_level=1, rainfall=-1))
+        self.assertNotEqual(first.tiles, self.generate(8).tiles)
+        self.assertEqual(Overworld.from_dict(json.loads(json.dumps(first.to_dict()))), first)
+
+    def test_each_setting_moves_its_share_of_the_terrain(self) -> None:
+        sea = {WATER_TILE, DEEP_WATER_TILE}
+        for setting, tiles, rises in (
+            ('sea_level', sea, True),
+            ('temperature', {ICE_TILE, SNOW_TILE, TUNDRA_TILE, TAIGA_TILE}, False),
+            ('rainfall', {SAND_TILE, SCRUB_TILE, BADLANDS_TILE}, False),
+            ('ruggedness', {HILL_TILE, MOUNTAIN_TILE, PEAK_TILE}, True),
+        ):
+            shares: list[float] = []
+            for level in (-2, 0, 2):
+                cells = [tile for seed in (1, 2) for row in self.generate(seed, 140, 60, **{setting: level}).tiles
+                         for tile in row if tile not in sea or setting == 'sea_level']
+                shares.append(sum(tile in tiles for tile in cells) / len(cells))
+            with self.subTest(setting=setting, shares=shares):
+                low, middle, high = shares if rises else shares[::-1]
+                self.assertGreater(middle, low + 0.05)
+                self.assertGreater(high, middle + 0.05)
+
+    def test_rivers_run_into_water(self) -> None:
+        rivers = 0
+        for seed in range(4):
+            world = self.generate(seed, 140, 60)
+            left = {(x, y) for y, row in enumerate(world.tiles) for x, tile in enumerate(row) if tile == RIVER_TILE}
+            while left:
+                river = self.spread(world, left.pop(), frozenset({RIVER_TILE, BRIDGE_TILE}))
+                left -= river
+                rivers += 1
+                self.assertTrue(any(world.tiles[y][x] == WATER_TILE for cell in river for x, y in beside(cell)
+                                    if 0 <= x < 140 and 0 <= y < 60), river)
+        self.assertGreater(rivers, 4)
+
+    def test_a_large_world_has_every_terrain(self) -> None:
+        world = self.generate(2, 192, 128, towns=6)
+        self.assertEqual({tile for row in world.tiles for tile in row}, WORLD_WALKABLE | WORLD_BLOCKED)
+
+    def test_extra_sites_get_place_names(self) -> None:
+        template = load_overworld()
+        config = OverworldConfig(192, 128, 60, 9)
+        world = generate_overworld(6, config, template)
+        self.check(world, 192, 128)
+        extra = [site for site in world.locations.values() if site.id not in template.locations]
+        self.assertEqual(len(extra), 60)
+        plain = {name for names in template.extra_names.values() for name in names}
+        self.assertGreater(sum(site.name in plain for site in extra), 40)
+        self.assertFalse(any(char.isdigit() for site in extra for char in site.name))
+        self.assertEqual({site_id: site.name for site_id, site in template.locations.items()},
+                         {site_id: world.locations[site_id].name for site_id in template.locations})
+        unnamed = generate_overworld(6, OverworldConfig(80, 60, 5, 5), replace(template, extra_names={}))
+        self.assertEqual(unnamed.locations['generated-town-5'].name, 'Eldercross 5')
