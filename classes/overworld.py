@@ -28,9 +28,23 @@ MARSH_TILE = 'm'
 SAND_TILE = 's'
 BRIDGE_TILE = '-'
 MOUNTAIN_TILE = '#'
+RIVER_TILE = 'R'
+SCRUB_TILE = 'u'
+SAVANNA_TILE = 'v'
+TUNDRA_TILE = 't'
+SNOW_TILE = '*'
+ICE_TILE = 'i'
+JUNGLE_TILE = 'J'
+TAIGA_TILE = 'P'
+BADLANDS_TILE = 'd'
+DEEP_WATER_TILE = '='
+PEAK_TILE = 'N'
+# Terrain nobody can enter. Mountains and peaks also block sight; deep water does not.
+WORLD_BLOCKED = frozenset({MOUNTAIN_TILE, PEAK_TILE, DEEP_WATER_TILE})
 WORLD_WALKABLE = frozenset({
     '.', TOWN_TILE, DUNGEON_TILE, ROAD_TILE, HILL_TILE, FOREST_TILE, WATER_TILE,
-    TREE_TILE, MARSH_TILE, SAND_TILE, BRIDGE_TILE,
+    TREE_TILE, MARSH_TILE, SAND_TILE, BRIDGE_TILE, RIVER_TILE, SCRUB_TILE, SAVANNA_TILE,
+    TUNDRA_TILE, SNOW_TILE, ICE_TILE, JUNGLE_TILE, TAIGA_TILE, BADLANDS_TILE,
 })
 
 
@@ -136,7 +150,7 @@ def load_overworld(path: Path = OVERWORLD_PATH) -> Overworld:
     primary = data['primary_dungeon']
     if home not in town_ids or primary not in locations or locations[primary].kind != 'dungeon':
         raise ValueError('The overworld needs a starting town and a primary dungeon')
-    if any(tile != MOUNTAIN_TILE and tile not in WORLD_WALKABLE for row in grid for tile in row):
+    if any(tile not in WORLD_BLOCKED and tile not in WORLD_WALKABLE for row in grid for tile in row):
         raise ValueError('Unknown overworld terrain')
     encounters = data.get('encounters', {})
     chances = {tile: float(chance) for tile, chance in encounters.get('chances', {}).items()}
