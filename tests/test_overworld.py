@@ -198,7 +198,7 @@ class TestOverworld(unittest.TestCase):
 
     def test_fast_travel_interrupts_for_an_encounter_and_saves_it(self) -> None:
         game = self.game
-        game.world = replace(game.world, encounter_chances={'.': 1, ':': 1, 'F': 1, 'n': 1},
+        game.world = replace(game.world, encounter_chances=dict.fromkeys(WORLD_WALKABLE, 1),
                              encounter_monsters=('Giant Rat',))
         site = game.world.locations[game.world.primary_dungeon]
         game.explored[site.position[1]][site.position[0]] = True
@@ -441,10 +441,10 @@ class TestOverworld(unittest.TestCase):
     def test_large_world_scrolls_and_revisits_a_generated_town_after_resize_and_load(self) -> None:
         config = replace(load_game_config(), overworld=OverworldConfig(256, 120, 8, 9))
         with patch('classes.game.load_game_config', return_value=config):
-            self.game = Game(24, 80, None, seed=138)
+            self.game = Game(24, 80, None, seed=159)
         game = self.game
         game.world = replace(game.world, encounter_chances={})
-        town = game.world.locations['generated-town-6']
+        town = game.world.locations['generated-town-5']
         sx, sy = game.world.start
         tx, ty = town.position
         self.assertGreater(abs(tx - sx), 2 * 64)
@@ -564,19 +564,22 @@ class TestGeneratedGeography(unittest.TestCase):
                 config = OverworldConfig(width, height, towns, dungeons, sea_level=2, ruggedness=2)
                 self.check(generate_overworld(3, config, load_overworld()), width, height)
 
+    def test_settings_that_cannot_work_are_adjusted(self) -> None:
+        self.check(generate_overworld(1, OverworldConfig(1, 2, 9, 0, sea_level=9), load_overworld()), 4, 4)
+
     def test_largest_world_keeps_its_sites_within_a_walk_of_home(self) -> None:
         world = self.generate(4, 512, 512, towns=8)
         self.check(world, 512, 512)
         reached, edge = {world.start}, [world.start]
         for _ in range(MAX_SITE_WALK):
             edge = [(x, y) for cx, cy in edge for x in (cx - 1, cx, cx + 1) for y in (cy - 1, cy, cy + 1)
-                    if (x, y) not in reached and world.tiles[y][x] not in WORLD_BLOCKED
+                    if (x, y) not in reached and 0 <= x < 512 and 0 <= y < 512 and world.tiles[y][x] not in WORLD_BLOCKED
                     and not reached.add((x, y))]
         self.assertLessEqual({site.position for site in world.locations.values()}, reached)
 
     def test_main_dungeon_is_near_home(self) -> None:
         for seed in range(12):
-            world = self.generate(seed)
+            world = self.generate(seed, 140, 40, sea_level=seed % 3, ruggedness=seed % 3)
             (hx, hy), (x, y) = world.town.position, world.locations[world.primary_dungeon].position
             self.assertTrue(8 <= max(abs(x - hx), abs(y - hy)) <= 16, seed)
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from bisect import bisect_left
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from heapq import heapify, heappop, heappush
@@ -12,7 +12,7 @@ from typing import Any
 
 from classes import rng
 from classes import dungeon_themes
-from classes.game_config import OverworldConfig
+from classes.game_config import OverworldConfig, fit_overworld
 from classes.static_map_loader import StaticMapLoader
 
 
@@ -300,7 +300,8 @@ def _elevation(width: int, height: int, random: rng.Random, scale: float) -> lis
     return out
 
 
-def _drain(width: int, surface: list[float], ocean: bytearray) -> tuple[list[int], list[int], list[float]]:
+def _drain(width: int, surface: list[float], ocean: bytearray,
+           jitter: Callable[[], float]) -> tuple[list[int], list[int], list[float]]:
     """Flood the land inwards from the sea, lowest ground first. Returns the land cells from the
     mouth up, the cell each one drains into and the water level that lets it drain: above the
     surface in hollows, which are lakes."""
@@ -326,8 +327,9 @@ def _drain(width: int, surface: list[float], ocean: bytearray) -> tuple[list[int
             if not seen[near]:
                 seen[near] = 1
                 downhill[near] = cell
-                if level[near] < here:
-                    level[near] = here
+                if level[near] <= here:
+                    # A slight random rise lets water wander across a hollow instead of running straight.
+                    level[near] = here + jitter() * 0.0004
                 heappush(heap, (level[near], near))
     return order, downhill, level
 
@@ -427,7 +429,7 @@ def _geography(config: OverworldConfig, random: rng.Random, sea_factor: float, m
     # Small bumps keep streams on even slopes from running straight.
     bumps = _noise(width, height, random, [(5.0, 1.0), (2.5, 0.6)])
     surface = [ground + bump * 0.05 + random.random() * 0.03 for ground, bump in zip(heights, bumps)]
-    order, downhill, level = _drain(width, surface, ocean)
+    order, downhill, level = _drain(width, surface, ocean, random.random)
 
     # Drainage from slope and soil: flat, sunken land holds its water.
     wet = config.rainfall * CLIMATE_STEP
@@ -438,7 +440,7 @@ def _geography(config: OverworldConfig, random: rng.Random, sea_factor: float, m
         rain = rainfall[cell] + wet
         flow[cell] += rain if rain > 0.04 else 0.04
         flow[downhill[cell]] += flow[cell]
-        if level[cell] - surface[cell] > 0.045 - 0.012 * config.rainfall and flow[cell] > source * 0.25:
+        if level[cell] - surface[cell] > 0.09 - 0.05 * rain:  # dry hollows hold less water
             lakes[cell] = 1
 
     ordered = sorted(heights[cell] for cell in land)
@@ -456,7 +458,7 @@ def _geography(config: OverworldConfig, random: rng.Random, sea_factor: float, m
     for cell in land:
         ground = heights[cell]
         # Mountain valleys are cold too, but altitude counts for less on the hills below.
-        heat = heats[cell] - 0.16 * min(1.0, ground / mountain_line) ** 2
+        heat = heats[cell] - 0.16 * min(1.0, ground / mountain_line if mountain_line else 0.0) ** 2
         rain = rainfall[cell] + wet
         if lakes[cell] and (lakes[cell - 1] or lakes[cell + 1] or lakes[cell - width] or lakes[cell + width]):
             tile = WATER_TILE
@@ -590,8 +592,10 @@ def _place_sites(land: _Geography, kinds: list[str], random: rng.Random, last_tr
     elif len(spots) < len(kinds) * 4:
         return None
 
-    homes = [cell for cell in spots if ground[cell - 1] and tiles[cell - 1] in _SITE_GROUND] or spots
-    best_score, home = -1.0, homes[0]
+    homes = [cell for cell in spots if ground[cell - 1] and (last_try or tiles[cell - 1] in _SITE_GROUND)]
+    if not homes:
+        return None
+    scores: list[tuple[float, int]] = []
     for cell in random.sample(homes, min(24, len(homes))):
         # A mild place with fresh water near and open land all around, for the first walks.
         x, y = cell % width, cell // width
@@ -601,14 +605,21 @@ def _place_sites(land: _Geography, kinds: list[str], random: rng.Random, last_tr
                 if 0 < x + dx < width - 1 and 0 < y + dy < land.height - 1:
                     room += ground[cell + dy * width + dx]
         score = (tiles[cell] in _HOME_GROUND) * 1.5 + near_water(cell) * 0.4 + room / 40 + random.random() * 0.3
-        if score > best_score:
-            best_score, home = score, cell
+        scores.append((score, cell))
+    # Keep the main quest within a short walk even on very large worlds.
+    home, crypts = max(scores)[1], list[int]()
+    for _, cell in sorted(scores, reverse=True):
+        near = _walks(cell - 1, width, ground, 32)
+        crypts = [other for other in spots if 8 <= apart(other, cell) <= 16 and other in near]
+        if crypts:
+            home = cell
+            break
+    if not crypts and not last_try and max(width, land.height) >= 24:
+        return None
     steps = _walks(home - 1, width, ground, len(tiles) if last_try else MAX_SITE_WALK)
     pool = [cell for cell in spots if cell != home and cell in steps]
     if len(pool) < len(kinds) * (1 if last_try else 3) - 1:
         return None
-    # Keep the main quest within a short walk even on very large worlds.
-    crypts = [cell for cell in pool if 8 <= apart(cell, home) <= 16 and steps[cell] <= 32]
     chosen = [home]
     if len(kinds) > 1:
         wild = [cell for cell in crypts if tiles[cell] in _WILD_GROUND]
@@ -702,7 +713,9 @@ def side_depth_ranges(seed: int, count: int, config: OverworldConfig,
 def generate_overworld(seed: int, config: OverworldConfig, template: Overworld,
                        final_depth: int | None = None) -> Overworld:
     """Generate a world without advancing the run's gameplay RNG. With ``final_depth`` (the
-    main dungeon's), side dungeons get random depth ranges (``side_depth_ranges``)."""
+    main dungeon's), side dungeons get random depth ranges (``side_depth_ranges``).
+    Sizes and site counts that can't work are adjusted (``fit_overworld``)."""
+    config = fit_overworld(config)
     names = rng.Random(f'{seed}:names')
     towns = _site_templates(template, 'town', template.town_id, config.town_count, names)
     dungeons = _site_templates(template, 'dungeon', template.primary_dungeon, config.dungeon_count, names)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -236,6 +236,24 @@ def _level_up(value: Any) -> LevelUp:
     )
 
 
+def fit_overworld(config: OverworldConfig) -> OverworldConfig:
+    """``config`` with sides of at least 4, no more sites than fit and levels within -2..2."""
+    width, height = max(4, config.width), max(4, config.height)
+    towns, dungeons = max(1, config.town_count), max(1, config.dungeon_count)
+    capacity = (width // 2) * (height // 2)
+    if towns + dungeons > capacity:
+        defaults = OverworldConfig()
+        towns = min(defaults.town_count, capacity // 2)
+        dungeons = min(defaults.dungeon_count, capacity - towns)
+
+    def level(value: int) -> int:
+        return max(-2, min(2, value))
+
+    return replace(config, width=width, height=height, town_count=towns, dungeon_count=dungeons,
+                   sea_level=level(config.sea_level), temperature=level(config.temperature),
+                   rainfall=level(config.rainfall), ruggedness=level(config.ruggedness))
+
+
 def _overworld(value: Any) -> OverworldConfig:
     data = _object(value)
     defaults = OverworldConfig()
@@ -248,12 +266,8 @@ def _overworld(value: Any) -> OverworldConfig:
 
     width = integer('width', 4, defaults.width)
     height = integer('height', 4, defaults.height)
-    capacity = (width // 2) * (height // 2)
     towns = integer('town_count', 1, defaults.town_count)
     dungeons = integer('dungeon_count', 1, defaults.dungeon_count)
-    if towns + dungeons > capacity:
-        towns = min(defaults.town_count, capacity // 2)
-        dungeons = min(defaults.dungeon_count, capacity - towns)
     levels_min = integer('side_levels_min', 1, defaults.side_levels_min)
     levels_max = max(levels_min, integer('side_levels_max', 1, defaults.side_levels_max))
 
@@ -261,8 +275,9 @@ def _overworld(value: Any) -> OverworldConfig:
         setting = data.get(key)
         return setting if type(setting) is int and -2 <= setting <= 2 else 0
 
-    return OverworldConfig(width, height, towns, dungeons, levels_min, levels_max,
-                           level('sea_level'), level('temperature'), level('rainfall'), level('ruggedness'))
+    return fit_overworld(OverworldConfig(
+        width, height, towns, dungeons, levels_min, levels_max,
+        level('sea_level'), level('temperature'), level('rainfall'), level('ruggedness')))
 
 
 def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
