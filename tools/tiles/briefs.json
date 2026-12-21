@@ -378,7 +378,7 @@
    ]
   },
   {
-   "name": "Town and valley",
+   "name": "Town",
    "assets": [
     {
      "key": "town_floor",
@@ -450,8 +450,7 @@
      "key": "dungeon_entrance",
      "kind": "sprite",
      "ids": [
-      "town.dungeon_entrance",
-      "world.dungeon"
+      "town.dungeon_entrance"
      ],
      "prompt": "Single tiny game sprite of a dark cave entrance in a pile of gray boulders with black darkness inside, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 4752,
@@ -490,38 +489,9 @@
      "accepted": true
     },
     {
-     "key": "grass",
-     "kind": "terrain",
-     "ids": [
-      "world.grass"
-     ],
-     "prompt": "An edge-to-edge seamless square game texture of short green meadow grass with tiny darker tufts, directly overhead, the entire frame is flat grass, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 4801,
-     "ramp": [
-      "#1d3320",
-      "#4f7a3e"
-     ],
-     "accepted": true
-    },
-    {
-     "key": "road",
-     "kind": "terrain",
-     "ids": [
-      "world.road"
-     ],
-     "prompt": "An edge-to-edge seamless square game texture of a packed light brown dirt road with small pebbles, directly overhead, the entire frame is flat dirt, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 4811,
-     "ramp": [
-      "#3b2f22",
-      "#8a7150"
-     ],
-     "accepted": true
-    },
-    {
      "key": "bridge",
      "kind": "terrain",
      "ids": [
-      "world.bridge",
       "town.bridge"
      ],
      "prompt": "An edge-to-edge seamless square game texture of weathered wooden bridge planks running vertically with dark gaps, directly overhead, the entire frame is flat planks, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
@@ -536,7 +506,6 @@
      "key": "water",
      "kind": "terrain",
      "ids": [
-      "world.water",
       "town.water"
      ],
      "prompt": "An edge-to-edge seamless square game texture of deep blue lake water with small light ripples, directly overhead, the entire frame is flat water, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
@@ -548,95 +517,14 @@
      "accepted": true
     },
     {
-     "key": "sand",
-     "kind": "terrain",
-     "ids": [
-      "world.sand"
-     ],
-     "prompt": "An edge-to-edge seamless square game texture of pale yellow beach sand with faint ripples, directly overhead, the entire frame is flat sand, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 4841,
-     "ramp": [
-      "#6b5a3a",
-      "#c9b07a"
-     ],
-     "accepted": true
-    },
-    {
-     "key": "marsh",
-     "kind": "terrain",
-     "ids": [
-      "world.marsh"
-     ],
-     "prompt": "An edge-to-edge seamless square game texture of a murky green swamp with dark water pools between reed clumps, directly overhead, the entire frame is flat marsh, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 4852,
-     "ramp": [
-      "#1a2820",
-      "#5a6e45"
-     ],
-     "accepted": true
-    },
-    {
-     "key": "hill",
-     "kind": "terrain",
-     "ids": [
-      "world.hill"
-     ],
-     "prompt": "An edge-to-edge seamless square game texture of rolling grassy hills with olive green mounds and dark hollows, directly overhead, the entire frame is flat hills, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 4861,
-     "ramp": [
-      "#263a1f",
-      "#7d8f52"
-     ],
-     "accepted": true
-    },
-    {
-     "key": "forest",
-     "kind": "terrain",
-     "ids": [
-      "world.forest"
-     ],
-     "prompt": "An edge-to-edge seamless square game texture of a dense forest canopy seen from above, round dark green treetops packed together, directly overhead, the entire frame is treetops, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 4873,
-     "ramp": [
-      "#0f2210",
-      "#3f6e35"
-     ],
-     "accepted": true
-    },
-    {
-     "key": "mountain",
-     "kind": "terrain",
-     "ids": [
-      "world.mountain"
-     ],
-     "prompt": "An edge-to-edge seamless square game texture of jagged gray mountain rock ridges and crags seen from above, directly overhead, the entire frame is bare rock, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 4881,
-     "ramp": [
-      "#33363d",
-      "#a0a6ae"
-     ],
-     "accepted": true
-    },
-    {
      "key": "tree",
      "kind": "sprite",
      "ids": [
-      "world.tree",
       "town.tree",
       "dungeon.tree"
      ],
      "prompt": "Single tiny game sprite of one round leafy green oak tree with a short brown trunk, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 4891,
-     "accepted": true
-    },
-    {
-     "key": "town_site",
-     "kind": "sprite",
-     "ids": [
-      "world.town"
-     ],
-     "prompt": "Single tiny game sprite of a small medieval village, three cottages with red tiled roofs and a little stone tower, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4901,
      "accepted": true
     }
    ]
@@ -733,7 +621,7 @@
       "world.grass"
      ],
      "prompt": "Single small tuft of five upright green grass blades fanning out, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6101,
+     "seed": 6103,
      "base": "f",
      "size": [
       5,
@@ -742,7 +630,8 @@
      "spacing": 6.4,
      "specks": "FFFFF",
      "ramp": "Fhh",
-     "cover": 0.3
+     "cover": 0.3,
+     "accepted": true
     },
     {
      "key": "world_hill",
@@ -757,11 +646,12 @@
       9,
       6
      ],
-     "outline": "k",
-     "spacing": 8,
+     "outline": "r",
+     "spacing": 8.5,
      "crossing": true,
      "specks": "hh",
-     "ramp": "rRmmM"
+     "ramp": "rRmmM",
+     "accepted": true
     },
     {
      "key": "world_forest",
@@ -779,7 +669,8 @@
      "outline": "k",
      "spacing": 5.5,
      "crossing": true,
-     "ramp": "fFFhh"
+     "ramp": "fFFhh",
+     "accepted": true
     },
     {
      "key": "world_water",
@@ -797,7 +688,8 @@
      "spacing": 6,
      "specks": "bb",
      "ramp": "cC",
-     "cover": 0.35
+     "cover": 0.35,
+     "accepted": true
     },
     {
      "key": "world_marsh",
@@ -814,7 +706,8 @@
       7
      ],
      "spacing": 7,
-     "specks": "FFFFbb"
+     "specks": "FFFFbb",
+     "accepted": true
     },
     {
      "key": "world_sand",
@@ -831,7 +724,8 @@
      ],
      "spacing": 7,
      "specks": "MMP",
-     "ramp": "MP"
+     "ramp": "MP",
+     "accepted": true
     },
     {
      "key": "world_scrub",
@@ -840,15 +734,17 @@
       "world.scrub"
      ],
      "prompt": "Single low dry thorny round bush, olive green leaves with brown twigs, dark outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6161,
+     "seed": 6163,
      "base": "o",
      "size": [
       5,
       4
      ],
-     "spacing": 6.5,
+     "spacing": 7,
      "specks": "OOOO",
-     "ramp": "roOy"
+     "ramp": "eFFh",
+     "outline": "r",
+     "accepted": true
     },
     {
      "key": "world_savanna",
@@ -857,7 +753,7 @@
       "world.savanna"
      ],
      "prompt": "Single tuft of tall dry golden yellow grass blades fanning out, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6171,
+     "seed": 6172,
      "base": "y",
      "size": [
       4,
@@ -866,7 +762,8 @@
      "spacing": 6,
      "specks": "OOYY",
      "ramp": "OYY",
-     "cover": 0.3
+     "cover": 0.3,
+     "accepted": true
     },
     {
      "key": "world_tundra",
@@ -875,7 +772,7 @@
       "world.tundra"
      ],
      "prompt": "Single small grey stone with a patch of dull teal moss beside it, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6181,
+     "seed": 6182,
      "base": "O",
      "size": [
       5,
@@ -883,7 +780,8 @@
      ],
      "spacing": 7,
      "specks": "ssTToo",
-     "ramp": "osw"
+     "ramp": "osw",
+     "accepted": true
     },
     {
      "key": "world_snow",
@@ -892,15 +790,16 @@
       "world.snow"
      ],
      "prompt": "Single small wide soft white snow drift with a pale blue shadow on its lower right side, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6191,
+     "seed": 6193,
      "base": "W",
      "size": [
       7,
       3
      ],
      "spacing": 7,
-     "specks": "CC",
-     "ramp": "CWW"
+     "specks": "wwC",
+     "ramp": "CWW",
+     "accepted": true
     },
     {
      "key": "world_ice",
@@ -909,16 +808,17 @@
       "world.ice"
      ],
      "prompt": "Single jagged forked crack line in pale blue ice with a bright white edge, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6201,
+     "seed": 6202,
      "base": "C",
      "size": [
-      8,
-      7
+      7,
+      6
      ],
-     "spacing": 9,
+     "spacing": 8,
      "specks": "WWWW",
      "ramp": "cW",
-     "cover": 0.25
+     "cover": 0.25,
+     "accepted": true
     },
     {
      "key": "world_jungle",
@@ -934,9 +834,10 @@
       7
      ],
      "outline": "k",
-     "spacing": 6,
+     "spacing": 7,
      "crossing": true,
-     "ramp": "fFhhH"
+     "ramp": "FFhhH",
+     "accepted": true
     },
     {
      "key": "world_taiga",
@@ -945,16 +846,17 @@
       "world.taiga"
      ],
      "prompt": "Single narrow pointed snow-dusted spruce conifer, dark teal green, triangular layered branches, thick black outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6221,
+     "seed": 6222,
      "base": "t",
      "size": [
       6,
       8
      ],
      "outline": "k",
-     "spacing": 6,
+     "spacing": 6.5,
      "crossing": true,
-     "ramp": "tTTs"
+     "ramp": "TTTTs",
+     "accepted": true
     },
     {
      "key": "world_badlands",
@@ -963,17 +865,18 @@
       "world.badlands"
      ],
      "prompt": "Single small red-orange flat-topped desert mesa rock with horizontal dark brown strata, dark outline, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6231,
+     "seed": 6233,
      "base": "m",
      "size": [
       8,
       5
      ],
      "outline": "r",
-     "spacing": 8,
+     "spacing": 8.5,
      "crossing": true,
      "specks": "qRR",
-     "ramp": "RXqM"
+     "ramp": "RRXq",
+     "accepted": true
     },
     {
      "key": "world_deep_water",
@@ -982,7 +885,7 @@
       "world.deep_water"
      ],
      "prompt": "Single long low dark blue ocean swell, a wide shallow wave line, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6241,
+     "seed": 6242,
      "base": "b",
      "size": [
       7,
@@ -990,7 +893,8 @@
      ],
      "spacing": 8,
      "specks": "n",
-     "ramp": "B"
+     "ramp": "B",
+     "accepted": true
     },
     {
      "key": "world_road",
@@ -999,7 +903,8 @@
       "world.road"
      ],
      "prompt": "An edge-to-edge seamless square game texture of packed light brown dirt road with a few small pebbles, directly overhead, the entire frame is flat dirt, drawn like a late-1980s 16-bit home computer RPG map tile, few flat colours, no gradients, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 6251
+     "seed": 6252,
+     "accepted": true
     },
     {
      "key": "world_river",
@@ -1008,7 +913,8 @@
       "world.river"
      ],
      "prompt": "An edge-to-edge seamless square game texture of flowing bright blue river water with a few short white ripples, directly overhead, the entire frame is flat water, drawn like a late-1980s 16-bit home computer RPG map tile, few flat colours, no gradients, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 6261
+     "seed": 6262,
+     "accepted": true
     },
     {
      "key": "world_bridge",
@@ -1017,7 +923,8 @@
       "world.bridge"
      ],
      "prompt": "An edge-to-edge seamless square game texture of weathered brown wooden bridge planks running vertically with black gaps, directly overhead, the entire frame is flat planks, drawn like a late-1980s 16-bit home computer RPG map tile, few flat colours, no gradients, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 6271
+     "seed": 6271,
+     "accepted": true
     },
     {
      "key": "world_tree",
@@ -1026,7 +933,9 @@
       "world.tree"
      ],
      "prompt": "Single round leafy green oak tree with a short brown trunk, lit from the upper left, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6281
+     "seed": 6281,
+     "colours": "kefFhHrRmM",
+     "accepted": true
     },
     {
      "key": "world_mountain",
@@ -1035,10 +944,11 @@
       "world.mountain"
      ],
      "prompt": "Single wide craggy grey stone mountain with two jagged summits, bright light grey left faces and dark grey right faces, wide base, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6291,
+     "seed": 6292,
      "bleed": true,
      "colours": "gGswW",
-     "height": 0.9
+     "height": 0.9,
+     "accepted": true
     },
     {
      "key": "world_peak",
@@ -1047,9 +957,10 @@
       "world.peak"
      ],
      "prompt": "Single tall jagged mountain peak with a big bright white snowcap, light grey left face and dark grey right face, wide base, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6301,
+     "seed": 6303,
      "bleed": true,
-     "colours": "gGswW"
+     "colours": "gGswW",
+     "accepted": true
     },
     {
      "key": "world_town",
@@ -1058,7 +969,9 @@
       "world.town"
      ],
      "prompt": "Single tiny village of two small cottages with red roofs and white walls side by side, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6311
+     "seed": 6312,
+     "colours": "kgswWxXRmh",
+     "accepted": true
     },
     {
      "key": "world_home",
@@ -1067,7 +980,9 @@
       "world.town.home"
      ],
      "prompt": "Single small grey stone castle keep with two square towers, battlements, a dark arched gate and a red flag, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6321
+     "seed": 6323,
+     "colours": "kgGswWxX",
+     "accepted": true
     },
     {
      "key": "world_dungeon",
@@ -1076,7 +991,9 @@
       "world.dungeon"
      ],
      "prompt": "Single dark arched dungeon doorway of grey stone set in a small rocky brown mound, black opening, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6331
+     "seed": 6331,
+     "colours": "kgGswRmMr",
+     "accepted": true
     },
     {
      "key": "world_dungeon_primary",
@@ -1085,7 +1002,9 @@
       "world.dungeon.primary"
      ],
      "prompt": "Single sinister black stone temple gate with a large white skull above a glowing red doorway, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6341
+     "seed": 6342,
+     "colours": "kgGswWxX",
+     "accepted": true
     },
     {
      "key": "world_dungeon_caves",
@@ -1094,7 +1013,9 @@
       "world.dungeon.caves"
      ],
      "prompt": "Single brown rocky cave mouth with a jagged black opening and stalactites like teeth, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6351
+     "seed": 6352,
+     "colours": "krRmMp",
+     "accepted": true
     },
     {
      "key": "world_dungeon_crypts",
@@ -1103,7 +1024,9 @@
       "world.dungeon.crypts"
      ],
      "prompt": "Single small grey stone mausoleum with a triangular roof, two columns, a black doorway and a cross on top, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6361
+     "seed": 6362,
+     "colours": "kgGswW",
+     "accepted": true
     },
     {
      "key": "world_dungeon_forges",
@@ -1112,7 +1035,9 @@
       "world.dungeon.forges"
      ],
      "prompt": "Single squat dark stone furnace building with a glowing orange fire mouth and a smoking chimney, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6371
+     "seed": 6372,
+     "colours": "kgGsRqYXyx",
+     "accepted": true
     },
     {
      "key": "world_dungeon_maze",
@@ -1121,7 +1046,9 @@
       "world.dungeon.maze"
      ],
      "prompt": "Single square stone gate with a yellow square spiral maze symbol above a black doorway, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6381
+     "seed": 6381,
+     "colours": "kgGswyYO",
+     "accepted": true
     },
     {
      "key": "world_player",
@@ -1130,7 +1057,8 @@
       "player.world"
      ],
      "prompt": "Single tiny iconic adventurer figure facing front, blue tunic, brown boots, short brown hair, holding a sword upright in one hand and a round shield in the other, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6391
+     "seed": 6391,
+     "accepted": true
     },
     {
      "key": "world_giant_rat",
@@ -1139,8 +1067,10 @@
       "world.monster.giant_rat"
      ],
      "prompt": "Single fat brown giant rat in side view with a long curling pink tail, red eye and big ear, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6401,
-     "height": 0.9
+     "seed": 6403,
+     "height": 0.9,
+     "colours": "krRmMpPxX",
+     "accepted": true
     },
     {
      "key": "world_kobold",
@@ -1149,7 +1079,9 @@
       "world.monster.kobold"
      ],
      "prompt": "Single tiny iconic kobold figure facing front, small reddish-orange scaly dog-headed creature with pointed ears and horns holding a short spear, legs apart, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6411
+     "seed": 6411,
+     "colours": "kgGsrxXqMPR",
+     "accepted": true
     },
     {
      "key": "world_wolf",
@@ -1158,8 +1090,10 @@
       "world.monster.wolf"
      ],
      "prompt": "Single grey wolf in side view standing on four legs with raised bushy tail and open jaws, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6421,
-     "height": 0.9
+     "seed": 6422,
+     "height": 0.9,
+     "colours": "kgGswWXx",
+     "accepted": true
     },
     {
      "key": "world_animal",
@@ -1169,7 +1103,9 @@
      ],
      "prompt": "Single brown wild boar beast in side view with white tusks, standing on four legs, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6431,
-     "height": 0.9
+     "height": 0.9,
+     "colours": "krRmMpwWgG",
+     "accepted": true
     },
     {
      "key": "world_humanoid",
@@ -1178,7 +1114,8 @@
       "world.monster.family.humanoid"
      ],
      "prompt": "Single tiny iconic green-skinned orc warrior figure facing front holding a raised axe, brown leather armour, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6441
+     "seed": 6442,
+     "accepted": true
     },
     {
      "key": "world_undead",
@@ -1187,7 +1124,9 @@
       "world.monster.family.undead"
      ],
      "prompt": "Single tiny iconic white skeleton warrior figure facing front holding a sword, bones white with black gaps, legs apart, big skull, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6451
+     "seed": 6452,
+     "colours": "kgGswWRm",
+     "accepted": true
     },
     {
      "key": "world_monster",
@@ -1196,7 +1135,9 @@
       "world.monster"
      ],
      "prompt": "Single tiny iconic purple horned demon figure facing front with two small spread wings and yellow eyes, legs apart, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 6461
+     "seed": 6462,
+     "colours": "kuYx",
+     "accepted": true
     }
    ]
   }
