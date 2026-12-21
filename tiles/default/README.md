@@ -54,4 +54,5 @@ All artwork was generated on the project's own ComfyUI host (u2) with the `pixel
 `local-llm` tools: Z-Image-Turbo (Apache-2.0) with tarn59's pixel art style LoRA (Apache-2.0), BiRefNet v1 (MIT)
 for sprite cut-outs and proper-pixel-art 2.0.0 (MIT) for the pixel grid. The shores and the road, river and
 bridge shapes are drawn by `tools/tiles/process.py`. The prompt, seed and colours of every master are in
-`tools/tiles/briefs.json` in the source repository, with the masters the atlases are built from (`python -m tools.tiles.tilegen build`).
+`tools/tiles/briefs.json` in the source repository, with the masters the atlases are built from
+(`python -m tools.tiles.tilegen build`).
