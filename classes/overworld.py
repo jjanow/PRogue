@@ -649,9 +649,9 @@ def _build_roads(land: _Geography, sites: list[int], random: rng.Random) -> None
     network, side by side only, and bridges the water it crosses."""
     width, tiles = land.width, land.tiles
     # Uneven costs make roads on open ground wander.
-    rough = _noise(width, land.height, random, [(9.0, 1.0), (4.0, 0.8)])
+    rough = _noise(width, land.height, random, [(7.0, 1.0), (3.0, 1.0)])
     costs = [0 if sea else ROAD_COSTS.get(tile, 0) for tile, sea in zip(tiles, land.ocean)]
-    costs = [cost and cost * 5 + int((bump + 1) * 25) for cost, bump in zip(costs, rough)]
+    costs = [cost and cost * 5 + int(min(1.0, max(0.0, 0.5 + bump * 1.6)) * 110) for cost, bump in zip(costs, rough)]
     for site in sites:
         costs[site] = 0
     network: set[int] = set()
