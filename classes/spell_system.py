@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Optional
 
 from classes.ranged import trace_flight
-from classes.targeting import BLOCKING_TILES, chebyshev, project_path
+from classes.targeting import BLOCKING_TILES, blocking_tiles, chebyshev, project_path
 from classes.skill_system import learn_fail_reduction, spell_power_bonus
 
 if TYPE_CHECKING:
@@ -196,6 +196,7 @@ def _living_at(creatures: Sequence[Entity], point: tuple[int, int]) -> Optional[
 
 def _extended_path(
     grid: Sequence[Sequence[str]], start: tuple[int, int], aim: tuple[int, int], max_range: int,
+    blocking: frozenset[str] = BLOCKING_TILES,
 ) -> list[tuple[int, int]]:
     """Tiles from ``start`` along the line through ``aim`` up to ``max_range``, stopping at walls."""
     if aim == start:
@@ -204,24 +205,26 @@ def _extended_path(
     steps = max(abs(dx), abs(dy))
     scale = max(1, -(-max_range // steps))
     far = (start[0] + dx * scale, start[1] + dy * scale)
-    return [p for p in project_path(grid, start, far) if chebyshev(start, p) <= max_range]
+    return [p for p in project_path(grid, start, far, blocking) if chebyshev(start, p) <= max_range]
 
 
 def bolt_hits(
     grid: Sequence[Sequence[str]], start: tuple[int, int], aim: tuple[int, int],
     creatures: Sequence[Entity], max_range: int,
+    blocking: frozenset[str] = BLOCKING_TILES,
 ) -> tuple[list[tuple[int, int]], list[Entity]]:
     """A bolt: the path it flies and the first living creature on it (if any)."""
-    flight = trace_flight(grid, start, aim, creatures, max_range)
+    flight = trace_flight(grid, start, aim, creatures, max_range, blocking)
     return flight.path, ([flight.target] if flight.target is not None else [])
 
 
 def beam_hits(
     grid: Sequence[Sequence[str]], start: tuple[int, int], aim: tuple[int, int],
     creatures: Sequence[Entity], max_range: int,
+    blocking: frozenset[str] = BLOCKING_TILES,
 ) -> tuple[list[tuple[int, int]], list[Entity]]:
     """A beam: every living creature on the line up to the first wall or max range."""
-    path = _extended_path(grid, start, aim, max_range)
+    path = _extended_path(grid, start, aim, max_range, blocking)
     hits: list[Entity] = []
     for point in path:
         found = _living_at(creatures, point)
@@ -232,6 +235,7 @@ def beam_hits(
 
 def burst_tiles(
     grid: Sequence[Sequence[str]], center: tuple[int, int], radius: int,
+    blocking: frozenset[str] = BLOCKING_TILES,
 ) -> list[tuple[int, int]]:
     """Tiles within ``radius`` (Chebyshev) of ``center`` that the burst reaches without crossing a wall."""
     tiles = [center]
@@ -240,9 +244,9 @@ def burst_tiles(
         for x in range(cx - radius, cx + radius + 1):
             if (x, y) == center or not (0 <= y < len(grid) and 0 <= x < len(grid[y])):
                 continue
-            if grid[y][x] in BLOCKING_TILES:
+            if grid[y][x] in blocking:
                 continue
-            path = project_path(grid, center, (x, y))
+            path = project_path(grid, center, (x, y), blocking)
             if path and path[-1] == (x, y):
                 tiles.append((x, y))
     return tiles
@@ -251,13 +255,14 @@ def burst_tiles(
 def ball_hits(
     grid: Sequence[Sequence[str]], start: tuple[int, int], aim: tuple[int, int],
     creatures: Sequence[Entity], max_range: int, radius: int,
+    blocking: frozenset[str] = BLOCKING_TILES,
 ) -> tuple[tuple[int, int], list[Entity]]:
     """A ball: where it bursts (the aimed tile, or the first creature or wall before it)
     and every living creature the burst reaches, nearest the centre first."""
     # Unlike a missile, the ball does not fly on past the aimed tile.
-    flight = trace_flight(grid, start, aim, creatures, min(max_range, chebyshev(start, aim)))
+    flight = trace_flight(grid, start, aim, creatures, min(max_range, chebyshev(start, aim)), blocking)
     center = flight.landing
-    reach = set(burst_tiles(grid, center, radius))
+    reach = set(burst_tiles(grid, center, radius, blocking))
     hits = [c for c in creatures if c.health > 0 and (c.x, c.y) in reach]
     hits.sort(key=lambda c: chebyshev(center, (c.x, c.y)))
     return center, hits
@@ -376,6 +381,7 @@ def cast(
         f"You cast {spell.name}." if caster is player else f"The {caster.name} casts {spell.name}."
     )
     result = CastResult()
+    blocking = blocking_tiles(game is not None and game.in_overworld)
     if spell.targeting == 'self':
         if spell.effect == 'teleport':
             ground: set[tuple[int, int]] | None = (
@@ -388,11 +394,11 @@ def cast(
             return result
         result.hits = [caster]
     elif spell.targeting == 'bolt':
-        _, result.hits = bolt_hits(grid, origin, aim, creatures, spell.range)
+        _, result.hits = bolt_hits(grid, origin, aim, creatures, spell.range, blocking)
     elif spell.targeting == 'beam':
-        _, result.hits = beam_hits(grid, origin, aim, creatures, spell.range)
+        _, result.hits = beam_hits(grid, origin, aim, creatures, spell.range, blocking)
     else:
-        result.center, result.hits = ball_hits(grid, origin, aim, creatures, spell.range, spell.radius)
+        result.center, result.hits = ball_hits(grid, origin, aim, creatures, spell.range, spell.radius, blocking)
         messages.append(f"The {spell.name.lower()} bursts!")
     if not result.hits and spell.targeting in ('bolt', 'beam'):
         messages.append(f"The {spell.name.lower()} hits nothing.")

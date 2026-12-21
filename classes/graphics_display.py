@@ -111,15 +111,48 @@ class TileView:
         return sprites
 
     def _find(self, keys: tuple[str, ...], size: int, dim: bool) -> pygame.Surface | None:
-        for pack in self.packs:
+        return self._find_in(keys, size, dim, len(self.packs))[0]
+
+    def _find_in(self, keys: tuple[str, ...], size: int, dim: bool, packs: int) -> tuple[pygame.Surface | None, int]:
+        """The sprite for the first key any of the first ``packs`` packs has, and how many packs that took."""
+        for number, pack in enumerate(self.packs[:packs], 1):
             for candidate in keys:
                 if (sprite := pack.get((size, candidate, dim))) is not None:
-                    return sprite
-        return None
+                    return sprite, number
+        return None, 0
 
-    def _sprite(self, appearance: Appearance, size: int) -> pygame.Surface | None:
-        keys = fallback_keys(appearance.tile_id, appearance.monster_name, appearance.monster_family)
-        return self._find(keys, size, appearance.dim)
+    def _stack(self, tile_ids: tuple[str, ...], size: int, dim: bool, packs: int = 0) -> list[pygame.Surface]:
+        """The sprites of ``tile_ids``, bottom first. A shore needs art of its own, from the pack that
+        drew the water beneath (the last sprite, or one of the first ``packs`` packs) or one before it, so
+        the bundled shores are never laid on another tileset's water."""
+        sprites: list[pygame.Surface] = []
+        for tile_id in tile_ids:
+            shore = tile_id.startswith("world.shore.")
+            keys, limit = ((tile_id,), packs) if shore else (fallback_keys(tile_id), len(self.packs))
+            sprite, number = self._find_in(keys, size, dim, limit)
+            if sprite is not None:
+                sprites.append(sprite)
+            if not shore:
+                packs = number
+        return sprites
+
+    def _layers(self, appearance: Appearance, size: int) -> list[pygame.Surface]:
+        """Everything a cell shows, bottom first; empty when its tile has no art.
+
+        A see-through terrain sprite lies on the cell's own ground, and on the manifest's underlay
+        when that ground has no art or can be seen through itself."""
+        key, dim = appearance.tile_id, appearance.dim
+        keys = fallback_keys(key, appearance.monster_name, appearance.monster_family)
+        sprite, packs = self._find_in(keys, size, dim, len(self.packs))
+        if sprite is None:
+            return []
+        below: list[pygame.Surface] = []
+        if (id(sprite) in self.translucent and key.split(".")[0] in ("dungeon", "town", "world")
+                and key != "world.monster"):
+            below = self._stack(appearance.ground, size, dim)
+            if all(id(layer) in self.translucent for layer in below):
+                below = [*self._underlay(key, size, dim), *below]
+        return [*below, sprite, *self._stack(appearance.overlays, size, dim, packs)]
 
     def _underlay(self, tile_id: str, size: int, dim: bool, depth: int = 0) -> list[pygame.Surface]:
         """The tiles drawn beneath a transparent terrain sprite, bottom first."""
@@ -143,11 +176,8 @@ class TileView:
         elif key == "target.path":
             pygame.draw.circle(surface, ACCENT, rect.center, max(1, rect.width // 10))
         else:
-            sprite = self._sprite(appearance, size)
-            if sprite is not None:
-                layers = [sprite]
-                if id(sprite) in self.translucent and key.split(".")[0] in ("dungeon", "town", "world"):
-                    layers = [*self._underlay(key, size, appearance.dim), sprite]
+            layers = self._layers(appearance, size)
+            if layers:
                 for layer in layers:
                     if layer.get_size() != rect.size:
                         layer = pygame.transform.scale(layer, rect.size)
@@ -158,7 +188,7 @@ class TileView:
                 self.glyph_font.set_bold(appearance.bold)
                 glyph = self.glyph_font.render(appearance.glyph, True, colour)
                 surface.blit(glyph, glyph.get_rect(center=rect.center))
-            if key == "monster":
+            if key in ("monster", "world.monster"):
                 if pair != 3:
                     pygame.draw.line(surface, colour, (rect.left, rect.bottom - 1), (rect.right - 1, rect.bottom - 1))
                 if appearance.reverse:

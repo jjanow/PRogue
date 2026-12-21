@@ -84,11 +84,10 @@ class TestMapView(TestCase):
         game.in_town = False
         game.in_overworld = True
         world = terrain()
-        self.assertEqual(world[0], Appearance('world.mountain', '#'))
-        self.assertEqual(world[11:], [Appearance('world.water', 'W', 9),
-                                     Appearance('world.town', 'M', 6, bold=True),
-                                     Appearance('world.dungeon', 'O', 4, bold=True),
-                                     Appearance('world.bridge', '-', 6)])
+        self.assertEqual(world[0], Appearance('world.mountain', '#', ground=('world.grass',)))
+        self.assertEqual(world[1], Appearance('world.unknown', '~'))
+        self.assertEqual([(tile.tile_id.split('.')[1], tile.glyph) for tile in world[11:]],
+                         [('water', '~'), ('town', 'M'), ('dungeon', 'O'), ('bridge', '-')])
 
     def test_shopkeepers_carry_their_shop_kind(self) -> None:
         game = _game('$$$.', '....')

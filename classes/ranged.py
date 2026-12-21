@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Optional
 
-from classes.targeting import chebyshev, project_path
+from classes.targeting import BLOCKING_TILES, chebyshev, project_path
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -44,11 +44,13 @@ def trace_flight(
     aim: tuple[int, int],
     creatures: Sequence[Entity],
     max_range: int,
+    blocking: frozenset[str] = BLOCKING_TILES,
 ) -> Flight:
     """Fly from ``start`` towards ``aim``; stop at the first living creature, a wall or max range.
 
     The projectile keeps going past the aimed tile along the same line until
-    something stops it or it runs out of range, as thrown things do.
+    something stops it or it runs out of range, as thrown things do. ``blocking`` depends on
+    the kind of map (``targeting.blocking_tiles``).
     """
     if aim == start:
         return Flight([], start, None)
@@ -58,7 +60,7 @@ def trace_flight(
     scale = max(1, -(-max_range // steps))
     far = (start[0] + dx * scale, start[1] + dy * scale)
     path: list[tuple[int, int]] = []
-    for point in project_path(grid, start, far):
+    for point in project_path(grid, start, far, blocking):
         if chebyshev(start, point) > max_range:
             break
         path.append(point)

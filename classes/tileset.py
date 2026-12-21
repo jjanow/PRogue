@@ -19,14 +19,18 @@ def fallback_keys(tile_id: str, monster_name: str | None = None, monster_family:
     """The keys to try for a tile, most specific first; the glyph is the last resort.
 
     A monster tries ``monster.<name>`` (lowercase, underscores between words), then
-    ``monster.family.<archetype>``, then ``monster``. Any other ID drops its last dotted part
+    ``monster.family.<archetype>``, then ``monster``. On the overworld (tile ID ``world.monster``)
+    the same keys with ``world.`` in front come first. Any other ID drops its last dotted part
     until none is left, so ``dungeon.door.locked`` falls back to ``dungeon.door``.
     """
-    if monster_name is not None:
-        keys = [f"monster.{'_'.join(monster_name.casefold().split())}"]
+    if monster_name is not None or tile_id == "world.monster":
+        keys = [f"monster.{'_'.join(monster_name.casefold().split())}"] if monster_name is not None else []
         if monster_family:
             keys.append(f"monster.family.{monster_family}")
-        return (*keys, "monster")
+        keys.append("monster")
+        if tile_id == "world.monster":
+            keys = [*(f"world.{key}" for key in keys), *keys]
+        return tuple(keys)
     parts = tile_id.split(".")
     return tuple(".".join(parts[:end]) for end in range(len(parts), 0, -1))
 
