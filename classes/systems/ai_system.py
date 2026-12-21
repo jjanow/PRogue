@@ -57,6 +57,7 @@ class _GameLike(Protocol):
     enemies: list[Entity]
     noise_events: list[tuple[int, int, float]]
     killed_by: str
+    in_overworld: bool
     width: int
     height: int
     visible: list[list[bool]]
@@ -168,6 +169,7 @@ class AISystem:
         """Shoot at the player if this monster has a ranged attack, sees the player and has a clear
         line; True if it did."""
         from classes.ranged import trace_flight
+        from classes.targeting import blocking_tiles
         ranged = enemy.abilities.ranged
         if ranged is None:
             return False
@@ -178,7 +180,8 @@ class AISystem:
         if not game.has_line_of_sight(enemy.x, enemy.y, player.x, player.y):
             return False  # it may shoot from the player's dark, never from beyond its own sight
         others = [e for e in game.enemies if e is not enemy]
-        flight = trace_flight(game.map, (enemy.x, enemy.y), (player.x, player.y), [player, *others], ranged.range)
+        flight = trace_flight(game.map, (enemy.x, enemy.y), (player.x, player.y), [player, *others], ranged.range,
+                              blocking_tiles(game.in_overworld))
         if flight.target is not player:
             return False  # a wall, a door or another monster is in the way
         game.messages.append(f"The {enemy.name} fires {with_article(ranged.ammo_name)}.")
@@ -196,10 +199,12 @@ class AISystem:
         """Spells ``enemy`` could cast at the player right now (mana, range, a clear line)."""
         from classes.spell_system import beam_hits, get_spell
         from classes.ranged import trace_flight
+        from classes.targeting import blocking_tiles
         player = game.player
         origin = (enemy.x, enemy.y)
         dist = max(abs(enemy.x - player.x), abs(enemy.y - player.y))
         others = [e for e in game.enemies if e is not enemy]
+        blocking = blocking_tiles(game.in_overworld)
         usable: list[Spell] = []
         for spell_id in enemy.abilities.spells:
             spell = get_spell(spell_id)
@@ -214,11 +219,11 @@ class AISystem:
             if spell.targeting == 'ball' and dist <= spell.radius:
                 continue  # it would catch the caster in the burst
             if spell.targeting == 'beam':
-                _, hits = beam_hits(game.map, origin, (player.x, player.y), [player, *others], spell.range)
+                _, hits = beam_hits(game.map, origin, (player.x, player.y), [player, *others], spell.range, blocking)
                 if player not in hits:
                     continue
             else:
-                flight = trace_flight(game.map, origin, (player.x, player.y), [player, *others], spell.range)
+                flight = trace_flight(game.map, origin, (player.x, player.y), [player, *others], spell.range, blocking)
                 if flight.target is not player:
                     continue
             usable.append(spell)

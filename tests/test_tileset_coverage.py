@@ -56,6 +56,7 @@ class TilesetCoverageTests(unittest.TestCase):
         known = set(tile_ids())
         known |= {f"monster.{'_'.join(m.name.casefold().split())}" for m in all_monsters}
         known |= {f"monster.family.{m.archetype}" for m in all_monsters}
+        known |= {f"world.{key}" for key in known if key.startswith("monster")}
         known |= {f"dungeon.wall.{theme}" for theme in THEME_CONFIG.themes}
         known |= {"dungeon.door", "town.door"}  # Category fallbacks for the door states.
         for tile_id in self.sizes[40]:

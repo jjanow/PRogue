@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import curses
+from dataclasses import replace
 from importlib.util import find_spec
 from pathlib import Path
 import unittest
@@ -73,6 +74,73 @@ class TileViewTests(unittest.TestCase):
             with self.subTest(tile=appearance.tile_id):
                 expected = pygame.image.tobytes(draw(original, appearance), "RGB")
                 self.assertEqual(pygame.image.tobytes(draw(view, appearance), "RGB"), expected)
+
+    def test_overworld_layers_come_from_the_cell_before_the_manifest(self) -> None:
+        import json
+        import tempfile
+
+        import pygame
+        from classes.graphics_display import TileView
+        from classes.map_view import Appearance
+
+        size = 8
+        water, grass, snow, mod_water = (0, 0, 200), (0, 200, 0), (240, 240, 240), (0, 200, 200)
+        shore, road, river, deck, figure = (250, 220, 0), (120, 80, 40), (0, 0, 250), (60, 30, 0), (250, 0, 0)
+        whole, top, middle = (0, 0, 8, 8), (0, 0, 8, 2), (3, 3, 2, 2)
+        built_in = {
+            "world.water": (water, whole), "world.grass": (grass, whole), "world.snow": (snow, whole),
+            "world.shore.n": (shore, top), "world.road": (road, middle), "world.river": (river, (2, 0, 4, 8)),
+            "world.bridge": (deck, middle), "world.monster": (figure, middle),
+        }
+        replacement = {"world.water": (mod_water, whole), "world": (figure, whole)}
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+
+        def write(name: str, art: dict[str, tuple[tuple[int, int, int], tuple[int, int, int, int]]]) -> Path:
+            images: dict[str, str] = {}
+            for key, (colour, area) in art.items():
+                image = pygame.Surface((size, size), pygame.SRCALPHA)
+                image.fill(colour, area)
+                images[key] = f"{name}-{key}.png"
+                pygame.image.save(image, Path(folder.name) / images[key])
+            manifest = Path(folder.name) / f"{name}.json"
+            manifest.write_text(json.dumps({"version": 1, "sizes": {str(size): images},
+                                            "underlays": {"world": "world.grass"}}), encoding="utf-8")
+            return manifest
+
+        with patch.dict("os.environ", {"SDL_VIDEODRIVER": "dummy"}):
+            pygame.display.init()
+            self.addCleanup(pygame.quit)
+            pygame.font.init()
+            pygame.display.set_mode((64, 64))
+        with patch("classes.graphics_display.BUILTIN_TILESET", write("base", built_in)):
+            view, modded = TileView(), TileView(write("mod", replacement))
+
+        def pixels(tile: Appearance, view: TileView = view) -> tuple[tuple[int, ...], ...]:
+            """The top edge, a corner of the bottom edge, and the centre."""
+            surface = pygame.Surface((size, size))
+            surface.fill((255, 0, 255))
+            view.draw_cell(surface, surface.get_rect(), tile, size)
+            return tuple(tuple(surface.get_at(at))[:3] for at in ((3, 0), (0, 7), (3, 3)))
+
+        sea = Appearance("world.water.v1", "~", 9, overlays=("world.shore.n", "world.shore.e"))
+        self.assertEqual(pixels(sea), (shore, water, water))  # The east shore has no art.
+        # The bundled shore is not laid on another tileset's water, and "world" is no shore.
+        self.assertEqual(pixels(sea, modded), (mod_water, mod_water, mod_water))
+        path = Appearance("world.road.ns", ":", 6)
+        self.assertEqual(pixels(path), (grass, grass, road))
+        self.assertEqual(pixels(replace(path, ground=("world.snow",))), (snow, snow, road))
+        self.assertEqual(pixels(replace(path, ground=("world.tundra",))), (grass, grass, road))
+        bridge = Appearance("world.bridge.ew", "-", 6, ground=("world.snow", "world.river.ns"))
+        self.assertEqual(pixels(bridge), (river, snow, deck))
+        self.assertEqual(pixels(replace(bridge, ground=("world.water", "world.shore.n"))), (shore, water, deck))
+        rat = Appearance("world.monster", "r", 3, monster_name="Giant Rat")
+        self.assertEqual(pixels(rat), ((255, 0, 255), (255, 0, 255), figure))
+
+        for tile in (sea, replace(path, ground=("world.snow",)), bridge):
+            with self.subTest(tile=tile.tile_id):
+                for lit, dim in zip(pixels(tile), pixels(replace(tile, dim=True))):
+                    self.assertLess(sum(dim), sum(lit) * 0.6)
 
     def test_translate_desktop_keys(self) -> None:
         import pygame
