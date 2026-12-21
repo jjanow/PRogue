@@ -4,6 +4,18 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 50 (2026-12-21), chunks 51-54: the generated world
+
+- **Geography only** (user): a Dwarf Fortress-style physical world, with no civilisations, history or legends.
+- **Style** (user): the overworld mirrors Ultima V on the Amiga. The art is original, made on u2, never copied or traced:
+  a 20x20 grid shown at 2x, one palette of 32 colours from the Amiga's 12-bit range. Towns and dungeons keep their tiles.
+- **Every size keeps five dungeons**, because the Crypt's seal needs a shard from each side dungeon; towns grow with size.
+- **No boats:** deep water, mountains and peaks can't be entered, so every site is on the home landmass, within 240 steps.
+- **Players start on Medium (192x128); `Game()` without a world config stays 140x40**, which keeps tests, the simulator
+  and the balance baseline quick and unchanged.
+- **Tile art never reveals unexplored land:** neighbour lookups use explored cells only.
+- The image model makes base textures and figures only; anything that must join is composed from masks.
+
 ## Session 47 (2026-12-14), chunk 49: health resting and stat regen
 
 - **The rest multiplier covers health too** (user): `rest_mana_multiplier` is renamed `rest_regen_multiplier`

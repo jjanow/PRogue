@@ -7,7 +7,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 | File | What's in it | When to read it |
 | --- | --- | --- |
 | [docs/plan/backlog.md](docs/plan/backlog.md) | open chunks and acceptance criteria | before starting a chunk |
-| [docs/plan/graphical-tiles.md](docs/plan/graphical-tiles.md) | graphical window, tile generation and release checks | chunks 40–43 |
+| [docs/plan/graphical-tiles.md](docs/plan/graphical-tiles.md) | graphical window, tile generation and release checks | chunks 40–43 (54 is in done.md) |
 | [docs/plan/done.md](docs/plan/done.md) | finished chunks and their commits | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
@@ -37,10 +37,12 @@ Chunks 48-49 (`b1050bc`, `3305f1b`) speed health and mana regen while resting (C
 borg's mana rests.
 Chunk 50 (`dfd23e5`) gives side dungeons random depth ranges, seals the Crypt's last stair behind one shard per side dungeon
 (save 2.24) and has the borg tour the valley; the gold Crown no longer turns into coins.
+Chunks 51-54 generate the overworld from elevation, climate and rivers (`classes/overworld.py`), add the World step with
+size presets up to 512x384 and custom sizes (save 2.25), and draw it with connected 32-colour tiles.
 
 ## Next, in order
 
-Nothing planned. New chunks start at 51.
+Nothing planned. New chunks start at 55.
 
 ## Parked
 
@@ -52,8 +54,6 @@ None.
 
 ## Last session
 
-2026-12-14 (forty-ninth session). Chunk 50: random depth ranges for side dungeons, the seal on the Crypt's last
-stair (one shard per side dungeon; save 2.24), the goal told in game, and a touring borg (retreat memory, food
-trips, locked doors). Fixed: the gold Crown turned into coins on pickup (no win was possible), a monster on the
-arrival stair. Borg tours from Millhaven: Mage and Cleric won. 1,864 tests passed; check +0/-0. Borg checks now
-stay ~90 s (user).
+2026-12-21 (fiftieth session). Chunks 51-54, in four parallel lanes: the overworld is now a simulated world (geography
+only, user) of a size and climate the player chooses, drawn with connected tiles made on u2 in the style of Ultima V on
+the Amiga. 2,074 tests passed; check +0/-0; borg toured Medium and Huge worlds. No open questions.

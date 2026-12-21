@@ -798,3 +798,85 @@ plan itself records no playthrough check of the "done when" bars for chunks 1-3.
 - Tours (seeded, borg from Millhaven, seal on): Mage seed 5 won at turn 46,582 and Cleric seed 7 at 76,802,
   each after all four side dungeons. Balance check +0/-0 (the harness counts side dungeons conquered).
 
+## Generated world (session 50)
+
+Chunks 51-54 give PRogue a generated world (user, session 50: "randomly generated and configurably large",
+"fully graphically tiled", "mirror the style of Ultima 5 graphics on the Amiga", "whole world generation like Dwarf
+Fortress", "just the geography"). No civilisations, history or legends. They run in parallel against this contract:
+
+- **Terrain:** the glyphs, `WORLD_WALKABLE` and `WORLD_BLOCKED` in `classes/overworld.py`. Rivers (`R`) can be waded.
+  Deep water (`=`), mountains (`#`) and peaks (`N`) can't be entered. Trees block sight as before, and so do mountains
+  and peaks. No boats, so every site is on the home landmass.
+- **Settings:** `OverworldConfig` holds size, site counts and four -2..2 levels. `Game(..., world_config=None)` uses
+  `data/game.json` when none is given, which keeps tests, the simulator and the borg on the small world.
+- **Tile IDs** (all fall back by dropping the last part, then to the glyph):
+  `world.<terrain>` for grass road hill forest tree water marsh sand bridge mountain river scrub savanna tundra snow
+  ice jungle taiga badlands deep_water peak town dungeon; `.v1`/`.v2` are cosmetic variants of the open terrains, chosen
+  from the coordinates alone. `world.road.<sides>` and `world.river.<sides>` name the connected sides as a subset of
+  `nesw` in that order (`ns`, `esw`); `world.bridge.ew` and `world.bridge.ns` name the direction walked.
+  `world.town.home`, `world.dungeon.primary` and `world.dungeon.<theme>` (caves crypts forges maze) name sites.
+  `player.world` and `world.monster.<name>`, `world.monster.family.<family>`, `world.monster` are the
+  overworld figures; monsters then use their normal chain.
+- **Shores:** `world.shore.n/e/s/w` (land on that side) and `world.shore.ne/se/sw/nw` (land on that diagonal only) are
+  transparent overlays on water. Roads, rivers, bridges, sites, mountains and trees are transparent and lie on the
+  neighbouring ground. Neighbour lookups use explored cells only, so art never reveals unexplored land.
+
+- **One list:** `classes/world_tiles.py` holds every ID; the map view and the tileset are both tested against it. A road or
+  river with no connected side uses the plain ID.
+- **Ownership:** 51 owns `classes/overworld.py`, `classes/game_config.py` and the `overworld` object in `data/game.json`;
+  52 adds a separate `world_sizes` list there and owns every rule in `classes/game.py` (sight, walking, encounters) for the
+  new glyphs. Stored glyphs never change; 53 maps them to separate display glyphs. `BLOCKING_TILES` in
+  `classes/targeting.py` treats `=` as a town counter: 53 makes names and blocking depend on the context.
+- **Run length:** every preset keeps five dungeons (the seal needs a shard from each side dungeon). Towns grow with size.
+
+### Chunk 51 - Generate the world's geography
+
+Files: `classes/overworld.py`, `data/game.json`, `data/maps/overworld.json`, `tests/test_overworld.py`.
+Elevation from seeded noise, sea level, temperature (latitude and altitude), rainfall (with rain shadow), drainage,
+then biomes; rivers follow the surface downhill to the sea or a lake; beaches, foothills, mountains and peaks follow
+elevation. Sites sit on suitable reachable land; roads take the cheapest route and bridge rivers. Pure Python, own RNG
+stream, same seed and settings give the same world.
+Done when 50 seeds at each of several sizes and extreme settings give a valid world (all sites reachable on foot, the
+Crypt near home), each setting visibly moves its share of terrain, and 512x512 takes under about 15 s and 140x40 under 0.15 s.
+A world too cramped for its sites re-rolls deterministically, then lowers the sea; generation never raises.
+
+### Chunk 52 - Choose the world's size and climate, and make large worlds play well
+
+Files: `pRoguelike.py`, `classes/options.py`, `classes/game.py`, `classes/save_manager.py`, `data/game.json`, tests.
+A World step for new runs: size presets (data-driven) or custom width and height, the four levels, and the world seed;
+the last choice is remembered. Per-step cost on the overworld must not grow with the map's area.
+Done when a run at every preset starts, travels, saves and loads, and a step on 512x512 costs about the same as on 140x40
+(tested by counting cells touched, not wall time). Trip hunger and encounters on the default preset are measured and sane.
+
+### Chunk 53 - Present the world with connected tiles
+
+Files: `classes/map_view.py`, `classes/graphics_display.py`, `classes/tileset.py`, `classes/targeting.py`, tests.
+Emit the IDs above, shores and ground under transparent tiles; names in look mode; readable terminal glyphs and colours.
+Done when every emitted ID is in the list or falls back, and tests show unexplored neighbours never change a tile.
+
+### Chunk 54 - Generate the world tiles in the style of Ultima V on the Amiga
+
+Files: `tools/tiles/`, `tiles/default/`, `tests/` for both.
+Original art generated on u2, never copied or traced from the game: chunky low-resolution pixels, one fixed palette of at
+most 32 colours from the Amiga's 12-bit range, black outlines and flat dithered texture. Every ID above at 40 and 24 px.
+u2 makes only the base textures and figures. Connected roads and rivers, shores and variants are composed from masks in
+`tools/tiles/process.py`, so their edges meet.
+Done when every listed ID has art at both sizes, tests check the palette and that connecting edges match, and a rendered
+sample world has been looked at.
+
+### Chunks 51-54 - Built (session 50, 2026-12-21)
+
+- 51 `a3514ea`: `generate_overworld` simulates elevation, climate, drainage and rivers, then places sites on the home
+  landmass (at most 240 steps from home) and roads. One-off sweep on the merged code: 166 worlds at five sizes, half
+  with extreme settings, every site reachable on foot and by road. CPU: 140x40 0.05 s, 192x128 0.2 s, 320x224 0.6 s,
+  512x512 2.3 s. Medium trips from home to a site: 18 to 173 steps, median about 57.
+- 52 `4b83258`: the World step, `world_sizes` presets, `--world-size`, terrain rules, overworld costs independent of map
+  area (`tests/test_large_world.py` counts cells), save 2.25 (no conversion; real 2.24 saves loaded). A 512x384 save is
+  819 KB.
+- 53 `178697c`: connected tiles, shores, ground under raised tiles, terminal punctuation. Review tool: `python -m
+  tools.tiles.review OUT.png --world 192x128 --seed 2 --at 48,64`.
+- 54: 37 masters from u2, pieces composed in `tools/tiles/process.py`, 32 colours. `python -m tools.tiles.tilegen scene
+  OUT.png` draws a mock map.
+- Merged with fixes: roads wander more, run on under the sites they reach, and river mouths carry no stray sand.
+- Known: a bridge over the very end of a river shows a short stub of water on the far side. The balance check and the
+  tests use the 140x40 world; players start on Medium (192x128).

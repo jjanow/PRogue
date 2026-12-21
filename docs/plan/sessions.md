@@ -2,6 +2,14 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-14, forty-ninth (from PLAN.md "Last session")
+
+2026-12-14 (forty-ninth session). Chunk 50: random depth ranges for side dungeons, the seal on the Crypt's last
+stair (one shard per side dungeon; save 2.24), the goal told in game, and a touring borg (retreat memory, food
+trips, locked doors). Fixed: the gold Crown turned into coins on pickup (no win was possible), a monster on the
+arrival stair. Borg tours from Millhaven: Mage and Cleric won. 1,864 tests passed; check +0/-0. Borg checks now
+stay ~90 s (user).
+
 ## Session 2026-12-14, forty-eighth (from PLAN.md "Last session")
 
 2026-12-14 (forty-eighth session). Fix `fc952cd`: `?` and `@` did nothing in the window. With SDL text input
