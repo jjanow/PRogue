@@ -424,8 +424,9 @@ def _geography(config: OverworldConfig, random: rng.Random, sea_factor: float, m
 
     rainfall = _ranked(_rainfall(width, height, random, scale, heights, ocean), land)
     drainage = _noise(width, height, random, [(scale * 0.35, 1.0), (scale * 0.12, 0.5), (scale * 0.05, 0.3)])
-    # Small bumps keep streams on even ground from running straight.
-    surface = [ground + random.random() * 0.035 for ground in heights]
+    # Small bumps keep streams on even slopes from running straight.
+    bumps = _noise(width, height, random, [(5.0, 1.0), (2.5, 0.6)])
+    surface = [ground + bump * 0.05 + random.random() * 0.03 for ground, bump in zip(heights, bumps)]
     order, downhill, level = _drain(width, surface, ocean)
 
     # Drainage from slope and soil: flat, sunken land holds its water.
@@ -457,9 +458,9 @@ def _geography(config: OverworldConfig, random: rng.Random, sea_factor: float, m
         # Mountain valleys are cold too, but altitude counts for less on the hills below.
         heat = heats[cell] - 0.16 * min(1.0, ground / mountain_line) ** 2
         rain = rainfall[cell] + wet
-        if lakes[cell]:
+        if lakes[cell] and (lakes[cell - 1] or lakes[cell + 1] or lakes[cell - width] or lakes[cell + width]):
             tile = WATER_TILE
-        elif flow[cell] > source:
+        elif flow[cell] > source and share:  # a world without a sea gives rivers no mouth
             tile = RIVER_TILE
         elif ground >= mountain_line and mountains:
             tile = PEAK_TILE if ground >= peak_line else MOUNTAIN_TILE
@@ -639,7 +640,7 @@ def _build_roads(land: _Geography, sites: list[int], random: rng.Random) -> None
     # Uneven costs make roads on open ground wander.
     rough = _noise(width, land.height, random, [(9.0, 1.0), (4.0, 0.8)])
     costs = [0 if sea else ROAD_COSTS.get(tile, 0) for tile, sea in zip(tiles, land.ocean)]
-    costs = [cost and cost * 4 + int((bump + 1) * 12) for cost, bump in zip(costs, rough)]
+    costs = [cost and cost * 5 + int((bump + 1) * 25) for cost, bump in zip(costs, rough)]
     for site in sites:
         costs[site] = 0
     network: set[int] = set()
