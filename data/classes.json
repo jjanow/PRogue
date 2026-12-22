@@ -37,7 +37,7 @@
       "skill_values": {"Archery": 200, "Thrown Weapons": 100, "Stealth": 100, "Tracking": 100},
       "aptitudes": {
         "Archery": 0.6, "Thrown Weapons": 0.7, "Stealth": 0.8, "First Aid": 0.7,
-        "Tracking": 0.6, "Survival": 0.6, "Perception": 0.8, "Light Armour": 0.8,
+        "Tracking": 0.6, "Survival": 0.6, "Light Armour": 0.8,
         "Conjuration": 1.4, "Evocation": 1.4, "Restoration": 1.4
       },
       "spells": []

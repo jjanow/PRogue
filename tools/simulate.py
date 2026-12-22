@@ -487,6 +487,10 @@ def slice_level_for_depth(depth: int) -> int:
     return max(1, depth)
 
 
+# Skills every full run picks up by fighting, whatever its class (``pace`` probe).
+SLICE_PRACTISED = (skill_system.LIGHT_ARMOUR, skill_system.HEAVY_ARMOUR, skill_system.DODGING, skill_system.FIRST_AID)
+
+
 def slice_skill_value(start: int, depth: int) -> int:
     """What a class skill that starts at ``start`` has reached on arriving on ``depth`` (``pace`` probe)."""
     return start + (30 if start >= 200 else 25) * (depth - 1)
@@ -542,6 +546,8 @@ def _slice_gear(game: Game, depth: int) -> None:
     for name, start in list(p.skills.values.items()):
         if start > 0:
             p.skills.values[name] = slice_skill_value(start, depth)
+    for name in SLICE_PRACTISED:
+        p.skills.values.setdefault(name, 20 * (depth - 1))
     potion = next(c for c in all_consumables if c.name == SLICE_POTIONS[0])
     p.add_item(potion, SLICE_POTIONS[1])
 

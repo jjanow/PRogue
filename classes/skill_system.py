@@ -642,9 +642,15 @@ def bargain_factor(entity: Entity) -> float:
     return 1.0 - SETTINGS.bargain_per_rank * rank(entity, BARTERING)
 
 
+def full_worth(item: Item) -> float:
+    """What an item is really worth, with everything about it known: base, enchantment and affixes."""
+    affixes = getattr(item, 'affixes', ())
+    return item.gold_value * (1 + 0.25 * abs(getattr(item, 'enchantment', 0))) + sum(a.value for a in affixes)
+
+
 def recognises(entity: Entity, item: Item) -> bool:
     """Item Lore high enough to know ``item`` by handling it."""
-    return value(entity, ITEM_LORE) >= worth_difficulty(item.gold_value)
+    return value(entity, ITEM_LORE) >= worth_difficulty(full_worth(item))
 
 
 def tracking_radius(entity: Entity) -> int:

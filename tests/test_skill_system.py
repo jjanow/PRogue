@@ -816,6 +816,7 @@ class TestSkillSaves:
         del data['player']['skills']['lessons']
         for enemy in data['game_state']['enemies']:
             del enemy['lessons'], enemy['teaches']
+        data['game_state']['overworld_enemies'] = data['game_state']['enemies']
         path.write_text(json.dumps(data))
         manager.load_game(loaded, 1)
         assert loaded.player.skills.lessons == {}
@@ -1023,7 +1024,7 @@ class TestNewSkills:
         game._handle_unknown(ring)  # pyright: ignore[reportPrivateUsage]
         assert not game.identification.is_fully_known(ring)
         assert _practised(hero, "Item Lore") > 0
-        hero.skills.values["Item Lore"] = math.ceil(sk.worth_difficulty(ring.gold_value))
+        hero.skills.values["Item Lore"] = math.ceil(sk.worth_difficulty(sk.full_worth(ring)))
         game._handle_unknown(ring)  # pyright: ignore[reportPrivateUsage]
         assert game.identification.is_fully_known(ring)
         lessons = dict(hero.skills.lessons)
@@ -1045,6 +1046,9 @@ class TestNewSkills:
         assert any(c.appearance.monster_name == 'Orc' and c.appearance.dim for c in snapshot_map(game, 80, 24).cells)
         game.visible[orc.y][orc.x] = True
         assert game.tracked_enemies() == []
+        orc.abilities.flags |= {'invisible'}
+        assert game.tracked_enemies() == []
+        orc.abilities.flags -= {'invisible'}
         hero.skills.learns = True
         for _ in range(2):  # only the first sight teaches
             game._note_creatures()  # pyright: ignore[reportPrivateUsage]
@@ -1067,8 +1071,11 @@ class TestNewSkills:
         game, hero = minimal_game, minimal_game.player
         game.enemies, game.allow_enemy_spawning, game.in_town = [], False, False
         hero.skills.learns = True
-        hero.health = hero.max_health - 1
         game.stdscr = None
+        hero.health = hero.max_health - 1
+        game.rest_until_healed()
+        assert _practised(hero, "Survival") == 0  # a short rest
+        hero.health = hero.max_health - 20
         game.rest_until_healed()
         assert _practised(hero, "Survival") > 0
 

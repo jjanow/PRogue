@@ -100,6 +100,8 @@ ARRIVAL_SAFE_RADIUS = 5
 # Survival: what foraging finds, and the dungeon depth travel on the overworld is as hard as.
 FORAGE_ITEM = 'Wild Berries'
 TRAVEL_DEPTH = 5
+# A shorter rest teaches nothing about camping.
+CAMP_TURNS = 20
 # Chance per new dungeon level that an out-of-depth unique is placed on it,
 # and how far (in challenge rating) above the level's normal pool it may be.
 UNIQUE_SPAWN_CHANCE = 0.15
@@ -616,7 +618,7 @@ class Game:
             self.identification.identify_fully(item)
             self.messages.append(f"You know your goods: this is {with_article(self.item_name(item))}.")
         self.messages.extend(skill_system.practice(
-            self.player, skill_system.ITEM_LORE, 'item_handled', skill_system.worth_difficulty(item.gold_value),
+            self.player, skill_system.ITEM_LORE, 'item_handled', skill_system.worth_difficulty(skill_system.full_worth(item)),
             item.name, known))
 
     @property
@@ -2346,8 +2348,9 @@ class Game:
         if radius <= 0:
             return []
         origin = (self.player.x, self.player.y)
+        # An invisible monster on a tile in view stays hidden: there is nothing there to follow.
         return [e for e in self.enemies if e.health > 0 and chebyshev(origin, (e.x, e.y)) <= radius
-                and not enemy_seen(e, self.visible, origin)]
+                and not self.visible[e.y][e.x]]
 
     def _note_creatures(self) -> None:
         """The first sight of each creature trains Tracking, more when it was near enough to be tracked."""
@@ -2810,6 +2813,7 @@ class Game:
 
         self.messages.append("You begin to rest...")
         self.rest_mode = True
+        began = self.turn_count
 
         display = as_display(self.stdscr) if self.stdscr is not None else None
 
@@ -2825,7 +2829,8 @@ class Game:
 
                 if self._rested(mana_fraction):
                     self.messages.append("You wake feeling fully rested.")
-                    self._practise_camping(True)
+                    if self.turn_count - began >= CAMP_TURNS:
+                        self._practise_camping(True)
                     need_draw = True
                     break
 

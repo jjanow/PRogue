@@ -246,17 +246,10 @@ def migrate_skill_values(save_data: dict[str, Any]) -> None:
 
 def migrate_lessons(save_data: dict[str, Any]) -> None:
     """A save from before ``LESSONS_SAVE_VERSION`` counted no lessons: every creature, lock and
-    trap is new to the player, and every creature teaches. Runs after ``migrate_level_cache``."""
+    trap is new to the player, and every creature teaches (``_deserialize_enemies`` fills that in)."""
     if _version_tuple(str(save_data.get('version', '1.0'))) >= _version_tuple(LESSONS_SAVE_VERSION):
         return
     save_data['player']['skills'].setdefault('lessons', {})
-    cache: list[dict[str, Any]] = save_data.get('level_cache') or []
-    levels: list[dict[str, Any]] = [save_data.get('game_state', {}), *cache]
-    for level in levels:
-        enemies: list[dict[str, Any]] = level.get('enemies', [])
-        for enemy in enemies:
-            enemy.setdefault('lessons', {})
-            enemy.setdefault('teaches', True)
 
 
 def migrate_class(save_data: dict[str, Any]) -> None:
@@ -1117,8 +1110,8 @@ class SaveManager:
             enemy.abilities = abilities_from_dict(enemy_data.get('abilities', {}), owner=enemy.name)
             enemy.loot = self._deserialize_items(enemy_data.get('loot', []))
             enemy.energy_comp.energy = float(enemy_data.get('energy', 0))
-            enemy.skills.lessons = {str(k): int(v) for k, v in enemy_data['lessons'].items()}
-            enemy.skills.teaches = bool(enemy_data['teaches'])
+            enemy.skills.lessons = {str(k): int(v) for k, v in dict(enemy_data.get('lessons', {})).items()}
+            enemy.skills.teaches = bool(enemy_data.get('teaches', True))
             _restore_status(enemy.status_comp, enemy_data.get('status', {}))
             ai_raw = enemy_data.get('ai_state')
             if ai_raw:

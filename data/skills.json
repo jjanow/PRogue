@@ -28,7 +28,7 @@
       "disarm_attempt": 12,
       "lock_attempt": 4,
       "lock_opened": 8,
-      "shield_block": 0.35,
+      "shield_block": 0.28,
       "shield_hit": 0.1,
       "first_aid_heal": 0.4,
       "armoured_attack": 0.3,
