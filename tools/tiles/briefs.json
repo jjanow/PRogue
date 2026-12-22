@@ -258,12 +258,11 @@
       "item.potion",
       "item.drink"
      ],
-     "prompt": "Single tiny item sprite of a bright magenta potion in a round purple glass bottle with a short neck and yellow cork, three-quarter overhead view, bright ivory glint, strong charcoal outline, compact bold shapes readable at 16 pixels. Entire bottle centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4107,
+     "prompt": "Single round glass potion bottle full of bright red liquid, white highlight, short neck, brown cork, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7503,
      "accepted": true,
      "width": 0.65,
-     "height": 0.65,
-     "colours": "xXWPmM"
+     "height": 0.65
     },
     {
      "key": "scroll",
@@ -283,8 +282,8 @@
      "ids": [
       "item.book"
      ],
-     "prompt": "Single tiny item sprite of a closed thick spellbook with a deep blue leather cover and a gold rune on the front, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4512,
+     "prompt": "Single closed thick book standing upright, bright blue cover with a yellow star, white page edges on the right, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7513,
      "accepted": true,
      "width": 0.75,
      "height": 0.75
@@ -295,8 +294,8 @@
      "ids": [
       "item.food"
      ],
-     "prompt": "Single tiny item sprite of a round golden-brown loaf of bread with a wedge of yellow cheese, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4521,
+     "prompt": "Single golden brown round loaf of bread with three light cuts on top, flat side view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7522,
      "accepted": true,
      "width": 0.75,
      "height": 0.75
@@ -307,8 +306,8 @@
      "ids": [
       "item.gold"
      ],
-     "prompt": "Single tiny item sprite of a small pile of shiny gold coins, three-quarter overhead view, bright yellow and warm orange, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4533,
+     "prompt": "Small pile of six big round bright yellow gold coins, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7532,
      "accepted": true,
      "width": 0.75,
      "height": 0.75
@@ -400,8 +399,8 @@
      "ids": [
       "dungeon.altar"
      ],
-     "prompt": "Single tiny game sprite of a white marble altar block with a golden holy symbol and two lit candles, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4602,
+     "prompt": "Single wide white stone altar table with a red cloth hanging over the front and two yellow lit candles on top, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7541,
      "accepted": true
     },
     {
@@ -410,8 +409,8 @@
      "ids": [
       "dungeon.fountain"
      ],
-     "prompt": "Single tiny game sprite of a round gray stone fountain basin filled with bright sparkling blue water and a small spout, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4611,
+     "prompt": "Single round light grey stone fountain basin on a short pedestal, bright blue water with a white splash in the middle, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7551,
      "accepted": true
     },
     {
@@ -431,8 +430,8 @@
      "ids": [
       "dungeon.herb_bush"
      ],
-     "prompt": "Single tiny game sprite of a small leafy green herb bush with bright red berries and little white flowers, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4633,
+     "prompt": "Single round low bright green bush covered with big pink flowers, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7563,
      "accepted": true
     }
    ]
@@ -518,8 +517,8 @@
       "town.shopkeeper",
       "dungeon.shopkeeper"
      ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a cheerful plump merchant with a short beard, a maroon vest and a gold coin purse, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4761,
+     "prompt": "Single tiny iconic merchant figure facing front, bald head, big brown moustache, white apron over a red shirt, arms at sides, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7573,
      "accepted": true
     },
     {
@@ -538,8 +537,8 @@
      "ids": [
       "town.bank"
      ],
-     "prompt": "Single tiny game sprite of a heavy iron-bound wooden treasure chest with a gold lock, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4782,
+     "prompt": "Single closed brown wooden treasure chest with yellow metal bands and a big yellow lock, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7582,
      "accepted": true,
      "width": 0.9,
      "height": 0.9
@@ -555,7 +554,7 @@
      "accepted": true,
      "block": [
       20,
-      4
+      5
      ],
      "codes": "RmM",
      "joint": "r",
@@ -573,8 +572,8 @@
       "town.shopkeeper.general_store",
       "dungeon.shopkeeper.general_store"
      ],
-     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a big tan burlap sack of grain and a red apple on a pale green board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
-     "seed": 5102,
+     "prompt": "Single square hanging shop sign, brown wooden frame, one big tan burlap sack tied with a red string on a plain light green board, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7592,
      "accepted": true
     },
     {
@@ -606,8 +605,8 @@
       "town.shopkeeper.alchemist",
       "dungeon.shopkeeper.alchemist"
      ],
-     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a round glass flask of bright green bubbling potion on a deep teal board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
-     "seed": 5132,
+     "prompt": "Single square hanging shop sign, brown wooden frame, one big potion bottle with a long thin neck and a brown cork, half full of bright green liquid, on a plain white board, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7603,
      "accepted": true
     },
     {
@@ -617,8 +616,8 @@
       "town.shopkeeper.magic_shop",
       "dungeon.shopkeeper.magic_shop"
      ],
-     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a glowing cyan crystal orb with small yellow stars on a deep purple board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
-     "seed": 5141,
+     "prompt": "Single square hanging shop sign, brown wooden frame, one big bright light blue crystal ball on a yellow stand on a plain dark blue board, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7612,
      "accepted": true
     },
     {
@@ -628,8 +627,8 @@
       "town.shopkeeper.bookshop",
       "dungeon.shopkeeper.bookshop"
      ],
-     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a big open red book with cream pages on a warm ochre board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
-     "seed": 5151,
+     "prompt": "Single square hanging shop sign, brown wooden frame, one big open white book on a plain dark red board, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7621,
      "accepted": true
     },
     {
@@ -639,8 +638,8 @@
       "town.shopkeeper.temple",
       "dungeon.shopkeeper.temple"
      ],
-     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a shining golden sun symbol on a pure white board with gold trim, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
-     "seed": 5164,
+     "prompt": "Single square hanging shop sign, brown wooden frame, one big yellow sun with eight rays on a plain white board, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7631,
      "accepted": true
     }
    ]

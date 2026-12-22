@@ -157,6 +157,16 @@ class TileStyleTests(unittest.TestCase):
                     self.assertTrue(both)
                     self.assertTrue(all(a == b for a, b in both))
 
+    def test_courses_of_blocks_go_on_across_the_tile_edge(self) -> None:
+        from tools.tiles.tilegen import assets, load_briefs
+
+        for asset in (asset for asset in assets(load_briefs()) if asset["kind"] == "blocks"):
+            width, height = asset["block"]
+            for size, cells in ((40, 20), (24, 24)):
+                with self.subTest(asset=asset["key"], size=size):
+                    self.assertEqual(cells % (width * cells // 20), 0)
+                    self.assertEqual(cells % (2 * (height * cells // 20)), 0, "the stagger breaks at the edge")
+
     def test_motifs_crossing_an_edge_are_whole_in_every_variant(self) -> None:
         from PIL import Image
 

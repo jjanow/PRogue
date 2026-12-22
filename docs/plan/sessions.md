@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-21, fiftieth (from PLAN.md "Last session")
+
+2026-12-21 (fiftieth session). Chunks 51-54, in four parallel lanes: the overworld is now a simulated world (geography
+only, user) of a size and climate the player chooses, drawn with connected tiles made on u2 in the style of Ultima V on
+the Amiga. 2,074 tests passed; check +0/-0; borg toured Medium and Huge worlds. No open questions.
+
 ## Session 2026-12-14, forty-ninth (from PLAN.md "Last session")
 
 2026-12-14 (forty-ninth session). Chunk 50: random depth ranges for side dungeons, the seal on the Crypt's last

@@ -4,6 +4,14 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 51 (2026-12-21), chunks 55-56: one style, fewer tests
+
+- **One style everywhere** (user): towns, dungeons, items and figures use the overworld's Ultima V look. This replaces
+  session 50's "towns and dungeons keep their tiles". Figures are the same above and below ground.
+- **Tests must earn their place** (user: 2,074 "seems like A LOT for such a small game"): no tests for constants,
+  dataclass defaults, delegation or data literals, and none that repeat what another test asserts. Similar inputs go
+  in one table.
+
 ## Session 50 (2026-12-21), chunks 51-54: the generated world
 
 - **Geography only** (user): a Dwarf Fortress-style physical world, with no civilisations, history or legends.

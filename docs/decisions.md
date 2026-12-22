@@ -36,4 +36,8 @@ Standing rules, read at session start. The full record with reasons and numbers 
 - **Player files** (saves, morgues, `scores.json`, `options.json`) live in one per-user folder (`classes/paths.py`),
   never the working folder; `progue --uninstall` removes it (user, s14). Options are not in the save file; the
   harness uses fixed options.
+- **Art style:** every tile, in every place, uses the overworld's look: the coarse grid and the one 32-colour palette in
+  `tools/tiles/process.py`, original art in the manner of Ultima V on the Amiga (user, s50-51).
+- **Tests earn their place** (user, s51): no tests of constants, defaults, delegation or data literals, no repeats of
+  what another test asserts, similar inputs in one table. Save migrations and past bugs keep theirs.
 - **Crash saves** go to their own file (`EMERGENCY_SLOT`, `saves/crash_save.json`), never a player's slot.

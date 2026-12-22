@@ -880,3 +880,26 @@ sample world has been looked at.
 - Merged with fixes: roads wander more, run on under the sites they reach, and river mouths carry no stray sand.
 - Known: a bridge over the very end of a river shows a short stub of water on the far side. The balance check and the
   tests use the 140x40 world; players start on Medium (192x128).
+
+### Chunk 55 - One art style for every place (session 51, 2026-12-21)
+
+- Every tile goes through the coarse grid (20x20 at 40 px, 24x24 at 24 px) and the one 32-colour `PALETTE` of
+  `tools/tiles/process.py`; the older `terrain` and `sprite` kinds are gone. New kinds: `blocks` (walls, paving, boards)
+  and `counter`. An asset may borrow another's picture with `master` (six theme walls do).
+- The player and monsters use the overworld figures everywhere; nine masters were dropped. New art from u2 for
+  doors, stairs, gate, board, every sign, townsfolk, shopkeeper, zombie, Hollow King, features and items.
+- Looked at in all seven themes, a town and the overworld.
+- `tests/test_tile_assets.py` checks grid, palette and opacity for every tile, and that every theme has its own wall.
+
+### Chunk 56 - Prune the tests (session 51, 2026-12-21)
+
+- 2,074 tests to 1,643, about 2,700 lines fewer. Gone: restated constants and defaults, delegation, weaker duplicates,
+  tests that could not fail; near-identical inputs became tables. Every save-migration test stays.
+- Evidence: 1,374 of 1,781 test functions ran no branch of their own. After pruning, 22 of 22,003 covered branches are
+  lost, 8 of them in `Game.check_collisions`, which only tests called.
+- 29 deliberate faults in the code behind the removed tests: 26 caught at once and one by a file left out of that run.
+  One was a real loss (floor gold reaching the purse; its test is back), one an older gap (the shout, below).
+- Known gaps, older than this chunk: nothing checks that a monster's shout is heard, or that an enemy opening a door
+  clears the flow field;
+  `test_game_drops_follow_the_level` only tries level 1. Dead code seen: `Game.check_collisions`,
+  `MapGenerator.has_tension_room`.

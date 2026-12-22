@@ -145,6 +145,8 @@ def accept(briefs: dict[str, Any], args: argparse.Namespace) -> None:
     for choice in args.choices:
         key, seed = choice.split("=")
         asset = by_key[key]
+        if "master" in asset:
+            raise SystemExit(f"{key} uses the picture of {asset['master']}: accept that one")
         candidate_master(asset, args.work / key / seed).save(MASTERS / f"{key}.png", optimize=True)
         asset["seed"] = int(seed)
         asset["accepted"] = True
