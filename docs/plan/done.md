@@ -939,3 +939,21 @@ sample world has been looked at.
 - **Built:** 42ead09..fb1c471, merged f6b4e28 (2026-12-22, session 53). `classes/effects.py`, `data/effects.json`. Balance +0/-0 before and
   after merging 57. 42 seeds of 250 borg decisions matched the old code in state, messages and RNG; 42 real 2.25 saves load the same. Open for
   chunk 64: an effect a monster puts on itself lasts a turn less than stated (as boosts always did); silence doesn't block scrolls.
+
+### Chunk 58 - Learn from challenges, and new skills
+
+- **Needs:** 57.
+- **Goal:** what you attempt decides what you learn, as in Ultima Online, and more of play trains something.
+- **Design:** each attempt has a difficulty from 0 to 1000 (monster CR, lock depth, spell level). Gain is best near your own
+  value, falls to nothing when the task is far too easy, and is small when it is hopeless. Failure teaches too.
+  New skills, each with an effect in code: Unarmed, Light Armour, Heavy Armour, Dodging, Perception (secret doors, traps,
+  ambushes), Meditation (mana), Bartering (prices), Item Lore (identify by handling), Tracking (shows nearby creatures by
+  kind), Survival (travel hunger, foraging, camp safety). Crafting, taming and psionic skills come with their chunks.
+- **Guard against grinding:** the same target or the same lock teaches less each time; summoned creatures teach nothing.
+- **Done when:** a simulated full run reaches the Crypt's bottom with its main skills at about 600-800 and second ones at
+  300-500 (today: rank 6 for most, 10 for Evocation), 1000 takes devotion to one skill or the Rift (chunk 89), and hitting a trivial monster 500 times raises nothing.
+- **Built:** 2bc4d64..bf73715, merged f8a13cf (2026-12-22, session 53). `python tools/simulate.py pace` measures the bar: at the Crypt's bottom main
+  skills reach 680-810 and second ones mostly 300-600 (Tracking and Perception 200-250 outside the Ranger). Rogue Stealth (310) and
+  Cleric Restoration (212) need skill points to reach 680. Six real full runs ended with main skills at 700-836. "Rank 6 for most" above was
+  stale: real runs under the old rule ended with 2-4 skills at 1000. Not done: Perception has no secret doors to find (the game has
+  none); ranged attacks on you train no defence.

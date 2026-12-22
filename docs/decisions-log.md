@@ -14,6 +14,10 @@ Built two at a time in worktrees (user). Choices made while building (not the us
 - **62:** effects live in `data/effects.json`, not `status.json`, so packs can add them. The speed boost is `haste` and the ward
   `shielded`, so neither exists twice. Chill slows the player too (nothing shipped can chill the player). Bosses lose control for half the turns;
   bosses and the player are then `steadfast` for 5 turns. Damage ends sleep and charm; a charmed player may still cast on themselves.
+- **58:** skill points cost four times what chunk 57 planned (2 per hundred instead of 0.5, `point_cost_per_rank`), so practice, not
+  levelling, decides most of a character. Learning stops 120 below your value; failure teaches half; each repeat on one creature, lock or trap
+  teaches 7% less. A spell counts halfway between its own level and its target. Starting skills at 100: Warrior Heavy Armour, Ranger Tracking,
+  Mage Meditation, Rogue Dodging, Cleric none. The borg buys no Perception, Bartering, Item Lore, Tracking or Survival.
 - **Bars the backlog left open:** 58's pace is measured by a probe of short samples over all depths, not by full runs. 59: no single perk moves
   deaths in a depth slice by more than 10 percentage points. 61: training costs at most about half the gold a character earns by that depth.
 

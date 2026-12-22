@@ -22,18 +22,18 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 
 ## Where we are
 
-**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-57 and 62 are done (`docs/plan/done.md`). Save format 2.27.
+**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-58 and 62 are done (`docs/plan/done.md`). Save format 2.28.
 The balance baseline passes `python tools/simulate.py check`; the suite has 1,643 tests.
 The game has: a pygame-ce window by default (`--terminal` for curses) with one 32-colour tile style; generated worlds up to
-512x384 with towns, side dungeons and the Crypt, sealed behind one shard per side dungeon; five classes; 16 skills from
-0 to 1000; one status effect engine; 9 spells; Scrolls of Recall; composite gear; notice-board jobs; data packs with Python scripts; the borg.
+512x384 with towns, side dungeons and the Crypt, sealed behind one shard per side dungeon; five classes; 26 skills from
+0 to 1000, learned by challenge; one status effect engine; 9 spells; Scrolls of Recall; composite gear; notice-board jobs; data packs with Python scripts; the borg.
 
 ## Next, in order
 
 Planned 2026-12-22 (user: full character development, quests, crafting, runes, psionics and more). Details and criteria in
 `backlog.md`; story and side quests in `story.md`. One chunk (or part of one) per session.
 
-- Character: **58** learn from challenge, new skills · **59** perks · **60** backgrounds, traits, sheet ·
+- Character: **59** perks · **60** backgrounds, traits, sheet ·
   **61** trainers, masteries
 - Groundwork: **63** allies, pets, mounts
 - Magic and mind: **64** eight circles of spells · **65** Mark and Recall runes · **66** Gate Travel, runebook ·
@@ -48,8 +48,8 @@ Planned 2026-12-22 (user: full character development, quests, crafting, runes, p
 
 New chunks start at 92.
 
-**In progress (session 53, two lanes at a time, user: up to 62):** 58 (branch `chunk-58`, save 2.28) and 59 part 1 (branch
-`chunk-59`, save 2.29), in worktrees `../PRogue-wt-NN`. Then 59's other ten skills and 58's ten new ones, 60 (2.30) and 61 (2.31);
+**In progress (session 53, two lanes at a time, user: up to 62):** 59 part 1 (branch `chunk-59`,
+save 2.29) and 61 part 1, trainers and books (branch `chunk-61`, save 2.31), in worktrees `../PRogue-wt-NN`. Then 59's other ten skills and 58's ten new ones, 60 (2.30) and 61 (2.31);
 61's masteries come after 60's sheet.
 
 ## Parked

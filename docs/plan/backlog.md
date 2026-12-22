@@ -39,19 +39,6 @@ endings and every named side quest are in [story.md](story.md).
 
 ### Part A: character development
 
-### Chunk 58 - Learn from challenges, and new skills
-
-- **Needs:** 57.
-- **Goal:** what you attempt decides what you learn, as in Ultima Online, and more of play trains something.
-- **Design:** each attempt has a difficulty from 0 to 1000 (monster CR, lock depth, spell level). Gain is best near your own
-  value, falls to nothing when the task is far too easy, and is small when it is hopeless. Failure teaches too.
-  New skills, each with an effect in code: Unarmed, Light Armour, Heavy Armour, Dodging, Perception (secret doors, traps,
-  ambushes), Meditation (mana), Bartering (prices), Item Lore (identify by handling), Tracking (shows nearby creatures by
-  kind), Survival (travel hunger, foraging, camp safety). Crafting, taming and psionic skills come with their chunks.
-- **Guard against grinding:** the same target or the same lock teaches less each time; summoned creatures teach nothing.
-- **Done when:** a simulated full run reaches the Crypt's bottom with its main skills at about 600-800 and second ones at
-  300-500 (today: rank 6 for most, 10 for Evocation), 1000 takes devotion to one skill or the Rift (chunk 89), and hitting a trivial monster 500 times raises nothing.
-
 ### Chunk 59 - Perks at skill milestones
 
 - **Needs:** 57.

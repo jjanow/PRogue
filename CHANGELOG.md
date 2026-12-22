@@ -8,8 +8,14 @@ development phases it arrived in.
 ### Your character
 - **Skills now run from 0 to 1000** and rise a point at a time, with titles from Novice to
   Grandmaster. Learning keeps its old pace, but every point counts instead of every hundred.
-  A level gives 20 skill points, and a purchase adds 10 to a skill. The skill screen (`S`)
+  A level gives 20 skill points, and a purchase adds 10 to a skill, at a higher price than
+  before, so practice matters most. The skill screen (`S`)
   shows each value, its title and what it does now. Older saves are converted.
+- **You learn from challenges.** An attempt teaches most when it is about as hard as you are
+  skilled, nothing when it is far too easy, and failure teaches too. The same monster, lock
+  or trap teaches less each time.
+- **Ten new skills**: Unarmed, Light Armour, Heavy Armour, Dodging, Perception, Meditation,
+  Bartering, Item Lore, Tracking and Survival. `+` and `-` turn the skill screen's pages.
 - **The status bar shows every effect on you**, good and bad. Behind it is one new set of rules
   for effects such as stun, fear, sleep and slow, shared by you and the monsters. Bosses shrug
   off loss of control faster, and neither you nor a boss can be held forever. No monster or
