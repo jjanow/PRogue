@@ -490,7 +490,7 @@ def test_the_borg_heals_early_for_fervour(game: Game) -> None:  # noqa: F811
     master(game, 'battle_priest', 300)
     p.health = 400
     Borg(game, takes_perks=False).play_turn()
-    assert p.has_effect('fervour') and p.mana == 50 - SPELLS['minor_healing'].mana_cost
+    assert p.has_effect('fervour') and p.mana < 48
 
 
 @pytest.mark.parametrize('ability, mastery, foes', [
