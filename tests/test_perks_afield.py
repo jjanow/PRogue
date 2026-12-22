@@ -103,7 +103,7 @@ def test_a_good_salesman_gets_more_and_full_price_for_the_unknown(game: Game) ->
     set_skill(game, 'Bartering', 250)
     piece = ring()
     piece.gold_value = 1000
-    piece.affixes.clear()
+    piece.affixes = ()
     game.identification.identify_fully(piece)
 
     def offers() -> list[int]:
