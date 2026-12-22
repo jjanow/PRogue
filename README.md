@@ -390,6 +390,11 @@ Effects grow with every point; the table gives them per 100 points.
 | **Conjuration** | Lasting Magic or Slipstream | Hard Shell or Choking Fumes | Answering Shell or Banish* | Bursting Shell or Miasma* |
 | **Restoration** | Afterglow or Cleansing | Sanctuary or Desperate Prayer | Radiance or Calm Heart | Reprieve* or Wellspring |
 | **First Aid** | Steady Recovery or Quick Binding* | Stimulant* or Field Surgery* | Healer's Touch or Clean Wounds | Second Wind or Last Stand |
+| **Perception** | Keen Eyes or Sharp Ears | Size Up* or Trap-Wise | Telling Blow or Anticipation | Foresight or See the Opening |
+| **Bartering** | Haggler or Good Salesman | Back Room or On the Slate | Buy Off* or Well Connected | Spoils of War or House Call* |
+| **Item Lore** | At a Glance or Loose Grip | Nothing Wasted or Volatile Mix* | Made to Measure or Treasure Sense | Quick Draught or Awaken Arms* |
+| **Tracking** | Hunter or Long Nose | Grave Lore or Read the Ground | Lie in Wait or Cover Your Tracks* | Big Game or Quarry* |
+| **Survival** | Quiet Camp or Good Provider | Weathered or Good Night's Sleep | Tough as Roots or Hot Meal | Hardened or Too Stubborn to Die |
 
 Perks marked * are abilities. The menus describe each one; they live in `data/perks.json`.
 

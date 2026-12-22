@@ -558,7 +558,7 @@
    "description": "Shops pay you 15% more, and the full price for goods you can't name; never more than they would charge you.",
    "modifiers": [{"modify": "selling", "factor": 1.15}, {"modify": "unknown_sale", "add": 0.5}]},
   {"id": "back_room", "name": "Back Room", "skill": "Bartering", "milestone": 500,
-   "description": "Shopkeepers show you what they keep in the back: 4 more goods in every shop, and goods worth up to 50% more than usual.",
+   "description": "Shopkeepers show you what they keep in the back: 4 more goods, worth up to 50% more than usual. The bookseller has no back room.",
    "modifiers": [{"modify": "stock", "add": 4}, {"modify": "stock_worth", "factor": 1.5}]},
   {"id": "on_the_slate", "name": "On the Slate", "skill": "Bartering", "milestone": 500,
    "description": "Shops, temples and trainers let you owe them up to 500 gold in all. The gold you find next pays it off.",
