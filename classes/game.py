@@ -56,7 +56,7 @@ from curses import KEY_DOWN, KEY_NPAGE, KEY_PPAGE, KEY_UP
 from classes.input_handler import InputHandler
 from classes.message_log import MessageLog, more_pages, plural, unread_lines, with_article
 from classes.options import Options, auto_pickup_wanted, is_gold, load_options
-from classes.targeting import TargetingState, blocking_tiles, chebyshev, describe_tile, enemy_seen, visible_targets
+from classes.targeting import TargetingState, blocking_tiles, chebyshev, compass, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.borg import Borg
@@ -97,6 +97,9 @@ from classes.systems.turn_system import TurnSystem
 _TOWN_MAP_PATH = Path(__file__).parent.parent / "data" / "maps" / "town.json"
 # Monsters never spawn this close (Chebyshev tiles) to where the player arrives on a level.
 ARRIVAL_SAFE_RADIUS = 5
+# Survival: what foraging finds, and the dungeon depth travel on the overworld is as hard as.
+FORAGE_ITEM = 'Wild Berries'
+TRAVEL_DEPTH = 5
 # Chance per new dungeon level that an out-of-depth unique is placed on it,
 # and how far (in challenge rating) above the level's normal pool it may be.
 UNIQUE_SPAWN_CHANCE = 0.15
@@ -601,7 +604,20 @@ class Game:
             self.messages.append(f"You picked up {count} {plural(self.item_name(item), count)}.")
         else:
             self.messages.append(f"You picked up {with_article(self.item_name(item))}.")
+        self._handle_unknown(item)
         self._sense_item(item)
+
+    def _handle_unknown(self, item: Item) -> None:
+        """Item Lore: handling an unidentified item trains it, and identifies one within the player's skill."""
+        if self.identification.is_fully_known(item):
+            return
+        known = skill_system.recognises(self.player, item)
+        if known:
+            self.identification.identify_fully(item)
+            self.messages.append(f"You know your goods: this is {with_article(self.item_name(item))}.")
+        self.messages.extend(skill_system.practice(
+            self.player, skill_system.ITEM_LORE, 'item_handled', skill_system.worth_difficulty(item.gold_value),
+            item.name, known))
 
     @property
     def identification(self) -> Identification:
@@ -1631,6 +1647,7 @@ class Game:
         enemy.ai_state.state = 'alert'
         self.enemies.append(enemy)
         self.messages.append('You hear something following you.')
+        self._hear_arrival(enemy)
 
     def _drop_lost_pursuers(self) -> list[Entity]:
         """Remove (and return) the overworld monsters out of sight with no path to the player
@@ -2192,6 +2209,7 @@ class Game:
         enemy.ai_state.state = "idle"
         self.enemies.append(enemy)
         self._spawn_pack_mates(enemy, template)
+        self._hear_arrival(enemy)
 
     def _stair_entry_spot(self) -> tuple[int, int] | None:
         """A free tile on or next to a stair that the player cannot see, or ``None``."""
@@ -2317,9 +2335,59 @@ class Game:
                 self.messages.append(f"The {enemy.name} gives up the chase.")
         result = self.turn_system.process(self)  # type: ignore[arg-type]
         trap_system.passive_detect(self)
+        self._note_creatures()
         if self.in_town:
             town_life.wander_npcs(self)
         return result
+
+    def tracked_enemies(self) -> list[Entity]:
+        """The monsters out of sight that Tracking tells the player of."""
+        radius = skill_system.tracking_radius(self.player)
+        if radius <= 0:
+            return []
+        origin = (self.player.x, self.player.y)
+        return [e for e in self.enemies if e.health > 0 and chebyshev(origin, (e.x, e.y)) <= radius
+                and not enemy_seen(e, self.visible, origin)]
+
+    def _note_creatures(self) -> None:
+        """The first sight of each creature trains Tracking, more when it was near enough to be tracked."""
+        if not self.player.skills.learns:
+            return
+        radius = skill_system.tracking_radius(self.player)
+        origin = (self.player.x, self.player.y)
+        for enemy in self.enemies:
+            if skill_system.TRACKING not in enemy.skills.lessons and enemy_seen(enemy, self.visible, origin):
+                self.messages.extend(skill_system.practice(
+                    self.player, skill_system.TRACKING, 'creature_met', skill_system.creature_difficulty(enemy), enemy,
+                    chebyshev(origin, (enemy.x, enemy.y)) <= radius))
+                enemy.skills.lessons.setdefault(skill_system.TRACKING, 1)
+
+    def _hear_arrival(self, enemy: Entity) -> None:
+        """Perception: maybe hear where a monster that arrives out of sight is."""
+        chance = skill_system.ambush_hearing(self.player)
+        heard = chance > 0 and random.random() < chance
+        if heard:
+            where = compass(enemy.x - self.player.x, enemy.y - self.player.y)
+            self.messages.append(f"You hear {with_article(enemy.name)} to the {where}.")
+        self.messages.extend(skill_system.practice(
+            self.player, skill_system.PERCEPTION, 'ambush_heard', skill_system.creature_difficulty(enemy), enemy, heard))
+
+    def _live_off_the_land(self) -> None:
+        """Survival on a travel step: maybe no hunger, maybe a handful of berries (never more than two carried)."""
+        p = self.player
+        if skill_system.spares_hunger(p, self.turn_count):
+            p.status_comp.hunger_ticks -= 1
+        challenge = skill_system.depth_difficulty(TRAVEL_DEPTH)
+        self.messages.extend(skill_system.practice(p, skill_system.SURVIVAL, 'travel_step', challenge))
+        chance = skill_system.forage_chance(p)
+        wild = self.world.encounter_chances.get(self.map[p.y][p.x], 0) > 0
+        if not wild or chance <= 0 or sum(n for i, n in p.inventory.items() if i.name == FORAGE_ITEM) >= 2:
+            return
+        if random.random() < chance:
+            berries = copy.copy(next(i for i in all_consumables if i.name == FORAGE_ITEM))
+            p.add_item(berries)
+            self.messages.append(f"You find {self.item_name(berries)} on the way.")
+            self.messages.extend(skill_system.practice(p, skill_system.SURVIVAL, 'forage', challenge))
 
     def search_for_traps(self) -> None:
         """The search command: a better chance to find nearby hidden traps; takes a turn."""
@@ -2719,6 +2787,15 @@ class Game:
         return (p.health >= p.max_health and p.mana >= p.max_mana * mana_fraction - 1e-9
                 and p.psi >= p.max_psi)
 
+    def _practise_camping(self, undisturbed: bool) -> None:
+        """A rest in the wild or a dungeon trains Survival, less each time on the same level."""
+        if self.in_town:
+            return
+        self.messages.extend(skill_system.practice(
+            self.player, skill_system.SURVIVAL, 'camp',
+            skill_system.depth_difficulty(TRAVEL_DEPTH if self.in_overworld else self.dungeon_level),
+            'wild' if self.in_overworld else skill_system.whole_level(self.dungeon_id, self.dungeon_level), undisturbed))
+
     def rest_until_healed(self, mana_fraction: float = 1.0) -> None:
         """Rest until health and psi are full and mana is at least ``mana_fraction`` of its
         maximum (full by default), or something interrupts."""
@@ -2748,11 +2825,13 @@ class Game:
 
                 if self._rested(mana_fraction):
                     self.messages.append("You wake feeling fully rested.")
+                    self._practise_camping(True)
                     need_draw = True
                     break
 
                 if self.any_enemy_seen():
                     self.messages.append("Your rest is interrupted by a nearby enemy!")
+                    self._practise_camping(False)
                     need_draw = True
                     break
 
@@ -3342,6 +3421,7 @@ class Game:
         else:
             eq_item = item_key
 
+        self._handle_unknown(eq_item)
         message = self.player.equip_item(eq_item)
         self.messages.append(message)
 
@@ -3561,6 +3641,7 @@ class Game:
             site = self.world.at((new_x, new_y)) if self.in_overworld else None
             if self.in_overworld and site is None:
                 self._roll_overworld_encounter()
+                self._live_off_the_land()
             self.process_turn()
             if self.game_over:
                 return

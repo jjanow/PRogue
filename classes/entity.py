@@ -34,7 +34,10 @@ from classes.ecs import (
     SkillsComponent,
 )
 from classes.systems.status_system import STATUS_CONFIG, hunger_stat_penalty, hunger_state
-from classes.skill_system import can_dual_wield, grant_level_points, is_one_handed, shield_defense
+from classes.skill_system import (
+    can_dual_wield, dodge_defense, grant_level_points, heavy_armour_absorption, is_one_handed, light_armour_defense,
+    shield_defense,
+)
 
 
 # Equipment slots a monster with ``uses_items`` fills with armour it finds.
@@ -411,6 +414,8 @@ class Entity:
             + constitution_bonus
             + level_bonus
             + shield_defense(self)
+            + light_armour_defense(self)
+            + dodge_defense(self)
             + self.ward_defense
         )
         return round(total_defense, 1)
@@ -428,7 +433,7 @@ class Entity:
             (getattr(slot['item'], 'ac', 0) or 0)
             for slot in self.equipment.values()
             if slot['item']
-        )
+        ) + heavy_armour_absorption(self)
 
     # ------------------------------------------------------------------
     # Combat breakdown helpers
@@ -470,6 +475,10 @@ class Entity:
         shields = shield_defense(self)
         if shields:
             components.append(("Shields skill", shields))
+        for label, amount in (("Light Armour skill", light_armour_defense(self)), ("Dodging skill", dodge_defense(self)),
+                              ("Heavy Armour skill AC", heavy_armour_absorption(self))):
+            if amount:
+                components.append((label, amount))
         if self.ward_defense:
             components.append(("Ward", self.ward_defense))
         return components

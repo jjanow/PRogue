@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from classes.message_log import with_article
 
 if TYPE_CHECKING:
+    from classes.entity import Entity
     from classes.game import Game
 
 TRAPS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'traps.json')
@@ -288,12 +289,27 @@ def passive_detect(game: Game, config: TrapConfig = TRAP_CONFIG) -> list[Trap]:
         dist = _chebyshev(px, py, trap.x, trap.y)
         if dist > config.detection.passive_radius:
             continue
-        chance = detection_chance(game.player.get_stat('perception'), trap_type(trap.kind, config).difficulty,
+        chance = detection_chance(_trap_sense(game.player), trap_type(trap.kind, config).difficulty,
                                   dist, active=False, config=config.detection)
         if random.random() < chance:
             _reveal(game, trap, "notice")
+            _trap_lesson(game, trap, True)
             found.append(trap)
     return found
+
+
+def _trap_sense(player: Entity) -> float:
+    """The Perception that finds traps: the stat plus the skill's ``perception_bonus``."""
+    from classes.skill_system import perception_bonus
+    return player.get_stat('perception') + perception_bonus(player)
+
+
+def _trap_lesson(game: Game, trap: Trap, found: bool) -> None:
+    """Perception learns from a trap found, and half as much from one found the hard way."""
+    from classes import skill_system
+    game.messages.extend(skill_system.practice(
+        game.player, skill_system.PERCEPTION, 'trap_found', skill_system.depth_difficulty(game.dungeon_level),
+        skill_system.place(game.dungeon_id, game.dungeon_level, trap.x, trap.y), found))
 
 
 def search(game: Game, config: TrapConfig = TRAP_CONFIG) -> list[Trap]:
@@ -308,10 +324,11 @@ def search(game: Game, config: TrapConfig = TRAP_CONFIG) -> list[Trap]:
             continue
         if dist > 0 and not _visible(game.visible, trap.x, trap.y):
             continue
-        chance = detection_chance(game.player.get_stat('perception'), trap_type(trap.kind, config).difficulty,
+        chance = detection_chance(_trap_sense(game.player), trap_type(trap.kind, config).difficulty,
                                   dist, active=True, config=config.detection)
         if random.random() < chance:
             _reveal(game, trap, "find")
+            _trap_lesson(game, trap, True)
             found.append(trap)
     if not found:
         game.messages.append("You search carefully but find nothing.")
@@ -354,6 +371,7 @@ def trigger_trap(game: Game, trap: Trap, config: TrapConfig = TRAP_CONFIG) -> No
     ttype = trap_type(trap.kind, config)
     if trap.hidden:
         game.messages.append(f"You trigger a hidden {ttype.name}!")
+        _trap_lesson(game, trap, False)
     trap.hidden = False
     game.trap_events += 1
     effect = ttype.effect

@@ -19,7 +19,7 @@ class CombatSystem:
         Skills (all neutral at 0): the weapon's skill adds accuracy and damage, Backstab
         multiplies damage on an unaware defender, the off-hand attack has its own accuracy
         penalty and damage share. A learning attacker practises the weapon's skill (and
-        Backstab, Dual Wielding) with every blow, a miss for less; a learning defender with a shield practises Shields.
+        Backstab, Dual Wielding) with every blow, a miss for less; a learning defender practises Shields, body armour and Dodging.
         """
         from classes import skill_system as skills
         # A launcher is no club: without a melee weapon the attacker fights unarmed.
@@ -72,9 +72,7 @@ class CombatSystem:
                 lessons += skills.practice(attacker, skills.BACKSTAB, 'backstab_hit', against, defender, hit)
             if offhand:
                 lessons += skills.practice(attacker, skills.DUAL_WIELDING, 'offhand_hit', against, defender, hit)
-        if defender.worn_shield is not None:
-            lessons += skills.practice(defender, skills.SHIELDS, 'shield_hit' if hit else 'shield_block',
-                                       skills.creature_difficulty(attacker), attacker)
+        lessons += skills.practice_defending(defender, attacker, hit)
 
         if hit:
             absorbed = defender.armor

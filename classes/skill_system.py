@@ -30,7 +30,7 @@ from classes.stat_effects import constitution_regen_cut
 
 if TYPE_CHECKING:
     from classes.entity import Entity
-    from classes.item import Equipment
+    from classes.item import Equipment, Item
 
 _SKILLS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'skills.json')
 
@@ -43,7 +43,20 @@ THROWN = "Thrown Weapons"
 DUAL_WIELDING = "Dual Wielding"
 SHIELDS = "Shields"
 FIRST_AID = "First Aid"
-REQUIRED_SKILLS = frozenset({STEALTH, BACKSTAB, LOCKPICKING, ARCHERY, THROWN, DUAL_WIELDING, SHIELDS, FIRST_AID})
+UNARMED = "Unarmed"
+LIGHT_ARMOUR = "Light Armour"
+HEAVY_ARMOUR = "Heavy Armour"
+DODGING = "Dodging"
+PERCEPTION = "Perception"
+MEDITATION = "Meditation"
+BARTERING = "Bartering"
+ITEM_LORE = "Item Lore"
+TRACKING = "Tracking"
+SURVIVAL = "Survival"
+REQUIRED_SKILLS = frozenset({
+    STEALTH, BACKSTAB, LOCKPICKING, ARCHERY, THROWN, DUAL_WIELDING, SHIELDS, FIRST_AID, UNARMED, LIGHT_ARMOUR,
+    HEAVY_ARMOUR, DODGING, PERCEPTION, MEDITATION, BARTERING, ITEM_LORE, TRACKING, SURVIVAL,
+})
 
 # Points of a skill in one rank, the unit of the ``*_per_rank`` settings.
 RANK_POINTS = 100
@@ -56,7 +69,8 @@ _POINT_EPSILON = 1e-9
 GAIN_EVENTS = frozenset({
     'weapon_hit', 'offhand_hit', 'backstab_hit', 'ranged_hit', 'thrown_hit', 'sneak_step',
     'spell_cast', 'spell_ward', 'spell_heal', 'disarm_attempt', 'lock_attempt', 'lock_opened', 'shield_block', 'shield_hit',
-    'first_aid_heal',
+    'first_aid_heal', 'armoured_attack', 'dodge', 'trap_found', 'ambush_heard', 'mana_recovered', 'bargain',
+    'item_handled', 'creature_met', 'travel_step', 'forage', 'camp',
 })
 
 # AI states in which a monster is unaware of the player (Backstab applies).
@@ -148,6 +162,21 @@ class SkillSettings:
     regen_interval: int = 10
     first_aid_interval_per_rank: float = 0.6
     first_aid_min_interval: int = 4
+    unarmed_accuracy_per_rank: float = 1.0
+    unarmed_damage_per_rank: float = 1.0
+    light_armour_max_weight: int = 12
+    light_armour_defense_per_rank: float = 0.25
+    heavy_armour_absorb_per_rank: float = 0.25
+    dodge_defense_per_rank: float = 0.25
+    perception_per_rank: float = 2.0
+    ambush_hearing_per_rank: float = 0.1
+    meditation_mana_per_rank: float = 0.02
+    bargain_per_rank: float = 0.02
+    worth_difficulty: float = 12.0
+    tracking_radius_per_rank: float = 2.0
+    survival_hunger_per_rank: float = 0.05
+    survival_forage_per_rank: float = 0.003
+    survival_camp_per_rank: float = 0.05
     locks: LockSettings = field(default_factory=LockSettings)
     challenge: ChallengeSettings = field(default_factory=ChallengeSettings)
 
@@ -196,7 +225,7 @@ def _build_settings(raw: dict[str, Any]) -> SkillSettings:
                 raise ValueError("skills.json: titles must start at value 0")
             kwargs['titles'] = titles
         elif f.name in ('max_value', 'points_per_level', 'purchase_step', 'starting_value', 'sneak_radius',
-                        'offhand_max_weight', 'regen_interval', 'first_aid_min_interval'):
+                        'offhand_max_weight', 'light_armour_max_weight', 'regen_interval', 'first_aid_min_interval'):
             kwargs[f.name] = int(value)
         else:
             kwargs[f.name] = float(value)
@@ -313,6 +342,11 @@ def creature_difficulty(creature: Entity) -> float:
     return depth_difficulty(creature.level)
 
 
+def worth_difficulty(gold: float) -> float:
+    """The difficulty of judging or haggling over goods worth ``gold``."""
+    return SETTINGS.challenge.base + SETTINGS.worth_difficulty * math.sqrt(max(0.0, gold))
+
+
 def spell_difficulty(spell_level: int, against: float) -> float:
     """The difficulty of a cast: halfway between the spell's own and what it is cast ``against``
     (a creature's difficulty, or the depth's for healing)."""
@@ -338,7 +372,12 @@ def challenge_factor(points: float, difficulty: float) -> float:
 
 def place(dungeon: str, depth: int, x: int, y: int) -> str:
     """The ``source`` of a lesson from a lock or trap: its spot."""
-    return f"{dungeon}:{depth}:{x},{y}"
+    return f"{whole_level(dungeon, depth)}:{x},{y}"
+
+
+def whole_level(dungeon: str, depth: int) -> str:
+    """The ``source`` of a lesson that comes from a whole level (resting there)."""
+    return f"{dungeon}:{depth}"
 
 
 def best_teacher(creatures: Iterable[Entity]) -> Entity:
@@ -488,13 +527,16 @@ def backstab_multiplier(attacker: Entity, target: Entity) -> float:
 
 
 def weapon_skill(weapon: Optional[Equipment]) -> Optional[str]:
-    """The skill a weapon trains (``None`` unarmed)."""
-    return weapon.skill if weapon is not None else None
+    """The skill a weapon trains; Unarmed without one."""
+    return weapon.skill if weapon is not None else UNARMED
 
 
 def weapon_bonuses(entity: Entity, weapon: Optional[Equipment]) -> tuple[float, float]:
-    """(accuracy, damage) from the wielded weapon's skill: +1.0 and +0.25 per rank."""
+    """(accuracy, damage) from the wielded weapon's skill: +1.0 and +0.25 per rank; bare hands
+    get +1.0 damage per rank from Unarmed."""
     r = rank(entity, weapon_skill(weapon))
+    if weapon is None:
+        return SETTINGS.unarmed_accuracy_per_rank * r, SETTINGS.unarmed_damage_per_rank * r
     return SETTINGS.weapon_accuracy_per_rank * r, SETTINGS.weapon_damage_per_rank * r
 
 
@@ -533,6 +575,97 @@ def shield_defense(entity: Entity) -> float:
     if entity.worn_shield is None:
         return 0.0
     return SETTINGS.shield_defense_per_rank * rank(entity, SHIELDS)
+
+
+def armour_skill(entity: Entity) -> Optional[str]:
+    """Light or Heavy Armour by the weight of the body armour worn; ``None`` without any."""
+    worn = next((slot['item'] for slot in entity.equipment.values() if slot['name'] == 'armor'), None)
+    if worn is None:
+        return None
+    return LIGHT_ARMOUR if worn.weight <= SETTINGS.light_armour_max_weight else HEAVY_ARMOUR
+
+
+def light_armour_defense(entity: Entity) -> float:
+    """Defense from Light Armour: 0.25 per rank while light body armour is worn."""
+    if value(entity, LIGHT_ARMOUR) == 0 or armour_skill(entity) != LIGHT_ARMOUR:
+        return 0.0
+    return SETTINGS.light_armour_defense_per_rank * rank(entity, LIGHT_ARMOUR)
+
+
+def heavy_armour_absorption(entity: Entity) -> int:
+    """Damage taken off each hit by Heavy Armour: 0.25 per rank, rounded down, while heavy body armour is worn."""
+    if value(entity, HEAVY_ARMOUR) == 0 or armour_skill(entity) != HEAVY_ARMOUR:
+        return 0
+    return int(SETTINGS.heavy_armour_absorb_per_rank * rank(entity, HEAVY_ARMOUR))
+
+
+def dodge_defense(entity: Entity) -> float:
+    """Defense from Dodging: 0.25 per rank, none in heavy body armour."""
+    if value(entity, DODGING) == 0 or armour_skill(entity) == HEAVY_ARMOUR:
+        return 0.0
+    return SETTINGS.dodge_defense_per_rank * rank(entity, DODGING)
+
+
+def practice_defending(defender: Entity, attacker: Entity, hit: bool) -> list[str]:
+    """A melee attack on ``defender`` trains the shield and body armour worn, and Dodging out of heavy
+    armour; an attack that misses is a success."""
+    if not defender.skills.learns:
+        return []
+    against = creature_difficulty(attacker)
+    messages: list[str] = []
+    if defender.worn_shield is not None:
+        messages += practice(defender, SHIELDS, 'shield_hit' if hit else 'shield_block', against, attacker)
+    worn = armour_skill(defender)
+    messages += practice(defender, worn, 'armoured_attack', against, attacker, not hit)
+    if worn != HEAVY_ARMOUR:
+        messages += practice(defender, DODGING, 'dodge', against, attacker, not hit)
+    return messages
+
+
+def perception_bonus(entity: Entity) -> float:
+    """Points of the Perception stat the skill adds when looking for traps: 2 per rank."""
+    return SETTINGS.perception_per_rank * rank(entity, PERCEPTION)
+
+
+def ambush_hearing(entity: Entity) -> float:
+    """Chance to hear where a monster arrives out of sight: 0.1 per rank of Perception."""
+    return SETTINGS.ambush_hearing_per_rank * rank(entity, PERCEPTION)
+
+
+def meditation_mana(entity: Entity) -> float:
+    """Mana recovered per turn on top of Willpower's: 0.02 per rank of Meditation."""
+    return SETTINGS.meditation_mana_per_rank * rank(entity, MEDITATION)
+
+
+def bargain_factor(entity: Entity) -> float:
+    """Multiplier on what the entity pays: 1 minus 0.02 per rank of Bartering."""
+    return 1.0 - SETTINGS.bargain_per_rank * rank(entity, BARTERING)
+
+
+def recognises(entity: Entity, item: Item) -> bool:
+    """Item Lore high enough to know ``item`` by handling it."""
+    return value(entity, ITEM_LORE) >= worth_difficulty(item.gold_value)
+
+
+def tracking_radius(entity: Entity) -> int:
+    """How far off the player knows of creatures out of sight: 2 tiles per rank of Tracking."""
+    return int(SETTINGS.tracking_radius_per_rank * rank(entity, TRACKING))
+
+
+def spares_hunger(entity: Entity, turn: int) -> bool:
+    """Survival: whether a travel step on ``turn`` costs no hunger (5 % of steps per rank, spread evenly)."""
+    share = int(100 * SETTINGS.survival_hunger_per_rank * rank(entity, SURVIVAL))
+    return turn * share % 100 < share
+
+
+def forage_chance(entity: Entity) -> float:
+    """Survival: chance to find something to eat on a travel step, 0.003 per rank."""
+    return SETTINGS.survival_forage_per_rank * rank(entity, SURVIVAL)
+
+
+def camp_safety(entity: Entity) -> float:
+    """Survival: multiplier on the chance that a wandering monster comes while resting."""
+    return max(0.0, 1.0 - SETTINGS.survival_camp_per_rank * rank(entity, SURVIVAL))
 
 
 def is_one_handed(item: Equipment) -> bool:
@@ -600,6 +733,28 @@ def effect_text(entity: Entity, name: str) -> str:
         return f"defense +{SETTINGS.shield_defense_per_rank * r:.2f}"
     if name == FIRST_AID:
         return f"heal every {regen_interval(entity)} turns"
+    if name == LIGHT_ARMOUR:
+        return f"defense +{SETTINGS.light_armour_defense_per_rank * r:.2f}"
+    if name == HEAVY_ARMOUR:
+        return f"absorbs {int(SETTINGS.heavy_armour_absorb_per_rank * r)} more"
+    if name == DODGING:
+        return f"defense +{SETTINGS.dodge_defense_per_rank * r:.2f}"
+    if name == PERCEPTION:
+        return f"traps +{perception_bonus(entity):.1f}, hear {100 * ambush_hearing(entity):.0f}%"
+    if name == MEDITATION:
+        return f"mana +{meditation_mana(entity):.2f} a turn"
+    if name == BARTERING:
+        return f"prices -{100 * (1 - bargain_factor(entity)):.0f}%"
+    if name == ITEM_LORE:
+        worth = max(0.0, value(entity, name) - SETTINGS.challenge.base) / SETTINGS.worth_difficulty
+        return f"knows up to {worth * worth:.0f} gold"
+    if name == TRACKING:
+        return f"senses {tracking_radius(entity)} tiles away"
+    if name == SURVIVAL:
+        return (f"hunger -{100 * SETTINGS.survival_hunger_per_rank * r:.0f}%, "
+                f"camp -{100 * (1 - camp_safety(entity)):.0f}%")
+    if name == UNARMED:
+        return f"hit +{SETTINGS.unarmed_accuracy_per_rank * r:.2f}, dmg +{SETTINGS.unarmed_damage_per_rank * r:.2f}"
     school = SKILL_CONFIG.skills[name].school
     if school is not None:
         return f"power +{spell_power_bonus(entity, school)}, fail -{100 * learn_fail_reduction(entity, school):.0f}%"

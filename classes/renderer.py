@@ -419,6 +419,7 @@ class Renderer:
         player = game.player
         charisma = player.get_stat('charisma')
         appearance = player.get_stat('appearance')
+        bargain = skill_system.bargain_factor(player)
         keeper = shop.kind.keeper
         lines: list[str] = []
         page_size = game.shop_page_size
@@ -426,7 +427,7 @@ class Renderer:
         if shop.kind.is_temple:
             header = f"{shop.name} ({keeper})  Gold: {player.money}"
             for i, service in enumerate(shop.kind.services[start:start + page_size]):
-                lines.append(f"{chr(97 + i)}) {service.name:<40} {shop.service_price(service, charisma, appearance):>6} gold")
+                lines.append(f"{chr(97 + i)}) {service.name:<40} {shop.service_price(service, charisma, appearance, bargain):>6} gold")
             return header, lines, "a-z: pay for a service   +/-: page   Esc: leave"
         if game.shop_selling:
             header = f"{shop.name} ({keeper}) - Sell  Gold: {player.money}"
@@ -448,7 +449,7 @@ class Renderer:
             label = f"{unit} {plural(name, unit)}" if unit > 1 else name
             if entry.count > unit:
                 label = f"{label} [{entry.count} left]"
-            lines.append(f"{chr(97 + i)}) {label:<40} {shop.price_of(entry, charisma, appearance):>6} gold")
+            lines.append(f"{chr(97 + i)}) {label:<40} {shop.price_of(entry, charisma, appearance, bargain):>6} gold")
         if not lines:
             lines.append("The shelves are bare.")
         return header, lines, "a-z: buy   Tab: sell   +/-: page   Esc: leave"

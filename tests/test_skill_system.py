@@ -255,8 +255,8 @@ class TestChallenge:
         assert sk.spell_difficulty(6, 700) == (580 + 700) / 2
 
     def test_a_trivial_monster_teaches_nothing_in_500_blows(self) -> None:
-        hero = _learner(Daggers=4, Backstab=4, Dual_Wielding=4, Shields=4)
-        hero.equipment['b']['item'] = hero.equipment['e']['item'] = _weapon("Dirk")
+        hero = _learner(**{name.replace(' ', '_'): 4 for name in sk.skill_names()})
+        hero.equipment['a']['item'] = hero.equipment['e']['item'] = _weapon("Dirk")
         rat = Entity(6, 5, 'r', 'Rat', 10 ** 9, 1, 0)
         rat.ai_state.state = 'asleep'
         before = dict(hero.skills.values)

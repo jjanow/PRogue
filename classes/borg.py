@@ -39,6 +39,11 @@ UNDER_FIRE_TURNS = 15
 # Fleeing a dungeon by Recall twice within this many character levels keeps the borg out of it
 # until it has grown that much past the first of them.
 RETREAT_LEVELS = 2
+# Skills the borg leaves to practice: it makes no plans around what they show or save.
+TRAVEL_SKILLS = frozenset({
+    skill_system.PERCEPTION, skill_system.BARTERING, skill_system.ITEM_LORE, skill_system.TRACKING,
+    skill_system.SURVIVAL,
+})
 # Turns between detours to Millhaven for food when the pack holds none.
 FOOD_STOP_TURNS = 1000
 # Mana rests: start below 3 casts of the cheapest fighting spell or 30% of the pool, stop at 80%.
@@ -842,6 +847,7 @@ class Borg:
         """Return the priority, price and index of an affordable purchase the borg can use."""
         p = self.player
         charisma, appearance = p.get_stat('charisma'), p.get_stat('appearance')
+        bargain = skill_system.bargain_factor(p)
         if shop.kind.is_temple:
             needs = {
                 'cure_poison': p.status_comp.poisoned,
@@ -849,7 +855,7 @@ class Borg:
                 'remove_curse': any(i.curse_known and i.cursed for i in p.get_equipped_items().values()),
             }
             for index, service in enumerate(shop.kind.services):
-                price = shop.service_price(service, charisma, appearance)
+                price = shop.service_price(service, charisma, appearance, bargain)
                 if needs.get(service.effect) and price <= p.money:
                     return 0, price, index
             return None
@@ -876,7 +882,7 @@ class Borg:
         choices: list[tuple[int, int, int]] = []
         gear: list[tuple[float, int, int]] = []
         for index, entry in enumerate(shop.stock):
-            price = shop.price_of(entry, charisma, appearance)
+            price = shop.price_of(entry, charisma, appearance, bargain)
             if entry.count <= 0 or price > p.money or not self._known(entry.item):
                 continue
             item = entry.item
@@ -956,19 +962,21 @@ class Borg:
             drink = self._find(lambda item: item.effect_type == 'boost_charisma')
             if drink is not None:
                 charisma, appearance = p.get_stat('charisma'), p.get_stat('appearance')
+                bargain = skill_system.bargain_factor(p)
                 boosted = charisma + (drink.value or 0)
                 if isinstance(trade, Equipment):
-                    worthwhile = (sell_price(item_value(trade), boosted, True, appearance=appearance)
+                    worthwhile = (sell_price(item_value(trade), boosted, True, appearance=appearance, bargain=bargain)
                                   > sell_offer(trade, 1, p))
                 elif shop.kind.is_temple:
                     service = shop.kind.services[trade]
-                    worthwhile = (shop.service_price(service, boosted, appearance)
-                                  < shop.service_price(service, charisma, appearance))
+                    worthwhile = (shop.service_price(service, boosted, appearance, bargain)
+                                  < shop.service_price(service, charisma, appearance, bargain))
                 else:
                     entry = shop.stock[trade]
                     value = item_value(entry.item, shop.unit_count(entry))
-                    worthwhile = (buy_price(value, boosted, shop.markup, appearance=appearance)
-                                  < shop.price_of(entry, charisma, appearance))
+                    worthwhile = (buy_price(value, boosted, shop.markup, appearance=appearance,
+                                            bargain=bargain)
+                                  < shop.price_of(entry, charisma, appearance, bargain))
                 if worthwhile:
                     self._use(drink)
                     return True
@@ -1144,7 +1152,7 @@ class Borg:
         self.game.next_level()
 
     def spend_skill_points(self) -> None:
-        """Put level-up points into the best skill the character already has (its class's)."""
+        """Put level-up points into the best fighting skill the character already has (its class's)."""
         self.spend_skill_points_of(self.player)
 
     @staticmethod
@@ -1152,7 +1160,7 @@ class Borg:
         """``spend_skill_points`` for any character (the pace probe has no game)."""
         while p.skills.points > 0:
             owned = sorted((v // skill_system.RANK_POINTS, n) for n, v in p.skills.values.items()
-                           if v >= skill_system.RANK_POINTS)
+                           if v >= skill_system.RANK_POINTS and n not in TRAVEL_SKILLS)
             for _, name in reversed(owned):
                 ok, _msg = skill_system.spend_points(p, name)
                 if ok:
@@ -1300,6 +1308,7 @@ class Borg:
         scroll = next((item for item in all_consumables if item.effect_type == 'recall'), None)
         return scroll is not None and p.money >= buy_price(
             item_value(scroll), p.get_stat('charisma'), appearance=p.get_stat('appearance'),
+            bargain=skill_system.bargain_factor(p),
         )
 
     def leave_town(self) -> Optional[str]:

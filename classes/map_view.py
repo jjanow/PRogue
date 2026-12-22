@@ -456,6 +456,11 @@ def snapshot_map(game: Game, width: int, height: int) -> MapView:
                                     monster_family=monster_family(enemy.name))
             cells.append(MapCell(*pos, appearance))
 
+    for enemy in game.tracked_enemies():
+        if (pos := view.position(enemy.x, enemy.y)) is not None:
+            cells.append(MapCell(*pos, Appearance('world.monster' if game.in_overworld else 'monster', enemy.char, 7, dim=True,
+                                                  monster_name=enemy.name, monster_family=monster_family(enemy.name))))
+
     if (pos := view.position(*origin)) is not None:
         cells.append(MapCell(*pos, Appearance('player.world' if game.in_overworld else 'player', player.char, 2)))
 
