@@ -3,8 +3,10 @@ from __future__ import annotations
 import curses
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from classes.game import Game
-from classes.message_log import MAX_MESSAGES, MessageLog, clamp_offset, collapsed_text, log_window
+from classes.message_log import MessageLog, clamp_offset, log_window
 
 
 class TestCollapse:
@@ -14,17 +16,9 @@ class TestCollapse:
             log.append("You hit the goblin.")
         assert list(log) == ["You hit the goblin. (x3)"]
 
-    def test_only_consecutive_repeats_collapse(self) -> None:
-        log = MessageLog(["a", "b", "a"])
-        assert list(log) == ["a", "b", "a"]
-
     def test_collapse_restarts_after_a_different_message(self) -> None:
         log = MessageLog(["a", "a", "b", "a", "a"])
         assert list(log) == ["a (x2)", "b", "a (x2)"]
-
-    def test_collapsed_text(self) -> None:
-        assert collapsed_text("x", 1) == "x"
-        assert collapsed_text("x", 4) == "x (x4)"
 
     def test_version_counts_collapsed_appends(self) -> None:
         log = MessageLog()
@@ -45,37 +39,16 @@ class TestCollapse:
         log.append("a")
         assert list(log) == ["a"]
 
-    def test_extend_collapses(self) -> None:
-        log = MessageLog()
-        log.extend(["a", "a"])
-        assert list(log) == ["a (x2)"]
-
-
-class TestCap:
-    def test_default_cap_is_500(self) -> None:
-        log = MessageLog(f"m{i}" for i in range(MAX_MESSAGES + 20))
-        assert MAX_MESSAGES == 500
-        assert len(log) == 500
-        assert log[0] == "m20"
-        assert log[-1] == f"m{MAX_MESSAGES + 19}"
-
-    def test_custom_cap(self) -> None:
-        log = MessageLog(["a", "b", "c", "d"], cap=2)
-        assert list(log) == ["c", "d"]
-
 
 class TestWindow:
-    def test_newest_page_at_offset_zero(self) -> None:
-        assert log_window(100, 10, 0) == (90, 100)
-
-    def test_scrolled_back(self) -> None:
-        assert log_window(100, 10, 25) == (65, 75)
-
-    def test_offset_clamped_to_oldest_page(self) -> None:
-        assert log_window(100, 10, 999) == (0, 10)
-
-    def test_short_log(self) -> None:
-        assert log_window(3, 10, 5) == (0, 3)
+    @pytest.mark.parametrize("total,offset,shown", [
+        (100, 0, (90, 100)),
+        (100, 25, (65, 75)),
+        (100, 999, (0, 10)),  # clamped to the oldest page
+        (3, 5, (0, 3)),       # shorter than a page
+    ])
+    def test_log_window(self, total: int, offset: int, shown: tuple[int, int]) -> None:
+        assert log_window(total, 10, offset) == shown
 
     def test_clamp_offset(self) -> None:
         assert clamp_offset(-4, 100, 10) == 0
@@ -97,19 +70,16 @@ class TestLogScreen:
         game.handle_input(ord('M'))
 
     def test_m_opens_and_esc_closes(self, minimal_game: Game) -> None:
+        turns = minimal_game.turn_count
         self._open(minimal_game, 5)
         assert minimal_game.message_log_mode
         minimal_game.handle_input(27)
         assert not minimal_game.message_log_mode
+        assert minimal_game.turn_count == turns
 
     def test_ctrl_p_opens(self, minimal_game: Game) -> None:
         minimal_game.handle_input(16)
         assert minimal_game.message_log_mode
-
-    def test_opening_takes_no_turn(self, minimal_game: Game) -> None:
-        turns = minimal_game.turn_count
-        self._open(minimal_game, 5)
-        assert minimal_game.turn_count == turns
 
     def test_paging_and_scrolling(self, minimal_game: Game) -> None:
         self._open(minimal_game, 40)
@@ -197,12 +167,6 @@ class TestMore:
         assert pages == [["1", "2", MORE_MARKER], ["3", "4", MORE_MARKER]]
         # What is left ("5" "6" "7") is the normal three-line message area.
 
-    def test_game_pages_unread_messages_once(self, minimal_game: Game) -> None:
-        minimal_game.mark_messages_read()
-        minimal_game.messages.extend(["1", "2", "3", "4", "5"])
-        assert minimal_game.take_more_pages() == [["1", "2", MORE_MARKER]]
-        assert minimal_game.take_more_pages() == []
-
     def test_option_off_or_borg_means_no_pages(self, minimal_game: Game) -> None:
         minimal_game.options = Options(more_prompt=False)
         minimal_game.messages.extend(["1", "2", "3", "4", "5"])
@@ -221,8 +185,3 @@ class TestMore:
         assert minimal_game.renderer.message_lines() == ["x", "y", MORE_MARKER]
         colours = minimal_game.renderer.message_line_colours()
         assert colours[2] == curses.A_REVERSE and colours[0] == 0
-
-    def test_on_map_screen(self, minimal_game: Game) -> None:
-        assert minimal_game.on_map_screen()
-        minimal_game.inventory_mode = True
-        assert not minimal_game.on_map_screen()

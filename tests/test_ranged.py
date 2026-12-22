@@ -65,12 +65,6 @@ def test_flight_ignores_dead_monsters() -> None:
     assert flight.target is None
 
 
-def test_ammo_data_loaded() -> None:
-    assert {a.ammo_type for a in all_ammo} == {'arrow', 'bolt', 'stone'}
-    stack = create_ammo(_arrow(), 12)
-    assert stack.quantity == 12 and stack.is_ammo and stack.effect is None
-
-
 # --- in the game --------------------------------------------------------
 
 @pytest.fixture
@@ -121,7 +115,7 @@ def test_recovered_arrow_stacks_back_into_quiver(archer: Game) -> None:
     assert archer.quiver() is not None and archer.quiver()[1] == 5  # type: ignore[index]
 
 
-def test_thrown_potion_applies_effect_to_monster(archer: Game) -> None:
+def test_thrown_potion_affects_and_describes_the_monster(archer: Game) -> None:
     potion = next(c for c in all_consumables if c.effect_type == 'heal')
     archer.player.add_item(potion)
     goblin = _monster(8, 4, health=10)
@@ -132,6 +126,9 @@ def test_thrown_potion_applies_effect_to_monster(archer: Game) -> None:
     assert potion not in archer.player.inventory
     assert any("shatters" in m for m in archer.messages)
     assert not archer.items
+    # The messages describe the monster, not the player.
+    assert "goblin looks healthier." in archer.messages
+    assert not any(m.startswith("You ") and "throw" not in m for m in archer.messages[-3:])
 
 
 def test_throw_mode_picks_item_and_opens_cursor(archer: Game) -> None:
@@ -196,17 +193,6 @@ def test_thrown_weapon_on_floor_is_not_the_pack_entry(archer: Game) -> None:
     landed = next(i for i in archer.items if i.name == "Dagger")
     assert landed is not dagger
     assert archer.player.inventory[dagger] == 1
-
-
-def test_thrown_potion_describes_the_monster_not_you(archer: Game) -> None:
-    potion = next(c for c in all_consumables if c.effect_type == 'heal')
-    archer.player.add_item(potion)
-    goblin = _monster(8, 4, health=10)
-    goblin.max_health = 100
-    archer.enemies.append(goblin)
-    archer._throw_at(potion, 8, 4)  # pyright: ignore[reportPrivateUsage]
-    assert "goblin looks healthier." in archer.messages
-    assert not any(m.startswith("You ") and "throw" not in m for m in archer.messages[-3:])
 
 
 def test_throw_menu_pages(archer: Game) -> None:

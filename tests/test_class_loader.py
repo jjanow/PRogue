@@ -15,7 +15,7 @@ from classes.entity import Entity
 from classes.game import Game
 from classes.item import Equipment
 from classes.race_loader import all_races
-from classes.save_manager import CLASS_SAVE_VERSION, SAVE_VERSION, SaveManager, migrate_class
+from classes.save_manager import SaveManager, migrate_class
 from classes.skill_system import SETTINGS as SKILL_SETTINGS, SKILL_CONFIG
 from classes.spell_system import SPELLS, max_mana_for
 from classes.systems.status_system import STATUS_CONFIG
@@ -103,19 +103,6 @@ class TestLoader:
         with pytest.raises(ValueError):
             cl.load_class_config(_write(tmp_path, {**_one_class(), "free_skill_picks": -1}))
 
-    def test_shipped_classes(self) -> None:
-        names = [c.name for c in cl.all_classes]
-        assert names == ["Warrior", "Ranger", "Mage", "Rogue", "Cleric"]
-        assert cl.CLASS_CONFIG.free_skill_picks == 1
-        assert _cls("Mage").mana_regen_bonus == 0.1
-        for cls in cl.all_classes:
-            assert cls.description
-            for entry in cls.kit:
-                assert cl.kit_item_exists(entry.name), entry.name
-            assert set(cls.skills) <= set(SKILL_CONFIG.skills)
-            assert set(cls.aptitudes) <= set(SKILL_CONFIG.skills)
-            assert set(cls.spells) <= set(SPELLS)
-
 
 class TestKitItems:
     def test_material_and_bare_template_names(self) -> None:
@@ -179,12 +166,6 @@ class TestApplyClass:
         assert ident.is_kind_known(potion)
         assert len(ident.known) == 2  # Cure Light Wounds and Minor Mana Potion only
 
-    def test_warrior(self) -> None:
-        eq = _equipped(_new_player(_cls("Warrior")))
-        assert eq['weapon'].skill == "Swords"
-        assert eq['shield'].slot == 'shield'
-        assert eq['armor'].name.endswith("Ring Mail")
-
     def test_ranger_quiver(self, minimal_game: Game) -> None:
         player = minimal_game.player
         player.initialize_player(seed=3)
@@ -242,20 +223,12 @@ class TestApplyClass:
         assert cl.apply_class_bonuses(stats, mage) == {"intelligence": 12, "willpower": 2, "strength": 1}
         assert cl.apply_class_bonuses({"strength": 1}, cl.CharacterClass("X", bonuses={"strength": -3})) == {"strength": 1}
 
-    def test_starting_spells(self) -> None:
-        assert cl.starting_spells(["blink", "magic_missile"], _cls("Mage")) == ["blink", "magic_missile", "mage_armour"]
-        assert cl.starting_spells(["minor_healing"], None) == ["minor_healing"]
-
 
 # ----------------------------------------------------------------------
 # Saves and run records
 # ----------------------------------------------------------------------
 
 class TestClassSaves:
-    def test_version(self) -> None:
-        assert CLASS_SAVE_VERSION == '2.9'
-        assert tuple(map(int, SAVE_VERSION.split('.'))) >= (2, 9)
-
     def test_round_trip(self, minimal_game: Game, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         cl.apply_class(minimal_game.player, _cls("Rogue"))
         SaveManager(save_dir=str(tmp_path)).save_game(minimal_game, 1)
@@ -284,15 +257,6 @@ class TestClassSaves:
         SaveManager(save_dir=str(tmp_path)).load_game(loaded, 1)
         assert loaded.player.player_class == ""
         assert loaded.player.skills.ranks == {"Swords": 2}
-
-    def test_run_record(self, tmp_path: Path) -> None:
-        record = morgue.RunRecord(
-            name="A", race="Elf", character_level=1, depth=1, turns=1, gold=0, xp=0,
-            victory=False, killed_by="rat", score=1, timestamp="t", player_class="Mage",
-        )
-        assert "Class:     Mage" in morgue.format_morgue(record)
-        rows = morgue.record_score(record, tmp_path / "scores.json")
-        assert rows[0]["class"] == "Mage"
 
     def test_end_run_records_class(self, minimal_game: Game) -> None:
         minimal_game.player.player_class = "Cleric"

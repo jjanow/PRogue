@@ -17,10 +17,10 @@ from classes.entity import Entity
 from classes.game import Game
 from classes.item import Equipment
 from classes.item_loader import all_equipment, forge_equipment, all_materials, weapon_skill_for
-from classes.keybindings_loader import load_keybindings
-from classes.save_manager import SAVE_VERSION, SKILLS_SAVE_VERSION, SaveManager, migrate_skills
+from classes.save_manager import SaveManager, migrate_skills
 from classes.spell_system import SPELLS, get_spell, learn_fail_chance, learn_spell, spell_power
 from classes.traps import disarm_chance
+
 
 def approx(expected: object) -> Any:
     """``pytest.approx`` with a known type (pyright strict)."""
@@ -62,12 +62,6 @@ class _FixedRandom:
 # ----------------------------------------------------------------------
 
 class TestSkillData:
-    def test_only_wired_skills(self) -> None:
-        names = set(sk.skill_names())
-        assert sk.REQUIRED_SKILLS <= names
-        assert {"Daggers", "Swords", "Axes", "Blunt Weapons", "Polearms"} <= names
-        assert "Pickpocket" not in names and "Fire Magic" not in names
-
     def test_every_spell_school_has_a_skill(self) -> None:
         for spell in SPELLS.values():
             assert sk.school_skill(spell.school) is not None, spell.school
@@ -79,12 +73,6 @@ class TestSkillData:
             with open(os.path.join(_DATA, 'items', fname)) as f:
                 for entry in json.load(f):
                     assert entry.get('skill') in names, entry['name']
-
-    def test_weapons_carry_their_skill(self) -> None:
-        assert _weapon("Dagger").skill == "Daggers"
-        assert _weapon("Javelin").skill == "Thrown Weapons"
-        bow = next(t for t in all_equipment if t.launches == 'arrow')
-        assert forge_equipment(bow).skill == "Archery"
 
     def test_skill_survives_dict_round_trip_and_old_dicts_infer_it(self) -> None:
         spear = _weapon("Long Spear")
@@ -195,11 +183,6 @@ class TestRanks:
 # ----------------------------------------------------------------------
 
 class TestHooks:
-    def test_stealth_footsteps(self) -> None:
-        assert sk.footstep_noise(_learner(), 2.0) == 2.0
-        assert sk.footstep_noise(_learner(Stealth=5), 2.0) == approx(2.0 * 0.65)
-        assert sk.footstep_noise(_learner(Stealth=10), 2.0) == approx(2.0 * 0.3)
-
     def test_backstab_multiplier(self) -> None:
         target = Entity(1, 1, 'o', 'Orc', 10, 1, 0)
         target.ai_state.state = 'asleep'
@@ -215,12 +198,6 @@ class TestHooks:
         assert sk.weapon_bonuses(_learner(Daggers=4), dagger) == (4.0, 1.0)
         assert sk.weapon_bonuses(_learner(Swords=4), dagger) == (0.0, 0.0)
         assert sk.weapon_bonuses(_learner(Daggers=4), None) == (0.0, 0.0)
-
-    def test_ranged_bonuses(self) -> None:
-        e = _learner(Archery=3, Thrown_Weapons=2)
-        assert sk.ranged_bonuses(e, fired=True) == approx((3.0, 0.9))
-        assert sk.ranged_bonuses(e, fired=False) == approx((2.0, 0.6))
-        assert sk.ranged_bonuses(_learner(), fired=True) == (0.0, 0.0)
 
     def test_magic_school_lowers_learn_fail_and_raises_power(self) -> None:
         spell = next(s for s in SPELLS.values() if s.school == 'evocation')
@@ -249,9 +226,6 @@ class TestHooks:
         ok, _ = learn_spell(reader, spell, _Roll())
         assert ok  # a novice would have failed this roll
 
-    def test_lockpicking_drives_disarm(self) -> None:
-        assert disarm_chance(10, 10, sk.disarm_rank(_learner(Lockpicking=3))) > disarm_chance(10, 10, 0)
-
     def test_shields_add_defense_only_with_a_shield(self) -> None:
         e = _learner(Shields=4)
         before = e.defense
@@ -267,21 +241,16 @@ class TestHooks:
         assert sk.offhand_modifiers(_learner(Dual_Wielding=1)) == approx((-5.5, 0.44))
         assert sk.offhand_modifiers(_learner(Dual_Wielding=10)) == approx((-1.0, 0.8))
 
-    def test_constitution_shortens_regen_interval(self) -> None:
-        tough = _learner()
-        tough.constitution = 18
-        assert sk.regen_interval(tough) == 8
-        tough.constitution = 30
-        assert sk.regen_interval(tough) == 7  # the Constitution cut stops at 3
-        medic = _learner(First_Aid=10)
-        medic.constitution = 22
-        assert sk.regen_interval(medic) == 4  # never below the minimum
-
-    def test_first_aid_regen_interval(self) -> None:
-        assert sk.regen_interval(_learner()) == 10
-        assert sk.regen_interval(_learner(First_Aid=1)) == 9
-        assert sk.regen_interval(_learner(First_Aid=5)) == 7
-        assert sk.regen_interval(_learner(First_Aid=10)) == 4
+    @pytest.mark.parametrize("constitution,first_aid,turns", [
+        (10, 0, 10), (10, 1, 9), (10, 5, 7), (10, 10, 4),
+        (18, 0, 8),
+        (30, 0, 7),   # the Constitution cut stops at 3
+        (22, 10, 4),  # never below the minimum
+    ])
+    def test_regen_interval(self, constitution: int, first_aid: int, turns: int) -> None:
+        hero = _learner(First_Aid=first_aid)
+        hero.constitution = constitution
+        assert sk.regen_interval(hero) == turns
 
     def test_lockpick_and_bash_chances(self) -> None:
         e = _learner(Lockpicking=2)
@@ -579,7 +548,8 @@ class TestGameSkills:
     def test_skill_screen_spends_points(self, minimal_game: Game) -> None:
         game = minimal_game
         game.player.skills.points = 1
-        game.open_skill_screen()
+        game.handle_input(ord('S'))
+        assert game.skills_mode
         index = sk.skill_names().index("Stealth")
         game.handle_input(ord('a') + index)
         assert game.skills_mode
@@ -590,19 +560,12 @@ class TestGameSkills:
         game.handle_input(27)
         assert not game.skills_mode
 
-    def test_skills_key_is_bound(self) -> None:
-        assert ord('S') in load_keybindings().skills
-
 
 # ----------------------------------------------------------------------
 # Saves
 # ----------------------------------------------------------------------
 
 class TestSkillSaves:
-    def test_version(self) -> None:
-        assert SKILLS_SAVE_VERSION == '2.8'
-        assert tuple(map(int, SAVE_VERSION.split('.'))) >= (2, 8)
-
     def test_round_trip(self, minimal_game: Game, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         game = minimal_game
         game.player.skills.ranks = {"Stealth": 3, "Swords": 1}

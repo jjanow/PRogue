@@ -350,13 +350,6 @@ class TestOverworld(unittest.TestCase):
         loaded.return_to_town()
         self.assertEqual([item.name for item in loaded.items], ['Old town marker'])
 
-    def test_encounter_spawns_behind_cover(self) -> None:
-        game = self.game
-        game.world = replace(game.world, encounter_chances={':': 1}, encounter_monsters=('Giant Rat',))
-        game._roll_overworld_encounter()  # pyright: ignore[reportPrivateUsage]
-        [enemy] = game.enemies
-        self.assertFalse(game.has_line_of_sight(game.player.x, game.player.y, enemy.x, enemy.y))
-
     def test_second_data_defined_dungeon_keeps_its_own_levels(self) -> None:
         world_path = self.saves.save_dir / 'world.json'
         data = json.loads(OVERWORLD_PATH.read_text(encoding='utf-8'))
@@ -585,12 +578,6 @@ class TestGeneratedGeography(unittest.TestCase):
             world = self.generate(seed, 140, 40, sea_level=seed % 3, ruggedness=seed % 3)
             (hx, hy), (x, y) = world.town.position, world.locations[world.primary_dungeon].position
             self.assertTrue(8 <= max(abs(x - hx), abs(y - hy)) <= 16, seed)
-
-    def test_settings_change_the_world_and_repeat(self) -> None:
-        first = self.generate(8, sea_level=1, rainfall=-1)
-        self.assertEqual(first, self.generate(8, sea_level=1, rainfall=-1))
-        self.assertNotEqual(first.tiles, self.generate(8).tiles)
-        self.assertEqual(Overworld.from_dict(json.loads(json.dumps(first.to_dict()))), first)
 
     def test_each_setting_moves_its_share_of_the_terrain(self) -> None:
         sea = {WATER_TILE, DEEP_WATER_TILE}

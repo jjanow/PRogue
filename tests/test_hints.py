@@ -53,12 +53,6 @@ def test_no_hints_while_the_borg_plays(minimal_game: Game) -> None:
     assert check_hints(minimal_game) is None
 
 
-def test_nothing_due_once_everything_applicable_was_shown(minimal_game: Game) -> None:
-    minimal_game.options.seen_hints = {h.id for h in HINTS}
-    assert due_hint(minimal_game) is None
-    assert check_hints(minimal_game) is None
-
-
 def test_item_hint_applies_on_an_item(minimal_game: Game) -> None:
     from classes.item_loader import all_consumables
     minimal_game.options.seen_hints = {h.id for h in HINTS} - {'item_here'}

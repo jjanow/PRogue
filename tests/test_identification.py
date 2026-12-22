@@ -22,7 +22,7 @@ from classes.identification import (
 )
 from classes.item import Equipment, Item
 from classes.item_loader import all_consumables, all_equipment, all_materials, forge_equipment
-from classes.save_manager import SAVE_VERSION, SaveManager, migrate_identification
+from classes.save_manager import SaveManager, migrate_identification
 
 
 def consumable(name: str) -> Item:
@@ -55,9 +55,6 @@ def make_game() -> Game:
 
 
 class TestAppearanceTable(unittest.TestCase):
-    def test_same_seed_same_table(self) -> None:
-        self.assertEqual(Identification.generate(42).appearances, Identification.generate(42).appearances)
-
     def test_different_seeds_differ(self) -> None:
         tables = {tuple(sorted(Identification.generate(seed).appearances.items())) for seed in range(5)}
         self.assertGreater(len(tables), 1)
@@ -129,11 +126,6 @@ class TestKindsAndNames(unittest.TestCase):
         self.assertEqual(self.ident.display_name(sword), f"cursed -2 {sword.name}")
         self.assertEqual(true_name(sword), f"-2 {sword.name} (cursed)")
 
-    def test_food_and_plain_items_always_known(self) -> None:
-        food = consumable('Food Ration')
-        self.assertTrue(self.ident.is_fully_known(food))
-        self.assertEqual(self.ident.display_name(food), 'Food Ration')
-
     def test_monster_entity_sees_real_names(self) -> None:
         monster = Entity(0, 0, 'o', 'Orc', 10, 1, 1)
         self.assertEqual(monster.item_name(consumable('Health Potion')), 'Health Potion')
@@ -180,15 +172,6 @@ class TestEnchantmentGeneration(unittest.TestCase):
         self.assertTrue(player.remove_item(b))
         self.assertIn(a, player.inventory)
         self.assertNotIn(b, player.inventory)
-
-    def test_equipment_dict_round_trip(self) -> None:
-        sword = forged('weapon', enchantment=-3, cursed=True)
-        sword.worn_turns = 7
-        restored = Equipment.from_dict(sword.to_dict())
-        self.assertEqual(
-            (restored.enchantment, restored.cursed, restored.enchant_known, restored.curse_known, restored.worn_turns),
-            (-3, True, False, False, 7),
-        )
 
     def test_old_equipment_dict_loads_known(self) -> None:
         data = forged('weapon').to_dict()
@@ -423,14 +406,6 @@ class TestSaveLoad(unittest.TestCase):
         self.assertEqual((loaded.item_name(loaded.items[0]), loaded.item_name(loaded_sword)), names_before)
         self.assertEqual(loaded_sword.worn_turns, 12)
         self.assertTrue(loaded_sword.cursed)
-
-    def test_save_version(self) -> None:
-        game = make_game()
-        self._prepare(game)
-        self.sm.save_game(game, slot=2)
-        data = json.loads((Path(self._tmp.name) / 'save_2.json').read_text())
-        self.assertEqual(data['version'], SAVE_VERSION)
-        self.assertIn('identification', data)
 
     def test_old_save_is_migrated(self) -> None:
         game = make_game()

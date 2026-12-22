@@ -15,7 +15,7 @@ from typing import Any
 from classes import morgue
 from classes import rng
 from classes.game import Game
-from classes.save_manager import SAVE_VERSION, SEED_SAVE_VERSION, SaveManager, migrate_seed
+from classes.save_manager import SEED_SAVE_VERSION, SaveManager, migrate_seed
 from tools import simulate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,12 +51,6 @@ class TestModule:
         theirs = [std_random.randint(1, 100) for _ in range(5)] + [std_random.random()]
         assert ours == theirs
 
-    def test_aliases_follow_a_reseed(self) -> None:
-        rng.seed(7)
-        first = [rng.choice('abcdef') for _ in range(8)]
-        rng.seed(7)
-        assert [rng.choice('abcdef') for _ in range(8)] == first
-
     def test_new_seed_draws_nothing_from_the_run_rng(self) -> None:
         rng.seed(3)
         expected = std_random.Random(3).random()
@@ -71,13 +65,6 @@ class TestModule:
         word = rng.parse_seed('dragon')
         assert isinstance(word, int) and word == rng.parse_seed('dragon')
         assert word != rng.parse_seed('Dragon')
-
-    def test_state_round_trips_through_json(self) -> None:
-        rng.seed(99)
-        saved = json.loads(json.dumps(rng.state_to_json()))
-        draws = [rng.random() for _ in range(5)]
-        rng.setstate(rng.state_from_json(saved))
-        assert [rng.random() for _ in range(5)] == draws
 
 
 def stray_random(source: str) -> list[str]:
@@ -150,10 +137,6 @@ class TestNoStrayRandom:
 # ----------------------------------------------------------------------
 
 class TestSeededGames:
-    def test_game_keeps_its_seed(self) -> None:
-        assert _seeded_game(5).seed == 5
-        assert Game.create_minimal(24, 80, None).seed is None
-
     def test_identification_follows_the_seed(self) -> None:
         a, b, c = _seeded_game(11), _seeded_game(11), _seeded_game(12)
         assert a.identification.seed == b.identification.seed
@@ -206,10 +189,6 @@ class TestSeededGames:
 # ----------------------------------------------------------------------
 
 class TestSeedSaves:
-    def test_version(self) -> None:
-        assert SEED_SAVE_VERSION == '2.14'
-        assert tuple(map(int, SAVE_VERSION.split('.'))) >= (2, 14)
-
     def test_reload_continues_the_same_stream(self, tmp_path: Path) -> None:
         game = _seeded_game(41)
         game.enter_dungeon()

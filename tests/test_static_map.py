@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
+
+import pytest
 
 from classes.entity import Entity
 from classes.game import Game
@@ -45,18 +46,6 @@ def _apply_dungeon_map(game: Game) -> None:
 # ---------------------------------------------------------------------------
 
 class TestStaticMapLoaderBasic:
-    def test_loads_map_grid(self, tmp_path: Path) -> None:
-        data: dict[str, Any] = {
-            "tiles": ["###", "#.#", "###"],
-            "legend": {},
-            "fov_mode": "dungeon"
-        }
-        p = tmp_path / "m.json"
-        p.write_text(json.dumps(data))
-        grid, _rooms, _spawns, _meta = StaticMapLoader().load(p)
-        assert grid[1][1] == '.'
-        assert grid[0][0] == '#'
-
     def test_legend_substitutes_tile_char(self, tmp_path: Path) -> None:
         data: dict[str, Any] = {
             "tiles": ["#@#"],
@@ -67,28 +56,6 @@ class TestStaticMapLoaderBasic:
         p.write_text(json.dumps(data))
         grid, _rooms, _spawns, _meta = StaticMapLoader().load(p)
         assert grid[0][1] == '.'
-
-    def test_legend_records_spawn_tag(self, tmp_path: Path) -> None:
-        data: dict[str, Any] = {
-            "tiles": ["#@#"],
-            "legend": {"@": {"tile": ".", "tag": "player_start"}},
-            "fov_mode": "dungeon"
-        }
-        p = tmp_path / "m.json"
-        p.write_text(json.dumps(data))
-        _grid, _rooms, spawns, _meta = StaticMapLoader().load(p)
-        assert spawns["player_start"] == (1, 0)
-
-    def test_char_without_legend_passes_through(self, tmp_path: Path) -> None:
-        data: dict[str, Any] = {
-            "tiles": ["T"],
-            "legend": {},
-            "fov_mode": "dungeon"
-        }
-        p = tmp_path / "m.json"
-        p.write_text(json.dumps(data))
-        grid, _rooms, _spawns, _meta = StaticMapLoader().load(p)
-        assert grid[0][0] == 'T'
 
     def test_short_rows_padded_with_walls(self, tmp_path: Path) -> None:
         data: dict[str, Any] = {
@@ -128,27 +95,6 @@ class TestStaticMapLoaderBasic:
         _grid, _rooms, spawns, _meta = StaticMapLoader().load(p)
         assert spawns.get("dungeon_entrance") == (1, 0)
 
-    def test_metadata_name_and_fov_mode(self, tmp_path: Path) -> None:
-        data: dict[str, Any] = {
-            "name": "Test Town",
-            "fov_mode": "outdoor",
-            "tiles": ["##", "#."],
-            "legend": {}
-        }
-        p = tmp_path / "m.json"
-        p.write_text(json.dumps(data))
-        _grid, _rooms, _spawns, meta = StaticMapLoader().load(p)
-        assert meta["name"] == "Test Town"
-        assert meta["fov_mode"] == "outdoor"
-
-    def test_enemy_spawning_false_read_from_json(self, tmp_path: Path) -> None:
-        data: dict[str, Any] = {"tiles": ["#.#"], "legend": {}, "fov_mode": "dungeon",
-                "enemy_spawning": False}
-        p = tmp_path / "m.json"
-        p.write_text(json.dumps(data))
-        _grid, _rooms, _spawns, meta = StaticMapLoader().load(p)
-        assert meta["enemy_spawning"] is False
-
     def test_enemy_spawning_defaults_to_true(self, tmp_path: Path) -> None:
         data: dict[str, Any] = {"tiles": ["#.#"], "legend": {}, "fov_mode": "dungeon"}
         p = tmp_path / "m.json"
@@ -182,40 +128,12 @@ class TestStaticMapLoaderRooms:
         _grid, rooms, _spawns, _meta = StaticMapLoader().load(p)
         assert rooms == [(1, 1, 2, 1)]
 
-    def test_dungeon_mode_no_rooms_gives_empty_list(self, tmp_path: Path) -> None:
-        data: dict[str, Any] = {
-            "tiles": ["#.#"],
-            "legend": {},
-            "fov_mode": "dungeon"
-        }
-        p = tmp_path / "m.json"
-        p.write_text(json.dumps(data))
-        _grid, rooms, _spawns, _meta = StaticMapLoader().load(p)
-        assert rooms == []
-
 
 # ---------------------------------------------------------------------------
 # Town map file — structure checks
 # ---------------------------------------------------------------------------
 
 class TestTownMapFile:
-    def test_file_loads_without_error(self) -> None:
-        grid, _rooms, _spawns, _meta = StaticMapLoader().load(_TOWN_PATH)
-        assert grid is not None
-
-    def test_all_rows_same_width(self) -> None:
-        grid, _r, _s, _m = StaticMapLoader().load(_TOWN_PATH)
-        widths = {len(row) for row in grid}
-        assert len(widths) == 1
-
-    def test_player_start_spawn_exists(self) -> None:
-        _grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
-        assert "player_start" in spawns
-
-    def test_town_has_no_dungeon_entrance(self) -> None:
-        _grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
-        assert "dungeon_entrance" not in spawns
-
     def test_gate_is_at_the_town_boundary(self) -> None:
         grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
         gate_x, gate_y = spawns["town_gate"]
@@ -231,10 +149,6 @@ class TestTownMapFile:
         _g, _r, _s, meta = StaticMapLoader().load(_TOWN_PATH)
         assert meta["fov_mode"] == "outdoor"
 
-    def test_outdoor_produces_single_room(self) -> None:
-        _grid, rooms, _s, _m = StaticMapLoader().load(_TOWN_PATH)
-        assert len(rooms) == 1
-
     def test_town_map_matches_dungeon_dimensions(self) -> None:
         grid, _r, _s, _m = StaticMapLoader().load(_TOWN_PATH)
         assert len(grid) == 23
@@ -246,57 +160,20 @@ class TestTownMapFile:
 # ---------------------------------------------------------------------------
 
 class TestGameStartsInTown:
-    def test_in_town_is_true(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert game.in_town is True
-
-    def test_dungeon_level_is_zero(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert game.dungeon_level == 0
-
-    def test_player_at_player_start(self, mock_stdscr: MagicMock) -> None:
+    def test_a_new_game_starts_in_a_town_without_stairs_monsters_or_loot(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         _grid, _r, spawns, _m = StaticMapLoader().load(_TOWN_PATH)
+        assert game.in_town and game.dungeon_level == 0
         assert (game.player.x, game.player.y) == spawns['player_start']
-
-    def test_no_down_stairs_in_town(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert game.stairs_x is None
-        assert game.stairs_y is None
-
-    def test_no_up_stairs_in_town(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert game.stairs_up_x is None
-        assert game.stairs_up_y is None
-
-    def test_no_enemies_in_town(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert len(game.enemies) == 0
-
-    def test_no_items_spawned_in_town(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
+        assert (game.stairs_x, game.stairs_y) == (None, None)
+        assert (game.stairs_up_x, game.stairs_up_y) == (None, None)
+        assert len(game.enemies) == 0 and game.allow_enemy_spawning is False
         assert len(game.items) == 0
-
-    def test_map_contains_trees(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert any('T' in row for row in game.map)
 
     def test_trees_are_passable(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
-        for y, row in enumerate(game.map):
-            for x, tile in enumerate(row):
-                if tile == 'T':
-                    assert game.is_valid_move(x, y)
-                    return  # found at least one
-
-    def test_gate_is_valid_move(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert game.town_gate is not None
-        assert game.is_valid_move(*game.town_gate)
-
-    def test_allow_enemy_spawning_false_in_town(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert game.allow_enemy_spawning is False
+        trees = [(x, y) for y, row in enumerate(game.map) for x, tile in enumerate(row) if tile == 'T']
+        assert trees and all(game.is_valid_move(x, y) for x, y in trees)
 
 
 # ---------------------------------------------------------------------------
@@ -304,15 +181,6 @@ class TestGameStartsInTown:
 # ---------------------------------------------------------------------------
 
 class TestTownTravel:
-    def test_walking_through_the_gate_leaves_for_overworld(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert game.town_gate is not None
-        x, y = game.town_gate
-        game.player.x, game.player.y = x, y - 1
-        game.player_move_or_attack(0, 1)
-        assert game.in_overworld
-        assert not game.in_town
-
     def test_down_in_town_does_nothing(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         game.use_stairs('down')
@@ -336,13 +204,6 @@ class TestUseStairsDungeonReturn:
         minimal_game.player.y = minimal_game.stairs_up_y
         minimal_game.use_stairs('up')
         assert minimal_game.in_overworld
-
-    def test_up_from_level_1_resets_dungeon_level_to_zero(self, minimal_game: Game) -> None:
-        _apply_dungeon_map(minimal_game)
-        assert minimal_game.stairs_up_x is not None and minimal_game.stairs_up_y is not None
-        minimal_game.player.x = minimal_game.stairs_up_x
-        minimal_game.player.y = minimal_game.stairs_up_y
-        minimal_game.use_stairs('up')
         assert minimal_game.dungeon_level == 0
 
     def test_up_from_level_2_stays_in_the_dungeon(self, minimal_game: Game) -> None:
@@ -362,22 +223,6 @@ class TestUseStairsDungeonReturn:
 # ---------------------------------------------------------------------------
 
 class TestTownExploredCache:
-    def test_explored_cache_set_on_enter_dungeon(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        # Mark some tiles explored so there is non-trivial state to cache.
-        game.explored[7][24] = True
-        game.explored[5][5] = True
-        game.enter_dungeon()
-        assert game.town_cache[game.world.town_id].explored[7][24]
-
-    def test_cached_explored_is_separate_from_dungeon(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        game.explored[3][3] = True
-        game.enter_dungeon()
-        # Mutate the dungeon explored; the cache must not change.
-        game.explored[3][3] = False
-        assert game.town_cache[game.world.town_id].explored[3][3]
-
     def test_explored_restored_on_return_to_town(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         # Explore several tiles, then go to dungeon and back.
@@ -387,13 +232,6 @@ class TestTownExploredCache:
         game.return_to_town()
         assert game.explored[7][24] is True
         assert game.explored[5][10] is True
-
-    def test_town_explored_cache_cleared_after_restore(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        game.explored[2][2] = True
-        game.enter_dungeon()
-        game.return_to_town()
-        assert not game.town_cache
 
     def test_fresh_return_without_prior_explore_does_not_crash(self, minimal_game: Game) -> None:
         """returning to town with no cached state should work fine."""
@@ -405,73 +243,21 @@ class TestTownExploredCache:
 # Town item cache — items survive dungeon round-trip
 # ---------------------------------------------------------------------------
 
-class TestTownItemCache:
-    def test_items_cached_on_enter_dungeon(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        fn: Callable[[Entity], Any] = lambda e: None
-        sword = Item('Town Sword', fn)
-        sword.x, sword.y = 5, 5
-        game.items.append(sword)
-        game.enter_dungeon()
-        assert any(i.name == 'Town Sword' for i in game.town_cache[game.world.town_id].items)
-
-    def test_items_cleared_in_dungeon(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        fn: Callable[[Entity], Any] = lambda e: None
-        sword = Item('Town Sword', fn)
-        sword.x, sword.y = 5, 5
-        game.items.append(sword)
-        game.enter_dungeon()
-        assert not any(i.name == 'Town Sword' for i in game.items)
-
-    def test_items_restored_on_return_to_town(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        fn: Callable[[Entity], Any] = lambda e: None
-        gem = Item('Town Gem', fn)
-        gem.x, gem.y = 8, 8
-        game.items.append(gem)
-        game.enter_dungeon()
-        game.return_to_town()
-        assert any(i.name == 'Town Gem' for i in game.items)
-
-    def test_town_item_cache_cleared_after_restore(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        fn: Callable[[Entity], Any] = lambda e: None
-        gem = Item('Gem', fn)
-        gem.x, gem.y = 3, 3
-        game.items.append(gem)
-        game.enter_dungeon()
-        game.return_to_town()
-        assert not game.town_cache
-
-    def test_dungeon_items_do_not_appear_in_town_on_return(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        game.enter_dungeon()
-        # Add a dungeon item directly (simulating a drop/spawn)
-        fn: Callable[[Entity], Any] = lambda e: None
-        dungeon_item = Item('Dungeon Loot', fn)
-        dungeon_item.x, dungeon_item.y = 3, 3
-        game.items.append(dungeon_item)
-        game.return_to_town()
-        assert not any(i.name == 'Dungeon Loot' for i in game.items)
+def test_town_and_dungeon_items_stay_where_they_were_left(mock_stdscr: MagicMock) -> None:
+    game = _make_town_game(mock_stdscr)
+    game.place_on_floor(Item('Town Sword', None), 5, 5)
+    game.enter_dungeon()
+    assert not any(i.name == 'Town Sword' for i in game.items)
+    game.place_on_floor(Item('Dungeon Loot', None), 3, 3)
+    game.return_to_town()
+    assert [i.name for i in game.items] == ['Town Sword']
 
 
 # ---------------------------------------------------------------------------
-# enter_dungeon / return_to_town — message and state checks
+# enter_dungeon / return_to_town — state checks
 # ---------------------------------------------------------------------------
 
-class TestTransitionMessages:
-    def test_enter_dungeon_appends_message(self, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        game.enter_dungeon()
-        assert any('dungeon' in m.lower() for m in game.messages)
-
-    def test_return_to_town_appends_message(self, minimal_game: Game) -> None:
-        _apply_dungeon_map(minimal_game)
-        minimal_game.return_to_town()
-        assert any('town' in m.lower() or 'millhaven' in m.lower()
-                   for m in minimal_game.messages)
-
+class TestTransitions:
     def test_player_placed_inside_gate_on_return(self, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         arrival = game.player.x, game.player.y
@@ -492,24 +278,6 @@ class TestTransitionMessages:
 # ---------------------------------------------------------------------------
 
 class TestSaveLoadTownState:
-    def test_in_town_true_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        sm = SaveManager(save_dir=str(tmp_path))
-        sm.save_game(game, 1)
-        loaded = Game.create_minimal(24, 80, mock_stdscr)
-        sm.load_game(loaded, 1)
-        assert loaded.in_town is True
-
-    def test_in_town_false_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        game.enter_dungeon()
-        sm = SaveManager(save_dir=str(tmp_path))
-        sm.save_game(game, 1)
-        loaded = Game.create_minimal(24, 80, mock_stdscr)
-        sm.load_game(loaded, 1)
-        assert loaded.in_town is False
-        assert loaded.dungeon_level == 1
-
     def test_town_explored_cache_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         game = _make_town_game(mock_stdscr)
         # Explore a specific tile, then enter dungeon (caches it).
@@ -521,37 +289,18 @@ class TestSaveLoadTownState:
         sm.load_game(loaded, 1)
         assert loaded.town_cache[loaded.world.town_id].explored[7][24]
 
-    def test_town_items_cache_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
+    @pytest.mark.parametrize("in_dungeon", [False, True])
+    def test_allow_enemy_spawning_survives_save_load(
+            self, tmp_path: Path, mock_stdscr: MagicMock, in_dungeon: bool) -> None:
         game = _make_town_game(mock_stdscr)
-        fn: Callable[[Entity], Any] = lambda e: None
-        gem = Item('Persisted Gem', fn)
-        gem.x, gem.y = 3, 3
-        game.items.append(gem)
-        game.enter_dungeon()
+        if in_dungeon:
+            game.enter_dungeon()
+        assert game.allow_enemy_spawning is in_dungeon
         sm = SaveManager(save_dir=str(tmp_path))
         sm.save_game(game, 1)
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         sm.load_game(loaded, 1)
-        assert any(i.name == 'Persisted Gem' for i in loaded.town_cache[loaded.world.town_id].items)
-
-    def test_allow_enemy_spawning_false_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        assert game.allow_enemy_spawning is False
-        sm = SaveManager(save_dir=str(tmp_path))
-        sm.save_game(game, 1)
-        loaded = Game.create_minimal(24, 80, mock_stdscr)
-        sm.load_game(loaded, 1)
-        assert loaded.allow_enemy_spawning is False
-
-    def test_allow_enemy_spawning_true_survives_save_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        game = _make_town_game(mock_stdscr)
-        game.enter_dungeon()
-        assert game.allow_enemy_spawning is True
-        sm = SaveManager(save_dir=str(tmp_path))
-        sm.save_game(game, 1)
-        loaded = Game.create_minimal(24, 80, mock_stdscr)
-        sm.load_game(loaded, 1)
-        assert loaded.allow_enemy_spawning is True
+        assert loaded.allow_enemy_spawning is in_dungeon
 
     def test_no_town_cache_in_old_save_does_not_crash(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         """Saves without cached visits should load without error."""

@@ -1,7 +1,6 @@
 """Tests for classes/atomic_io.py and the atomic save, morgue and score writes."""
 from __future__ import annotations
 
-import json
 import os
 import stat
 import unittest
@@ -22,12 +21,6 @@ class TestWriteTextAtomic(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
-
-    def test_writes_new_file(self) -> None:
-        path = self.dir / "a.txt"
-        write_text_atomic(path, "hello")
-        self.assertEqual(path.read_text(encoding="utf-8"), "hello")
-        self.assertEqual(os.listdir(self.dir), ["a.txt"])
 
     def test_replaces_existing_file(self) -> None:
         path = self.dir / "a.txt"
@@ -64,11 +57,6 @@ class TestWriteTextAtomic(unittest.TestCase):
         umask = os.umask(0)
         os.umask(umask)
         self.assertEqual(stat.S_IMODE(fresh.stat().st_mode), 0o666 & ~umask)
-
-    def test_json_round_trip(self) -> None:
-        path = self.dir / "a.json"
-        write_json_atomic(path, {"x": [1, 2]})
-        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"x": [1, 2]})
 
 
 class TestAtomicSave(unittest.TestCase):

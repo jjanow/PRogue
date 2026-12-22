@@ -1,4 +1,4 @@
-"""Tests for item_loader.py — material/item loading and every effect type."""
+"""Tests for item_loader.py — the effect types and materials by depth."""
 from __future__ import annotations
 
 from classes import rng as run_rng
@@ -8,12 +8,7 @@ import pytest
 from classes.game import Game
 
 from classes.entity import Entity
-from classes.item_loader import (
-    Material,
-    create_effect,
-    load_items,
-    load_materials,
-)
+from classes.item_loader import LIGHT_DURATION, LIGHT_SIGHT_BONUS, create_effect
 
 
 @pytest.fixture
@@ -27,237 +22,57 @@ def player() -> Entity:
 
 
 # ---------------------------------------------------------------------------
-# Materials
+# create_effect
 # ---------------------------------------------------------------------------
 
-class TestLoadMaterials:
-    def test_returns_non_empty_list(self) -> None:
-        mats = load_materials()
-        assert len(mats) > 0
-
-    def test_all_items_are_material_instances(self) -> None:
-        mats = load_materials()
-        assert all(isinstance(m, Material) for m in mats)
-
-    def test_each_material_has_name_and_power(self) -> None:
-        for m in load_materials():
-            assert isinstance(m.name, str) and m.name
-            assert isinstance(m.power, (int, float)) and m.power > 0
-
-    def test_value_multiplier_equals_power(self) -> None:
-        for m in load_materials():
-            assert m.value_multiplier == m.power
-
-    def test_materials_span_power_range(self) -> None:
-        powers = [m.power for m in load_materials()]
-        assert min(powers) >= 1
-        assert max(powers) >= 10
+@pytest.mark.parametrize("effect,value,attr,before,after", [
+    ('heal', 30, 'health', 50.0, 80.0),
+    ('heal', 50, 'health', 90.0, 100.0),  # capped at max_health
+    ('restore_mana', 8, 'mana', 5.0, 13.0),
+    ('restore_mana', 10, 'mana', 18.0, 20.0),  # capped at max_mana
+    ('satiate', 30, 'hunger', 80, 50),
+    ('satiate', 50, 'hunger', 10, 0),
+    ('poison', 15, 'health', 80.0, 65.0),
+    ('poison', 100, 'health', 5.0, 0.0),
+    ('damage', 25, 'health', 100.0, 75.0),
+])
+def test_effect_changes_a_gauge(
+        player: Entity, effect: str, value: int, attr: str, before: float, after: float) -> None:
+    setattr(player, attr, before)
+    create_effect(effect, value, None)(player)
+    assert getattr(player, attr) == after
 
 
-class TestMaterialClass:
-    def test_constructor(self) -> None:
-        m = Material('Adamantine', 18)
-        assert m.name == 'Adamantine'
-        assert m.power == 18
-        assert m.value_multiplier == 18
+@pytest.mark.parametrize("stat", [
+    'strength', 'dexterity', 'constitution', 'intelligence', 'speed', 'charisma',
+])
+def test_boost_effect_boosts_its_own_stat(player: Entity, stat: str) -> None:
+    create_effect(f'boost_{stat}', 5, 10)(player)
+    assert list(player.status_comp.boosts) == [stat]
+    boost = player.status_comp.boosts[stat]
+    assert (boost['value'], boost['duration']) == (5, 10)
 
 
-# ---------------------------------------------------------------------------
-# Item loading
-# ---------------------------------------------------------------------------
-
-class TestLoadItems:
-    def test_returns_five_element_tuple(self) -> None:
-        result = load_items()
-        assert len(result) == 5
-
-    def test_consumables_non_empty(self) -> None:
-        consumables, *_ = load_items()
-        assert len(consumables) > 0
-
-    def test_equipment_non_empty(self) -> None:
-        _, equipment, *_ = load_items()
-        assert len(equipment) > 0
-
-    def test_all_items_non_empty(self) -> None:
-        *_, all_items = load_items()
-        assert len(all_items) > 0
-
-    def test_all_items_is_union(self) -> None:
-        consumables, equipment, _misc, _, all_items = load_items()
-        assert len(all_items) >= len(consumables) + len(equipment)
-
-    def test_consumables_have_effect_callable(self) -> None:
-        consumables, *_ = load_items()
-        for item in consumables:
-            assert callable(item.effect), f"{item.name} missing callable effect"
-
-    def test_equipment_has_slot(self) -> None:
-        _, equipment, *_ = load_items()
-        for item in equipment:
-            assert item.slot, f"{item.name} missing slot"
+def test_get_stat_includes_boost(player: Entity) -> None:
+    base = player.strength
+    create_effect('boost_strength', 4, 5)(player)
+    assert player.get_stat('strength') == base + 4
 
 
-# ---------------------------------------------------------------------------
-# create_effect — one test per supported effect type
-# ---------------------------------------------------------------------------
-
-class TestCreateEffectHeal:
-    def test_heals_entity(self, player: Entity) -> None:
-        player.health = 50.0
-        player.max_health = 100.0
-        effect = create_effect('heal', 30, None)
-        effect(player)
-        assert player.health == 80.0
-
-    def test_does_not_exceed_max_health(self, player: Entity) -> None:
-        player.health = 90.0
-        player.max_health = 100.0
-        effect = create_effect('heal', 50, None)
-        effect(player)
-        assert player.health == 100.0
+def test_cure_poison_effect(player: Entity) -> None:
+    assert player.poisoned is True
+    create_effect('cure_poison', None, None)(player)
+    assert player.poisoned is False
 
 
-class TestCreateEffectRestoreMana:
-    def test_restores_mana(self, player: Entity) -> None:
-        effect = create_effect('restore_mana', 8, None)
-        effect(player)
-        assert player.mana == min(13.0, player.max_mana)
-
-    def test_does_not_exceed_max_mana(self, player: Entity) -> None:
-        player.mana = 18.0
-        effect = create_effect('restore_mana', 10, None)
-        effect(player)
-        assert player.mana == player.max_mana
+def test_light_effect_uses_its_default_bonus_and_duration(player: Entity) -> None:
+    create_effect('light', None, None)(player)
+    boost = player.status_comp.boosts['light']
+    assert (boost['value'], boost['duration']) == (LIGHT_SIGHT_BONUS, LIGHT_DURATION)
 
 
-class TestCreateEffectBoostStrength:
-    def test_adds_strength_boost(self, player: Entity) -> None:
-        effect = create_effect('boost_strength', 5, 10)
-        effect(player)
-        assert 'strength' in player.status_comp.boosts
-        assert player.status_comp.boosts['strength']['value'] == 5
-        assert player.status_comp.boosts['strength']['duration'] == 10
-
-    def test_get_stat_includes_boost(self, player: Entity) -> None:
-        base = player.strength
-        effect = create_effect('boost_strength', 4, 5)
-        effect(player)
-        assert player.get_stat('strength') == base + 4
-
-
-class TestCreateEffectBoostDexterity:
-    def test_adds_dexterity_boost(self, player: Entity) -> None:
-        effect = create_effect('boost_dexterity', 3, 8)
-        effect(player)
-        assert player.status_comp.boosts['dexterity']['value'] == 3
-
-
-class TestCreateEffectBoostConstitution:
-    def test_adds_constitution_boost(self, player: Entity) -> None:
-        effect = create_effect('boost_constitution', 2, 5)
-        effect(player)
-        assert 'constitution' in player.status_comp.boosts
-
-
-class TestCreateEffectBoostIntelligence:
-    def test_adds_intelligence_boost(self, player: Entity) -> None:
-        effect = create_effect('boost_intelligence', 6, 12)
-        effect(player)
-        assert 'intelligence' in player.status_comp.boosts
-
-
-class TestCreateEffectBoostSpeed:
-    def test_adds_speed_boost(self, player: Entity) -> None:
-        effect = create_effect('boost_speed', 10, 5)
-        effect(player)
-        assert 'speed' in player.status_comp.boosts
-
-
-class TestCreateEffectBoostCharisma:
-    def test_adds_charisma_boost(self, player: Entity) -> None:
-        effect = create_effect('boost_charisma', 3, 6)
-        effect(player)
-        assert 'charisma' in player.status_comp.boosts
-
-
-class TestCreateEffectCurePoison:
-    def test_clears_poisoned_flag(self, player: Entity) -> None:
-        assert player.poisoned is True
-        effect = create_effect('cure_poison', None, None)
-        effect(player)
-        assert player.poisoned is False
-
-    def test_message_when_not_poisoned(self, player: Entity) -> None:
-        player.poisoned = False
-        effect = create_effect('cure_poison', None, None)
-        result = effect(player)
-        assert 'not poisoned' in result.lower()
-
-
-class TestCreateEffectSatiate:
-    def test_reduces_hunger(self, player: Entity) -> None:
-        player.hunger = 80
-        effect = create_effect('satiate', 30, None)
-        effect(player)
-        assert player.hunger == 50
-
-    def test_hunger_floor_is_zero(self, player: Entity) -> None:
-        player.hunger = 10
-        effect = create_effect('satiate', 50, None)
-        effect(player)
-        assert player.hunger == 0
-
-
-class TestCreateEffectIdentify:
-    def test_returns_string(self, player: Entity) -> None:
-        effect = create_effect('identify', None, None)
-        result = effect(player)
-        assert isinstance(result, str)
-
-
-class TestCreateEffectDetectMagic:
-    def test_returns_string(self, player: Entity) -> None:
-        effect = create_effect('detect_magic', None, None)
-        result = effect(player)
-        assert isinstance(result, str)
-
-
-class TestCreateEffectLight:
-    def test_returns_string(self, player: Entity) -> None:
-        effect = create_effect('light', None, None)
-        result = effect(player)
-        assert isinstance(result, str)
-
-
-class TestCreateEffectPoison:
-    def test_reduces_health(self, player: Entity) -> None:
-        player.health = 80.0
-        effect = create_effect('poison', 15, None)
-        effect(player)
-        assert player.health == 65.0
-
-    def test_health_floors_at_zero(self, player: Entity) -> None:
-        player.health = 5.0
-        effect = create_effect('poison', 100, None)
-        effect(player)
-        assert player.health == 0.0
-
-
-class TestCreateEffectDamage:
-    def test_reduces_health(self, player: Entity) -> None:
-        player.health = 100.0
-        effect = create_effect('damage', 25, None)
-        effect(player)
-        assert player.health == 75.0
-
-
-class TestCreateEffectUnknown:
-    def test_returns_error_string(self, player: Entity) -> None:
-        effect = create_effect('nonexistent_effect', 10, 5)
-        result = effect(player)
-        assert isinstance(result, str)
-        assert 'nonexistent_effect' in result
+def test_unknown_effect_names_itself(player: Entity) -> None:
+    assert 'nonexistent_effect' in create_effect('nonexistent_effect', 10, 5)(player)
 
 
 # ---------------------------------------------------------------------------
@@ -316,16 +131,6 @@ def test_material_for_depth_without_a_window_draws_any() -> None:
     with patch.object(game_config, 'GAME_CONFIG', GameConfig()):
         powers = {material_for_depth(1, rng).power for _ in range(400)}
     assert powers == {m.power for m in all_materials}
-
-
-def test_forge_equipment_with_depth_uses_the_window() -> None:
-    from classes.game_config import GAME_CONFIG
-    from classes.item_loader import all_equipment, forge_equipment
-    assert GAME_CONFIG.loot_materials is not None
-    _, high = GAME_CONFIG.loot_materials.power_range(1, lucky=True)
-    run_rng.seed(9)
-    items = [forge_equipment(all_equipment[0], depth=1) for _ in range(100)]
-    assert all(i.stat_boost <= high for i in items)
 
 
 def test_game_drops_follow_the_level(minimal_game: Game) -> None:

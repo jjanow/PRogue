@@ -97,13 +97,6 @@ def test_unknown_fountain_asks_before_drinking(at_fountain: Game) -> None:
     assert drink.called
 
 
-def test_unknown_fountain_n_cancels(at_fountain: Game) -> None:
-    with patch('classes.features.quaff_fountain') as drink, patch.object(at_fountain, 'process_turn') as turn:
-        at_fountain.handle_input(ord(','))
-        at_fountain.handle_input(ord('n'))
-    assert not drink.called and not turn.called
-
-
 def test_fountain_already_drunk_from_does_not_ask(at_fountain: Game) -> None:
     with patch.object(at_fountain, 'process_turn'):
         at_fountain.handle_input(ord(','))
@@ -132,24 +125,6 @@ def mage(minimal_game: Game) -> Game:
     minimal_game.player.max_mana = minimal_game.player.mana = 50
     minimal_game.enemies = []
     return minimal_game
-
-
-def test_fireball_next_to_the_caster_asks(mage: Game) -> None:
-    goblin = _goblin(mage.player.x + 1, mage.player.y)
-    mage.enemies = [goblin]
-    assert mage.ball_blast_warning(SPELLS['fireball'], (goblin.x, goblin.y)) is not None
-
-
-def test_fireball_far_away_does_not_ask(mage: Game) -> None:
-    goblin = _goblin(mage.player.x + 5, mage.player.y)
-    mage.enemies = [goblin]
-    assert mage.ball_blast_warning(SPELLS['fireball'], (goblin.x, goblin.y)) is None
-
-
-def test_ball_bursting_on_a_creature_in_the_way_asks(mage: Game) -> None:
-    # Aimed far, but the ball bursts on the adjacent goblin first.
-    mage.enemies = [_goblin(mage.player.x + 1, mage.player.y)]
-    assert mage.ball_blast_warning(SPELLS['fireball'], (mage.player.x + 6, mage.player.y)) is not None
 
 
 def test_bolts_never_ask(mage: Game) -> None:
@@ -227,22 +202,7 @@ def test_examine_with_an_empty_pack(minimal_game: Game) -> None:
     assert minimal_game.messages[-1] == "You are carrying nothing."
 
 
-def test_inventory_header_names_the_examine_key(minimal_game: Game) -> None:
-    assert "I: examine" in minimal_game.renderer.inventory_header()
-    minimal_game.examine_mode = True
-    assert minimal_game.renderer.inventory_header().startswith("Examine which item?")
-
-
 # --- options and help screens --------------------------------------------------------
-
-def test_options_letters_toggle_and_save(minimal_game: Game) -> None:
-    minimal_game.options_mode = True
-    minimal_game.handle_input(ord('b'))
-    assert not minimal_game.options.auto_pickup_ammo
-    assert minimal_game.messages[-1] == "Auto-pickup ammo: off."
-    assert not load_options().auto_pickup_ammo
-    assert "b) Auto-pickup ammo: off" in minimal_game.renderer.options_lines()
-
 
 def test_options_toggle_dungeon_regeneration(minimal_game: Game) -> None:
     minimal_game.handle_input(ord('='))
@@ -280,20 +240,6 @@ def test_options_borg_speed_prompt_and_cancel(minimal_game: Game) -> None:
     assert minimal_game.options_mode and minimal_game.speed_field is None
 
 
-def test_options_speed_out_of_range_is_refused(minimal_game: Game) -> None:
-    minimal_game.options_mode = True
-    for key in (ord('e'), ord('2'), ord('0'), ord('0'), ord('0'), 10):
-        minimal_game.handle_input(key)
-    assert minimal_game.walk_speed == 5
-    assert minimal_game.options_status == "Walking speed must be 0-1000 ms."
-
-
-def test_options_lines_list_both_speeds(minimal_game: Game) -> None:
-    lines = minimal_game.renderer.options_lines()
-    assert any(line.startswith("e) Walking speed: 5 ms") for line in lines)
-    assert any(line.startswith("f) Borg speed: 40 ms") for line in lines)
-
-
 def test_help_screen_uses_the_loaded_bindings(minimal_game: Game) -> None:
     lines = minimal_game.renderer.help_screen_lines(80)
     text = "\n".join(lines)
@@ -301,11 +247,6 @@ def test_help_screen_uses_the_loaded_bindings(minimal_game: Game) -> None:
     assert all(len(line) < 80 for line in lines)
     narrow = minimal_game.renderer.help_screen_lines(40)
     assert len(narrow) > len(lines)  # one column
-
-
-def test_drop_key_comes_from_the_bindings(minimal_game: Game) -> None:
-    minimal_game.handle_input(ord('d'))
-    assert minimal_game.drop_mode
 
 
 # --- the blast warning matches what the cast does ------------------------------

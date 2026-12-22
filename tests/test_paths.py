@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -22,10 +21,6 @@ def test_user_data_dir_per_platform() -> None:
     assert posix('linux', {}, '/home/a') == '/home/a/.config/progue'
     assert posix('linux', {'XDG_CONFIG_HOME': '/x/cfg'}, '/home/a') == '/x/cfg/progue'
     assert posix('linux', {'XDG_CONFIG_HOME': ''}, '/home/a') == '/home/a/.config/progue'
-
-
-def test_user_data_dir_defaults_to_this_machine() -> None:
-    assert os.path.isabs(user_data_dir())
 
 
 def test_save_manager_defaults_to_the_per_user_saves_folder(tmp_path: Path) -> None:

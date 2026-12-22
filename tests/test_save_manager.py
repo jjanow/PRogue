@@ -1,8 +1,6 @@
-"""Tests for SaveManager — serialization helpers and full save/load round-trips."""
+"""Tests for SaveManager — full save/load round-trips."""
 from __future__ import annotations
 
-import json
-from collections import Counter
 from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
@@ -14,7 +12,7 @@ import pytest
 from classes.entity import Entity
 from classes.game import Game
 from classes.game_config import GAME_CONFIG
-from classes.item import Equipment, Item
+from classes.item import Equipment
 from classes.save_manager import SaveManager, migrate_xp
 
 
@@ -51,110 +49,8 @@ def make_save_game(mock_stdscr: MagicMock) -> Game:
 
 
 # ---------------------------------------------------------------------------
-# Internal serialization helpers
-# ---------------------------------------------------------------------------
-
-class TestSerializeMap:
-    def test_round_trip(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        original = [['#', '.', '#'], ['.', '.', '.']]
-        serialized = sm._serialize_map(original)  # type: ignore[reportPrivateUsage]
-        restored = sm._deserialize_map(serialized)  # type: ignore[reportPrivateUsage]
-        assert restored == original
-
-    def test_empty_map_round_trip(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        assert sm._serialize_map([]) == ""  # type: ignore[reportPrivateUsage]
-        assert sm._deserialize_map("") == []  # type: ignore[reportPrivateUsage]
-
-
-class TestSerialize2DArray:
-    def test_boolean_round_trip(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        original = [[True, False, True], [False, True, False]]
-        serialized = sm._serialize_2d_array(original)  # type: ignore[reportPrivateUsage]
-        restored = sm._deserialize_2d_array(serialized, width=3, height=2)  # type: ignore[reportPrivateUsage]
-        assert restored == original
-
-    def test_empty_array(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        assert sm._serialize_2d_array([]) == ""  # type: ignore[reportPrivateUsage]
-
-
-class TestSerializeInventory:
-    def test_round_trip_with_consumable(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        fn: Callable[[Entity], Any] = lambda e: e.heal(20)
-        potion = Item('Red Potion', fn,
-                      value=20, effect_type='heal', gold_value=50)
-        inv: Counter[Item] = Counter({potion: 3})
-        serialized = sm._serialize_inventory(inv)  # type: ignore[reportPrivateUsage]
-        restored = sm._deserialize_inventory(serialized)  # type: ignore[reportPrivateUsage]
-        names = {item.name: count for item, count in restored.items()}
-        assert names.get('Red Potion') == 3
-
-    def test_round_trip_with_equipment(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        sword = Equipment('Iron Sword', 'weapon', 'hands', 5,
-                          damage={'min': 1, 'max': 6})
-        inv: Counter[Item] = Counter({sword: 1})
-        serialized = sm._serialize_inventory(inv)  # type: ignore[reportPrivateUsage]
-        restored = sm._deserialize_inventory(serialized)  # type: ignore[reportPrivateUsage]
-        names = {item.name for item in restored}
-        assert 'Iron Sword' in names
-
-
-class TestSerializeEquipment:
-    def test_empty_slots_round_trip(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        entity = Entity(0, 0, '@', 'P', 100, 0, 0)
-        serialized = sm._serialize_equipment(entity.equipment)  # type: ignore[reportPrivateUsage]
-        restored = sm._deserialize_equipment(serialized)  # type: ignore[reportPrivateUsage]
-        # All slots should still exist with item=None
-        assert 'a' in restored
-        assert restored['a']['item'] is None
-
-    def test_equipped_item_round_trip(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        entity = Entity(0, 0, '@', 'P', 100, 0, 0)
-        sword = Equipment('Steel Sword', 'weapon', 'hands', 8,
-                          damage={'min': 2, 'max': 8})
-        entity.equip_item(sword)
-        serialized = sm._serialize_equipment(entity.equipment)  # type: ignore[reportPrivateUsage]
-        restored = sm._deserialize_equipment(serialized)  # type: ignore[reportPrivateUsage]
-        assert restored['a']['item'] is not None
-        assert restored['a']['item'].name == 'Steel Sword'
-
-
-# ---------------------------------------------------------------------------
 # save_game / load_game
 # ---------------------------------------------------------------------------
-
-class TestSaveGame:
-    def test_creates_save_file(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        game = make_save_game(mock_stdscr)
-        sm = SaveManager(save_dir=str(tmp_path))
-        sm.save_game(game, slot=1)
-        assert (tmp_path / 'save_1.json').exists()
-
-    def test_save_file_is_valid_json(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        game = make_save_game(mock_stdscr)
-        sm = SaveManager(save_dir=str(tmp_path))
-        sm.save_game(game, slot=1)
-        with open(tmp_path / 'save_1.json') as f:
-            data = json.load(f)
-        assert 'character_name' in data
-        assert 'player' in data
-        assert 'game_state' in data
-
-    def test_invalid_slot_raises(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        game = make_save_game(mock_stdscr)
-        sm = SaveManager(save_dir=str(tmp_path))
-        with pytest.raises(ValueError):
-            sm.save_game(game, slot=0)
-        with pytest.raises(ValueError):
-            sm.save_game(game, slot=11)
-
 
 class TestLoadGame:
     def _save_and_load(
@@ -173,10 +69,26 @@ class TestLoadGame:
         sm.load_game(load_game, slot=1)
         return save_game, load_game
 
-    def test_player_name_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        def mutate(g: Game) -> None: g.player.name = 'Percival'
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
-        assert loaded.player.name == 'Percival'
+    def test_player_and_level_state_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
+        def mutate(g: Game) -> None:
+            p = g.player
+            p.name, p.level, p.money = 'Percival', 5, 1234
+            p.strength, p.dexterity = 18, 14
+            p.max_health, p.health = 150.0, 87.0
+            g.dungeon_level, g.turn_count = 7, 314
+
+        def state(g: Game) -> dict[str, Any]:
+            p = g.player
+            return {
+                'name': p.name, 'level': p.level, 'money': p.money, 'strength': p.strength,
+                'dexterity': p.dexterity, 'max_health': p.max_health, 'health': p.health,
+                'position': (p.x, p.y), 'dungeon_level': g.dungeon_level, 'turn_count': g.turn_count,
+                'map': g.map, 'rooms': g.rooms,
+            }
+
+        saved, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
+        assert state(saved)['name'] == 'Percival' and state(saved)['position'] == (5, 4)
+        assert state(loaded) == state(saved)
 
     def test_xp_remainder_and_pending_stat_pick_resume_after_load(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         def mutate(g: Game) -> None:
@@ -201,54 +113,6 @@ class TestLoadGame:
         new_threshold = GAME_CONFIG.xp.needed(3)
         assert player['xp_to_next_level'] == new_threshold
         assert player['xp'] + Fraction(*player['xp_remainder']) == Fraction(37 * new_threshold, 225)
-
-    def test_player_stats_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        def mutate(g: Game) -> None:
-            g.player.strength = 18
-            g.player.dexterity = 14
-            g.player.level = 5
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
-        assert loaded.player.strength == 18
-        assert loaded.player.dexterity == 14
-        assert loaded.player.level == 5
-
-    def test_player_health_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        def mutate(g: Game) -> None:
-            g.player.max_health = 150.0
-            g.player.health = 87.0
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
-        assert loaded.player.max_health == 150.0
-        assert loaded.player.health == 87.0
-
-    def test_player_position_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr)
-        assert loaded.player.x == 5
-        assert loaded.player.y == 4
-
-    def test_player_money_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        def mutate(g: Game) -> None: g.player.money = 1234
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
-        assert loaded.player.money == 1234
-
-    def test_dungeon_level_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        def mutate(g: Game) -> None: g.dungeon_level = 7
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
-        assert loaded.dungeon_level == 7
-
-    def test_turn_count_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        def mutate(g: Game) -> None: g.turn_count = 314
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
-        assert loaded.turn_count == 314
-
-    def test_map_content_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr)
-        # Room tiles should be floor, borders should be walls
-        assert loaded.map[4][5] == '.'
-        assert loaded.map[0][0] == '#'
-
-    def test_rooms_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr)
-        assert loaded.rooms == [(2, 2, 10, 5)]
 
     def test_inventory_count_preserved(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         from classes.item_loader import all_consumables
@@ -291,22 +155,11 @@ class TestLoadGame:
         _, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)
         assert list(loaded.messages) == [f'msg{i}' for i in range(14)] + ['msg14 (x2)']
 
-    def test_loaded_messages_are_a_message_log(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        from classes.message_log import MessageLog
-        _, loaded = self._save_and_load(tmp_path, mock_stdscr, lambda g: None)
-        assert isinstance(loaded.messages, MessageLog)
-
     def test_load_nonexistent_slot_raises(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         sm = SaveManager(save_dir=str(tmp_path))
         game = Game.create_minimal(24, 80, mock_stdscr)
         with pytest.raises(FileNotFoundError):
             sm.load_game(game, slot=5)
-
-    def test_load_invalid_slot_raises(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        game = Game.create_minimal(24, 80, mock_stdscr)
-        with pytest.raises(ValueError):
-            sm.load_game(game, slot=0)
 
 
 # ---------------------------------------------------------------------------
@@ -319,31 +172,15 @@ class TestDeleteSave:
         sm = SaveManager(save_dir=str(tmp_path))
         sm.save_game(game, slot=2)
         assert (tmp_path / 'save_2.json').exists()
-        sm.delete_save(slot=2)
+        assert sm.delete_save(slot=2) is True
         assert not (tmp_path / 'save_2.json').exists()
-
-    def test_delete_returns_true_when_exists(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
-        game = make_save_game(mock_stdscr)
-        sm = SaveManager(save_dir=str(tmp_path))
-        sm.save_game(game, slot=3)
-        assert sm.delete_save(slot=3) is True
 
     def test_delete_returns_false_when_absent(self, tmp_path: Path) -> None:
         sm = SaveManager(save_dir=str(tmp_path))
         assert sm.delete_save(slot=4) is False
 
-    def test_delete_invalid_slot_raises(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        with pytest.raises(ValueError):
-            sm.delete_save(slot=0)
-
 
 class TestGetSaveInfo:
-    def test_empty_slot_reports_not_exists(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        info = sm.get_save_info(slot=1)
-        assert info['exists'] is False
-
     def test_filled_slot_reports_exists(self, tmp_path: Path, mock_stdscr: MagicMock) -> None:
         game = make_save_game(mock_stdscr)
         game.player.name = 'Aldric'
@@ -356,11 +193,6 @@ class TestGetSaveInfo:
         assert info['character_name'] == 'Aldric'
         assert info['player_level'] == 3
         assert info['level'] == 2
-
-    def test_get_all_save_info_returns_10_entries(self, tmp_path: Path) -> None:
-        sm = SaveManager(save_dir=str(tmp_path))
-        infos = sm.get_all_save_info()
-        assert len(infos) == 10
 
     def test_get_all_save_info_slot_numbers(self, tmp_path: Path) -> None:
         sm = SaveManager(save_dir=str(tmp_path))

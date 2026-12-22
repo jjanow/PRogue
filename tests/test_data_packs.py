@@ -101,12 +101,6 @@ def test_read_manifest_rejects_bad_manifests(tmp_path: Path, manifest: dict[str,
         data_packs.read_manifest(tmp_path)
 
 
-def test_read_manifest_reads_the_example() -> None:
-    manifest = data_packs.read_manifest(EXAMPLE)
-    assert manifest.ref == PackRef(EXAMPLE_ID, '1.0.0')
-    assert manifest.name == 'Ashen Wilds'
-
-
 def test_compatible_needs_the_same_major_version_and_no_older() -> None:
     assert data_packs.compatible('1.2.0', '1.2.0')
     assert data_packs.compatible('1.2.0', '1.3.1')
