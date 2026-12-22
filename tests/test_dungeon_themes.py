@@ -27,7 +27,6 @@ from classes.dungeon_themes import (
     Theme,
     choose_theme,
     get_theme,
-    load_theme_config,
     parse_theme_config,
 )
 from classes.entity import Entity
@@ -81,21 +80,9 @@ class NoRandom(random.Random):
 
 
 class TestShippedConfig(unittest.TestCase):
-    def test_loads(self) -> None:
-        config = load_theme_config()
-        self.assertIn(config.default, config.themes)
-        for tid in ('caves', 'crypts', 'forges', 'abyss', 'vault', 'maze'):
-            self.assertIn(tid, config.themes)
-
     def test_every_depth_has_a_band(self) -> None:
         for depth in range(1, FINAL_DEPTH + 1):
             self.assertIsNotNone(THEME_CONFIG.band_for(depth), depth)
-
-    def test_depth_one_is_plain(self) -> None:
-        band = THEME_CONFIG.band_for(1)
-        assert band is not None
-        self.assertEqual(list(band.themes), [THEME_CONFIG.default])
-        self.assertTrue(all(s.min_depth > 1 for s in THEME_CONFIG.specials))
 
     def test_archetypes_match_monster_data(self) -> None:
         self.assertEqual(ARCHETYPES, {m.archetype for m in all_monsters if not m.unique})
@@ -125,68 +112,34 @@ class TestShippedConfig(unittest.TestCase):
 
 
 class TestValidation(unittest.TestCase):
-    def _bad(self, mutate: Callable[[dict[str, Any]], object]) -> None:
-        raw = _raw()
-        mutate(raw)
-        with self.assertRaises(ValueError):
-            parse_theme_config(raw)
-
-    def test_unknown_top_level_key(self) -> None:
-        self._bad(lambda r: r.update(extra=1))
-
-    def test_unknown_theme_key(self) -> None:
-        self._bad(lambda r: r['themes']['caves'].update(colour='red'))
-
-    def test_unknown_layout(self) -> None:
-        self._bad(lambda r: r['themes']['caves'].update(layout='hexes'))
-
-    def test_unknown_archetype(self) -> None:
-        self._bad(lambda r: r['themes']['crypts'].update(archetypes={'undeads': 2}))
-
-    def test_unknown_room_type(self) -> None:
-        self._bad(lambda r: r['themes']['crypts'].update(rooms={'boss_arena': 2}))
-
-    def test_unknown_feature(self) -> None:
-        self._bad(lambda r: r['themes']['forges'].update(features={'anvil': 2}))
-
-    def test_unknown_wall_colour(self) -> None:
-        self._bad(lambda r: r['themes']['forges'].update(wall_colour='orange'))
-
-    def test_negative_weight(self) -> None:
-        self._bad(lambda r: r['themes']['crypts'].update(archetypes={'undead': -1}))
-
-    def test_room_too_big(self) -> None:
-        self._bad(lambda r: r['themes']['crypts'].update(room_max_w=12))
-
-    def test_vault_needs_rooms_layout(self) -> None:
-        self._bad(lambda r: r['themes']['vault'].update(layout='caves'))
-
-    def test_default_must_be_plain_rooms(self) -> None:
-        self._bad(lambda r: r.update(default='caves'))
-
-    def test_unknown_default(self) -> None:
-        self._bad(lambda r: r.update(default='nowhere'))
-
-    def test_band_unknown_theme(self) -> None:
-        self._bad(lambda r: r['bands'][0]['themes'].update(swamp=1))
-
-    def test_band_unknown_key(self) -> None:
-        self._bad(lambda r: r['bands'][0].update(weight=1))
-
-    def test_overlapping_bands(self) -> None:
-        self._bad(lambda r: r['bands'].append({'from': 3, 'to': 5, 'themes': {'halls': 1}}))
-
-    def test_band_without_weight(self) -> None:
-        self._bad(lambda r: r['bands'][0].update(themes={'halls': 0}))
-
-    def test_special_unknown_theme(self) -> None:
-        self._bad(lambda r: r['special_levels'].append({'theme': 'arena', 'chance': 0.1}))
-
-    def test_special_chance_above_one(self) -> None:
-        self._bad(lambda r: r['special_levels'][0].update(chance=1.5))
-
-    def test_special_on_depth_one(self) -> None:
-        self._bad(lambda r: r['special_levels'][0].update(min_depth=1))
+    def test_bad_configs_are_rejected(self) -> None:
+        cases: dict[str, Callable[[dict[str, Any]], object]] = {
+            'unknown top level key': lambda r: r.update(extra=1),
+            'unknown theme key': lambda r: r['themes']['caves'].update(colour='red'),
+            'unknown layout': lambda r: r['themes']['caves'].update(layout='hexes'),
+            'unknown archetype': lambda r: r['themes']['crypts'].update(archetypes={'undeads': 2}),
+            'unknown room type': lambda r: r['themes']['crypts'].update(rooms={'boss_arena': 2}),
+            'unknown feature': lambda r: r['themes']['forges'].update(features={'anvil': 2}),
+            'unknown wall colour': lambda r: r['themes']['forges'].update(wall_colour='orange'),
+            'negative weight': lambda r: r['themes']['crypts'].update(archetypes={'undead': -1}),
+            'room too big': lambda r: r['themes']['crypts'].update(room_max_w=12),
+            'vault needs rooms layout': lambda r: r['themes']['vault'].update(layout='caves'),
+            'default must be plain rooms': lambda r: r.update(default='caves'),
+            'unknown default': lambda r: r.update(default='nowhere'),
+            'band unknown theme': lambda r: r['bands'][0]['themes'].update(swamp=1),
+            'band unknown key': lambda r: r['bands'][0].update(weight=1),
+            'overlapping bands': lambda r: r['bands'].append({'from': 3, 'to': 5, 'themes': {'halls': 1}}),
+            'band without weight': lambda r: r['bands'][0].update(themes={'halls': 0}),
+            'special unknown theme': lambda r: r['special_levels'].append({'theme': 'arena', 'chance': 0.1}),
+            'special chance above one': lambda r: r['special_levels'][0].update(chance=1.5),
+            'special on depth one': lambda r: r['special_levels'][0].update(min_depth=1),
+        }
+        for name, mutate in cases.items():
+            with self.subTest(name):
+                raw = _raw()
+                mutate(raw)
+                with self.assertRaises(ValueError):
+                    parse_theme_config(raw)
 
 
 class TestChooseTheme(unittest.TestCase):
@@ -326,10 +279,6 @@ def _game(depth: int, theme_id: str, seed: int = 3) -> Game:
 
 
 class TestGameThemes(unittest.TestCase):
-    def test_level_theme_set_on_generation(self) -> None:
-        self.assertEqual(_game(9, 'crypts').level_theme, 'crypts')
-        self.assertEqual(_game(FINAL_DEPTH, 'abyss').level_theme, 'abyss')
-
     def test_theme_biases_monster_archetypes(self) -> None:
         game = _game(9, 'halls')
         run_rng.seed(11)

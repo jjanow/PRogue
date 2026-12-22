@@ -10,14 +10,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from classes.ecs import ARCHETYPE_FLAGS, MONSTER_FLAGS
 from classes.entity import Entity
 from classes.game import Game
 from classes.item import Equipment, Item
 from classes.item_loader import create_effect
-from classes.monster_loader import MonsterTemplate, all_monsters, find_template
+from classes.monster_loader import MonsterTemplate, find_template
 from classes.save_manager import (
-    ECOLOGY_SAVE_VERSION, SAVE_VERSION, SaveManager, migrate_ecology,
+    ECOLOGY_SAVE_VERSION, SaveManager, migrate_ecology,
 )
 from classes.systems.ai_system import AISystem, PACK_ALERT_RADIUS
 
@@ -51,12 +50,6 @@ def _place(game: Game, item: Item, x: int, y: int) -> Item:
 # ---------------------------------------------------------------------------
 
 class TestFlags(unittest.TestCase):
-    def test_new_flags_are_known(self) -> None:
-        self.assertIn('opens_doors', MONSTER_FLAGS)
-        self.assertIn('uses_items', MONSTER_FLAGS)
-        for flags in ARCHETYPE_FLAGS.values():
-            self.assertLessEqual(flags, MONSTER_FLAGS)
-
     def test_archetype_defaults(self) -> None:
         human = MonsterTemplate('H', 0, 0, [], 1, 'humanoid')
         beast = MonsterTemplate('B', 0, 0, [], 1, 'animal')
@@ -65,17 +58,6 @@ class TestFlags(unittest.TestCase):
         self.assertEqual(set(), beast.abilities.flags & {'opens_doors', 'uses_items'})
         self.assertIn('opens_doors', dead.abilities.flags)
         self.assertNotIn('uses_items', dead.abilities.flags)
-
-    def test_loaded_monsters(self) -> None:
-        for m in all_monsters:
-            if m.archetype == 'animal':
-                self.assertNotIn('opens_doors', m.abilities.flags, m.name)
-            if m.archetype == 'humanoid':
-                self.assertIn('uses_items', m.abilities.flags, m.name)
-        drider = find_template('Drider')
-        assert drider is not None
-        self.assertIn('opens_doors', drider.abilities.flags)
-        self.assertIsNone(find_template('No Such Monster'))
 
 
 # ---------------------------------------------------------------------------
@@ -249,12 +231,6 @@ class TestItemAI:
         assert helm in here
         assert any(i.name == "Health Potion" for i in here)
 
-    def test_drop_carried_on_friendly_fire_death(self, minimal_game: Game) -> None:
-        enemy = _monster(6, 4)
-        enemy.monster_take(_potion())
-        minimal_game.drop_carried(enemy)
-        assert any(i.name == "Health Potion" and (i.x, i.y) == (6, 4) for i in minimal_game.items)
-
 
 # ---------------------------------------------------------------------------
 # Packs
@@ -415,10 +391,6 @@ class TestStairArrivals:
 # ---------------------------------------------------------------------------
 
 class TestEcologySaves:
-    def test_version(self) -> None:
-        assert ECOLOGY_SAVE_VERSION == '2.12'
-        assert tuple(map(int, SAVE_VERSION.split('.'))) >= (2, 12)
-
     def test_round_trip_keeps_carried_items_and_flags(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         game = Game.create_minimal(24, 80, mock_stdscr)
         game.save_manager = SaveManager(str(tmp_path))

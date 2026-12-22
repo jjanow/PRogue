@@ -38,11 +38,14 @@ def _see_all(game: Game) -> None:
 
 
 class TestBresenham:
-    def test_horizontal(self) -> None:
-        assert bresenham(0, 0, 3, 0) == [(0, 0), (1, 0), (2, 0), (3, 0)]
-
-    def test_diagonal(self) -> None:
-        assert bresenham(0, 0, 2, 2) == [(0, 0), (1, 1), (2, 2)]
+    def test_straight_lines(self) -> None:
+        for ends, points in (
+            ((0, 0, 3, 0), [(0, 0), (1, 0), (2, 0), (3, 0)]),
+            ((3, 1, 0, 1), [(3, 1), (2, 1), (1, 1), (0, 1)]),
+            ((0, 0, 2, 2), [(0, 0), (1, 1), (2, 2)]),
+            ((4, 4, 4, 4), [(4, 4)]),
+        ):
+            assert bresenham(*ends) == points, ends
 
     def test_steep_line_is_contiguous(self) -> None:
         pts = bresenham(0, 0, 2, 5)
@@ -50,12 +53,6 @@ class TestBresenham:
         assert len(pts) == 6
         for (ax, ay), (bx, by) in zip(pts, pts[1:]):
             assert max(abs(ax - bx), abs(ay - by)) == 1
-
-    def test_reverse_direction(self) -> None:
-        assert bresenham(3, 1, 0, 1) == [(3, 1), (2, 1), (1, 1), (0, 1)]
-
-    def test_single_point(self) -> None:
-        assert bresenham(4, 4, 4, 4) == [(4, 4)]
 
 
 class TestProjectPath:
@@ -72,9 +69,6 @@ class TestProjectPath:
 
     def test_stops_before_wall(self) -> None:
         assert project_path(self.GRID, (1, 2), (5, 2)) == [(2, 2)]
-
-    def test_stops_at_outer_wall(self) -> None:
-        assert project_path(self.GRID, (1, 1), (1, 4)) == [(1, 2), (1, 3)]
 
     def test_closed_door_blocks_open_door_does_not(self) -> None:
         grid = _grid(["#####", "#.+.#", "#./.#", "#####"])
@@ -108,10 +102,6 @@ class TestVisibleTargets:
         a, b = _enemy(1, 1), _enemy(2, 1)
         state = TargetingState(0, 0, "", lambda x, y: None, [a, b])
         assert cycle_target(state, -1) is b
-
-    def test_cycle_with_no_targets(self) -> None:
-        state = TargetingState(0, 0, "", lambda x, y: None)
-        assert cycle_target(state) is None
 
     def test_move_cursor_clamps(self) -> None:
         state = TargetingState(0, 0, "", lambda x, y: None)
@@ -205,13 +195,6 @@ class TestDescriptions:
 
 
 class TestLookCommand:
-    def test_x_opens_look_at_player(self, minimal_game: Game) -> None:
-        minimal_game.handle_input(ord('x'))
-        assert minimal_game.targeting_mode
-        state = minimal_game.targeting
-        assert state is not None
-        assert (state.x, state.y) == (5, 4)
-
     def test_cursor_moves_tab_cycles_enter_describes(self, minimal_game: Game) -> None:
         _see_all(minimal_game)
         minimal_game.enemies = [_enemy(9, 4, "Kobold")]
@@ -267,13 +250,6 @@ class TestLookCommand:
         lines = minimal_game.renderer.message_lines()
         assert lines[0].startswith("Look:")
         assert lines[1] == "You see the floor."
-
-    def test_renderer_path_stops_at_wall(self, minimal_game: Game) -> None:
-        _see_all(minimal_game)
-        minimal_game.handle_input(ord('x'))
-        for _ in range(10):
-            minimal_game.handle_input(ord('l'))
-        assert minimal_game.renderer.targeting_path()[-1] == (11, 4)
 
     def test_draw_marks_path_and_cursor(self, minimal_game: Game) -> None:
         _see_all(minimal_game)

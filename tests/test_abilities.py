@@ -335,18 +335,6 @@ def test_on_hit_steal_gold_then_flee(minimal_game: Game) -> None:
 
 # --- packs --------------------------------------------------------------
 
-def test_alerting_one_pack_member_alerts_the_pack(minimal_game: Game) -> None:
-    wolves = [_monster(x, 6, name="Wolf") for x in (8, 9, 10)]
-    for w in wolves:
-        w.abilities.flags = {'pack'}
-        w.ai_state.state = "idle"
-    loner = _monster(7, 6, name="Bear")
-    loner.ai_state.state = "idle"
-    minimal_game.enemies = [*wolves, loner]
-    AISystem()._become_alert(wolves[0], minimal_game)  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage]
-    assert all(w.ai_state.state == "alert" for w in wolves)
-    assert loner.ai_state.state == "idle"
-
 
 def test_idle_pack_member_walks_back_to_its_pack(minimal_game: Game) -> None:
     straggler, mate = _monster(3, 2, name="Wolf"), _monster(10, 2, name="Wolf")

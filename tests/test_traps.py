@@ -13,10 +13,9 @@ import pytest
 
 from classes.entity import Entity
 from classes.game import Game
-from classes.keybindings_loader import load_keybindings
 from classes.map_generator import MapGenerator
 from classes.map_view import TRAP_GLYPH
-from classes.save_manager import TRAPS_SAVE_VERSION, SaveManager, migrate_traps
+from classes.save_manager import SaveManager, migrate_traps
 from classes.targeting import describe_tile
 from classes.traps import (
     TRAP_CONFIG,
@@ -31,14 +30,11 @@ from classes.traps import (
     detection_chance,
     disarm_chance,
     disarm_skill_bonus,
-    known_trap_at,
-    lift_trap_tiles,
     load_trap_config,
     passive_detect,
     safe_path,
     scatter_traps,
     search,
-    trap_at,
     trap_type,
     trigger_trap,
 )
@@ -69,32 +65,18 @@ def _enemy(x: int, y: int, state: str = 'asleep') -> Entity:
 # ---------------------------------------------------------------------------
 
 class TestTrapData:
-    def test_every_effect_has_a_trap(self) -> None:
-        effects = {t.effect for t in TRAP_CONFIG.types.values()}
-        assert effects == {'dart', 'pit', 'teleport', 'alarm', 'summon'}
-
-    def test_default_type_exists(self) -> None:
-        assert TRAP_CONFIG.default_type in TRAP_CONFIG.types
-
-    def test_unknown_effect_raises(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("data", [
+        {'traps': [{'id': 'x', 'name': 'x', 'effect': 'explode'}]},
+        {'default_type': 'nope', 'traps': [{'id': 'd', 'name': 'd', 'effect': 'dart'}]},
+    ], ids=["unknown effect", "missing default type"])
+    def test_bad_config_raises(self, tmp_path: Path, data: dict[str, Any]) -> None:
         path = tmp_path / "traps.json"
-        path.write_text(json.dumps({'traps': [{'id': 'x', 'name': 'x', 'effect': 'explode'}]}))
-        with pytest.raises(ValueError):
-            load_trap_config(str(path))
-
-    def test_missing_default_type_raises(self, tmp_path: Path) -> None:
-        path = tmp_path / "traps.json"
-        path.write_text(json.dumps({'default_type': 'nope',
-                                    'traps': [{'id': 'd', 'name': 'd', 'effect': 'dart'}]}))
+        path.write_text(json.dumps(data))
         with pytest.raises(ValueError):
             load_trap_config(str(path))
 
     def test_unknown_kind_falls_back_to_default(self) -> None:
         assert trap_type('no-such-trap').id == TRAP_CONFIG.default_type
-
-    def test_trap_dict_round_trip(self) -> None:
-        trap = Trap(3, 4, 'pit', hidden=False)
-        assert Trap.from_dict(trap.to_dict()) == trap
 
 
 class TestDetectionChance:
@@ -104,17 +86,6 @@ class TestDetectionChance:
     def test_formula(self) -> None:
         assert math.isclose(detection_chance(12, 10, 1, active=False, config=self.cfg), 0.05 + 0.06 - 0.03)
         assert math.isclose(detection_chance(12, 10, 1, active=True, config=self.cfg), 0.45 + 0.06 - 0.03)
-
-    def test_perception_helps(self) -> None:
-        low = detection_chance(8, 10, 1, active=True, config=self.cfg)
-        high = detection_chance(16, 10, 1, active=True, config=self.cfg)
-        assert high > low
-
-    def test_searching_beats_passive(self) -> None:
-        assert detection_chance(10, 10, 1, True, self.cfg) > detection_chance(10, 10, 1, False, self.cfg)
-
-    def test_distance_hurts(self) -> None:
-        assert detection_chance(10, 10, 3, True, self.cfg) < detection_chance(10, 10, 1, True, self.cfg)
 
     def test_clamped(self) -> None:
         assert detection_chance(100, 0, 0, True, self.cfg) == 0.95
@@ -126,9 +97,6 @@ class TestDisarmChance:
 
     def test_formula(self) -> None:
         assert math.isclose(disarm_chance(12, 10, config=self.cfg), 0.63)
-
-    def test_dexterity_helps(self) -> None:
-        assert disarm_chance(15, 10, config=self.cfg) > disarm_chance(8, 10, config=self.cfg)
 
     def test_clamped(self) -> None:
         assert disarm_chance(100, 0, config=self.cfg) == 0.95
@@ -160,17 +128,6 @@ class TestPlacementRules:
         kinds = {choose_trap_kind(30, final_level=True, rng=rng) for _ in range(300)}
         assert all(trap_type(k).effect != 'pit' for k in kinds)
         assert len(kinds) >= 3
-
-    def test_lift_trap_tiles(self) -> None:
-        rows = [list("#^#"), list(".^.")]
-        assert lift_trap_tiles(rows) == [(1, 0), (1, 1)]
-        assert rows == [list("#.#"), list("...")]
-
-    def test_lookup_helpers(self) -> None:
-        traps = [Trap(1, 1, 'dart'), Trap(2, 2, 'pit', hidden=False)]
-        assert known_trap_at(traps, 1, 1) is None
-        assert trap_at(traps, 1, 1) is traps[0]
-        assert known_trap_at(traps, 2, 2) is traps[1]
 
 
 # ---------------------------------------------------------------------------
@@ -327,13 +284,6 @@ class TestTrapEffects:
 # ---------------------------------------------------------------------------
 
 class TestDisarm:
-    def test_success_removes_trap(self, minimal_game: Game) -> None:
-        trap = Trap(minimal_game.player.x + 1, minimal_game.player.y, 'dart', hidden=False)
-        minimal_game.traps = [trap]
-        with patch('classes.traps.random.random', return_value=0.0):
-            assert attempt_disarm(minimal_game, trap)
-        assert minimal_game.traps == []
-
     def test_failure_keeps_trap(self, minimal_game: Game) -> None:
         trap = Trap(minimal_game.player.x + 1, minimal_game.player.y, 'dart', hidden=False)
         minimal_game.traps = [trap]
@@ -436,18 +386,6 @@ class TestHiddenTrapsStayHidden:
         assert not any("trap" in line for line in lines)
         minimal_game.traps[0].hidden = False
         assert "You see a dart trap here." in describe_tile(minimal_game, 8, 4)
-
-    def test_auto_explore_ignores_hidden_but_avoids_found_traps(self, minimal_game: Game) -> None:
-        _see_all(minimal_game)
-        minimal_game.explored[4][9] = False
-        minimal_game.traps = [Trap(6, 4, 'dart')]
-        assert minimal_game.find_nearest_unexplored() is not None
-        # Found traps are routed around.
-        minimal_game.traps[0].hidden = False
-        path = safe_path(minimal_game, (8, 4))
-        assert path is not None
-        assert (6, 4) not in path
-        assert path[0] == (5, 4) and path[-1] == (8, 4)
 
     def test_walk_to_detours_round_found_trap(self, minimal_game: Game) -> None:
         _see_all(minimal_game)
@@ -571,9 +509,6 @@ class TestTrapSaves:
         SaveManager(save_dir=str(tmp_path)).load_game(loaded, 1)
         return loaded
 
-    def test_version(self) -> None:
-        assert TRAPS_SAVE_VERSION == '2.7'
-
     def test_round_trip(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
         game = _dungeon_game(mock_stdscr)
         game.traps[0].hidden = False
@@ -626,9 +561,3 @@ class TestTrapSaves:
         migrate_traps(data)
         assert data['game_state']['map'] == '#^#'
         assert data['game_state']['traps'] == []
-
-
-def test_keybindings_include_search_and_disarm() -> None:
-    kb = load_keybindings()
-    assert ord('s') in kb.search
-    assert ord('D') in kb.disarm

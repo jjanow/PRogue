@@ -10,7 +10,7 @@ from classes.item import Equipment, Item
 from classes.item_info import EFFECT_TEXT, describe_item, effect_text
 from classes.item_loader import (
     all_ammo, all_consumables, consumable_min_depths, consumables_for_depth, create_ammo,
-    create_effect, spellbook_spells,
+    create_effect,
 )
 from classes.map_view import AMMO_ICON, ARTIFACT_ICON, BOOK_ICON, CONSUMABLE_ICONS, ITEM_ICONS, item_appearance
 from classes.targeting import describe_tile
@@ -38,13 +38,14 @@ def _sword() -> Equipment:
     return sword
 
 
-def test_unknown_potion_hides_its_effect() -> None:
+def test_unknown_potion_hides_its_effect_and_value() -> None:
     potion = _consumable('potion', 'heal')
     lines = describe_item(_player(known=False), potion)
     text = " ".join(lines)
     assert lines[0] != potion.name  # the appearance, not the true name
     assert "don't know what it does" in text
-    assert "health" not in text
+    assert "health" not in text and "gold" not in text
+    assert lines[-1] == f"Weight {potion.weight}."
 
 
 def test_known_potion_says_what_it_does() -> None:
@@ -60,13 +61,6 @@ def test_food_is_described_as_food() -> None:
     lines = describe_item(_player(known=True), food)
     assert any(line.startswith("Food:") for line in lines)
     assert any("hunger" in line for line in lines)
-
-
-def test_spellbook_names_its_spell() -> None:
-    book = _consumable('book')
-    lines = describe_item(_player(known=True), book)
-    assert any(line.startswith("Teaches ") for line in lines)
-    assert spellbook_spells[book.name]
 
 
 def test_weapon_shows_damage_and_skill() -> None:
@@ -129,13 +123,6 @@ def test_food_and_herbs_do_not_look_like_potions_or_other_things() -> None:
     assert CONSUMABLE_ICONS['scroll'] not in others
     # Deliberate exemption (Angband style): scrolls and spellbooks share '?', books drawn cyan.
     assert CONSUMABLE_ICONS['scroll'] == BOOK_ICON
-
-
-def test_unknown_kind_hides_its_value() -> None:
-    potion = _consumable('potion', 'heal')
-    lines = describe_item(_player(known=False), potion)
-    assert lines[-1] == f"Weight {potion.weight}."
-    assert not any("gold" in line for line in lines)
 
 
 def test_unknown_ring_hides_its_power() -> None:

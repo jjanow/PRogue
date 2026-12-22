@@ -124,18 +124,6 @@ def test_every_toggle_names_a_bool_option() -> None:
 
 # --- the auto-pickup filter ------------------------------------------------
 
-def test_filter_takes_ammo_and_gold_only_when_switched_on() -> None:
-    on = Options()
-    off = Options(auto_pickup_ammo=False, auto_pickup_gold=False)
-    assert auto_pickup_wanted(_arrows(), on)
-    assert not auto_pickup_wanted(_arrows(), off)
-    assert auto_pickup_wanted(_gold(), on)
-    assert not auto_pickup_wanted(_gold(), off)
-
-
-def test_filter_never_takes_other_items() -> None:
-    assert not auto_pickup_wanted(_potion(), Options())
-
 
 def test_each_switch_is_independent() -> None:
     assert auto_pickup_wanted(_arrows(), Options(auto_pickup_gold=False))

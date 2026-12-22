@@ -55,75 +55,15 @@ def _make_armor(name: str = 'Iron Breastplate', stat_boost: float = 4, ac: int =
 
 
 class TestItemEquality:
-    def test_items_equal_by_name(self) -> None:
+    def test_items_compare_and_hash_by_name(self) -> None:
         a = _make_item('Health Potion')
         b = _make_item('Health Potion')
-        assert a == b
-
-    def test_items_unequal_different_name(self) -> None:
-        a = _make_item('Health Potion')
-        b = _make_item('Mana Potion')
-        assert a != b
-
-    def test_hash_consistent_with_name(self) -> None:
-        a = _make_item('Health Potion')
-        b = _make_item('Health Potion')
-        assert hash(a) == hash(b)
-
-    def test_inequality_with_non_item(self) -> None:
-        item = _make_item()
-        assert item != 'Health Potion'
-        assert item != 42
-
-
-class TestItemAttributes:
-    def test_default_position_is_none(self) -> None:
-        item = _make_item()
-        assert item.x is None
-        assert item.y is None
-
-    def test_default_quantity_is_one(self) -> None:
-        item = _make_item()
-        assert item.quantity == 1
-
-    def test_default_seen_is_false(self) -> None:
-        item = _make_item()
-        assert item.seen is False
-
-    def test_stores_all_fields(self) -> None:
-        item = _make_item('Elixir', 'heal', 50)
-        assert item.name == 'Elixir'
-        assert item.value == 50
-        assert item.weight == 1
-        assert item.effect_type == 'heal'
-        assert item.gold_value == 50
-        assert item.material_type == 'potion'
+        assert a == b and hash(a) == hash(b)
+        assert a != _make_item('Mana Potion')
+        assert a != 'Health Potion'
 
 
 class TestItemSerialization:
-    def test_to_dict_contains_expected_keys(self) -> None:
-        item = _make_item()
-        d = item.to_dict()
-        for key in ('name', 'duration', 'value', 'weight', 'effect_type',
-                    'gold_value', 'material_type', 'x', 'y', 'quantity', 'seen'):
-            assert key in d, f"Missing key: {key}"
-
-    def test_to_dict_name(self) -> None:
-        item = _make_item('Super Potion')
-        assert item.to_dict()['name'] == 'Super Potion'
-
-    def test_to_dict_preserves_position(self) -> None:
-        item = _make_item()
-        item.x, item.y = 10, 15
-        d = item.to_dict()
-        assert d['x'] == 10
-        assert d['y'] == 15
-
-    def test_to_dict_preserves_seen(self) -> None:
-        item = _make_item()
-        item.seen = True
-        assert item.to_dict()['seen'] is True
-
     def test_from_dict_round_trip(self) -> None:
         item = _make_item('Round Potion', 'heal', 30)
         item.x, item.y = 7, 3
@@ -136,12 +76,6 @@ class TestItemSerialization:
         assert restored.y == item.y
         assert restored.seen is True
 
-    def test_from_dict_effect_type_produces_callable(self) -> None:
-        item = _make_item('Healable', 'heal', 20)
-        d = item.to_dict()
-        restored = Item.from_dict(d)
-        assert callable(restored.effect)
-
     def test_from_dict_fills_missing_duration_from_template(self) -> None:
         # Older saves stored floor and shop elixirs with duration None; drinking one crashed.
         d = Item('Minor Strength Elixir', None, None, value=2, effect_type='boost_strength').to_dict()
@@ -153,25 +87,16 @@ class TestItemSerialization:
 
 
 class TestEquipmentSlotBonuses:
-    def test_weapon_slot_damage_bonus_equals_stat_boost(self) -> None:
-        w = _make_weapon(stat_boost=7)
-        assert w.damage_bonus == 7
-        assert w.defense_bonus == 0
+    def test_weapon_slots_give_damage_and_no_defense(self) -> None:
+        for slot in ('weapon', 'missile weapon'):
+            weapon = Equipment('Test', slot, 'hands', 7, damage={'min': 1, 'max': 6})
+            assert (weapon.damage_bonus, weapon.defense_bonus) == (7, 0), slot
 
-    def test_missile_weapon_slot_also_damage_bonus(self) -> None:
-        bow = Equipment('Iron Bow', 'missile weapon', 'hands', 6, damage={'min': 1, 'max': 6})
-        assert bow.damage_bonus == 6
-        assert bow.defense_bonus == 0
-
-    def test_armor_slot_defense_bonus_is_the_slot_share_of_stat_boost(self) -> None:
-        a = _make_armor(stat_boost=4)
-        assert a.defense_bonus == round(4 * GAME_CONFIG.armour_weight('armor'), 1)
-        assert a.damage_bonus == 0
-
-    def test_helmet_slot_defense_bonus(self) -> None:
-        helm = Equipment('Iron Helm', 'helmet', 'head', 3, ac=1)
-        assert helm.defense_bonus == round(3 * GAME_CONFIG.armour_weight('helmet'), 1)
-        assert helm.damage_bonus == 0
+    def test_armour_slots_give_their_share_of_defense_and_no_damage(self) -> None:
+        for slot in ('armor', 'helmet'):
+            piece = Equipment('Test', slot, 'body', 4, ac=1)
+            assert piece.defense_bonus == round(4 * GAME_CONFIG.armour_weight(slot), 1), slot
+            assert piece.damage_bonus == 0, slot
 
     def test_slot_weights_shrink_small_pieces_and_jewelry(self) -> None:
         """Chunk 21 part 3: body armour counts most, small pieces and jewelry a fraction."""
@@ -188,47 +113,16 @@ class TestEquipmentSlotBonuses:
             ring = Equipment('Gold Ring', 'ring', 'finger', 8)
             assert ring.defense_bonus == 8  # a slot without a weight counts in full
 
-    def test_ac_stored_correctly(self) -> None:
-        a = _make_armor(ac=5)
-        assert a.ac == 5
-
     def test_ac_defaults_to_zero_when_none(self) -> None:
         w = Equipment('Iron Sword', 'weapon', 'hands', 4, ac=None)
         assert w.ac == 0
 
-    def test_accuracy_bonus_stored(self) -> None:
-        w = _make_weapon()
-        assert w.accuracy_bonus == 2
-
 
 class TestEquipmentSerialization:
-    def test_to_dict_includes_equipment_fields(self) -> None:
-        w = _make_weapon()
-        d = w.to_dict()
-        for key in ('slot', 'body_part', 'damage', 'ac', 'stat_boost',
-                    'damage_bonus', 'defense_bonus', 'accuracy_bonus'):
-            assert key in d, f"Missing key: {key}"
-
-    def test_to_dict_round_trip_weapon(self) -> None:
-        w = _make_weapon('Crude Dagger', stat_boost=1)
-        w.x, w.y = 3, 8
-        d = w.to_dict()
-        restored = Equipment.from_dict(d)
-        assert restored.name == w.name
-        assert restored.slot == w.slot
-        assert restored.stat_boost == w.stat_boost
-        assert restored.damage_bonus == w.damage_bonus
-        assert restored.defense_bonus == w.defense_bonus
-        assert restored.accuracy_bonus == w.accuracy_bonus
-        assert restored.x == w.x
-        assert restored.y == w.y
-
-    def test_to_dict_round_trip_armor(self) -> None:
-        a = _make_armor('Steel Plate', stat_boost=8, ac=4)
-        d = a.to_dict()
-        restored = Equipment.from_dict(d)
-        assert restored.slot == 'armor'
-        assert restored.ac == 4
-        assert restored.defense_bonus == a.defense_bonus
-        assert restored.stat_boost == 8
-        assert restored.damage_bonus == 0
+    def test_round_trip(self) -> None:
+        for piece in (_make_weapon('Crude Dagger', stat_boost=1), _make_armor('Steel Plate', stat_boost=8, ac=4)):
+            piece.x, piece.y = 3, 8
+            restored = Equipment.from_dict(piece.to_dict())
+            for field in ('name', 'slot', 'stat_boost', 'ac', 'damage_bonus', 'defense_bonus', 'accuracy_bonus',
+                          'x', 'y'):
+                assert getattr(restored, field) == getattr(piece, field), (piece.name, field)

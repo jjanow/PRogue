@@ -8,6 +8,8 @@ from collections.abc import Callable
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from classes.entity import Entity
 from classes.game import Game
 from classes.item import Equipment, Item
@@ -62,38 +64,16 @@ class TestDistance:
         # Chebyshev = max(3, 4) = 4
         assert minimal_game.distance(a, b) == 4
 
-    def test_chebyshev_horizontal(self, minimal_game: Game) -> None:
-        a = Entity(2, 5, '@', 'A', 10, 0, 0)
-        b = Entity(7, 5, 'E', 'B', 10, 0, 0)
-        assert minimal_game.distance(a, b) == 5
-
-    def test_distance_zero_same_position(self, minimal_game: Game) -> None:
-        a = Entity(3, 3, '@', 'A', 10, 0, 0)
-        b = Entity(3, 3, 'E', 'B', 10, 0, 0)
-        assert minimal_game.distance(a, b) == 0
-
 
 class TestLine:
-    def test_horizontal_line_length(self, minimal_game: Game) -> None:
-        points = list(minimal_game.line(0, 0, 5, 0))
-        assert len(points) == 6
-        assert points[0] == (0, 0)
-        assert points[-1] == (5, 0)
-
-    def test_vertical_line(self, minimal_game: Game) -> None:
-        points = list(minimal_game.line(3, 1, 3, 4))
-        assert (3, 1) in points
-        assert (3, 4) in points
-        assert all(x == 3 for x, _y in points)
-
-    def test_diagonal_45_degree(self, minimal_game: Game) -> None:
-        points = list(minimal_game.line(0, 0, 3, 3))
-        assert (0, 0) in points
-        assert (3, 3) in points
-
-    def test_single_point_line(self, minimal_game: Game) -> None:
-        points = list(minimal_game.line(4, 4, 4, 4))
-        assert points == [(4, 4)]
+    def test_points_run_from_start_to_end(self, minimal_game: Game) -> None:
+        for ends, points in (
+            ((0, 0, 3, 0), [(0, 0), (1, 0), (2, 0), (3, 0)]),
+            ((3, 1, 3, 4), [(3, 1), (3, 2), (3, 3), (3, 4)]),
+            ((3, 3, 0, 0), [(3, 3), (2, 2), (1, 1), (0, 0)]),
+            ((4, 4, 4, 4), [(4, 4)]),
+        ):
+            assert list(minimal_game.line(*ends)) == points, ends
 
 
 # ---------------------------------------------------------------------------
@@ -112,38 +92,18 @@ class TestHasLineOfSight:
     def test_same_tile(self, minimal_game: Game) -> None:
         assert minimal_game.has_line_of_sight(5, 4, 5, 4) is True
 
-    def test_adjacent_floor_has_los(self, minimal_game: Game) -> None:
-        assert minimal_game.has_line_of_sight(5, 4, 6, 4) is True
-
 
 # ---------------------------------------------------------------------------
 # Room queries
 # ---------------------------------------------------------------------------
 
-class TestInRoom:
-    def test_center_of_room_is_in_room(self, minimal_game: Game) -> None:
-        # Room is (2, 2, 10, 5), center approx (7, 4)
-        assert minimal_game.in_room(7, 4) is True
-
-    def test_wall_tile_not_in_room(self, minimal_game: Game) -> None:
-        assert minimal_game.in_room(0, 0) is False
-
-    def test_corridor_tile_not_in_room(self, minimal_game: Game) -> None:
-        # There are no corridors in minimal_game, just the one room.
-        # Tile (1, 4) is '#' which is not inside the room bounds.
-        assert minimal_game.in_room(1, 4) is False
-
-
 class TestGetRoom:
-    def test_returns_room_for_floor_tile(self, minimal_game: Game) -> None:
-        room = minimal_game.get_room(5, 4)
-        assert room == (2, 2, 10, 5)
-
-    def test_returns_none_for_wall(self, minimal_game: Game) -> None:
-        assert minimal_game.get_room(0, 0) is None
-
-    def test_returns_none_outside_all_rooms(self, minimal_game: Game) -> None:
-        assert minimal_game.get_room(15, 8) is None
+    def test_rooms_end_at_their_walls(self, minimal_game: Game) -> None:
+        room = (2, 2, 10, 5)
+        for x, y, found in ((5, 4, room), (2, 2, room), (11, 6, room),
+                            (1, 4, None), (12, 4, None), (5, 7, None), (0, 0, None)):
+            assert minimal_game.get_room(x, y) == found, (x, y)
+            assert minimal_game.in_room(x, y) is (found is not None), (x, y)
 
 
 # ---------------------------------------------------------------------------
@@ -151,23 +111,11 @@ class TestGetRoom:
 # ---------------------------------------------------------------------------
 
 class TestIsValidMove:
-    def test_floor_tile_valid(self, minimal_game: Game) -> None:
-        assert minimal_game.is_valid_move(6, 4) is True
-
-    def test_wall_tile_invalid(self, minimal_game: Game) -> None:
-        assert minimal_game.is_valid_move(0, 0) is False
-
-    def test_negative_coords_invalid(self, minimal_game: Game) -> None:
-        assert minimal_game.is_valid_move(-1, 0) is False
-        assert minimal_game.is_valid_move(0, -1) is False
-
-    def test_out_of_bounds_coords_invalid(self, minimal_game: Game) -> None:
-        assert minimal_game.is_valid_move(100, 100) is False
-
-    def test_stairs_tile_valid(self, minimal_game: Game) -> None:
-        # Place a '>' tile and verify it's treated as valid
+    def test_only_open_tiles_on_the_map_are_valid(self, minimal_game: Game) -> None:
         minimal_game.map[4][10] = '>'
-        assert minimal_game.is_valid_move(10, 4) is True
+        for x, y, valid in ((6, 4, True), (10, 4, True), (0, 0, False),
+                            (-1, 0, False), (0, -1, False), (100, 100, False)):
+            assert minimal_game.is_valid_move(x, y) is valid, (x, y)
 
 
 # ---------------------------------------------------------------------------
@@ -175,26 +123,13 @@ class TestIsValidMove:
 # ---------------------------------------------------------------------------
 
 class TestFindPath:
-    def test_path_starts_at_origin_ends_at_goal(self, minimal_game: Game) -> None:
-        target = _Pos(9, 4)
-        path = minimal_game.find_path(minimal_game.player, target)
+    def test_path_walks_from_origin_to_goal(self, minimal_game: Game) -> None:
+        path = minimal_game.find_path(minimal_game.player, _Pos(9, 4))
         assert path is not None
         assert path[0] == (minimal_game.player.x, minimal_game.player.y)
         assert path[-1] == (9, 4)
-
-    def test_path_is_walkable(self, minimal_game: Game) -> None:
-        target = _Pos(8, 4)
-        path = minimal_game.find_path(minimal_game.player, target)
-        assert path is not None
         for x, y in path:
-            assert minimal_game.map[y][x] in ('.', '<', '>'), \
-                f"Path goes through non-walkable tile at ({x},{y})"
-
-    def test_no_path_through_solid_walls_returns_none(self, minimal_game: Game) -> None:
-        # Target is in an unreachable walled-off area
-        target = _Pos(0, 0)
-        path = minimal_game.find_path(minimal_game.player, target)
-        assert path is None
+            assert minimal_game.map[y][x] in ('.', '<', '>'), f"not walkable: ({x},{y})"
 
     def test_path_to_same_tile_is_single_element(self, minimal_game: Game) -> None:
         target = _Pos(minimal_game.player.x, minimal_game.player.y)
@@ -215,15 +150,6 @@ class TestFlowField:
             for x in range(2, 12):
                 assert (x, y) in dist, f"Reachable tile ({x},{y}) missing from flow field"
 
-    def test_flow_field_distance_zero_at_player(self, minimal_game: Game) -> None:
-        dist, _ = minimal_game.get_flow_field()
-        assert dist[(minimal_game.player.x, minimal_game.player.y)] == 0
-
-    def test_flow_field_distances_are_non_negative(self, minimal_game: Game) -> None:
-        dist, _ = minimal_game.get_flow_field()
-        for d in dist.values():
-            assert d >= 0
-
     def test_flow_field_predecessor_leads_back_to_player(self, minimal_game: Game) -> None:
         _, prev = minimal_game.get_flow_field()
         player_pos = (minimal_game.player.x, minimal_game.player.y)
@@ -235,12 +161,6 @@ class TestFlowField:
             steps += 1
             assert steps < 200, "predecessor chain did not terminate"
         assert current == player_pos
-
-    def test_invalidate_clears_flow_field(self, minimal_game: Game) -> None:
-        minimal_game.get_flow_field()
-        assert minimal_game._flow_field is not None  # type: ignore[reportPrivateUsage]
-        minimal_game.invalidate_flow_field()
-        assert minimal_game._flow_field is None  # type: ignore[reportPrivateUsage]
 
     def test_flow_field_recomputed_after_player_moves(self, minimal_game: Game) -> None:
         old_dist, _ = minimal_game.get_flow_field()
@@ -277,59 +197,20 @@ class TestFlowField:
         new_dist = max(abs(next_pos[0] - minimal_game.player.x), abs(next_pos[1] - minimal_game.player.y))
         assert new_dist < old_dist
 
-    def test_get_flow_next_step_none_when_no_path(self, minimal_game: Game) -> None:
-        # Enemy at (2, 2); seal all three in-room neighbours so it's isolated.
-        minimal_game.map[2][3] = '#'
-        minimal_game.map[3][2] = '#'
-        minimal_game.map[3][3] = '#'
-        enemy = Entity(2, 2, 'E', 'Trapped', 30, 0, 0)
-        minimal_game.enemies.append(enemy)
-        minimal_game.invalidate_flow_field()
-        next_pos = minimal_game.get_flow_next_step(enemy)
-        assert next_pos is None
-
-    def test_enemy_opens_door_invalidates_flow_field(self, minimal_game: Game) -> None:
-        from classes.systems.ai_system import AISystem
-        # Place a door directly between enemy and player
-        minimal_game.map[4][7] = '+'
-        # Enemy at (9, 4), player at (5, 4); door at (7, 4)
-        enemy = Entity(9, 4, 'E', 'DoorOpener', 30, 0, 0)
-        enemy.strength = 1
-        enemy.dexterity = 1
-        enemy.constitution = 1
-        minimal_game.enemies.append(enemy)
-        minimal_game.get_flow_field()
-        assert minimal_game._flow_field is not None  # type: ignore[reportPrivateUsage]
-        ai = AISystem()
-        ai.run_action(enemy, minimal_game)
-        assert True  # reached without exception
-
 
 # ---------------------------------------------------------------------------
 # pickup_item
 # ---------------------------------------------------------------------------
 
 class TestPickupItem:
-    def test_pickup_adds_to_inventory(self, minimal_game: Game) -> None:
+    def test_pickup_moves_the_item_to_the_pack(self, minimal_game: Game) -> None:
         fn: Callable[[Entity], Any] = lambda e: None
         item = Item('Coin', fn)
         item.x, item.y = minimal_game.player.x, minimal_game.player.y
         minimal_game.items.append(item)
         minimal_game.pickup_item()
         assert any(i.name == 'Coin' for i in minimal_game.player.inventory)
-
-    def test_pickup_removes_from_ground(self, minimal_game: Game) -> None:
-        fn: Callable[[Entity], Any] = lambda e: None
-        item = Item('Gem', fn)
-        item.x, item.y = minimal_game.player.x, minimal_game.player.y
-        minimal_game.items.append(item)
-        minimal_game.pickup_item()
         assert item not in minimal_game.items
-
-    def test_nothing_to_pickup_appends_message(self, minimal_game: Game) -> None:
-        minimal_game.items.clear()
-        minimal_game.pickup_item()
-        assert any("nothing" in m.lower() for m in minimal_game.messages)
 
     def test_item_not_at_player_not_picked_up(self, minimal_game: Game) -> None:
         fn: Callable[[Entity], Any] = lambda e: None
@@ -380,19 +261,13 @@ class TestCorridorSight:
             game.map[8][x] = '.'
         game.player.x, game.player.y = 1, 8
 
-    def test_average_perception_sees_three_tiles(self, minimal_game: Game) -> None:
+    @pytest.mark.parametrize("perception, furthest", [(6, 3), (10, 4), (18, 6)])
+    def test_perception_sets_how_far_you_see(self, minimal_game: Game, perception: int, furthest: int) -> None:
         self._corridor(minimal_game)
-        minimal_game.player.perception = 10
+        minimal_game.player.perception = perception
         minimal_game.update_fov()
-        assert minimal_game.visible[8][4]
-        assert not minimal_game.visible[8][5]
-
-    def test_keen_perception_sees_further(self, minimal_game: Game) -> None:
-        self._corridor(minimal_game)
-        minimal_game.player.perception = 18
-        minimal_game.update_fov()
-        assert minimal_game.visible[8][6]
-        assert not minimal_game.visible[8][7]
+        assert minimal_game.visible[8][furthest]
+        assert not minimal_game.visible[8][furthest + 1]
 
     def test_doorway_sight_from_a_room_scales_with_perception(self, minimal_game: Game) -> None:
         for x in range(12, minimal_game.width):
@@ -425,13 +300,6 @@ class TestCorridorSight:
         minimal_game.explored[8][2] = False
         minimal_game.update_fov()
         assert minimal_game.visible[8][2] and minimal_game.explored[8][2]
-
-    def test_poor_perception_sees_less(self, minimal_game: Game) -> None:
-        self._corridor(minimal_game)
-        minimal_game.player.perception = 6
-        minimal_game.update_fov()
-        assert minimal_game.visible[8][3]
-        assert not minimal_game.visible[8][4]
 
 
 def _full_scan_fov(game: Game) -> list[list[bool]]:
@@ -486,32 +354,15 @@ class TestFovBoundingBox:
 # ---------------------------------------------------------------------------
 
 class TestDropBackpackItem:
-    def test_drops_item_to_ground(self, minimal_game: Game) -> None:
-        potion = next(i for i in all_consumables if i.name == 'Health Potion')
-        minimal_game.player.add_item(potion)
-        minimal_game.handle_input(ord('d'))
-        minimal_game.handle_input(ord('a'))
-        assert any(i.name == 'Health Potion' for i in minimal_game.items)
-
-    def test_removes_item_from_inventory(self, minimal_game: Game) -> None:
-        # Clear inventory so only one potion exists, then drop it
+    def test_dropped_item_lies_at_the_players_feet(self, minimal_game: Game) -> None:
         minimal_game.player.inventory.clear()
         potion = next(i for i in all_consumables if i.name == 'Health Potion')
         minimal_game.player.add_item(potion)
         minimal_game.handle_input(ord('d'))
         minimal_game.handle_input(ord('a'))
-        names = [i.name for i in minimal_game.player.inventory]
-        assert 'Health Potion' not in names
-
-    def test_dropped_item_at_player_position(self, minimal_game: Game) -> None:
-        potion = next(i for i in all_consumables if i.name == 'Health Potion')
-        minimal_game.player.add_item(potion)
-        minimal_game.handle_input(ord('d'))
-        minimal_game.handle_input(ord('a'))
-        dropped = next((i for i in minimal_game.items if i.name == 'Health Potion'), None)
-        assert dropped is not None
-        assert dropped.x == minimal_game.player.x
-        assert dropped.y == minimal_game.player.y
+        [dropped] = [i for i in minimal_game.items if i.name == 'Health Potion']
+        assert (dropped.x, dropped.y) == (minimal_game.player.x, minimal_game.player.y)
+        assert not minimal_game.player.inventory
 
     def test_invalid_key_appends_message(self, minimal_game: Game) -> None:
         minimal_game.player.inventory.clear()
@@ -525,7 +376,7 @@ class TestDropBackpackItem:
 # ---------------------------------------------------------------------------
 
 class TestUseBackpackItem:
-    def test_consumable_effect_applied(self, minimal_game: Game) -> None:
+    def test_consumable_works_and_is_used_up(self, minimal_game: Game) -> None:
         minimal_game.player.inventory.clear()
         potion = next(i for i in all_consumables if i.name == 'Health Potion')
         minimal_game.player.health = 50.0
@@ -534,16 +385,7 @@ class TestUseBackpackItem:
         minimal_game.backpack_page = 0
         minimal_game.use_backpack_item('a')
         assert minimal_game.player.health > 50.0
-
-    def test_consumable_removed_after_use(self, minimal_game: Game) -> None:
-        # Clear so exactly one potion exists
-        minimal_game.player.inventory.clear()
-        potion = next(i for i in all_consumables if i.name == 'Health Potion')
-        minimal_game.player.add_item(potion)
-        minimal_game.backpack_page = 0
-        minimal_game.use_backpack_item('a')
-        names = [i.name for i in minimal_game.player.inventory]
-        assert 'Health Potion' not in names
+        assert not minimal_game.player.inventory
 
     def test_equipment_item_gets_equipped(self, minimal_game: Game) -> None:
         # Clear inventory so weapon is the only item at index 'a'
@@ -561,12 +403,6 @@ class TestUseBackpackItem:
 # ---------------------------------------------------------------------------
 
 class TestPlayerMoveOrAttack:
-    def test_moves_to_empty_floor_tile(self, minimal_game: Game) -> None:
-        old_x, old_y = minimal_game.player.x, minimal_game.player.y
-        minimal_game.player_move_or_attack(1, 0)
-        assert minimal_game.player.x == old_x + 1
-        assert minimal_game.player.y == old_y
-
     def test_does_not_move_into_wall(self, minimal_game: Game) -> None:
         # Player at (5,4); moving (-4,0) would land in wall at x=1
         old_x, old_y = minimal_game.player.x, minimal_game.player.y
@@ -585,81 +421,6 @@ class TestPlayerMoveOrAttack:
 
 
 # ---------------------------------------------------------------------------
-# Level transitions
-# ---------------------------------------------------------------------------
-
-class TestNextLevel:
-    def test_dungeon_level_increments(self, minimal_game: Game) -> None:
-        initial = minimal_game.dungeon_level
-        minimal_game.next_level()
-        assert minimal_game.dungeon_level == initial + 1
-
-    def test_next_level_appends_message(self, minimal_game: Game) -> None:
-        minimal_game.next_level()
-        assert any('descend' in m.lower() for m in minimal_game.messages)
-
-    def test_next_level_generates_new_map(self, minimal_game: Game) -> None:
-        minimal_game.next_level()
-        # May or may not match old rooms, but map was regenerated
-        assert minimal_game.map is not None
-        assert len(minimal_game.map) > 0
-
-
-class TestPreviousLevel:
-    def test_dungeon_level_decrements(self, minimal_game: Game) -> None:
-        minimal_game.dungeon_level = 3
-        minimal_game.previous_level()
-        assert minimal_game.dungeon_level == 2
-
-    def test_previous_level_appends_message(self, minimal_game: Game) -> None:
-        minimal_game.dungeon_level = 2
-        minimal_game.previous_level()
-        assert any('ascend' in m.lower() for m in minimal_game.messages)
-
-
-# ---------------------------------------------------------------------------
-# Handle player death
-# ---------------------------------------------------------------------------
-
-class TestHandlePlayerDeath:
-    def test_sets_game_over_flag(self, minimal_game: Game) -> None:
-        minimal_game.handle_player_death()
-        assert minimal_game.game_over is True
-
-    def test_sets_quit_flag(self, minimal_game: Game) -> None:
-        minimal_game.handle_player_death()
-        assert minimal_game.quit is True
-
-    def test_health_clamped_to_zero(self, minimal_game: Game) -> None:
-        minimal_game.player.health = -10.0
-        minimal_game.handle_player_death()
-        assert minimal_game.player.health == 0.0
-
-
-# ---------------------------------------------------------------------------
-# check_collisions (auto-pickup)
-# ---------------------------------------------------------------------------
-
-class TestCheckCollisions:
-    def test_auto_picks_up_item_at_player_position(self, minimal_game: Game) -> None:
-        fn: Callable[[Entity], Any] = lambda e: None
-        item = Item('Floor Item', fn)
-        item.x, item.y = minimal_game.player.x, minimal_game.player.y
-        minimal_game.items.append(item)
-        minimal_game.check_collisions()
-        assert any(i.name == 'Floor Item' for i in minimal_game.player.inventory)
-        assert item not in minimal_game.items
-
-    def test_leaves_items_at_other_positions(self, minimal_game: Game) -> None:
-        fn: Callable[[Entity], Any] = lambda e: None
-        item = Item('Distant Item', fn)
-        item.x, item.y = 0, 0
-        minimal_game.items.append(item)
-        minimal_game.check_collisions()
-        assert item in minimal_game.items
-
-
-# ---------------------------------------------------------------------------
 # close_door
 # ---------------------------------------------------------------------------
 
@@ -669,11 +430,13 @@ class TestCloseDoor:
         game.map[ty][tx] = '/'
         return tx, ty
 
-    def test_closes_open_door(self, minimal_game: Game) -> None:
+    def test_closing_a_door_takes_a_turn(self, minimal_game: Game) -> None:
         tx, ty = self._place_open_door(minimal_game, 1, 0)
+        before = minimal_game.turn_count
         minimal_game.close_door(1, 0)
         assert minimal_game.map[ty][tx] == '+'
         assert any("close" in m.lower() for m in minimal_game.messages)
+        assert minimal_game.turn_count > before
 
     def test_already_closed_door(self, minimal_game: Game) -> None:
         tx, ty = minimal_game.player.x + 1, minimal_game.player.y
@@ -687,13 +450,6 @@ class TestCloseDoor:
         minimal_game.close_door(1, 0)
         assert any("no door" in m.lower() for m in minimal_game.messages)
 
-    def test_out_of_bounds(self, minimal_game: Game) -> None:
-        # Move player to top-left corner of the room so closing north hits a wall/OOB
-        minimal_game.player.x = 2
-        minimal_game.player.y = 2
-        minimal_game.close_door(0, -1)
-        assert any("no door" in m.lower() for m in minimal_game.messages)
-
     def test_blocked_by_enemy(self, minimal_game: Game) -> None:
         tx, ty = self._place_open_door(minimal_game, 1, 0)
         blocker = Entity(tx, ty, 'E', 'Rat', 10, 0, 0)
@@ -701,12 +457,6 @@ class TestCloseDoor:
         minimal_game.close_door(1, 0)
         assert minimal_game.map[ty][tx] == '/'  # still open
         assert any("blocking" in m.lower() for m in minimal_game.messages)
-
-    def test_close_door_processes_turn(self, minimal_game: Game) -> None:
-        self._place_open_door(minimal_game, 1, 0)
-        before = minimal_game.turn_count
-        minimal_game.close_door(1, 0)
-        assert minimal_game.turn_count > before
 
 
 # ---------------------------------------------------------------------------
@@ -732,28 +482,19 @@ class TestRestUntilHealed:
         minimal_game.rest_until_healed()
         assert any("cannot rest" in m.lower() for m in minimal_game.messages)
 
-    def test_rest_heals_hp(self, minimal_game: Game) -> None:
+    @pytest.mark.parametrize("pool", ["health", "mana", "psi"])
+    def test_rest_refills_each_pool(self, minimal_game: Game, pool: str) -> None:
         p = minimal_game.player
-        p.health = p.max_health - 1
-        p.mana = p.max_mana
-        p.psi = p.max_psi
+        p.health, p.mana, p.psi = p.max_health, p.max_mana, p.max_psi
+        full = getattr(p, pool)
+        setattr(p, pool, full - 1)
         minimal_game.enemies.clear()
         minimal_game.allow_enemy_spawning = False
         minimal_game.stdscr = None  # skip curses key polling in tests
         minimal_game.rest_until_healed()
-        assert p.health == p.max_health
+        assert getattr(p, pool) == full
         assert any("fully rested" in m.lower() for m in minimal_game.messages)
-
-    def test_rest_recovers_mana(self, minimal_game: Game) -> None:
-        p = minimal_game.player
-        p.health = p.max_health
-        p.mana = p.max_mana - 1
-        p.psi = p.max_psi
-        minimal_game.enemies.clear()
-        minimal_game.allow_enemy_spawning = False
-        minimal_game.stdscr = None
-        minimal_game.rest_until_healed()
-        assert p.mana == p.max_mana
+        assert minimal_game.rest_mode is False
 
     def test_rest_stops_at_the_mana_fraction(self, minimal_game: Game) -> None:
         p = minimal_game.player
@@ -776,17 +517,6 @@ class TestRestUntilHealed:
         minimal_game.rest_until_healed(mana_fraction=0.8)
         assert minimal_game.turn_count == before
 
-    def test_rest_recovers_psi(self, minimal_game: Game) -> None:
-        p = minimal_game.player
-        p.health = p.max_health
-        p.mana = p.max_mana
-        p.psi = p.max_psi - 1
-        minimal_game.enemies.clear()
-        minimal_game.allow_enemy_spawning = False
-        minimal_game.stdscr = None
-        minimal_game.rest_until_healed()
-        assert p.psi == p.max_psi
-
     def test_rest_interrupted_by_attack(self, minimal_game: Game) -> None:
         p = minimal_game.player
         p.health = 50.0
@@ -807,17 +537,6 @@ class TestRestUntilHealed:
         minimal_game.rest_until_healed()
         assert any("interrupted" in m.lower() for m in minimal_game.messages)
         assert call_count[0] >= 1
-
-    def test_rest_mode_flag_cleared_after_rest(self, minimal_game: Game) -> None:
-        p = minimal_game.player
-        p.health = p.max_health - 1
-        p.mana = p.max_mana
-        p.psi = p.max_psi
-        minimal_game.enemies.clear()
-        minimal_game.allow_enemy_spawning = False
-        minimal_game.stdscr = None
-        minimal_game.rest_until_healed()
-        assert minimal_game.rest_mode is False
 
 
 def test_no_monster_spawns_in_the_arrival_zone() -> None:

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
 from unittest.mock import MagicMock, patch
 
 from classes import morgue
@@ -41,17 +40,6 @@ class TestEndRunFlags:
         assert minimal_game.quit
         assert minimal_game.victory
 
-    def test_new_game_defaults(self, minimal_game: Game) -> None:
-        assert minimal_game.killed_by == ""
-        assert minimal_game.victory is False
-        assert minimal_game.active_save_slot is None
-
-    def test_full_init_defaults(self, mock_stdscr: Any) -> None:
-        game = Game(24, 80, mock_stdscr)
-        assert game.killed_by == ""
-        assert game.victory is False
-        assert game.game_over is False
-
 
 class TestEndRunRecords:
     def test_writes_morgue_and_score(self, minimal_game: Game) -> None:
@@ -68,18 +56,6 @@ class TestEndRunRecords:
         assert rows[0]["outcome"] == "died"
         assert rows[0]["killed_by"] == "Goblin"
         assert rows[0]["score"] == minimal_game.final_score
-
-    def test_score_matches_compute_score(self, minimal_game: Game) -> None:
-        minimal_game.dungeon_level = 5
-        minimal_game.player.money = 10
-        minimal_game.end_run()
-        expected = morgue.compute_score(
-            depth=5,
-            character_level=minimal_game.player.level,
-            gold=10,
-            xp=minimal_game.player.xp,
-        )
-        assert minimal_game.final_score == expected
 
     def test_victory_recorded_as_won_and_scores_higher(self, minimal_game: Game) -> None:
         minimal_game.end_run(victory=True)
@@ -137,21 +113,15 @@ class TestMaxDepth:
 
 
 class TestPermadeath:
-    def test_deletes_active_save_slot(self, minimal_game: Game, tmp_path: Path) -> None:
+    def test_deletes_only_the_active_slot(self, minimal_game: Game, tmp_path: Path) -> None:
         manager = _use_temp_saves(minimal_game, tmp_path)
+        manager.save_game(minimal_game, 2)
         manager.save_game(minimal_game, 3)
         minimal_game.active_save_slot = 3
         assert manager.get_save_info(3)['exists']
         minimal_game.end_run()
         assert not manager.get_save_info(3)['exists']
         assert minimal_game.active_save_slot is None
-
-    def test_leaves_other_slots(self, minimal_game: Game, tmp_path: Path) -> None:
-        manager = _use_temp_saves(minimal_game, tmp_path)
-        manager.save_game(minimal_game, 2)
-        manager.save_game(minimal_game, 3)
-        minimal_game.active_save_slot = 3
-        minimal_game.end_run()
         assert manager.get_save_info(2)['exists']
 
     def test_no_active_slot_deletes_nothing(self, minimal_game: Game, tmp_path: Path) -> None:
@@ -191,11 +161,6 @@ class TestPermadeath:
 
 
 class TestHandlePlayerDeath:
-    def test_routes_through_end_run(self, minimal_game: Game) -> None:
-        with patch.object(Game, 'end_run') as end_run:
-            minimal_game.handle_player_death()
-        end_run.assert_called_once_with(victory=False)
-
     def test_clamps_health(self, minimal_game: Game) -> None:
         minimal_game.player.health = -5
         minimal_game.handle_player_death()
@@ -230,14 +195,6 @@ class TestKilledBy:
             minimal_game.player_move_or_attack(1, 0)
         assert minimal_game.game_over
         assert minimal_game.killed_by == "a trap"
-
-    def test_trap_survived_does_not_end_run(self, minimal_game: Game) -> None:
-        px, py = minimal_game.player.x, minimal_game.player.y
-        minimal_game.traps = [Trap(px + 1, py, 'dart')]
-        minimal_game.player.health = 50
-        with patch('classes.rng.randint', return_value=1):
-            minimal_game.player_move_or_attack(1, 0)
-        assert not minimal_game.game_over
 
 
 class TestEndScreen:

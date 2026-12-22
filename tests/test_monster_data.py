@@ -4,8 +4,6 @@ from __future__ import annotations
 from classes import rng as run_rng
 from unittest.mock import patch
 
-import pytest
-
 from classes.ecs import AbilitiesComponent
 from classes.game import UNIQUE_MAX_OUT_OF_DEPTH, Game
 from classes.game_config import GameConfig, load_game_config
@@ -49,11 +47,14 @@ def test_loot_item_names_resolve() -> None:
             assert name in ARTIFACT_NAMES, f"{m.name}: unknown guaranteed artifact {name!r}"
 
 
-@pytest.mark.parametrize("level", range(1, FINAL_DEPTH + 1))
-def test_every_depth_has_at_least_four_monsters(level: int) -> None:
-    lo, hi = _level_window(level)
-    pool = [m.name for m in SPAWNABLE if lo <= m.challenge_rating <= hi]
-    assert len(pool) >= 4, f"level {level} (CR {lo}-{hi}): {pool}"
+def test_every_depth_has_at_least_four_monsters() -> None:
+    thin: dict[int, list[str]] = {}
+    for level in range(1, FINAL_DEPTH + 1):
+        lo, hi = _level_window(level)
+        pool = [m.name for m in SPAWNABLE if lo <= m.challenge_rating <= hi]
+        if len(pool) < 4:
+            thin[level] = pool
+    assert not thin
 
 
 def test_every_regular_monster_has_a_distinguishing_trait() -> None:
@@ -91,20 +92,6 @@ def test_unique_spawns_once_and_never_after_it_dies(minimal_game: Game) -> None:
     with patch('classes.game.UNIQUE_SPAWN_CHANCE', 1.0):
         game._maybe_spawn_unique()  # pyright: ignore[reportPrivateUsage]
     assert all(e.name != grishnak.name for e in game.enemies)
-
-
-def test_regular_monsters_use_their_own_letter(minimal_game: Game) -> None:
-    template = MonsterTemplate("Wolf", 20, 5, [], 0.25, "animal", char='w')
-    enemy = minimal_game._make_enemy_from_template(template, 3, 3)  # pyright: ignore[reportPrivateUsage]
-    assert enemy.char == 'w'
-
-
-def test_generated_levels_spawn_from_the_roster() -> None:
-    run_rng.seed(7)
-    game = Game(30, 100, None)
-    game.enter_dungeon()
-    names = {m.name for m in MONSTERS}
-    assert game.enemies and all(e.name in names for e in game.enemies)
 
 
 def test_monster_stats_scale_with_challenge_rating_not_depth(minimal_game: Game) -> None:

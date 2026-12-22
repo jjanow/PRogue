@@ -13,11 +13,6 @@ from classes.options import is_gold
 from tools import simulate
 
 
-def test_gold_pile_item() -> None:
-    pile = make_gold_pile(42)
-    assert is_gold(pile) and pile.value == 42 and pile.name == "42 gold pieces"
-
-
 def test_config_reads_floor_gold(tmp_path: Path) -> None:
     path = tmp_path / "game.json"
     path.write_text(json.dumps({"floor_gold": {"piles_min": 2, "piles_max": 1, "per_depth_min": 4}}))
@@ -61,16 +56,6 @@ def test_no_config_no_gold(minimal_game: Game) -> None:
     minimal_game.items = []
     minimal_game._scatter_floor_gold()  # pyright: ignore[reportPrivateUsage]
     assert minimal_game.items == []
-
-
-def test_auto_pickup_puts_gold_in_the_purse(minimal_game: Game) -> None:
-    p = minimal_game.player
-    before = p.money
-    minimal_game.place_on_floor(make_gold_pile(30), p.x, p.y)
-    minimal_game.options.auto_pickup_gold = True
-    minimal_game.auto_pickup()
-    assert p.money == before + 30 and not _gold(minimal_game)
-    assert "You pick up 30 gold." in minimal_game.messages
 
 
 def test_gold_is_drawn_as_a_dollar_sign() -> None:

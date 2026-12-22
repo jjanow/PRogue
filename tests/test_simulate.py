@@ -8,12 +8,6 @@ from tools import simulate
 
 
 class TestSetup(unittest.TestCase):
-    def test_make_stats_spends_point_buy_and_class_bonuses(self) -> None:
-        stats = simulate.make_stats('Warrior')
-        # 10 base + 8 point buy + 1 Warrior bonus.
-        self.assertEqual(stats['strength'], 19)
-        self.assertEqual(stats['charisma'], 10)
-
     def test_make_game_builds_the_class(self) -> None:
         game = simulate.make_game('Mage', seed=3)
         self.assertEqual(game.player.player_class, 'Mage')

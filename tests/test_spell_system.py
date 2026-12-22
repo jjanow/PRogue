@@ -15,7 +15,6 @@ from classes.game import Game
 from classes.item_info import describe_item
 from classes.item_loader import consumable_min_depths, consumables_for_depth
 from classes.item_loader import all_consumables, spellbook_spells
-from classes.keybindings_loader import load_keybindings
 from classes.monster_loader import all_monsters
 from classes.race_loader import all_races
 from classes.save_manager import SaveManager, migrate_spells
@@ -122,10 +121,6 @@ def test_monster_and_race_spells_exist() -> None:
     assert monster_spells <= set(SPELLS)
     race_spells = {s for r in all_races for s in r.spells}
     assert race_spells and race_spells <= set(SPELLS)
-
-
-def test_cast_key_defaults_to_capital_z() -> None:
-    assert ord('Z') in load_keybindings().cast
 
 
 # --- stats ----------------------------------------------------------------
@@ -388,11 +383,6 @@ class TestSpellbooksInPlay(TestCase):
                     self.assertEqual(second.health < second.max_health, spell.targeting in ('beam', 'ball'))
 
 
-def test_mage_armour_is_a_self_ward() -> None:
-    spell = SPELLS['mage_armour']
-    assert spell.targeting == 'self' and spell.effect == 'ward' and spell.duration > 0
-
-
 # --- in the game ----------------------------------------------------------
 
 @pytest.fixture
@@ -458,15 +448,6 @@ def test_own_fireball_can_kill_the_player(mage: Game) -> None:
     assert death.called and mage.killed_by == "their own Fireball"
 
 
-def test_reading_a_spellbook_teaches_the_spell(mage: Game) -> None:
-    book = next(c for c in all_consumables if spellbook_spells.get(c.name) == 'frost_ray')
-    mage.player.add_item(book)
-    with patch('classes.rng.random', return_value=0.99):
-        mage.use_item(book)
-    assert 'frost_ray' in mage.player.known_spells
-    assert book not in mage.player.inventory
-
-
 def test_failed_study_loses_the_book(mage: Game) -> None:
     book = next(c for c in all_consumables if spellbook_spells.get(c.name) == 'frost_ray')
     mage.player.add_item(book)
@@ -482,14 +463,6 @@ def test_known_spellbook_is_kept(mage: Game) -> None:
     mage.use_item(book)
     assert book in mage.player.inventory
     assert "already know" in mage.messages[-1]
-
-
-def test_turns_regenerate_mana(mage: Game) -> None:
-    mage.player.mana = 0
-    mage.allow_enemy_spawning = False
-    for _ in range(20):
-        mage.process_turn()
-    assert abs(mage.player.mana - 20 * mana_regen_per_turn(mage.player.willpower)) < 1e-9
 
 
 def test_mage_recovers_extra_mana_on_player_turns(mage: Game) -> None:

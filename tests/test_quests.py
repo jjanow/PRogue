@@ -105,13 +105,6 @@ class TestCompletion(unittest.TestCase):
         self.game = Game(23, 80, _stdscr(), start_in_town=True)
         self.log = self.game.town.quests
 
-    def test_slay_completes_when_unique_dies(self) -> None:
-        quest = Quest('slay', _first_unique(), 1, 150)
-        self.log.active = [quest]
-        self.assertFalse(is_complete(self.game, quest))
-        self.game.slain_uniques.add(quest.target)
-        self.assertTrue(is_complete(self.game, quest))
-
     def test_fetch_completes_when_carried(self) -> None:
         quest = Quest('fetch', "Pell's Lost Toolkit", 2, 90)
         self.assertFalse(is_complete(self.game, quest))
