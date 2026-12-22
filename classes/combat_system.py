@@ -161,7 +161,8 @@ class CombatSystem:
             messages.append(f"You reach level {player.level}!")
 
         from classes import perks
-        gold = round(perks.modify(player, 'gold_found', getattr(enemy, 'gold_reward', 0)))
+        stolen = min(enemy.money, enemy.gold_reward)
+        gold = stolen + round(perks.modify(player, 'gold_found', enemy.gold_reward - stolen))
         loot_chance = perks.modify(player, 'loot', 0.05)
         if gold:
             player.money += gold

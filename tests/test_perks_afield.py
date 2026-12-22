@@ -207,6 +207,22 @@ def test_a_bribe_buys_a_fighter(game: Game) -> None:
     assert other.health < 400 or foe.health < 400
 
 
+def _after(g: Game, roll: float) -> object:
+    """The state of the run's generator after a shop room was made on ``roll``."""
+    rng.seed(4)
+    with patch('classes.rng.random', return_value=roll):
+        g._spawn_shop((1, 1, 38, 18))
+    return rng.state_to_json()
+
+
+def test_stolen_gold_comes_back_as_it_was(game: Game) -> None:
+    give(game, 'spoils_of_war')
+    p, thief = game.player, creature(game, 'Wolf')
+    p.money, thief.gold_reward, thief.money = 0, 150, 50
+    game.credit_kill(thief)
+    assert p.money == 50 + 130
+
+
 def test_the_well_connected_find_traders_at_town_prices(game: Game) -> None:
     def shops(roll: float) -> list[Shop]:
         game.shops = {}
@@ -215,7 +231,9 @@ def test_the_well_connected_find_traders_at_town_prices(game: Game) -> None:
         return list(game.shops.values())
     chance = SHOP_CONFIG.dungeon_chance
     assert [s.markup for s in shops(chance - 0.01)] == [1.5] and shops(chance * 2 - 0.01) == []
-    give(game, 'well_connected')
+    level = [(chance - 0.01, _after(game, chance - 0.01)), (chance + 0.01, _after(game, chance + 0.01))]
+    game.player.perks.chosen = ['well_connected', 'back_room']
+    assert [(roll, _after(game, roll)) for roll, _ in level] == level  # the rest of a seeded level stays as it was
     assert [s.markup for s in shops(chance * 2 - 0.01)] == [1.0] and shops(chance * 2 + 0.01) == []
 
 

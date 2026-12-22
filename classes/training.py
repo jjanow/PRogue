@@ -138,7 +138,7 @@ def train(entity: Entity, name: str) -> str:
         return f"Your {name} is past what a trainer can teach. Practice and books may take you further."
     price = lesson_price(entity, name)
     if purse(entity) < price:
-        return f"You can't afford a lesson in {name} ({price} gold; you have {entity.money})."
+        return f"You can't afford a lesson in {name} ({price} gold; you have {purse(entity)})."
     entity.money -= price
     skill_system.raise_value(entity, name, points)
     return f"You pay {price} gold. Your {name} skill rises to {skill_system.value(entity, name)}!"

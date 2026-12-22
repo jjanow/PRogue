@@ -478,7 +478,7 @@ def buy(shop: Shop, index: int, player: Entity) -> str:
     price = shop.price_of(entry, _charisma(player), _appearance(player), perks.bargain(player))
     name = player.item_name(entry.item)
     if purse(player) < price:
-        return f"You can't afford the {name} ({price} gold; you have {player.money})."
+        return f"You can't afford the {name} ({price} gold; you have {purse(player)})."
     count = shop.unit_count(entry)
     if isinstance(entry.item, Equipment):
         bought: Item = entry.item
@@ -500,16 +500,13 @@ def purse(player: Entity) -> int:
     return player.money + int(perks.modify(player, 'credit', 0))
 
 
-# The most a drink adds to Charisma for a while.
-_DRINK = max((float(i.value or 0) for i in all_consumables if i.effect_type == 'boost_charisma'), default=0.0)
-
-
 def sell_offer(item: Item, count: int, player: Entity, charisma: float | None = None) -> int:
     """What a shopkeeper pays for ``count`` of ``item`` (full rate only once it is fully identified), always
     less than the player could buy it for with a drink that raises Charisma. ``charisma`` replaces the player's."""
     value, looks = item_value(item, count), _appearance(player)
     charm = _charisma(player) if charisma is None else charisma
     sober = _charisma(player) - player.status_comp.magnitude(effects.boost_id('charisma'))
+    drink = max((float(i.value or 0) for i in all_consumables if i.effect_type == 'boost_charisma'), default=0.0)
     pricing = SHOP_CONFIG.pricing
     if player.identification is not None and not player.identification.is_fully_known(item):
         pricing = replace(pricing, unidentified_sell_factor=min(1.0, perks.modify(
@@ -519,7 +516,7 @@ def sell_offer(item: Item, count: int, player: Entity, charisma: float | None = 
         identified = True
     return sell_price(value, charm, identified, pricing, looks, skill_system.bargain_factor(player),
                       perks.modify(player, 'selling', 1),
-                      buy_price(value, max(charm, sober + _DRINK), appearance=looks, bargain=perks.bargain(player)))
+                      buy_price(value, max(charm, sober + drink), appearance=looks, bargain=perks.bargain(player)))
 
 
 def sell(shop: Shop, item: Item, player: Entity) -> str:
@@ -567,7 +564,7 @@ def buy_service(shop: Shop, index: int, player: Entity) -> str:
             item.curse_known = True
         return f"{shop.kind.keeper} finds no curse on anything you wear."
     if purse(player) < price:
-        return f"You can't afford that ({price} gold; you have {player.money})."
+        return f"You can't afford that ({price} gold; you have {purse(player)})."
     player.money -= price
     if service.effect == 'heal':
         player.health = player.max_health

@@ -461,7 +461,7 @@ Gold buys things. Millhaven has a **General Store** (food, drink, ammo, healing 
 
 - **Bookseller.** Every town has a market stall selling scrolls and spellbooks. It restocks five Scrolls of Recall per visit at a base price of 10 gold each. Find the Bookseller in the local `J` travel menu.
 - **Stock** is restocked every time you come back to town. The usual value cap is 150 gold + 40 per level of the deepest floor reached. Shop equipment is uncursed with a +0 numeric bonus. Named enchanted bases come with their usual effects, which count toward their price. Potions and scrolls you have not identified are still sold under their appearance.
-- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma, your Bartering skill and, a little, your Appearance.
+- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma, your Bartering skill and, a little, your Appearance. What a shop pays you is always less than the least you could buy the same thing for, a glass of wine included.
 - **Selling** pays half an item's value, a quarter for anything not fully identified (an unknown kind, or equipment whose enchantment or curse you don't know yet). You can never sell an item for as much as the shop charges for it. Artifacts can't be sold. What you sell joins the shop's stock until it restocks.
 - **The temple** heals you fully, cures poison, and lifts the curse from everything you wear; it charges nothing if there is nothing to heal, cure or uncurse.
 - **Dungeon shops** are rare: a level's shop room has a 35% chance of a keeper ("You hear the clink of coins"), stocked for that depth at a 50% markup. The shop keeps its stock when you leave and come back.

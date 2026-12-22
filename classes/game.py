@@ -2041,19 +2041,25 @@ class Game:
                     tension_warned = True
 
     def _spawn_shop(self, room: tuple[int, int, int, int]) -> None:
-        """A rare dungeon shop: with ``dungeon_shop.chance`` a keeper of a random kind in the room."""
-        if not SHOP_CONFIG.dungeon_kinds or random.random() >= perks.modify(
-                self.player, 'dungeon_shop', SHOP_CONFIG.dungeon_chance):
+        """A rare dungeon shop: with ``dungeon_shop.chance`` a keeper of a random kind in the room. What perks
+        change here draws from a generator of its own, so the rest of a seeded level stays as it was."""
+        if not SHOP_CONFIG.dungeon_kinds:
+            return
+        p, roll = self.player, random.random()
+        if roll >= perks.modify(p, 'dungeon_shop', SHOP_CONFIG.dungeon_chance):
             return
         spot = shopkeeper_spot(room, self.map)
         if spot is None or spot == (self.player.x, self.player.y):
             return
         x, y = spot
         self.map[y][x] = SHOPKEEPER_TILE
-        kind_id = random.choice(SHOP_CONFIG.dungeon_kinds)
-        self.shops[spot] = make_shop(
-            kind_id, x, y, self.dungeon_level,
-            perks.modify(self.player, 'dungeon_markup', SHOP_CONFIG.dungeon_markup), customer=self.player)
+        own = random.Random(roll)
+        rng = random.RNG if roll < SHOP_CONFIG.dungeon_chance else own
+        shop = make_shop(rng.choice(SHOP_CONFIG.dungeon_kinds), x, y, self.dungeon_level,
+                         perks.dungeon_markup(p, SHOP_CONFIG.dungeon_markup), rng)
+        if perks.modify(p, 'stock', 0) > 0 or perks.modify(p, 'stock_worth', 1) != 1:
+            shop.restock(self.dungeon_level, own, p)
+        self.shops[spot] = shop
         self.messages.append("You hear the clink of coins somewhere on this level.")
 
     def _setup_town_shops(self, spawns: dict[str, tuple[int, int]]) -> None:

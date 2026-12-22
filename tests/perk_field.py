@@ -59,7 +59,7 @@ def market(g: Game) -> dict[str, Any]:
     return {'price': perks.bargain(p), 'offers': (sell_offer(ware, 1, p), sell_offer(unknown, 1, p)), 'purse': purse(p),
             'stock': [len(s) for s in stock], 'worth': max(item_value(e.item) for s in stock for e in s),
             'dungeon': [shop.markup for shop in g.shops.values()],
-            'markup': perks.modify(p, 'dungeon_markup', SHOP_CONFIG.dungeon_markup)}
+            'markup': perks.dungeon_markup(p, SHOP_CONFIG.dungeon_markup)}
 
 
 def spoils(g: Game) -> dict[str, Any]:

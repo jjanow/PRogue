@@ -536,6 +536,11 @@ def bargain(entity: Entity) -> float:
     return modify(entity, 'buying', bargain_factor(entity))
 
 
+def dungeon_markup(entity: Entity, markup: float) -> float:
+    """What traders in a dungeon ask of the entity, as a multiple of the town price: never less than that."""
+    return max(1.0, modify(entity, 'dungeon_markup', markup))
+
+
 def tinkering(entity: Entity, chance: float) -> float:
     """The chance to pick a lock or disarm a trap, after the entity's perks."""
     return min(1.0, modify(entity, 'tinkering', chance))
@@ -931,12 +936,12 @@ def _bribe_price(game: Game, action: dict[str, Any]) -> int:
 
 
 def _bribe(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    """Pay a creature to fight for you for ``turns`` (the status ``charm``)."""
+    """Pay a creature to fight for you for ``turns`` (the status ``charm``); if it won't, you keep the gold."""
     price = _bribe_price(game, action)
     for target in recipients(game, action, moment):
-        game.player.money -= price
-        game.messages.append(f"It costs you {price} gold.")
-        effects.inflict(target, 'charm', game.messages, int(action['turns']), source=game.player.name)
+        if effects.inflict(target, 'charm', game.messages, int(action['turns']), source=game.player.name):
+            game.player.money -= price
+            game.messages.append(f"It costs you {price} gold.")
 
 
 def _detect(game: Game, action: dict[str, Any], moment: Moment) -> None:
@@ -973,7 +978,7 @@ def _trade(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """A trader with goods for the depth comes to you, wherever you are."""
     from classes.shop import SHOP_CONFIG, make_shop
     player = game.player
-    markup = modify(player, 'dungeon_markup', SHOP_CONFIG.dungeon_markup)
+    markup = dungeon_markup(player, SHOP_CONFIG.dungeon_markup)
     game.open_shop(make_shop(str(action['shop']), player.x, player.y, max(1, game.max_depth), markup, customer=player))
 
 
