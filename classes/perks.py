@@ -367,7 +367,12 @@ def choose(entity: Entity, perk_id: str) -> bool:
 
 
 def announce(entity: Entity, messages: list[str], key: str) -> None:
-    """One line for each choice that opened since the last call (``key`` opens the skill screen)."""
+    """One line for each choice that opened since the last call (``key`` opens the skill screen).
+    Called every turn, so it looks again only after a value changed."""
+    total = sum(entity.skills.values.values())
+    if total == entity.perks.checked:
+        return
+    entity.perks.checked = total
     for skill, milestone in pending(entity):
         slot = slot_key(skill, milestone)
         if slot not in entity.perks.announced:
@@ -385,7 +390,7 @@ def perks_from_dict(entity: Entity, data: dict[str, Any]) -> None:
     opens again; so is a second perk of one slot."""
     p = entity.perks
     p.chosen, p.cooldowns, p.announced = [], {}, [str(s) for s in data.get('announced', [])]
-    p.queue, p.settling, p.tuning = [], False, {}
+    p.queue, p.settling, p.tuning, p.checked = [], False, {}, -1
     slots: set[str] = set()
     for perk_id in data.get('chosen', []):
         perk = PERKS.get(str(perk_id))

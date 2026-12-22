@@ -10,6 +10,7 @@ Probes:
   shops   town stock at depth 1 against each class's starting gold
   altar   altar blessing odds by piety, forge cost and failure odds by enchantment
   skills  practice needed per 100 points of a skill, by cost multiplier
+  perks   the change in deaths one perk makes in the depth slices where a character could own it
   spells  ball and beam spells cast on real levels: hits, self hits, errors
 
 Every probe seeds the run RNG (``classes.rng``), so a seed gives the same numbers on the same
@@ -33,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from classes import features as room_features  # noqa: E402
 from classes import morgue  # noqa: E402
+from classes import perks  # noqa: E402
 from classes import rng as random  # noqa: E402
 from classes.borg import Borg, BorgStats as RunResult, chebyshev  # noqa: E402
 from classes import skill_system  # noqa: E402
@@ -502,6 +504,8 @@ class SliceResult:
     died_on: int
     turns: int
     end: str
+    uses: int = 0  # how often the perk under test did something
+    low: float = 1.0  # the lowest share of its health the character fell to
 
 
 def _slice_gear(game: Game, depth: int) -> None:
@@ -537,10 +541,17 @@ def _slice_gear(game: Game, depth: int) -> None:
     p.add_item(potion, SLICE_POTIONS[1])
 
 
-def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turns: int = 6000) -> SliceResult:
+def perk_skill_value(depth: int) -> int:
+    """A skill the character is devoted to when it reaches ``depth``: the slices' pace, without their cap."""
+    return min(skill_system.SETTINGS.max_value, skill_system.RANK_POINTS * (2 + depth))
+
+
+def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turns: int = 6000,
+               skill: str = '', perk: str = '') -> SliceResult:
     """Drop a character of level ``slice_level_for_depth(depth)``, geared for the depth, onto
     ``depth`` and let the bot play until it reaches ``depth + levels`` (or the final depth's end),
-    dies or uses up ``max_turns``."""
+    dies or uses up ``max_turns``. With ``skill`` the character is devoted to it (``perk_skill_value``)
+    and has ``perk`` or, without one, no perk at all; otherwise the bot chooses its perks as in play."""
     with _MorgueToTemp():
         game = make_game(class_name, seed * 100 + depth)
         p = game.player
@@ -548,12 +559,17 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
             p.gain_xp(p.xp_to_next_level - p.xp)
             Borg.spend_stat_picks(p)
         _slice_gear(game, depth)
+        if skill:
+            p.skills.values[skill] = max(perk_skill_value(depth), p.skills.values.get(skill, 0))
+            if perk and not perks.choose(p, perk):
+                raise ValueError(f"{perk} is out of reach at depth {depth}")
         p.health = p.max_health
         game.enter_dungeon()
         if depth > 1:
             game._travel_to(depth, 'down')  # pyright: ignore[reportPrivateUsage]
         start = game.turn_count
-        bot = Borg(game, knows_all=True, forced_descent=True, max_turns=start + max_turns)
+        bot = Borg(game, knows_all=True, forced_descent=True, max_turns=start + max_turns, takes_perks=not skill)
+        low = 1.0
         goal = min(depth + levels, game.final_depth)
         end = ''
         while not game.game_over and game.turn_count - start < max_turns:
@@ -561,17 +577,125 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
                 end = 'reached'
                 break
             stop = bot.play_turn()
+            low = min(low, max(0.0, p.health / p.max_health))
             if stop is not None:
                 end = stop
                 break
         died = game.game_over and not game.victory
         return SliceResult(class_name, depth, seed, died, game.killed_by or '' if died else '',
                            game.dungeon_level if died else 0, game.turn_count - start,
-                           'died' if died else (end or 'turn cap'))
+                           'died' if died else (end or 'turn cap'), p.perks.uses[perk], low)
 
 
 def _slice_job(job: tuple[str, int, int]) -> SliceResult:
     return play_slice(*job)
+
+
+# ---------------------------------------------------------------------------
+# Perks: what one perk does to the deaths of a depth slice
+# ---------------------------------------------------------------------------
+
+# No perk may move the deaths of a depth slice by more than this many percentage points.
+PERK_BOUND = 10.0
+# Seeds per perk after each look; the slices without a perk get PERK_CONTROL times as many, because
+# every perk of the skill is compared with them. A cell goes on to the next look while its
+# standard error is above PERK_ERROR, and to the last one while its change is above PERK_DOUBT.
+PERK_LOOKS = (60, 160, 400)
+PERK_CONTROL = 3
+PERK_ERROR = 4.0
+PERK_DOUBT = 5.0
+
+PerkJob = tuple[str, int, int, str, str]
+
+
+def perk_classes(skill: str) -> list[str]:
+    """Who would master ``skill``: the classes that start with it, else those with an aptitude for it, else all."""
+    return ([c.name for c in all_classes if c.skill_values.get(skill)]
+            or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) < 1.0] or class_names())
+
+
+def _perk_job(job: PerkJob) -> tuple[PerkJob, bool, int, float]:
+    class_name, depth, seed, skill, perk = job
+    r = play_slice(class_name, depth, seed, skill=skill, perk=perk)
+    return job, r.died, r.uses, r.low
+
+
+@dataclass
+class PerkCell:
+    """One perk at one depth: percentage points of deaths added, with the standard error."""
+    perk: str
+    depth: int
+    runs: int
+    base: float
+    change: float
+    error: float
+    used: float  # share of the runs in which it did something
+    low: float  # change in the lowest share of health, in percentage points
+
+    @property
+    def done(self) -> bool:
+        return self.error <= PERK_ERROR and abs(self.change) <= PERK_DOUBT
+
+
+def perk_cell(perk: str, depth: int, runs: dict[int, tuple[bool, int, float]],
+              control: dict[int, tuple[bool, int, float]]) -> PerkCell:
+    """Deaths with the perk against those without it. The perk's seeds are a part of the control's,
+    so the covariance over the shared seeds comes off the variance."""
+    n, m = len(runs), len(control)
+    died = sum(d for d, _, _ in runs.values()) / n
+    base = sum(d for d, _, _ in control.values()) / m
+    shared = [(d, control[s][0]) for s, (d, _, _) in runs.items() if s in control]
+    covariance = sum((a - died) * (b - base) for a, b in shared) / max(1, len(shared))
+
+    def variance(share: float, size: int) -> float:
+        smooth = (share * size + 1) / (size + 2)  # no deaths in 60 runs is not certainty
+        return smooth * (1 - smooth)
+    error = max(1e-9, variance(died, n) / n + variance(base, m) / m - 2 * covariance / m) ** 0.5
+    return PerkCell(perk, depth, n, 100 * base, 100 * (died - base), 100 * error,
+                    sum(u > 0 for _, u, _ in runs.values()) / n,
+                    100 * (statistics.mean([r[2] for r in runs.values()])
+                           - statistics.mean([control[s][2] for s in runs if s in control])))
+
+
+def measure_perks(skill: str, depths: Sequence[int], only: Sequence[str] = (), jobs: int = 0,
+                  looks: Sequence[int] = PERK_LOOKS, first_seed: int = 1) -> list[PerkCell]:
+    """Every perk of ``skill`` (or those in ``only``) at each of ``depths`` where the skill is past its milestone."""
+    classes = perk_classes(skill)
+    cells = [(p.id, d) for p in perks.PERKS.values() if p.skill == skill and (not only or p.id in only)
+             for d in depths if perk_skill_value(d) >= p.milestone]
+    runs: dict[tuple[str, int], dict[int, tuple[bool, int, float]]] = {}
+    results: dict[tuple[str, int], PerkCell] = {}
+    ctx = multiprocessing.get_context('spawn')
+    with ctx.Pool(jobs or max(1, min(12, (os.cpu_count() or 2) - 2))) as pool:
+        for look in looks:
+            open_cells = [c for c in cells if c not in results or not results[c].done]
+            wanted = [(perk, d, look) for perk, d in open_cells]
+            wanted += [('', d, look * PERK_CONTROL) for d in sorted({d for _, d in open_cells})]
+            work = [(classes[seed % len(classes)], d, seed, skill, perk) for perk, d, size in wanted
+                    for seed in range(first_seed, first_seed + size) if seed not in runs.get((perk, d), {})]
+            for (_, d, seed, _, perk), died, uses, low in pool.imap_unordered(_perk_job, work, chunksize=4):
+                runs.setdefault((perk, d), {})[seed] = (died, uses, low)
+            for perk, d in open_cells:
+                results[(perk, d)] = perk_cell(perk, d, runs[(perk, d)], runs[('', d)])
+    return [results[c] for c in cells]
+
+
+def probe_perks(skills: Sequence[str], depths: Sequence[int], only: Sequence[str], jobs: int,
+                looks: Sequence[int] = PERK_LOOKS, first_seed: int = 1) -> str:
+    out = [f"Perks: deaths with one perk against the same character without it, in percentage points (bound {PERK_BOUND:g}).",
+           "'used': runs in which it did something; 'low': change in the lowest health reached; "
+           "OVER: past the bound; ?: the bound is within two standard errors"]
+    for skill in skills:
+        rows: list[list[object]] = []
+        for c in measure_perks(skill, depths, only, jobs, looks, first_seed):
+            mark = ('OVER' if abs(c.change) > PERK_BOUND else '?' if abs(c.change) + 2 * c.error > PERK_BOUND else '')
+            if not c.used:
+                mark = 'NEVER USED'
+            rows.append([c.perk, c.depth, c.runs, f"{c.base:.0f}%", f"{c.change:+.1f}", f"{c.error:.1f}",
+                         f"{100 * c.used:.0f}%", f"{c.low:+.1f}", mark])
+        out.append(f"\n{skill} ({', '.join(perk_classes(skill))})")
+        out.append(_table(['perk', 'depth', 'runs', 'deaths', 'change', 'error', 'used', 'low', ''], rows))
+    return '\n'.join(out)
 
 
 def run_slices(classes: Sequence[str], depths: Sequence[int], seeds: Sequence[int],
@@ -703,7 +827,8 @@ def probe_check(jobs: int = 0, update: bool = False, path: str = BASELINE_PATH) 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('probe', choices=['runs', 'duel', 'levels', 'shops', 'altar', 'skills', 'spells', 'slices', 'check', 'all'])
+    ap.add_argument('probe', choices=['runs', 'duel', 'levels', 'shops', 'altar', 'skills', 'spells', 'slices', 'check', 'perks',
+                                      'all'])
     ap.add_argument('--classes', default=','.join(class_names()), help='comma list (default: all)')
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--runs', type=int, default=10, help='bot runs per class')
@@ -713,7 +838,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--level', type=int, default=0, help='player level in duels (default depth + 1)')
     ap.add_argument('--jobs', type=int, default=0, help='processes for slices/check (default: CPUs - 2, at most 12)')
     ap.add_argument('--update-baseline', action='store_true', help='check: write the results as the new baseline')
+    ap.add_argument('--skills', default='', help='perks: comma list (default: every skill with perks)')
+    ap.add_argument('--perks', default='', help='perks: comma list of perk IDs (default: all of the skills)')
+    ap.add_argument('--looks', default=','.join(map(str, PERK_LOOKS)), help='perks: runs per perk and depth at each look')
     args = ap.parse_args(argv)
+    if args.probe == 'perks':
+        only = [i for i in args.perks.split(',') if i]
+        skills = [s for s in args.skills.split(',') if s] or list(dict.fromkeys(
+            p.skill for p in perks.PERKS.values() if not only or p.id in only))
+        depths = CHECK_DEPTHS if args.depths == ap.get_default('depths') else [int(d) for d in args.depths.split(',')]
+        print(probe_perks(skills, depths, only, args.jobs, [int(n) for n in args.looks.split(',')], args.seed))
+        return 0
     if args.probe == 'check':
         report, flagged = probe_check(args.jobs, args.update_baseline)
         print(report)
