@@ -162,7 +162,7 @@ def test_choosing_on_the_skill_screen(game: Game) -> None:
     order = perks.pending(p)
     game.handle_input(ord('*'))
     title, shown = perk_menu.choice_lines(game, 80)
-    assert f"{order[0][0]} 250" in title and max(map(len, [title, *shown])) < 90
+    assert f"{order[0][0]} 250" in title and max(map(len, [title, *shown])) < 74
     game.handle_input(10)  # nothing marked yet: Enter does nothing
     assert p.perks.chosen == []
     game.handle_input(ord('b'))

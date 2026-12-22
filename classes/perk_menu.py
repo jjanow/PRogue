@@ -72,7 +72,7 @@ def choice_lines(game: Game, width: int) -> tuple[str, list[str]]:
     if choice is None or not waiting:
         return "No perk to choose.", []
     skill, milestone = waiting[choice.slot]
-    header = f"Perk for {skill} {milestone}: a letter marks one, Enter takes it for good, escape goes back"
+    header = f"Perk for {skill} {milestone}: letter marks, Enter takes it for good, Esc back"
     lines: list[str] = []
     for i, perk in enumerate(perks.options(skill, milestone)):
         marked = '   <- Enter takes this one' if i == choice.marked else ''
