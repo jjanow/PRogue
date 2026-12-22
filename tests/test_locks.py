@@ -134,13 +134,15 @@ class TestLockedDoorPlay:
     def test_pick_with_lockpicking_trains_it(self, door_game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
         hero = door_game.player
         hero.skills.learns = True
-        hero.skills.ranks["Lockpicking"] = 1
+        hero.skills.values["Lockpicking"] = 100
         monkeypatch.setattr('classes.game.random.random', lambda: 0.0)
         door_game.open_door(1, 0)
         assert "The lock clicks open." in door_game.messages
         assert door_game.map[4][6] == '/'
         gains = sk.SETTINGS.gains
-        assert hero.skills.progress["Lockpicking"] == gains['lock_attempt'] + gains['lock_opened']
+        practised = 5 * sk.progress_needed(hero, "Lockpicking") + hero.skills.progress["Lockpicking"]
+        assert hero.skills.values["Lockpicking"] == 105
+        assert practised == pytest.approx(gains['lock_attempt'] + gains['lock_opened'])  # pyright: ignore[reportUnknownMemberType]
 
     def test_pathing_treats_locked_doors_as_walls(self, door_game: Game) -> None:
         game = door_game

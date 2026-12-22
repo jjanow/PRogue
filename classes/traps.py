@@ -199,14 +199,15 @@ def detection_chance(
     return _clamp(chance, config.min_chance, config.max_chance)
 
 
-def disarm_skill_bonus(skill_level: int = 0) -> int:
-    """Points added to Dex when disarming: ``lockpick_disarm_per_rank`` (2) per Lockpicking rank."""
+def disarm_skill_bonus(skill_level: float = 0) -> float:
+    """Points added to Dex when disarming: ``lockpick_disarm_per_rank`` (2) per Lockpicking rank, in
+    proportion between ranks."""
     from classes.skill_system import SETTINGS
-    return int(skill_level * SETTINGS.lockpick_disarm_per_rank)
+    return skill_level * SETTINGS.lockpick_disarm_per_rank
 
 
 def disarm_chance(
-    dexterity: float, difficulty: int, skill: int = 0,
+    dexterity: float, difficulty: int, skill: float = 0,
     config: DisarmConfig = TRAP_CONFIG.disarm,
 ) -> float:
     """Chance to disarm a found trap: ``base`` plus ``per_point`` per point of

@@ -511,19 +511,17 @@ class Renderer:
         stdscr.refresh()
 
     def skill_screen_lines(self) -> tuple[str, list[str]]:
-        """Header and one line per skill: key, name, rank, practice toward the next rank, point cost."""
+        """Header and one line per skill: key, name, value, title, bar to the next title, point cost, effect."""
         p = self.game.player
-        header = f"Skills: a letter spends skill points, escape exits.  Unspent points: {p.skills.points}"
+        header = (f"Skills: a letter spends points for +{skill_system.SETTINGS.purchase_step}, escape exits.  "
+                  f"Unspent points: {p.skills.points}")
         lines: list[str] = []
         for i, name in enumerate(skill_system.skill_names()[:26]):
-            r = skill_system.rank(p, name)
-            if r >= skill_system.SETTINGS.max_rank:
-                practice, cost = "max", "-"
-            else:
-                done = p.skills.progress.get(name, 0.0)
-                practice = f"{int(100 * done / skill_system.progress_needed(p, name)):>3}%"
-                cost = str(skill_system.point_cost(p, name))
-            lines.append(f"{chr(97 + i)}) {name:<15} rank {r:>2}  practice {practice:>4}  cost {cost:>2}")
+            maxed = skill_system.value(p, name) >= skill_system.SETTINGS.max_value
+            cost = "-" if maxed else str(skill_system.point_cost(p, name))
+            filled = int(8 * skill_system.title_progress(p, name))
+            lines.append(f"{chr(97 + i)}) {name:<14} {skill_system.value(p, name):>4} {skill_system.title(p, name):<11} "
+                         f"[{'#' * filled:-<8}] cost {cost:<2} {skill_system.effect_text(p, name):<24}")
         return header, lines
 
     def draw_skill_screen(self, stdscr: Screen) -> None:
@@ -537,6 +535,8 @@ class Renderer:
             if i + 2 >= height - 2:
                 break
             text = f"{line}  {descriptions[names[i]].description}"
+            if width - len(line) < 40:  # no room for a readable description
+                text = line
             stdscr.addstr(i + 2, 0, text[:width - 1], screen_colour(stdscr, 4))
         last = self.game.messages[-1] if len(self.game.messages) else ""
         if height > 2:

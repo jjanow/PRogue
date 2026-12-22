@@ -16,7 +16,7 @@ class CombatSystem:
     def combat(attacker: Entity, defender: Entity, messages: list[str], offhand: bool = False) -> bool:
         """One melee attack; ``offhand`` swings the off-hand weapon (Dual Wielding) instead.
 
-        Skills (all neutral at rank 0): the weapon's skill adds accuracy and damage, Backstab
+        Skills (all neutral at 0): the weapon's skill adds accuracy and damage, Backstab
         multiplies damage on an unaware defender, the off-hand attack has its own accuracy
         penalty and damage share. A learning attacker practises the weapon's skill (and
         Backstab, Dual Wielding) on a hit; a learning defender with a shield practises Shields when the attack misses.

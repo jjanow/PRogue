@@ -4,12 +4,12 @@ Run ``python tools/simulate.py <probe> [options]``; ``python tools/simulate.py a
 
 Probes:
   runs    a bot plays whole runs per class (explore, fight, rest, eat, quaff, descend) and reports
-          depth reached, cause of death, turns per level, character level and skill ranks
+          depth reached, cause of death, turns per level, character level and skill values
   duel    melee duels: each class at a given level against the monster pool of each depth
   levels  generated levels by depth: monsters (count, HP, strength), traps, locked doors, items
   shops   town stock at depth 1 against each class's starting gold
   altar   altar blessing odds by piety, forge cost and failure odds by enchantment
-  skills  practice events needed per skill rank, by cost multiplier
+  skills  practice needed per 100 points of a skill, by cost multiplier
   spells  ball and beam spells cast on real levels: hits, self hits, errors
 
 Every probe seeds the run RNG (``classes.rng``), so a seed gives the same numbers on the same
@@ -179,14 +179,14 @@ def probe_runs(classes: Sequence[str], seeds: Sequence[int], max_turns: int) -> 
 
     skill_rows: list[list[object]] = []
     for name in classes:
-        ranks: dict[str, list[int]] = {}
+        values: dict[str, list[int]] = {}
         results = [r for r in all_results if r.class_name == name]
         for r in results:
-            for k, v in r.skill_ranks.items():
-                ranks.setdefault(k, []).append(v)
-        skill_rows.append([name, ', '.join(f"{k} {statistics.median(v):g}" for k, v in sorted(ranks.items()))])
-    out.append("\nSkill ranks at the end of the run (median over runs that have the skill)")
-    out.append(_table(['class', 'ranks'], skill_rows))
+            for k, v in r.skill_values.items():
+                values.setdefault(k, []).append(v)
+        skill_rows.append([name, ', '.join(f"{k} {statistics.median(v):g}" for k, v in sorted(values.items()))])
+    out.append("\nSkill values at the end of the run (median over runs that have the skill)")
+    out.append(_table(['class', 'skills'], skill_rows))
     def med(n: str, f: Callable[[RunResult], float]) -> float:
         return statistics.median([f(r) for r in all_results if r.class_name == n])
     use_rows = [[n, med(n, lambda r: r.potions), med(n, lambda r: r.casts), med(n, lambda r: r.shots),
@@ -389,21 +389,22 @@ def probe_skills() -> str:
     mults = sorted({s.cost_multiplier for s in skill_system.SKILL_CONFIG.skills.values()} | {0.5, 1.0})
     rows: list[list[object]] = []
     dummy = Entity(0, 0, '@', 'Dummy', 10, 0, 0)
-    for target in range(1, settings.max_rank + 1):
+    step = skill_system.RANK_POINTS
+    for target in range(step, settings.max_value + 1, step):
         row: list[object] = [target]
         for m in mults:
             total = 0.0
-            for r in range(target):
-                dummy.skills.ranks['Stealth'] = r
+            for start in range(0, target, step):
+                dummy.skills.values['Stealth'] = start
                 dummy.skills.aptitudes['Stealth'] = m
-                total += skill_system.progress_needed(dummy, 'Stealth')
-            row.append(int(total))
+                total += step * skill_system.progress_needed(dummy, 'Stealth')
+            row.append(round(total))
         rows.append(row)
-    out = ["Skills: practice points from rank 0 to each rank, by cost multiplier "
+    out = ["Skills: practice from 0 to each value, by cost multiplier "
            f"(gains per event: {', '.join(f'{k} {v:g}' for k, v in settings.gains.items())})"]
-    out.append(_table(['rank', *[f"x{m:g}" for m in mults]], rows))
+    out.append(_table(['value', *[f"x{m:g}" for m in mults]], rows))
     out.append(f"Skill points: {settings.points_per_level} per character level; "
-               "the run probe shows the ranks bots actually reach")
+               "the run probe shows the values bots actually reach")
     return '\n'.join(out)
 
 
@@ -472,8 +473,8 @@ def default_level_for_depth(depth: int) -> int:
 # A slice character represents a full bot run arriving on the depth: about one level gained per
 # floor, every slot filled from depth 3-5, trained class skills, and about three healing potions.
 SLICE_POTIONS = ('Health Potion', 3)
-SLICE_SKILL_CAP = {'Evocation': 10}
-SLICE_SKILL_DEFAULT_CAP = 6
+SLICE_SKILL_CAP = {'Evocation': 1000}
+SLICE_SKILL_DEFAULT_CAP = 600
 
 
 def slice_level_for_depth(depth: int) -> int:
@@ -528,9 +529,10 @@ def _slice_gear(game: Game, depth: int) -> None:
         slot['item'] = None
         p.add_item(piece)
         p.equip_item(piece)
-    for name, start in list(p.skills.ranks.items()):
+    for name, start in list(p.skills.values.items()):
         if start > 0:
-            p.skills.ranks[name] = max(start, min(SLICE_SKILL_CAP.get(name, SLICE_SKILL_DEFAULT_CAP), 2 + depth))
+            trained = min(SLICE_SKILL_CAP.get(name, SLICE_SKILL_DEFAULT_CAP), skill_system.RANK_POINTS * (2 + depth))
+            p.skills.values[name] = max(start, trained)
     potion = next(c for c in all_consumables if c.name == SLICE_POTIONS[0])
     p.add_item(potion, SLICE_POTIONS[1])
 

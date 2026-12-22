@@ -40,7 +40,7 @@ class TestBot(unittest.TestCase):
 class TestProbes(unittest.TestCase):
     def test_static_probes_report(self) -> None:
         self.assertIn('Altar', simulate.probe_altar(20, 1))
-        self.assertIn('rank', simulate.probe_skills())
+        self.assertIn('1000', simulate.probe_skills())
         self.assertIn('General Store', simulate.probe_shops(['Warrior'], 1, 2, 1))
 
     def test_level_and_spell_probes_report(self) -> None:
@@ -67,7 +67,7 @@ class TestSlices(unittest.TestCase):
         worn = [s['item'] for s in game.player.equipment.values() if s['item'] is not None]
         self.assertGreaterEqual(len(worn), 12)
         self.assertTrue(all(w.enchantment == simulate.slice_enchantment(7) and not w.cursed for w in worn))
-        self.assertEqual(game.player.skills.ranks['Swords'], 6)
+        self.assertEqual(game.player.skills.values['Swords'], 600)
         self.assertEqual(simulate.slice_level_for_depth(1), 1)
         self.assertEqual(simulate.slice_level_for_depth(9), 9)
 

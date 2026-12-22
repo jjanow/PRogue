@@ -13,7 +13,7 @@
         "Crude Helm",
         {"name": "Health Potion", "count": 2}
       ],
-      "skills": {"Swords": 2, "Shields": 1, "Axes": 1},
+      "skill_values": {"Swords": 200, "Shields": 100, "Axes": 100},
       "aptitudes": {
         "Swords": 0.7, "Axes": 0.7, "Blunt Weapons": 0.8, "Polearms": 0.8, "Shields": 0.7,
         "Conjuration": 1.6, "Evocation": 1.6, "Restoration": 1.6
@@ -33,7 +33,7 @@
         {"name": "Arrow", "count": 40},
         {"name": "Health Potion", "count": 2}
       ],
-      "skills": {"Archery": 2, "Thrown Weapons": 1, "Stealth": 1},
+      "skill_values": {"Archery": 200, "Thrown Weapons": 100, "Stealth": 100},
       "aptitudes": {
         "Archery": 0.6, "Thrown Weapons": 0.7, "Stealth": 0.8, "First Aid": 0.7,
         "Conjuration": 1.4, "Evocation": 1.4, "Restoration": 1.4
@@ -53,7 +53,7 @@
         {"name": "Minor Mana Potion", "count": 3},
         {"name": "Health Potion", "count": 1}
       ],
-      "skills": {"Evocation": 2, "Conjuration": 1},
+      "skill_values": {"Evocation": 200, "Conjuration": 100},
       "aptitudes": {
         "Conjuration": 0.6, "Evocation": 0.6, "Restoration": 0.6,
         "Swords": 1.5, "Axes": 1.5, "Blunt Weapons": 1.5, "Polearms": 1.5, "Shields": 1.5, "Dual Wielding": 1.5
@@ -73,7 +73,7 @@
         {"name": "Antidote", "count": 1},
         {"name": "Health Potion", "count": 1}
       ],
-      "skills": {"Stealth": 2, "Backstab": 2, "Lockpicking": 2, "Daggers": 1, "Dual Wielding": 1},
+      "skill_values": {"Stealth": 200, "Backstab": 200, "Lockpicking": 200, "Daggers": 100, "Dual Wielding": 100},
       "aptitudes": {
         "Stealth": 0.6, "Backstab": 0.6, "Lockpicking": 0.6, "Daggers": 0.6, "Dual Wielding": 0.8,
         "Thrown Weapons": 0.8, "Shields": 1.4,
@@ -93,7 +93,7 @@
         {"name": "Cure Light Wounds", "count": 2},
         {"name": "Minor Mana Potion", "count": 1}
       ],
-      "skills": {"Restoration": 2, "Blunt Weapons": 1, "Shields": 1},
+      "skill_values": {"Restoration": 200, "Blunt Weapons": 100, "Shields": 100},
       "aptitudes": {
         "Restoration": 0.6, "Blunt Weapons": 0.7, "Shields": 0.8, "First Aid": 0.6,
         "Swords": 1.3, "Axes": 1.3, "Daggers": 1.3, "Evocation": 1.4

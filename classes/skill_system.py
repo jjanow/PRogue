@@ -1,15 +1,17 @@
-"""Skills: ranks gained by practice and skill points, and what each rank does.
+"""Skills: values from 0 to 1000, raised by practice and skill points, and what they do.
 
 ``data/skills.json`` lists the skills (``name``, ``cost_multiplier``, ``description``, a
-``school`` for magic skills) and a ``settings`` object with every tuning number. Ranks live
+``school`` for magic skills) and a ``settings`` object with every tuning number. Values live
 in ``Entity.skills`` (``SkillsComponent``). Only an entity whose skills ``learns`` (the
-player) gains practice; monsters have rank 0 everywhere, which makes every hook neutral.
+player) gains practice; monsters have 0 everywhere, which makes every hook neutral.
 
-Rank formula: going from rank ``r`` to ``r + 1`` takes ``progress_per_rank * (r + 1) *
-cost_multiplier`` practice, or ``ceil((r + 1) * cost_multiplier / 2)`` skill points. The
-multiplier is the entity's own aptitude when it has one (``SkillsComponent.aptitudes``),
-otherwise the skill's ``cost_multiplier``. Every hook returns the plain (pre-skill) value
-at rank 0 and draws no random number.
+``RANK_POINTS`` (100) points are one rank, the unit of every ``*_per_rank`` setting: ``rank``
+gives ``value / 100`` as a fraction, so every point counts. One point takes ``progress_per_rank
+/ 100 * (value // 100 + 1) * cost_multiplier`` practice, and ``purchase_step`` (10) points cost
+``ceil((value // 100 + 1) * cost_multiplier / 2)`` skill points. The multiplier is the entity's
+own aptitude when it has one (``SkillsComponent.aptitudes``), otherwise the skill's
+``cost_multiplier``. Every hook returns the plain (pre-skill) value at 0 and draws no random
+number.
 """
 from __future__ import annotations
 
@@ -37,6 +39,13 @@ DUAL_WIELDING = "Dual Wielding"
 SHIELDS = "Shields"
 FIRST_AID = "First Aid"
 REQUIRED_SKILLS = frozenset({STEALTH, BACKSTAB, LOCKPICKING, ARCHERY, THROWN, DUAL_WIELDING, SHIELDS, FIRST_AID})
+
+# Points of a skill in one rank, the unit of the ``*_per_rank`` settings.
+RANK_POINTS = 100
+# A gain is reported whenever it passes a multiple of this.
+MESSAGE_STEP = 10
+# Practice this close to a point (as a fraction of it) counts as the point: float rounding only.
+_POINT_EPSILON = 1e-9
 
 # Practice events and what earns them (the amounts are ``settings.gains``).
 GAIN_EVENTS = frozenset({
@@ -79,11 +88,20 @@ def _default_gains() -> dict[str, float]:
 
 
 @dataclass(frozen=True)
+class SkillTitle:
+    """What a skill of at least ``value`` is called."""
+    value: int
+    name: str
+
+
+@dataclass(frozen=True)
 class SkillSettings:
-    max_rank: int = 10
+    max_value: int = 1000
     progress_per_rank: float = 12.0
-    points_per_level: int = 2
-    starting_rank: int = 1
+    points_per_level: int = 20
+    purchase_step: int = 10
+    starting_value: int = 100
+    titles: tuple[SkillTitle, ...] = (SkillTitle(0, "Novice"),)
     gains: dict[str, float] = field(default_factory=_default_gains)
     stealth_noise_per_rank: float = 0.07
     stealth_min_noise_factor: float = 0.3
@@ -143,7 +161,13 @@ def _build_settings(raw: dict[str, Any]) -> SkillSettings:
                 str(k): (int(v) if k == 'max_entries' else float(v)) for k, v in dict(value).items()
             }
             kwargs['locks'] = LockSettings(**lock_kwargs)
-        elif f.name in ('max_rank', 'points_per_level', 'starting_rank', 'sneak_radius',
+        elif f.name == 'titles':
+            titles = tuple(sorted((SkillTitle(int(t['value']), str(t['name'])) for t in value),
+                                  key=lambda t: t.value))
+            if not titles or titles[0].value != 0:
+                raise ValueError("skills.json: titles must start at value 0")
+            kwargs['titles'] = titles
+        elif f.name in ('max_value', 'points_per_level', 'purchase_step', 'starting_value', 'sneak_radius',
                         'offhand_max_weight', 'regen_interval', 'first_aid_min_interval'):
             kwargs[f.name] = int(value)
         else:
@@ -187,14 +211,41 @@ def school_skill(school: str) -> Optional[str]:
 
 
 # ----------------------------------------------------------------------
-# Ranks, practice and points
+# Values, practice and points
 # ----------------------------------------------------------------------
 
-def rank(entity: Entity, name: Optional[str]) -> int:
-    """``entity``'s rank in skill ``name`` (0 when untrained or ``name`` is None)."""
+def value(entity: Entity, name: Optional[str]) -> int:
+    """``entity``'s value in skill ``name`` (0 when untrained or ``name`` is None)."""
     if name is None:
         return 0
-    return entity.skills.ranks.get(name, 0)
+    return entity.skills.values.get(name, 0)
+
+
+def rank(entity: Entity, name: Optional[str]) -> float:
+    """``value`` in ranks of ``RANK_POINTS``, as a fraction: what every effect multiplies."""
+    return value(entity, name) / RANK_POINTS
+
+
+def has_rank(entity: Entity, name: str) -> bool:
+    """At least one full rank: enough to pick locks or fight with two weapons."""
+    return value(entity, name) >= RANK_POINTS
+
+
+def _title(points: int) -> SkillTitle:
+    return next(t for t in reversed(SETTINGS.titles) if points >= t.value)
+
+
+def title(entity: Entity, name: str) -> str:
+    """The title for the entity's value in ``name`` (Novice, Apprentice, ...)."""
+    return _title(value(entity, name)).name
+
+
+def title_progress(entity: Entity, name: str) -> float:
+    """How far (0 to 1) the value is from its title to the next one; 1 at the last title."""
+    points = value(entity, name)
+    low = _title(points).value
+    high = next((t.value for t in SETTINGS.titles if t.value > points), None)
+    return 1.0 if high is None else (points - low) / (high - low)
 
 
 def cost_multiplier(entity: Entity, name: str) -> float:
@@ -205,54 +256,73 @@ def cost_multiplier(entity: Entity, name: str) -> float:
     return skill.cost_multiplier if skill is not None else 1.0
 
 
+def _next_rank(entity: Entity, name: str) -> int:
+    return value(entity, name) // RANK_POINTS + 1
+
+
 def progress_needed(entity: Entity, name: str) -> float:
-    """Practice needed to go from the current rank to the next."""
-    return SETTINGS.progress_per_rank * (rank(entity, name) + 1) * cost_multiplier(entity, name)
+    """Practice needed for the next point: a hundredth of the rank it belongs to."""
+    return SETTINGS.progress_per_rank * _next_rank(entity, name) * cost_multiplier(entity, name) / RANK_POINTS
 
 
-def _rank_up(entity: Entity, name: str) -> str:
-    entity.skills.ranks[name] = rank(entity, name) + 1
-    return f"Your {name} skill rises to {entity.skills.ranks[name]}!"
+def _rise_message(name: str, before: int, after: int) -> list[str]:
+    """What the player reads after a gain: only when it passed a title or a multiple of ``MESSAGE_STEP``."""
+    if _title(after) != _title(before):
+        return [f"Your {name} skill rises to {after}: {_title(after).name}!"]
+    if after // MESSAGE_STEP > before // MESSAGE_STEP:
+        return [f"Your {name} skill rises to {after}!"]
+    return []
 
 
 def practice(entity: Entity, name: Optional[str], event: str) -> list[str]:
-    """Add ``settings.gains[event]`` practice to ``name``; returns rank-up messages.
+    """Add ``settings.gains[event]`` practice to ``name``; returns the message to show, if any.
 
     Nothing happens for an entity that does not learn, an unknown skill or a maxed one.
     """
     if name is None or not entity.skills.learns or name not in SKILL_CONFIG.skills:
         return []
-    messages: list[str] = []
+    before = value(entity, name)
     progress = entity.skills.progress.get(name, 0.0) + SETTINGS.gains.get(event, 0.0)
-    while rank(entity, name) < SETTINGS.max_rank and progress >= progress_needed(entity, name):
-        progress -= progress_needed(entity, name)
-        messages.append(_rank_up(entity, name))
-    if rank(entity, name) >= SETTINGS.max_rank:
+    while (points := value(entity, name)) < SETTINGS.max_value:
+        # All of this rank's points at once, so rounding can't build up point by point.
+        needed = progress_needed(entity, name)
+        room = min(RANK_POINTS - points % RANK_POINTS, SETTINGS.max_value - points)
+        gained = min(room, math.floor(progress / needed + _POINT_EPSILON))
+        if gained <= 0:
+            break
+        progress = max(0.0, progress - gained * needed)
+        entity.skills.values[name] = points + gained
+    else:
         progress = 0.0
     entity.skills.progress[name] = progress
-    return messages
+    return _rise_message(name, before, value(entity, name))
 
 
 def point_cost(entity: Entity, name: str) -> int:
-    """Skill points to buy the next rank of ``name``: ``ceil((rank + 1) * multiplier / 2)``, at least 1."""
-    return max(1, math.ceil((rank(entity, name) + 1) * cost_multiplier(entity, name) / 2))
+    """Skill points to buy ``purchase_step`` more of ``name``: ``ceil(next rank * multiplier / 2)``, at least 1."""
+    return max(1, math.ceil(_next_rank(entity, name) * cost_multiplier(entity, name) / 2))
 
 
 def spend_points(entity: Entity, name: str) -> tuple[bool, str]:
-    """Buy the next rank of ``name`` with skill points; returns (bought, message)."""
+    """Buy ``purchase_step`` more of ``name`` with skill points; returns (bought, message).
+
+    Practice toward the next point is kept: it is less than one point, and points never get cheaper.
+    """
     if name not in SKILL_CONFIG.skills:
         return False, "There is no such skill."
-    if rank(entity, name) >= SETTINGS.max_rank:
+    before = value(entity, name)
+    if before >= SETTINGS.max_value:
         return False, f"Your {name} skill is already at its peak."
     cost = point_cost(entity, name)
     if entity.skills.points < cost:
         return False, f"Raising {name} costs {cost} skill points; you have {entity.skills.points}."
     entity.skills.points -= cost
-    message = _rank_up(entity, name)
-    # Practice toward the old rank carries over, but never past the new one's need.
-    entity.skills.progress[name] = min(entity.skills.progress.get(name, 0.0), progress_needed(entity, name) - 1)
-    entity.skills.progress[name] = max(0.0, entity.skills.progress[name])
-    return True, message
+    after = min(SETTINGS.max_value, before + SETTINGS.purchase_step)
+    entity.skills.values[name] = after
+    if after >= SETTINGS.max_value:
+        entity.skills.progress[name] = 0.0
+    message = _rise_message(name, before, after)
+    return True, message[0] if message else f"Your {name} skill rises to {after}!"
 
 
 def grant_level_points(entity: Entity) -> None:
@@ -262,20 +332,20 @@ def grant_level_points(entity: Entity) -> None:
 
 
 def apply_starting_skills(entity: Entity, names: list[str]) -> None:
-    """A new character: it learns from now on, and each named skill starts at ``starting_rank``.
+    """A new character: it learns from now on, and each named skill starts at ``starting_value``.
 
     Unknown names are ignored. Used for a character's free skill picks (``class_loader.apply_class``).
     """
     entity.skills.learns = True
     for name in names:
         if name in SKILL_CONFIG.skills:
-            entity.skills.ranks[name] = max(rank(entity, name), SETTINGS.starting_rank)
+            entity.skills.values[name] = max(value(entity, name), SETTINGS.starting_value)
 
 
 def skills_to_dict(entity: Entity) -> dict[str, Any]:
     s = entity.skills
     return {
-        'ranks': dict(s.ranks),
+        'values': dict(s.values),
         'progress': dict(s.progress),
         'points': s.points,
         'aptitudes': dict(s.aptitudes),
@@ -287,7 +357,7 @@ def skills_from_dict(entity: Entity, data: dict[str, Any]) -> None:
     """Restore ``entity.skills`` from ``skills_to_dict`` output; unknown skills are dropped."""
     known = SKILL_CONFIG.skills
     s = entity.skills
-    s.ranks = {str(k): int(v) for k, v in dict(data.get('ranks', {})).items() if k in known}
+    s.values = {str(k): int(v) for k, v in dict(data.get('values', {})).items() if k in known}
     s.progress = {str(k): float(v) for k, v in dict(data.get('progress', {})).items() if k in known}
     s.points = int(data.get('points', 0))
     s.aptitudes = {str(k): float(v) for k, v in dict(data.get('aptitudes', {})).items() if k in known}
@@ -295,7 +365,7 @@ def skills_from_dict(entity: Entity, data: dict[str, Any]) -> None:
 
 
 # ----------------------------------------------------------------------
-# Hooks (each is neutral at rank 0)
+# Hooks (each is neutral at 0; "rank" is ``rank``, a fraction)
 # ----------------------------------------------------------------------
 
 def footstep_noise(entity: Entity, base: float) -> float:
@@ -336,7 +406,7 @@ def ranged_bonuses(entity: Entity, fired: bool) -> tuple[float, float]:
     return SETTINGS.thrown_accuracy_per_rank * r, SETTINGS.thrown_damage_per_rank * r
 
 
-def school_rank(entity: Entity, school: str) -> int:
+def school_rank(entity: Entity, school: str) -> float:
     """The entity's rank in the skill for spell ``school``."""
     return rank(entity, school_skill(school))
 
@@ -352,7 +422,7 @@ def spell_power_bonus(entity: Entity, school: str) -> int:
     return int(per_rank * school_rank(entity, school))
 
 
-def disarm_rank(entity: Entity) -> int:
+def disarm_rank(entity: Entity) -> float:
     """The Lockpicking rank used for trap disarming."""
     return rank(entity, LOCKPICKING)
 
@@ -370,8 +440,8 @@ def is_one_handed(item: Equipment) -> bool:
 
 
 def can_dual_wield(entity: Entity) -> bool:
-    """Dual Wielding rank 1 or more lets a one-handed weapon go in the shield slot."""
-    return rank(entity, DUAL_WIELDING) >= 1
+    """A full rank of Dual Wielding lets a one-handed weapon go in the shield slot."""
+    return has_rank(entity, DUAL_WIELDING)
 
 
 def offhand_modifiers(entity: Entity) -> tuple[float, float]:
@@ -407,3 +477,33 @@ def bash_chance(entity: Entity, locks: LockSettings = SETTINGS.locks) -> float:
     """Chance to bash a locked door open: 0.15 + 0.03 per Str over 10, between 5 % and 60 %."""
     chance = locks.bash_base + (entity.get_stat('strength') - 10) * locks.bash_per_str
     return min(locks.bash_max, max(locks.bash_min, chance))
+
+
+def effect_text(entity: Entity, name: str) -> str:
+    """What the entity's value in ``name`` does now, in a few words for the skill screen."""
+    r = rank(entity, name)
+    if name == STEALTH:
+        return f"noise -{100 - footstep_noise(entity, 100):.0f}%"
+    if name == BACKSTAB:
+        return f"unaware foes +{100 * SETTINGS.backstab_per_rank * r:.0f}%"
+    if name == LOCKPICKING:
+        if not has_rank(entity, name):
+            return f"disarm +{SETTINGS.lockpick_disarm_per_rank * r:.1f}, pick at {RANK_POINTS}"
+        return f"disarm +{SETTINGS.lockpick_disarm_per_rank * r:.1f}, pick +{100 * SETTINGS.locks.pick_per_rank * r:.0f}%"
+    if name == DUAL_WIELDING:
+        if not has_rank(entity, name):
+            return f"off hand at {RANK_POINTS}"
+        accuracy, share = offhand_modifiers(entity)
+        return f"hit {accuracy:.1f}, dmg {100 * share:.0f}%"
+    if name == SHIELDS:
+        return f"defense +{SETTINGS.shield_defense_per_rank * r:.2f}"
+    if name == FIRST_AID:
+        return f"heal every {regen_interval(entity)} turns"
+    school = SKILL_CONFIG.skills[name].school
+    if school is not None:
+        return f"power +{spell_power_bonus(entity, school)}, fail -{100 * learn_fail_reduction(entity, school):.0f}%"
+    if name in (ARCHERY, THROWN):
+        accuracy, damage = ranged_bonuses(entity, fired=name == ARCHERY)
+    else:
+        accuracy, damage = SETTINGS.weapon_accuracy_per_rank * r, SETTINGS.weapon_damage_per_rank * r
+    return f"hit +{accuracy:.2f}, dmg +{damage:.2f}"

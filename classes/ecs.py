@@ -185,7 +185,7 @@ class StatusEffectsComponent:
         return active.magnitude if active is not None else 0
 
 
-def _empty_ranks() -> dict[str, int]:
+def _empty_values() -> dict[str, int]:
     return {}
 
 
@@ -195,13 +195,13 @@ def _empty_progress() -> dict[str, float]:
 
 @dataclass
 class SkillsComponent:
-    """Skill ranks (``data/skills.json``; rules in ``classes/skill_system.py``).
+    """Skill values, 0 to 1000 (``data/skills.json``; rules in ``classes/skill_system.py``).
 
-    ``progress`` is practice toward each skill's next rank, ``points`` unspent skill points,
+    ``progress`` is practice toward each skill's next point, ``points`` unspent skill points,
     ``aptitudes`` per-entity ``cost_multiplier`` overrides. Only an entity with ``learns``
     (the player) gains practice and points; monsters keep empty skills.
     """
-    ranks: dict[str, int] = field(default_factory=_empty_ranks)
+    values: dict[str, int] = field(default_factory=_empty_values)
     progress: dict[str, float] = field(default_factory=_empty_progress)
     points: int = 0
     aptitudes: dict[str, float] = field(default_factory=_empty_progress)

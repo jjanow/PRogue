@@ -84,6 +84,8 @@ CONQUEST_SAVE_VERSION = '2.24'
 # the climate biomes). An older snapshot has only the valley's glyphs, which kept their meaning,
 # so it loads as it is.
 GEOGRAPHY_SAVE_VERSION = '2.25'
+# Skills are values from 0 to 1000 instead of ranks from 0 to 10.
+SKILL_VALUES_SAVE_VERSION = '2.26'
 # The first version that stores status effects as one list (chunk 62).
 EFFECTS_SAVE_VERSION = '2.27'
 
@@ -190,8 +192,8 @@ def migrate_traps(save_data: dict[str, Any]) -> None:
 def migrate_skills(save_data: dict[str, Any]) -> None:
     """A save from before ``SKILLS_SAVE_VERSION`` has no skills and no locked doors: the
     player loads with no ranks, learning from now on, and the skill points of the levels
-    already gained; no door on the current or any cached level is locked."""
-    from classes.skill_system import SETTINGS
+    already gained (2 each, on the scale of ranks: ``migrate_skill_values`` converts them); no
+    door on the current or any cached level is locked."""
     version = _version_tuple(str(save_data.get('version', '1.0')))
     player: dict[str, Any] = save_data['player']
     if version >= _version_tuple(SKILLS_SAVE_VERSION) and 'skills' in player:
@@ -199,13 +201,48 @@ def migrate_skills(save_data: dict[str, Any]) -> None:
     player['skills'] = {
         'ranks': {},
         'progress': {},
-        'points': max(0, int(player.get('level', 1)) - 1) * SETTINGS.points_per_level,
+        'points': max(0, int(player.get('level', 1)) - 1) * 2,
         'aptitudes': {},
         'learns': True,
     }
     save_data['game_state']['locked_doors'] = []
     for entry in save_data.get('level_cache', []):
         entry['locked_doors'] = []
+
+
+# What a rank cost before ``SKILL_VALUES_SAVE_VERSION``: practice per rank, and the skills whose
+# cost multiplier was not 1. Fixed here, so later changes to the data can't change old saves.
+_RANK_PRACTICE = 35.0
+_RANK_COST_MULTIPLIERS = {
+    'Daggers': 0.8, 'First Aid': 0.8, 'Dual Wielding': 1.2, 'Conjuration': 1.2, 'Evocation': 1.2, 'Restoration': 1.2,
+}
+
+
+def migrate_skill_values(save_data: dict[str, Any]) -> None:
+    """A save from before ``SKILL_VALUES_SAVE_VERSION`` has skill ranks from 0 to 10: a rank
+    becomes 100 points plus the share of the next rank already practised (what is left over
+    stays as practice toward the next point), and unspent skill points are worth 10 each."""
+    if _version_tuple(str(save_data.get('version', '1.0'))) >= _version_tuple(SKILL_VALUES_SAVE_VERSION):
+        return
+    skills: dict[str, Any] = save_data['player']['skills']
+    ranks = {str(k): int(v) for k, v in dict(skills.pop('ranks', {})).items()}
+    practised = {str(k): float(v) for k, v in dict(skills.get('progress', {})).items()}
+    aptitudes: dict[str, Any] = dict(skills.get('aptitudes', {}))
+    values: dict[str, int] = {}
+    progress: dict[str, float] = {}
+    for name in [*ranks, *(n for n in practised if n not in ranks)]:
+        rank = min(10, ranks.get(name, 0))
+        if rank == 10:
+            values[name], progress[name] = 1000, 0.0
+            continue
+        multiplier = float(aptitudes.get(name, _RANK_COST_MULTIPLIERS.get(name, 1.0)))
+        per_point = _RANK_PRACTICE * (rank + 1) * multiplier / 100
+        done = practised.get(name, 0.0)
+        points = min(99, int(done / per_point + 1e-9))
+        values[name] = 100 * rank + points
+        progress[name] = max(0.0, done - points * per_point)
+    skills['values'], skills['progress'] = values, progress
+    skills['points'] = 10 * int(skills.get('points', 0))
 
 
 def migrate_class(save_data: dict[str, Any]) -> None:
@@ -671,8 +708,8 @@ class SaveManager:
         # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
-        # and conquered dungeons (< 2.24). The terrain added in 2.25 needs no migration.
-        # Then status effects (< 2.27).
+        # conquered dungeons (< 2.24), skill values (< 2.26) and status effects (< 2.27). The
+        # terrain added in 2.25 needs no migration.
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -697,6 +734,7 @@ class SaveManager:
         migrate_recall(save_data)
         migrate_mod_state(save_data)
         migrate_conquest(save_data, game.world)
+        migrate_skill_values(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']

@@ -5,6 +5,12 @@ development phases it arrived in.
 
 ## Unreleased
 
+### Your character
+- **Skills now run from 0 to 1000** and rise a point at a time, with titles from Novice to
+  Grandmaster. Learning keeps its old pace, but every point counts instead of every hundred.
+  A level gives 20 skill points, and a purchase adds 10 to a skill. The skill screen (`S`)
+  shows each value, its title and what it does now. Older saves are converted.
+
 ### Controls
 - **Hold a movement key to keep walking**, in the terminal and in the window. Each key repeat
   is one step (or one attack). It stops when a new monster comes into view, you get hurt,

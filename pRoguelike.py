@@ -166,10 +166,10 @@ def choose_free_skills(display: Display, cls: CharacterClass) -> list[str]:
     picks = min(CLASS_CONFIG.free_skill_picks, len(names))
     chosen: list[str] = []
     while picks > 0:
-        class_skills = ", ".join(f"{name} {rank}" for name, rank in cls.skills.items())
+        class_skills = ", ".join(f"{name} {value}" for name, value in cls.skill_values.items())
         lines = [
             f"{cls.name} skills: {class_skills}",
-            f"Choose {picks} more at rank {SKILL_SETTINGS.starting_rank}. Letters toggle, Enter accepts.",
+            f"Choose {picks} more at {SKILL_SETTINGS.starting_value}. Letters toggle, Enter accepts.",
             f"Chosen: {len(chosen)}/{picks}",
         ]
         for idx, name in enumerate(names):

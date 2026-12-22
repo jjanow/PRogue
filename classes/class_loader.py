@@ -2,11 +2,11 @@
 
 A class gives a starting kit (item names: equipment as ``"<Material> <Template>"`` or a bare
 template name in the starter material, consumables and ammo by name, each with a ``count``),
-starting skill ranks, per-skill aptitudes (``cost_multiplier`` overrides kept in
+starting skill values, per-skill aptitudes (``cost_multiplier`` overrides kept in
 ``SkillsComponent.aptitudes``), starting spell ids, small stat bonuses and starting gold.
 A class can also grant a per-turn mana recovery bonus.
-``free_skill_picks`` (top level) is how many extra skills a new character picks at rank
-``starting_rank`` besides the class skills. Unknown skills, spells, items or stats raise
+``free_skill_picks`` (top level) is how many extra skills a new character picks at
+``starting_value`` besides the class skills. Unknown skills, spells, items or stats raise
 ``ValueError``.
 """
 from __future__ import annotations
@@ -29,7 +29,13 @@ from classes.item_loader import (
     create_ammo,
     forge_equipment,
 )
-from classes.skill_system import SKILL_CONFIG, SETTINGS as SKILL_SETTINGS, apply_starting_skills, skill_names
+from classes.skill_system import (
+    RANK_POINTS,
+    SETTINGS as SKILL_SETTINGS,
+    SKILL_CONFIG,
+    apply_starting_skills,
+    skill_names,
+)
 from classes.spell_system import SPELLS, apply_starting_magic
 from classes.systems.status_system import STATUS_CONFIG
 
@@ -55,7 +61,7 @@ class CharacterClass:
     name: str
     description: str = ""
     kit: tuple[KitEntry, ...] = ()
-    skills: dict[str, int] = field(default_factory=lambda: dict[str, int]())
+    skill_values: dict[str, int] = field(default_factory=lambda: dict[str, int]())
     aptitudes: dict[str, float] = field(default_factory=lambda: dict[str, float]())
     spells: tuple[str, ...] = ()
     bonuses: dict[str, int] = field(default_factory=lambda: dict[str, int]())
@@ -150,16 +156,29 @@ def _parse_kit(class_name: str, raw: list[Any]) -> tuple[KitEntry, ...]:
     return tuple(entries)
 
 
+def _parse_skill_values(class_name: str, raw: dict[str, Any]) -> dict[str, int]:
+    """Starting values from ``skill_values``, and from ``skills``: ranks from before skills had
+    values, each worth ``RANK_POINTS``."""
+    values = {str(k): int(v) for k, v in dict(raw.get('skill_values', {})).items()}
+    for skill, rank in dict(raw.get('skills', {})).items():
+        if skill in values:
+            raise ValueError(f"classes.json: {class_name} gives {skill} in both skill_values and skills")
+        if not 0 < int(rank) * RANK_POINTS <= SKILL_SETTINGS.max_value:
+            raise ValueError(f"classes.json: {class_name} rank {rank} for {skill} is out of range")
+        values[str(skill)] = int(rank) * RANK_POINTS
+    for skill, value in values.items():
+        if not 0 < value <= SKILL_SETTINGS.max_value:
+            raise ValueError(f"classes.json: {class_name} value {value} for {skill} is out of range")
+    return values
+
+
 def _parse_class(raw: dict[str, Any]) -> CharacterClass:
     name = str(raw['name'])
-    skills = {str(k): int(v) for k, v in dict(raw.get('skills', {})).items()}
+    skill_values = _parse_skill_values(name, raw)
     aptitudes = {str(k): float(v) for k, v in dict(raw.get('aptitudes', {})).items()}
-    for skill in list(skills) + list(aptitudes):
+    for skill in list(skill_values) + list(aptitudes):
         if skill not in SKILL_CONFIG.skills:
             raise ValueError(f"classes.json: {name} names unknown skill {skill!r}")
-    for skill, rank in skills.items():
-        if not 0 < rank <= SKILL_SETTINGS.max_rank:
-            raise ValueError(f"classes.json: {name} rank {rank} for {skill} is out of range")
     for skill, mult in aptitudes.items():
         if mult <= 0:
             raise ValueError(f"classes.json: {name} aptitude for {skill} must be positive")
@@ -178,7 +197,7 @@ def _parse_class(raw: dict[str, Any]) -> CharacterClass:
         name=name,
         description=str(raw.get('description', '')),
         kit=_parse_kit(name, list(raw.get('kit', []))),
-        skills=skills,
+        skill_values=skill_values,
         aptitudes=aptitudes,
         spells=spells,
         bonuses=bonuses,
@@ -217,7 +236,7 @@ def get_class(name: str) -> Optional[CharacterClass]:
 
 def free_pick_options(cls: CharacterClass) -> list[str]:
     """Skills a character of ``cls`` may take as a free pick (those the class does not start with)."""
-    return [s for s in skill_names() if s not in cls.skills]
+    return [s for s in skill_names() if s not in cls.skill_values]
 
 
 def random_free_picks(cls: CharacterClass, rng: Optional[random.Random] = None) -> list[str]:
@@ -269,16 +288,16 @@ def apply_class(
     race_spells: Sequence[str] = (),
     free_picks: Sequence[str] = (),
 ) -> None:
-    """Make ``entity`` (a new player, stats already set) a ``cls``: class name, skill ranks and
-    aptitudes, free picks at ``starting_rank``, kit, gold, mana and race + class spells.
+    """Make ``entity`` (a new player, stats already set) a ``cls``: class name, skill values and
+    aptitudes, free picks at ``starting_value``, kit, gold, mana and race + class spells.
 
     Class stat bonuses are not applied here (``apply_class_bonuses`` at creation), so the
     stats shown during creation are the final ones.
     """
     entity.player_class = cls.name
-    apply_starting_skills(entity, [s for s in free_picks if s not in cls.skills])
-    for skill, rank in cls.skills.items():
-        entity.skills.ranks[skill] = max(entity.skills.ranks.get(skill, 0), rank)
+    apply_starting_skills(entity, [s for s in free_picks if s not in cls.skill_values])
+    for skill, value in cls.skill_values.items():
+        entity.skills.values[skill] = max(entity.skills.values.get(skill, 0), value)
     entity.skills.aptitudes.update(cls.aptitudes)
     # Skills first: the Rogue's second dagger needs Dual Wielding to go in the off hand.
     give_class_kit(entity, cls)
