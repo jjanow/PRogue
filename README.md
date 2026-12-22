@@ -370,11 +370,16 @@ Effects grow with every point; the table gives them per 100 points.
 | **Tracking** | Monsters out of sight within 2 tiles are drawn dimly on the map, and look (`x`) names them | The first sight of each monster, more if you had tracked it |
 | **Survival** | 5% less hunger on the overworld, a 0.3% chance per step in the wild to find Wild Berries (you carry two at most this way), and 5% fewer wandering monsters while you rest | Resting (20 turns or more) to the end in the wild or a dungeon, overworld travel, foraging |
 
-**Perks.** At 250, 500, 700 and 1000 in a skill you choose one of two perks, for good. A message tells you when a choice opens; it waits on the skill screen (`S`, then `*`) as long as you like and never interrupts you. A letter marks a perk and Enter takes it. So far Swords, Shields, Archery, Stealth, Evocation and First Aid have perks. Some always work; others are abilities you use with `a`, which cost a turn or some mana and need a while before you can use them again. An older character gets the choices for every milestone it has already passed.
+**Perks.** At 250, 500, 700 and 1000 in a skill you choose one of two perks, for good. A message tells you when a choice opens; it waits on the skill screen (`S`, then `*`) as long as you like and never interrupts you. A letter marks a perk and Enter takes it. So far the skills in the table below have perks. Some always work; others are abilities you use with `a`, which cost a turn or some mana and need a while before you can use them again. An older character gets the choices for every milestone it has already passed.
 
 | Skill | 250 | 500 | 700 | 1000 |
 |-------|-----|-----|-----|------|
 | **Swords** | Riposte or Lunge* | Deep Cut or Parry* | Finishing Blow or Flurry* | Perfect Edge or Whirling Blade* |
+| **Daggers** | Quick Hands or Open Vein* | Footwork or Twist the Knife | Opportunist or Throat Jab* | Quicksilver or Thousand Cuts* |
+| **Axes** | Cleave or Overhead Chop* | Momentum or Hamstring | Blood Rush or Headlong* | Unstoppable or Rampage* |
+| **Blunt Weapons** | Ringing Blows or Dent Armour | Broken Bones or Concussive Blow* | Knockdown or Earthshaker* | Titan's Blow* or Aftershock |
+| **Polearms** | Brace or Long Thrust* | Hold at Bay or Hook* | Trip or Wide Sweep* | Phalanx* or Impale |
+| **Thrown Weapons** | Snap Throw* or Sure Catch | Volley* or Pin Down | Skirmisher or Heavy Throw* | Steel Rain* or Ricochet |
 | **Shields** | Steady Guard or Shield Wall* | Missile Ward or Shield Bash* | Spell Guard or Staggering Block | Bulwark or Unbroken* |
 | **Archery** | Long Shot or Aimed Shot* | Pinning Shot* or Double Nock* | Broadheads or Point Blank | Deadeye or Arrow Storm* |
 | **Stealth** | Feather Step or Shade | Ambush or Flash Powder* | Vanish* or Shadowstep* | Phantom or Last Shadow |
