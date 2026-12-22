@@ -115,7 +115,8 @@ gives zero-based column and row coordinates. Paths are relative to the manifest.
 or `item.scroll`. A tile without art falls back step by step: an ID drops its last dotted part
 (`dungeon.wall.caves`, then `dungeon.wall`), and a monster tries `monster.<name>` (lowercase, underscores
 between words), then `monster.family.<archetype>` (`animal`, `humanoid`, `undead`, `abomination`,
-`construct`), then `monster`. Each key is looked up in your tileset first and then the bundled one, and the
+`construct`), then `monster`. A skill trainer is `npc.trainer.<id>` (the `id` in `trainers.json`), then
+`npc.trainer`, then the townsfolk's `npc`. Each key is looked up in your tileset first and then the bundled one, and the
 map glyph is the last resort, also when an image is missing or the wrong size. `underlays` names the tile
 drawn beneath a terrain sprite's transparent pixels, looked up the same way (here every dungeon sprite gets the
 floor). Supply both `40` and `24` entries if you play at both sizes.
@@ -384,12 +385,22 @@ Effects grow with every point; the table gives them per 100 points.
 | **Backstab** | Blind Side or Quiet Work | Heartseeker or Dread | Exploit Weakness or Feint* | Death Mark or From Nowhere* |
 | **Lockpicking** | Steady Fingers or Salvage | Soft Step or Borrowed Trap* | Weak Points or Hidden Stash | Snares or Master Key |
 | **Shields** | Steady Guard or Shield Wall* | Missile Ward or Shield Bash* | Spell Guard or Staggering Block | Bulwark or Unbroken* |
+| **Unarmed** | Combination or Hip Throw* | Flying Kick* or Redirect | Pressure Points or Joint Lock* | Hundred Hands or Death Touch* |
+| **Light Armour** | Moving Target or Spring Back* | Unburdened or Cut and Run | Never Cornered or Vault* | Wind Dance* or Blur |
+| **Heavy Armour** | Planted or Spiked Plates | Grudge or Dig In* | Lined Plates or Shoulder Charge* | Living Fortress or Weight of Iron |
+| **Dodging** | Ready Answer or Turnabout* | Fool Me Once or Friendly Fire | Wrong-Foot or Tumble* | Uncanny Dodge or Fool's Dance* |
+| **Meditation** | Stillness or Drink the Storm | Flow or Deep Breath* | Clear Focus or Quiet Reserve | Boundless Mind or Transcendence* |
 | **Archery** | Long Shot or Aimed Shot* | Pinning Shot* or Double Nock* | Broadheads or Point Blank | Deadeye or Arrow Storm* |
 | **Stealth** | Feather Step or Shade | Ambush or Flash Powder* | Vanish* or Shadowstep* | Phantom or Last Shadow |
 | **Evocation** | Thrift or Far Reach | Searing or Concussion | Reclaim or Opening Salvo | Twin Cast or Overload* |
 | **Conjuration** | Lasting Magic or Slipstream | Hard Shell or Choking Fumes | Answering Shell or Banish* | Bursting Shell or Miasma* |
 | **Restoration** | Afterglow or Cleansing | Sanctuary or Desperate Prayer | Radiance or Calm Heart | Reprieve* or Wellspring |
 | **First Aid** | Steady Recovery or Quick Binding* | Stimulant* or Field Surgery* | Healer's Touch or Clean Wounds | Second Wind or Last Stand |
+| **Perception** | Keen Eyes or Sharp Ears | Size Up* or Trap-Wise | Telling Blow or Anticipation | Foresight or See the Opening |
+| **Bartering** | Haggler or Good Salesman | Back Room or On the Slate | Buy Off* or Well Connected | Spoils of War or House Call* |
+| **Item Lore** | At a Glance or Loose Grip | Nothing Wasted or Volatile Mix* | Made to Measure or Treasure Sense | Quick Draught or Awaken Arms* |
+| **Tracking** | Hunter or Long Nose | Grave Lore or Read the Ground | Lie in Wait or Cover Your Tracks* | Big Game or Quarry* |
+| **Survival** | Quiet Camp or Good Provider | Weathered or Good Night's Sleep | Tough as Roots or Hot Meal | Hardened or Too Stubborn to Die |
 
 Perks marked * are abilities. The menus describe each one; they live in `data/perks.json`.
 
@@ -468,7 +479,7 @@ Gold buys things. Millhaven has a **General Store** (food, drink, ammo, healing 
 
 - **Bookseller.** Every town has a market stall selling scrolls and spellbooks. It restocks five Scrolls of Recall per visit at a base price of 10 gold each. Find the Bookseller in the local `J` travel menu.
 - **Stock** is restocked every time you come back to town. The usual value cap is 150 gold + 40 per level of the deepest floor reached. Shop equipment is uncursed with a +0 numeric bonus. Named enchanted bases come with their usual effects, which count toward their price. Potions and scrolls you have not identified are still sold under their appearance.
-- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma, your Bartering skill and, a little, your Appearance.
+- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma, your Bartering skill and, a little, your Appearance. What a shop pays you is always less than the least you could buy the same thing for, a glass of wine included.
 - **Selling** pays half an item's value, a quarter for anything not fully identified (an unknown kind, or equipment whose enchantment or curse you don't know yet). You can never sell an item for as much as the shop charges for it. Artifacts can't be sold. What you sell joins the shop's stock until it restocks.
 - **The temple** heals you fully, cures poison, and lifts the curse from everything you wear; it charges nothing if there is nothing to heal, cure or uncurse.
 - **Dungeon shops** are rare: a level's shop room has a 35% chance of a keeper ("You hear the clink of coins"), stocked for that depth at a 50% markup. The shop keeps its stock when you leave and come back.
@@ -480,7 +491,7 @@ Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 - **Townsfolk** (`t`, `p`, cyan) wander towns. Walk into one to hear a rumour about a unique monster, a trap, a room feature, or a shop. Talking takes no time. Walk into the same person again straight away to trade places. Names, topics and rumour lines are in `data/npcs.json`.
 - **The quest board** (`%`, in the market square). Walk into it to see your quests and the notices. A letter `a`-`z` takes a notice, `A`-`Z` gives up one of your quests, `Esc` leaves. You can hold 2 quests at once; the notices change every time you come back to town. Quests are **slay** (kill a named unique; it is sure to appear on the first new level you enter at or below the quest's depth) or **fetch** (bring an item back from a given depth; it lies somewhere on that level, and if you have already been there it is put on the level you left). Walking into the board with a finished quest pays its reward: gold, and for some quests a known +1 or +2 piece of equipment. Your quests and their status are also on the character screen (`@`). Rewards and quest items are in `data/quests.json`.
 - **The bank** (`_`) shares deposits across towns. Choose a letter to withdraw that stack, or press Tab to switch to deposits. Press `$` to move all your gold in the direction shown, `+` or `-` to change pages, or Esc to leave. Banking takes no time.
-- **Trainers** (`M` in the terminal; in the window they look like other townsfolk) stand in the streets and teach skills for gold: see Trainers and skill books under Skills. Each town has its own; `J` in a town lists them and walks you there, and Look (`x`) names them.
+- **Trainers** (`M` in the terminal; in the window each has a look of their own) stand in the streets and teach skills for gold: see Trainers and skill books under Skills. Each town has its own; `J` in a town lists them and walks you there, and Look (`x`) names them.
 
 ### Map Generation
 

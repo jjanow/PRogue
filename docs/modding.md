@@ -104,7 +104,9 @@ The base file shows every kind in use, the tables at the top of `classes/perks.p
 A mastery is permanent; if a save's mastery is no longer in the data, the choice opens again.
 
 `trainers.json` holds skill trainers: an `id`, a `name`, `skills` (names of the game's skills) and an
-optional one-letter `char`. Every trainer stands in some town of the run. A skill book is a record in
+optional one-letter `char`. Every trainer stands in some town of the run. In the
+window a trainer of yours looks like other townsfolk, unless a tileset has a `npc.trainer.<id>` tile (see
+"Replacement tiles" in the README). A skill book is a record in
 `items/consumables.json` with `"effect": "teach_skill"`, `skill`, `value` (the points it gives), `up_to` and
 optionally `from` (it teaches a reader with a value from `from` to `up_to`, once per character); its
 `name` is its ID, and `min_depth` is where it starts to turn up.

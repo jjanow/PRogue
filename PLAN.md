@@ -48,10 +48,9 @@ Planned 2026-12-22 (user: full character development, quests, crafting, runes, p
 
 New chunks start at 92.
 
-**In progress (session 53, two chunks at a time, user: up to 62):** all code of 61 (trainers, books, five masteries) and 59 parts 1-3 (perk
-engine, 128 perks) is merged. Running: 59 part 4 (`chunk-59d`: Unarmed, Light Armour, Heavy Armour, Dodging, Meditation; `chunk-59e`:
-Perception, Bartering, Item Lore, Tracking, Survival), trainer sprites (`chunk-61art`), and one lane for every balance probe, tuning and
-the new baseline (`chunk-tune`; results so far in its HANDOFF.md).
+**In progress (session 53, user: up to 62):** all code of 59 (208 perks, two at each milestone of all 26 skills) and 61 (trainers, books, five
+masteries, trainer sprites) is merged. Left: the balance probes and tuning of perks and masteries, then a new baseline (`chunk-tune`, worktree
+`../PRogue-wt-tune`; its HANDOFF.md has a table of what is measured).
 
 ## Parked
 

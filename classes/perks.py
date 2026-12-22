@@ -39,16 +39,23 @@ from typing import TYPE_CHECKING, Any, Optional
 from classes import effects
 from classes import rng as random
 from classes.bonuses import PROVIDERS, Source, modifier as bonus_kind
+from classes.dungeon_themes import ARCHETYPES
 from classes.ecs import ACTION_COST
-from classes.skill_system import HEAVY_ARMOUR, SKILL_CONFIG, armour_skill, is_unaware, skill_names, value
+from classes.skill_system import (
+    HEAVY_ARMOUR, LIGHT_ARMOUR, SKILL_CONFIG, UNARMED, armour_skill, bargain_factor, is_unaware, skill_names, value,
+)
 from classes.targeting import chebyshev, enemy_seen
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.game import Game
+    from classes.item import Item
     from classes.spell_system import Spell
 
 PERKS_PATH = Path(__file__).parent.parent / 'data' / 'perks.json'
+# The shop kinds a ``trade`` action may bring (``classes/shop.py`` loads after this module).
+SHOP_KINDS = frozenset(str(shop['id']) for shop in json.loads(
+    (PERKS_PATH.parent / 'shops.json').read_text(encoding='utf-8'))['shops'])
 MILESTONES = (250, 500, 700, 1000)
 
 EVENTS: dict[str, str] = {
@@ -61,6 +68,10 @@ EVENTS: dict[str, str] = {
     'closes': 'a creature stepped next to you',
     'disarm': 'you disarmed a trap',
     'unlock': 'you picked a lock',
+    'arrive': 'you came to a dungeon level',
+    'heard': 'you heard a creature arrive out of sight',
+    'rested': 'you rested 20 turns or more, until you were fully rested',
+    'ate': 'you ate something',
 }
 
 MODIFIERS: dict[str, str] = {
@@ -83,7 +94,28 @@ MODIFIERS: dict[str, str] = {
     'tinkering': 'chance to pick a lock or disarm a trap (0 to 1)',
     'tinkering_time': 'turns it takes to pick a lock or disarm a trap (1, or 0 for none)',
     'sprung': 'chance that a trap goes off when you step on it or fumble it (0 to 1)',
+    'trap_range': 'how many tiles away you can notice a hidden trap',
+    'hearing': 'chance to hear a creature that arrives out of sight (0 to 1)',
+    'control': 'turns that a loss of control (stun, fear, roots, ...) lasts on you',
+    'buying': 'what you pay for goods, services and lessons',
+    'selling': 'what shops pay you (never more than they could ask for the same goods)',
+    'unknown_sale': 'share of its price that shops pay for an unidentified item (0 to 1)',
+    'credit': 'gold you may owe to shops and trainers',
+    'stock': 'how many more goods a shop has when it is stocked',
+    'stock_worth': 'the most a piece of random stock may be worth',
+    'dungeon_shop': 'chance that a shop room in a dungeon has a keeper (0 to 1)',
+    'dungeon_markup': 'price of goods in a dungeon, as a multiple of the town price',
+    'gold_found': 'gold you pick up or take from the dead',
+    'loot': 'chance that a creature you kill drops something it carries (0 to 1)',
+    'appraise': 'how many tiles away you know an item your Item Lore could tell by touch',
+    'curse_hold': 'whether a cursed item stays on you and hides its curse (1, or 0 for no)',
+    'spare_item': 'chance that a potion or scroll you use is not used up (0 to 1)',
+    'forage': 'chance to find food on a travel step (0 to 1)',
+    'camp': 'chance that a wandering monster comes while you rest (0 to 1)',
 }
+
+# The least share of a hit or spell that all of a character's perks together leave (none could end near 0).
+LEAST_TAKEN = 0.25
 
 TARGETS = ('self', 'foe', 'tile')
 HANDS = {'main': (False,), 'off': (True,), 'both': (False, True)}  # is it the off hand's blow?
@@ -127,13 +159,32 @@ def apart(one: Entity, other: Entity) -> int:
 
 
 def _wields(owner: Entity, skill: str) -> bool:
+    if skill == UNARMED:
+        return owner.melee_weapon is None
     return any(slot['name'] in ('weapon', 'missile weapon') and slot['item'] is not None
                and slot['item'].skill == skill for slot in owner.equipment.values())
+
+
+def _moved(owner: Entity) -> bool:
+    """True if the owner is not where its last turn ended."""
+    return owner.perks.spot not in (None, (owner.x, owner.y))
+
+
+def _stood(owner: Entity) -> int:
+    """Turns in a row on this tile, the one under way included; 0 in a turn the owner moved."""
+    return 0 if _moved(owner) else owner.perks.stood + 1
 
 
 def _hindered(entity: Optional[Entity]) -> bool:
     return entity is not None and (entity.ai_state.state == 'asleep' or any(
         effects.EFFECTS[e].control or effects.EFFECTS[e].speed_factor < 1 for e in entity.status_comp.effects))
+
+
+def _kind(creature: Entity) -> str:
+    """The archetype of a creature, '' for one the data doesn't know."""
+    from classes.monster_loader import find_template
+    template = find_template(creature.name)
+    return template.archetype if template is not None else ''
 
 
 @dataclass(frozen=True)
@@ -146,8 +197,14 @@ class Condition:
 CONDITIONS: dict[str, Condition] = {
     'attack': Condition(str, lambda o, m, v: m.attack == v, '`melee`, `ranged` or `spell`'),
     'skill': Condition(str, lambda o, m, v: m.skill == v, 'the attack or spell uses this skill'),
-    'wields': Condition(str, lambda o, m, v: _wields(o, v), 'you wield a weapon of this skill'),
+    'wields': Condition(str, lambda o, m, v: _wields(o, v), 'you wield a weapon of this skill (`Unarmed`: no melee weapon)'),
     'shield': Condition(bool, lambda o, m, v: (o.worn_shield is not None) == v, 'you wear a shield'),
+    'light_armour': Condition(bool, lambda o, m, v: (armour_skill(o) == LIGHT_ARMOUR) == v, 'you wear light body armour'),
+    'heavy_armour': Condition(bool, lambda o, m, v: (armour_skill(o) == HEAVY_ARMOUR) == v, 'you wear heavy body armour'),
+    'moved': Condition(bool, lambda o, m, v: _moved(o) == v,
+                       'you moved this turn (for what monsters do; on your own next turn it is over)'),
+    'still': Condition(float, lambda o, m, v: _stood(o) >= v,
+                       'you have been on this tile for at least this many turns, the one under way included'),
     'two_weapons': Condition(bool, lambda o, m, v: (o.melee_weapon is not None and o.offhand_weapon is not None) == v,
                              'you wield a melee weapon in each hand'),
     'offhand': Condition(bool, lambda o, m, v: m.offhand == v, 'the blow came from your off hand'),
@@ -160,13 +217,18 @@ CONDITIONS: dict[str, Condition] = {
     'target_below': Condition(float, lambda o, m, v: m.target is not None and _share(m.target) < v,
                               "the target has less than this share of its health"),
     'self_below': Condition(float, lambda o, m, v: _share(o) < v, 'you have less than this share of your health'),
+    'mana_above': Condition(float, lambda o, m, v: o.mana >= v * o.max_mana, 'you have at least this share of your mana'),
     'within': Condition(float, lambda o, m, v: m.distance <= v, 'the target is at most this many tiles away'),
     'target_has': Condition(str, lambda o, m, v: m.target is not None and m.target.has_effect(v),
                             'this status effect is on the target (or on the creature that attacks you)'),
     'target_hindered': Condition(bool, lambda o, m, v: _hindered(m.target) == v,
                                  'the target is asleep, slowed or under a loss of control (stunned, afraid, held, ...)'),
+    'target_kind': Condition(str, lambda o, m, v: m.target is not None and _kind(m.target) == v,
+                             'the creature is of this kind (`animal`, `undead`, ...: `archetype` in `data/monsters/`)'),
+    'target_size': Condition(float, lambda o, m, v: m.target is not None and m.target.max_health >= v * o.max_health,
+                             'the full health of the creature is at least this share of yours'),
     'self_has': Condition(str, lambda o, m, v: o.has_effect(v), 'this status effect is on you'),
-    'heavy_armour': Condition(bool, lambda o, m, v: (armour_skill(o) == HEAVY_ARMOUR) == v, 'you wear heavy body armour'),
+    'self_lacks': Condition(str, lambda o, m, v: not o.has_effect(v), 'this status effect is not on you'),
     'foes_at_least': Condition(float, lambda o, m, v: o.perks.foes_near() >= v,
                                'at least this many monsters are next to you'),
     'foes_at_most': Condition(float, lambda o, m, v: o.perks.foes_near() <= v,
@@ -175,8 +237,8 @@ CONDITIONS: dict[str, Condition] = {
 
 
 # Conditions a bonus may have: they look at the character alone, at any time.
-LASTING = frozenset({'wields', 'shield', 'two_weapons', 'self_below', 'self_has', 'heavy_armour', 'foes_at_least',
-                     'foes_at_most'})
+LASTING = frozenset({'wields', 'shield', 'light_armour', 'heavy_armour', 'two_weapons', 'moved', 'still', 'self_below',
+                     'mana_above', 'self_has', 'self_lacks', 'foes_at_least', 'foes_at_most'})
 
 
 def matches(when: dict[str, Any], owner: Entity, moment: Moment) -> bool:
@@ -270,6 +332,8 @@ def _parse_when(where: str, raw: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"{where}: condition {key!r} needs a {'number' if kind is float else kind.__name__}")
         if key in ('skill', 'wields') and wanted not in SKILL_CONFIG.skills:
             raise ValueError(f"{where}: unknown skill {wanted!r}")
+        if key == 'target_kind' and wanted not in ARCHETYPES:
+            raise ValueError(f"{where}: target_kind must be one of {sorted(ARCHETYPES)}")
     return dict(raw)
 
 
@@ -292,6 +356,8 @@ def _parse_actions(where: str, raw: Sequence[dict[str, Any]], aimed: bool) -> tu
             raise ValueError(f"{where} {kind}: nothing is aimed at, so 'to' can't be {to!r}")
         if action.get('hand', 'main') not in HANDS:
             raise ValueError(f"{where} {kind}: hand must be one of {sorted(HANDS)}")
+        if 'shop' in action and action['shop'] not in SHOP_KINDS:
+            raise ValueError(f"{where} {kind}: shop must be one of {sorted(SHOP_KINDS)}")
         for key in ('count', 'accuracy', 'damage', 'pierce', 'amount', 'share', 'turns', 'magnitude', 'per_level',
                     'power', 'range', 'max', 'tiles'):
             if key in action and not _is_number(action[key]):
@@ -377,7 +443,7 @@ def status_ids(perk: Perk) -> set[str]:
     whens = [b.when for b in perk.bonuses] + [m.when for m in perk.modifiers] + [t.when for t in perk.triggers]
     if perk.active is not None:
         whens.append(perk.active.when)
-    found.update(str(when[key]) for when in whens for key in ('self_has', 'target_has') if key in when)
+    found.update(str(when[key]) for when in whens for key in ('self_has', 'self_lacks', 'target_has') if key in when)
     return found
 
 
@@ -467,6 +533,7 @@ def perks_from_dict(entity: Entity, data: dict[str, Any]) -> None:
     p.mastery = mastery if any(ability.mastery == mastery for ability in MASTERED.values()) else ''
     p.chosen, p.cooldowns, p.announced = [], {}, [str(s) for s in data.get('announced', [])]
     p.queue, p.settling, p.tuning, p.checked = [], False, {}, -1
+    p.spot, p.stood = None, 0
     slots: set[str] = set()
     for perk_id in data.get('chosen', []):
         perk = find(str(perk_id))
@@ -510,6 +577,16 @@ def modify(entity: Entity, name: str, base: float, moment: Optional[Moment] = No
     return (base + add) * factor
 
 
+def bargain(entity: Entity) -> float:
+    """Multiplier on what the entity pays, from its Bartering and its perks."""
+    return modify(entity, 'buying', bargain_factor(entity))
+
+
+def dungeon_markup(entity: Entity, markup: float) -> float:
+    """What traders in a dungeon ask of the entity, as a multiple of the town price: never less than that."""
+    return max(1.0, modify(entity, 'dungeon_markup', markup))
+
+
 def tinkering(entity: Entity, chance: float) -> float:
     """The chance to pick a lock or disarm a trap, after the entity's perks."""
     return min(1.0, modify(entity, 'tinkering', chance))
@@ -531,10 +608,11 @@ def armor_against(attacker: Entity, defender: Entity, attack: Moment) -> int:
 
 
 def damage_taken(defender: Entity, dealt: int, against: Moment) -> int:
-    """``dealt`` damage after the defender's perks: at least 1 if any was dealt."""
+    """``dealt`` damage after the defender's perks: at least 1 if any was dealt, and never under
+    ``LEAST_TAKEN`` of it, however many perks add up."""
     if dealt <= 0 or not defender.perks.chosen:
         return dealt
-    return max(1, round(modify(defender, 'taken', dealt, against)))
+    return max(1, round(max(LEAST_TAKEN * dealt, modify(defender, 'taken', dealt, against))))
 
 
 def healed(entity: Entity, amount: float) -> float:
@@ -598,8 +676,10 @@ def settle(game: Game) -> None:
 
 
 def tick(game: Game) -> None:
-    """One turn passed: cooldowns count down."""
-    cooldowns = game.player.perks.cooldowns
+    """One turn passed: cooldowns count down, and where it ended is noted."""
+    player = game.player
+    player.perks.spot, player.perks.stood = (player.x, player.y), _stood(player)
+    cooldowns = player.perks.cooldowns
     for perk_id in list(cooldowns):
         cooldowns[perk_id] -= 1
         if cooldowns[perk_id] <= 0:
@@ -746,7 +826,7 @@ def _damage(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Direct damage: ``amount`` plus ``per_level`` for each character level, less resistance."""
     player = game.player
     amount = float(action.get('amount', 0)) + float(action.get('per_level', 0)) * player.level
-    for target in recipients(game, action, moment):
+    for target in recipients(game, action, moment)[:int(action.get('max', 99))]:
         dealt = target.resisted(str(action.get('type', 'physical')), amount)
         if dealt <= 0:
             game.messages.append(f"{target.name} is unharmed.")
@@ -787,7 +867,9 @@ def _heal(game: Game, action: dict[str, Any], moment: Moment) -> None:
 
 
 def _mana(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    game.player.mana = min(game.player.max_mana, game.player.mana + float(action['amount']))
+    """Restore ``amount`` mana plus ``share`` of the maximum."""
+    player = game.player
+    player.mana = min(player.max_mana, player.mana + float(action.get('amount', 0)) + float(action.get('share', 0)) * player.max_mana)
 
 
 def _landing(game: Game, moment: Moment) -> Optional[tuple[int, int]]:
@@ -832,15 +914,73 @@ def _move_to(game: Game, spot: tuple[int, int]) -> None:
         traps.trigger_trap(game, trap)
 
 
+def _beyond(game: Game, one: Entity, other: Entity, tiles: int) -> Optional[tuple[int, int]]:
+    """The last free tile of up to ``tiles`` behind ``other``, in line from ``one`` next to it."""
+    if apart(one, other) != 1:
+        return None
+    dx, dy = other.x - one.x, other.y - one.y
+    spot = None
+    for n in range(1, tiles + 1):
+        ahead = (other.x + dx * n, other.y + dy * n)
+        if not free_tile(game, *ahead):
+            break
+        spot = ahead
+    return spot
+
+
+def _vault(game: Game, action: dict[str, Any], moment: Moment) -> Optional[tuple[int, int]]:
+    """Where a leap ends: up to ``tiles`` straight away from the target, or with ``over`` beyond it."""
+    player, target = game.player, moment.target
+    if target is None:
+        return None
+    pair = (player, target) if action.get('over') else (target, player)
+    return _beyond(game, *pair, int(action['tiles']))
+
+
+def _leap(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    spot = _vault(game, action, moment)
+    if spot is not None:
+        _move_to(game, spot)
+
+
+def _swappable(game: Game, action: dict[str, Any], moment: Moment) -> bool:
+    target = moment.target
+    return (target is not None and _alive(game, target) and apart(game.player, target) == 1
+            and effects.blocker(target, 'move') is None and free_tile(game, game.player.x, game.player.y))
+
+
+def _swap(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Trade places with a creature next to you."""
+    player, target = game.player, moment.target
+    if target is not None:
+        spot = (target.x, target.y)
+        target.x, target.y = player.x, player.y
+        _move_to(game, spot)
+
+
+def _pushes(game: Game, action: dict[str, Any], moment: Moment) -> bool:
+    """Someone to push; to throw ``over`` you, someone free to move and room behind you."""
+    return any(not action.get('over') or effects.blocker(e, 'move') is None
+               and _beyond(game, e, game.player, int(action['tiles'])) is not None
+               for e in recipients(game, action, moment))
+
+
 def _push(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Drive a creature up to ``tiles`` straight away from you, or with a number below 0 drag it
-    along the line to you, until something is in the way or it is next to you. One held fast stays."""
+    along the line to you, until something is in the way or it is next to you. With ``over`` it is
+    thrown over you, to land up to ``tiles`` behind you. One held fast stays."""
     from classes.targeting import blocking_tiles, project_path
     here, tiles = (game.player.x, game.player.y), int(action['tiles'])
     for target in recipients(game, action, moment):
         if effects.blocker(target, 'move') is not None:
             continue
         start = (target.x, target.y)
+        if action.get('over'):
+            landing = _beyond(game, target, game.player, tiles)
+            if landing is not None:
+                target.x, target.y = landing
+                game.messages.append(f"{target.name} is thrown over your shoulder.")
+            continue
         if tiles > 0:
             dx, dy = ((d > 0) - (d < 0) for d in (start[0] - here[0], start[1] - here[1]))
             path = [(start[0] + dx * n, start[1] + dy * n) for n in range(1, tiles + 1)]
@@ -902,6 +1042,57 @@ def _find(game: Game, action: dict[str, Any], moment: Moment) -> None:
     game.messages.append(f"You find something hidden: {game.item_name(item)}.")
 
 
+def _bribe_price(game: Game, action: dict[str, Any]) -> int:
+    return int(action['amount'] + action.get('per_level', 0) * game.player.level)
+
+
+def _bribe(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Pay a creature to fight for you for ``turns`` (the status ``charm``); if it won't, you keep the gold."""
+    price = _bribe_price(game, action)
+    for target in recipients(game, action, moment):
+        if effects.inflict(target, 'charm', game.messages, int(action['turns']), source=game.player.name):
+            game.player.money -= price
+            game.messages.append(f"It costs you {price} gold.")
+
+
+def _detect(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    game.messages.append(game.detect_magic(int(action['range'])))
+
+
+def _draught(game: Game) -> Optional[Item]:
+    """The strongest healing potion in the pack that the player knows for one."""
+    known = [i for i in game.player.inventory if i.material_type == 'potion' and i.effect_type == 'heal'
+             and game.identification.is_kind_known(i)]
+    return max(known, key=lambda i: float(i.value or 0), default=None)
+
+
+def _quaff(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    potion = _draught(game)
+    if potion is not None:
+        game.use_item(potion)
+
+
+def _spare_potion(game: Game) -> Optional[Item]:
+    """The cheapest potion in the pack."""
+    return min((i for i in game.player.inventory if i.material_type == 'potion'),
+               key=lambda i: i.gold_value, default=None)
+
+
+def _smash(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    potion = _spare_potion(game)
+    if potion is not None:
+        game.messages.append(f"The {game.item_name(potion)} is gone.")
+        game.player.remove_item(potion)
+
+
+def _trade(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """A trader with goods for the depth comes to you, wherever you are."""
+    from classes.shop import SHOP_CONFIG, make_shop
+    player = game.player
+    markup = dungeon_markup(player, SHOP_CONFIG.dungeon_markup)
+    game.open_shop(make_shop(str(action['shop']), player.x, player.y, max(1, game.max_depth), markup, customer=player))
+
+
 def _recast(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """The spell just cast strikes the same creatures again at ``power`` times its power."""
     from classes.spell_system import apply_spell
@@ -945,21 +1136,30 @@ ACTIONS: dict[str, Action] = {
                     possible=_can_shoot, needs='shoot'),
     'throw': Action(_shoot, _STRIKE | {'max'}, 'target',
                     possible=_can_shoot, needs='shoot'),
-    'push': Action(_push, frozenset({'to', 'tiles'}), 'target', frozenset({'tiles'}),
-                   possible=_reaches),
-    'damage': Action(_damage, frozenset({'to', 'amount', 'per_level', 'type'}), 'target', frozenset({'amount'}),
+    'push': Action(_push, frozenset({'to', 'tiles', 'over'}), 'target', frozenset({'tiles'}),
+                   possible=_pushes),
+    'damage': Action(_damage, frozenset({'to', 'amount', 'per_level', 'type', 'max'}), 'target', frozenset({'amount'}),
                      possible=_reaches, needs='melee'),
     'status': Action(_status, frozenset({'to', 'status', 'turns', 'magnitude', 'range'}), 'target',
                      frozenset({'status'}), possible=_reaches),
     'cure': Action(_cure, frozenset({'effects', 'control'})),
     'heal': Action(_heal, frozenset({'amount', 'share'})),
-    'mana': Action(_mana, frozenset({'amount'}), required=frozenset({'amount'})),
+    'mana': Action(_mana, frozenset({'amount', 'share'})),
     'dash': Action(_dash, frozenset(), needs='move', possible=lambda g, a, m: _landing(g, m) is not None),
+    'leap': Action(_leap, frozenset({'tiles', 'over'}), required=frozenset({'tiles'}), needs='move',
+                   possible=lambda g, a, m: _vault(g, a, m) is not None),
+    'swap': Action(_swap, frozenset(), needs='move', possible=_swappable),
     'blink': Action(_blink, frozenset(), needs='move'),
     'forget': Action(_forget, frozenset()),
     'banish': Action(_banish, frozenset({'to'}), 'target', possible=_reaches),
     'gold': Action(_gold, frozenset({'amount', 'per_level'}), required=frozenset({'amount'})),
     'find': Action(_find, frozenset()),
+    'bribe': Action(_bribe, frozenset({'to', 'amount', 'per_level', 'turns'}), 'target', frozenset({'amount', 'turns'}),
+                    possible=_reaches),
+    'detect': Action(_detect, frozenset({'range'}), required=frozenset({'range'})),
+    'quaff': Action(_quaff, frozenset(), possible=lambda g, a, m: _draught(g) is not None),
+    'smash': Action(_smash, frozenset(), possible=lambda g, a, m: _spare_potion(g) is not None),
+    'trade': Action(_trade, frozenset({'shop'}), required=frozenset({'shop'})),
     'recast': Action(_recast, frozenset({'power'}),
                      possible=lambda g, a, m: any(_alive(g, t) for t in m.targets)),
 }
@@ -997,6 +1197,10 @@ def refusal(game: Game, perk: Perk) -> str:
             return "You need a missile weapon and ammunition for it."
         if action['do'] == 'throw' and game.throwing_weapon() is None:
             return "You need a throwing weapon in your pack for it."
+        if action['do'] == 'smash' and _spare_potion(game) is None:
+            return "You need a potion in your pack for it."
+        if action['do'] == 'bribe' and player.money < _bribe_price(game, action):
+            return f"You need {_bribe_price(game, action)} gold for {perk.name}; you have {player.money}."
     if active.target == 'self' and not any(
             ACTIONS[a['do']].possible(game, a, Moment(target=None)) for a in active.do):
         return "No enemy is in reach."
@@ -1006,10 +1210,12 @@ def refusal(game: Game, perk: Perk) -> str:
 def _requirement(key: str, wanted: Any) -> str:
     if key == 'shield':
         return 'a shield' if wanted else 'a free shield arm'
+    if key in ('light_armour', 'heavy_armour'):
+        return f"{'' if wanted else 'anything but '}{key.split('_')[0]} body armour"
     if key == 'wields':
+        if wanted == UNARMED:
+            return 'your main hand free of any melee weapon'
         return f"a weapon of the {wanted} skill"
-    if key == 'heavy_armour':
-        return 'heavy body armour' if wanted else 'lighter armour'
     if key == 'foes_at_most':
         return f"at most {wanted:g} foe{'s' if wanted != 1 else ''} next to you"
     if key == 'two_weapons':
@@ -1041,10 +1247,16 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
     moment = Moment(target=foe)
     if any(a['do'] == 'dash' and not ACTIONS['dash'].possible(game, a, moment) for a in active.do):
         return "There is no clear way there."
-    if any(a['do'] == 'push' and a['tiles'] < 0 for a in active.do) and effects.blocker(foe, 'move') is not None:
+    if any(a['do'] == 'swap' or a['do'] == 'push' and (a['tiles'] < 0 or a.get('over')) for a in active.do) \
+            and effects.blocker(foe, 'move') is not None:
         return f"{foe.name} is held fast."
+    if any((a['do'] in ('leap', 'swap') or a.get('over')) and not ACTIONS[a['do']].possible(game, a, moment)
+           for a in active.do):
+        return "There is no room for it."
     if any(a['do'] == 'banish' for a in active.do) and effects.is_boss(foe):
         return f"{foe.name} can't be sent away."
+    if any(a['do'] == 'bribe' for a in active.do) and (effects.is_boss(foe) or foe.resistance('mind') >= 1):
+        return f"{foe.name} can't be bought."
     if any(a['do'] == 'banish' for a in active.do) and not _exiles(game):
         return "There is nowhere to send it."
     return ''

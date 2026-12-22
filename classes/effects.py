@@ -212,6 +212,9 @@ def apply(target: Entity, effect_id: str, turns: Optional[int] = None, magnitude
         if any(EFFECTS[e].blocks_control for e in active):
             return False
         turns = max(1, round(turns * (1.0 - resistance)))
+        if target.perks.chosen:
+            from classes import perks
+            turns = max(1, round(perks.modify(target, 'control', turns)))
         if _steadies(target):
             if any(EFFECTS[e].control for e in active):
                 return False

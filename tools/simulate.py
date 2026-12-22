@@ -558,6 +558,7 @@ def _slice_gear(game: Game, depth: int, skill: str = '') -> None:
         p.add_item(piece)
         p.equip_item(piece)
     _skill_weapon(p, skill, depth)
+    _skill_armour(p, skill, depth)
     for name, start in list(p.skills.values.items()):
         if start > 0:
             p.skills.values[name] = slice_skill_value(start, depth)
@@ -569,7 +570,12 @@ def _slice_gear(game: Game, depth: int, skill: str = '') -> None:
 
 def _skill_weapon(p: Entity, skill: str, depth: int) -> None:
     """Swap the wielded weapon for one of ``skill``. A thrower gets ``SLICE_THROWN`` more to
-    throw and no launcher, or it would never throw."""
+    throw and no launcher, or it would never throw. For Unarmed every weapon goes, the launcher too."""
+    if skill == skill_system.UNARMED:
+        for slot in p.equipment.values():
+            if slot['item'] is not None and slot['item'].is_weapon:
+                slot['item'] = None
+        return
     pool = [t for t in all_equipment if t.slot == 'weapon' and t.skill == skill]
     if not pool or p.melee_weapon is not None and p.melee_weapon.skill == skill:
         return
@@ -585,6 +591,20 @@ def _skill_weapon(p: Entity, skill: str, depth: int) -> None:
     p.equip_item(pieces[0])
 
 
+def _skill_armour(p: Entity, skill: str, depth: int) -> None:
+    """Swap the body armour for a suit ``skill`` works in, if it is of the other weight (Dodging: any light one)."""
+    want = {skill_system.DODGING: skill_system.LIGHT_ARMOUR}.get(skill, skill)
+    if want not in (skill_system.LIGHT_ARMOUR, skill_system.HEAVY_ARMOUR) or skill_system.armour_skill(p) == want:
+        return
+    limit = skill_system.SETTINGS.light_armour_max_weight
+    pool = [t for t in all_equipment if t.slot == 'armor' and (t.weight <= limit) == (want == skill_system.LIGHT_ARMOUR)]
+    piece = forge_equipment(random.choice(pool), depth=depth, enchant=False)
+    piece.enchantment, piece.cursed, piece.enchant_known, piece.curse_known = slice_enchantment(depth), False, True, True
+    next(slot for slot in p.equipment.values() if slot['name'] == 'armor')['item'] = None
+    p.add_item(piece)
+    p.equip_item(piece)
+
+
 def _skill_spells(p: Entity, skill: str) -> None:
     """Someone devoted to a school of magic knows its spells, as far as mana and level allow."""
     p.known_spells += [s.id for s in SPELLS.values() if skill_system.school_skill(s.school) == skill
@@ -594,6 +614,13 @@ def _skill_spells(p: Entity, skill: str) -> None:
 def perk_skill_value(depth: int) -> int:
     """A skill the character is devoted to when it reaches ``depth``: the slices' pace, without their cap."""
     return min(skill_system.SETTINGS.max_value, skill_system.RANK_POINTS * (2 + depth))
+
+
+class _BareHanded(Borg):
+    """A bot that fights with its hands whatever weapons turn up."""
+
+    def _equipment_score(self, item: Equipment | None, slot: str) -> float:
+        return -1000 if item is not None and item.is_weapon else super()._equipment_score(item, slot)
 
 
 def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turns: int = 6000,
@@ -630,7 +657,8 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
         if depth > 1:
             game._travel_to(depth, 'down')  # pyright: ignore[reportPrivateUsage]
         start = game.turn_count
-        bot = Borg(game, knows_all=True, forced_descent=True, max_turns=start + max_turns, takes_perks=not skill)
+        kind = _BareHanded if skill == skill_system.UNARMED else Borg
+        bot = kind(game, knows_all=True, forced_descent=True, max_turns=start + max_turns, takes_perks=not skill)
         low = 1.0
         goal = min(depth + levels, game.final_depth)
         end = ''
@@ -698,9 +726,11 @@ def _mastery_job(job: PerkJob) -> tuple[PerkJob, bool, int, float, dict[str, int
 
 
 def perk_classes(skill: str) -> list[str]:
-    """Who would master ``skill``: the classes that start with it, else those with an aptitude for it, else all."""
+    """Who would master ``skill``: the classes that start with it, else those with an aptitude for it, else all
+    without a handicap in it."""
     return ([c.name for c in all_classes if c.skill_values.get(skill)]
-            or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) < 1.0] or class_names())
+            or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) < 1.0]
+            or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) <= 1.0])
 
 
 def _perk_job(job: PerkJob) -> tuple[PerkJob, bool, int, float, dict[str, int]]:

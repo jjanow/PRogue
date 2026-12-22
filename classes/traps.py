@@ -283,13 +283,15 @@ def passive_detect(game: Game, config: TrapConfig = TRAP_CONFIG) -> list[Trap]:
     """Each turn: roll to notice every hidden trap on a visible tile within ``passive_radius``."""
     if game.in_town or game.game_over:
         return []
+    from classes import perks
     px, py = game.player.x, game.player.y
     found: list[Trap] = []
+    reach = perks.modify(game.player, 'trap_range', config.detection.passive_radius)
     for trap in game.traps:
         if not trap.hidden or not _visible(game.visible, trap.x, trap.y):
             continue
         dist = _chebyshev(px, py, trap.x, trap.y)
-        if dist > config.detection.passive_radius:
+        if dist > reach:
             continue
         chance = detection_chance(_trap_sense(game.player), trap_type(trap.kind, config).difficulty,
                                   dist, active=False, config=config.detection)

@@ -149,7 +149,7 @@ class TestMapView(TestCase):
             item = Item('Potion of Healing', None, material_type='potion')
             item.x, item.y, item.seen = x, 1, seen
             game.items.append(item)
-        game.town.npcs = [Npc('Villager', 'v', 3, 1), Npc('Farmer', 'f', 4, 1)]
+        game.town.npcs = [Npc('Villager', 'v', 3, 1), Npc('Farmer', 'f', 4, 1), Npc('Sister', 'M', 6, 1, trainer='healer')]
         remembered = Entity(3, 1, 'g', 'Goblin', 20, 0, 0)
         far = Entity(5, 1, 'i', 'Far invisible', 20, 0, 0)
         near = Entity(1, 2, 'i', 'Near invisible', 20, 0, 0)
@@ -165,6 +165,7 @@ class TestMapView(TestCase):
                                               Appearance('trap.found', '^', 7, dim=True),
                                               Appearance('item.potion', '!', 4, dim=True)])
         self.assertEqual([tile.tile_id for tile in _layers(view, 4, 1)], ['town.floor', 'item.potion', 'npc'])
+        self.assertEqual(_layers(view, 6, 1)[-1], Appearance('npc.trainer.healer', 'M', 6))
         monsters = [cell.appearance.monster_name for cell in view.cells if cell.appearance.tile_id == 'monster']
         self.assertEqual(monsters, ['Near invisible'])
 

@@ -16,12 +16,10 @@ development phases it arrived in.
   A level gives 20 skill points, and a purchase adds 10 to a skill, at a higher price than
   before, so practice matters most. The skill screen (`S`)
   shows each value, its title and what it does now. Older saves are converted.
-- **Perks.** At 250, 500, 700 and 1000 in a skill you choose one of two perks for good: on the
-  skill screen (`S`) press `*`. So far Swords, Daggers, Axes, Blunt Weapons, Polearms, Thrown
-  Weapons, Dual Wielding, Shields, Archery, Stealth, Backstab, Lockpicking, Evocation, Conjuration,
-  Restoration and First Aid have them. Some always work, others are abilities you use with the
-  new `a` key. Characters from older saves can choose at once for every milestone they have
-  passed. Other skills get theirs later.
+- **Perks.** At 250, 500, 700 and 1000 in every skill you choose one of two perks for good: on
+  the skill screen (`S`) press `*`. There are 208. Some always work, others are abilities you
+  use with the new `a` key. Characters from older saves can choose at once for every milestone
+  they have passed.
 - **Masteries.** From level 10 you choose one of five for good, each joining two skills: Spellblade,
   Warden, Shadow Archer, Battle Priest or Duelist. It needs 150 in both skills and gives three
   abilities, at once and at 300 and 500 in both. Choose it where you choose perks (`S`, then `*`).
@@ -33,7 +31,8 @@ development phases it arrived in.
   Bartering, Item Lore, Tracking and Survival. `+` and `-` turn the skill screen's pages.
 - **Trainers** in the towns teach skills for gold, up to 400; walk into one to see what they
   teach. Each town has different ones. **Treatises**, found from depth 4 on and sometimes at
-  the Bookseller, raise a skill further, once each.
+  the Bookseller, raise a skill further, once each. In the window every trainer has a look of
+  their own.
 - **The status bar shows every effect on you**, good and bad. Behind it is one new set of rules
   for effects such as stun, fear, sleep and slow, shared by you and the monsters. Bosses shrug
   off loss of control faster, and neither you nor a boss can be held forever. No monster or

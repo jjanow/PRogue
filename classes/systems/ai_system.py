@@ -236,6 +236,7 @@ class AISystem:
                 if stolen > 0:
                     player.money -= stolen
                     enemy.gold_reward += stolen
+                    enemy.money += stolen  # of the reward, what is the player's own
                     game.messages.append(f"The {enemy.name} steals {stolen} gold and runs!")
                     enemy.ai_state.state = "fleeing"
                     enemy.ai_state.flee_turns = THIEF_FLEE_TURNS

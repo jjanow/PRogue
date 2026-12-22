@@ -12,11 +12,11 @@ from __future__ import annotations
 import json
 import math
 from classes import rng as random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from classes import skill_system
+from classes import effects, perks, skill_system
 from classes.item import Equipment, Item
 from classes.item_loader import (
     all_ammo,
@@ -236,18 +236,21 @@ def buy_price(value: float, charisma: float, markup: float = 1.0,
 
 def sell_price(value: float, charisma: float, identified: bool,
                pricing: Pricing = SHOP_CONFIG.pricing, appearance: float | None = None,
-               bargain: float = 1.0) -> int:
+               bargain: float = 1.0, share: float = 1.0, lowest: int | None = None) -> int:
     """Gold the player gets for goods worth ``value``: a fraction of it, less when unidentified.
 
-    Charisma, Appearance and Bartering help here too, but the result never exceeds what the shop would
-    charge for the same goods, so buying and selling back can't make money.
+    Charisma, Appearance and Bartering help here too, and ``share`` multiplies the offer, but the result
+    stays below ``lowest``, the least the player could buy the same goods for (by default today's price),
+    so buying and selling back can't make money.
     """
     factor = price_factor(charisma, appearance, pricing) * bargain
     fraction = pricing.sell_fraction * (1.0 if identified else pricing.unidentified_sell_factor)
-    price = math.floor(value * fraction * (2.0 - factor))
+    price = math.floor(value * fraction * (2.0 - factor) * share)
     if value <= 0:
         return 0
-    return max(0, min(price, buy_price(value, charisma, 1.0, pricing, appearance, bargain) - 1))
+    if lowest is None:
+        lowest = buy_price(value, charisma, 1.0, pricing, appearance, bargain)
+    return max(0, min(price, lowest - 1))
 
 
 def stock_value_cap(depth: int, config: ShopConfig = SHOP_CONFIG) -> float:
@@ -334,17 +337,19 @@ def add_to_stock(stock: list[StockEntry], item: Item, count: int = 1) -> None:
 
 
 def generate_stock(kind: ShopKind, depth: int, rng: random.Random | None = None,
-                   config: ShopConfig = SHOP_CONFIG) -> list[StockEntry]:
-    """Fixed supplies plus random stock selected for the given depth."""
+                   config: ShopConfig = SHOP_CONFIG, customer: Entity | None = None) -> list[StockEntry]:
+    """Fixed supplies plus random stock selected for the given depth, and for the perks of ``customer``."""
     rng = rng or random.RNG
     stock = [StockEntry(clone_item(next(c for c in all_consumables if c.name == name)), count)
              for name, count in kind.fixed_stock]
     if not kind.stock:
         return stock
-    cap = stock_value_cap(depth, config)
+    cap, more = stock_value_cap(depth, config), 0
+    if customer is not None:
+        cap, more = perks.modify(customer, 'stock_worth', cap), int(perks.modify(customer, 'stock', 0))
     lo, hi = kind.stock_size
     weights = [rule.weight for rule in kind.stock]
-    for _ in range(rng.randint(lo, max(lo, hi))):
+    for _ in range(rng.randint(lo, max(lo, hi)) + more):
         rule = rng.choices(kind.stock, weights=weights)[0]
         entry = _make_stock_item(rule, cap, rng, config, depth)
         if entry is not None:
@@ -374,10 +379,10 @@ class Shop:
     def name(self) -> str:
         return self.kind.name
 
-    def restock(self, depth: int, rng: random.Random | None = None) -> None:
+    def restock(self, depth: int, rng: random.Random | None = None, customer: Entity | None = None) -> None:
         """Replace the stock with a fresh one for ``depth``."""
         self.depth = depth
-        self.stock = generate_stock(self.kind, depth, rng)
+        self.stock = generate_stock(self.kind, depth, rng, customer=customer)
 
     def unit_count(self, entry: StockEntry) -> int:
         """How many pieces one purchase of ``entry`` hands over (a bundle of ammo, else one)."""
@@ -419,10 +424,10 @@ class Shop:
 
 
 def make_shop(kind_id: str, x: int, y: int, depth: int, markup: float = 1.0,
-              rng: random.Random | None = None) -> Shop:
-    """A stocked shop of ``kind_id`` with its keeper at (x, y)."""
+              rng: random.Random | None = None, customer: Entity | None = None) -> Shop:
+    """A stocked shop of ``kind_id`` with its keeper at (x, y); ``customer`` is the player it is stocked for."""
     shop = Shop(kind_id, x, y, depth, markup)
-    shop.restock(depth, rng)
+    shop.restock(depth, rng, customer)
     return shop
 
 
@@ -470,10 +475,10 @@ def buy(shop: Shop, index: int, player: Entity) -> str:
     if not 0 <= index < len(shop.stock):
         return "There is nothing like that for sale."
     entry = shop.stock[index]
-    price = shop.price_of(entry, _charisma(player), _appearance(player), skill_system.bargain_factor(player))
+    price = shop.price_of(entry, _charisma(player), _appearance(player), perks.bargain(player))
     name = player.item_name(entry.item)
-    if player.money < price:
-        return f"You can't afford the {name} ({price} gold; you have {player.money})."
+    if purse(player) < price:
+        return f"You can't afford the {name} ({price} gold; you have {purse(player)})."
     count = shop.unit_count(entry)
     if isinstance(entry.item, Equipment):
         bought: Item = entry.item
@@ -490,11 +495,28 @@ def buy(shop: Shop, index: int, player: Entity) -> str:
     return f"You buy {what} for {price} gold." + _haggle(player, bought.name, price)
 
 
-def sell_offer(item: Item, count: int, player: Entity) -> int:
-    """What a shopkeeper pays for ``count`` of ``item`` (full rate only once it is fully identified)."""
-    identified = player.identification is None or player.identification.is_fully_known(item)
-    return sell_price(item_value(item, count), _charisma(player), identified, appearance=_appearance(player),
-                      bargain=skill_system.bargain_factor(player))
+def purse(player: Entity) -> int:
+    """What the player can pay with: their gold, and what a perk lets them owe."""
+    return player.money + int(perks.modify(player, 'credit', 0))
+
+
+def sell_offer(item: Item, count: int, player: Entity, charisma: float | None = None) -> int:
+    """What a shopkeeper pays for ``count`` of ``item`` (full rate only once it is fully identified), always
+    less than the player could buy it for with a drink that raises Charisma. ``charisma`` replaces the player's."""
+    value, looks = item_value(item, count), _appearance(player)
+    charm = _charisma(player) if charisma is None else charisma
+    sober = _charisma(player) - player.status_comp.magnitude(effects.boost_id('charisma'))
+    drink = max((float(i.value or 0) for i in all_consumables if i.effect_type == 'boost_charisma'), default=0.0)
+    pricing = SHOP_CONFIG.pricing
+    if player.identification is not None and not player.identification.is_fully_known(item):
+        pricing = replace(pricing, unidentified_sell_factor=min(1.0, perks.modify(
+            player, 'unknown_sale', pricing.unidentified_sell_factor)))
+        identified = False
+    else:
+        identified = True
+    return sell_price(value, charm, identified, pricing, looks, skill_system.bargain_factor(player),
+                      perks.modify(player, 'selling', 1),
+                      buy_price(value, max(charm, sober + drink), appearance=looks, bargain=perks.bargain(player)))
 
 
 def sell(shop: Shop, item: Item, player: Entity) -> str:
@@ -531,7 +553,7 @@ def buy_service(shop: Shop, index: int, player: Entity) -> str:
     if not 0 <= index < len(services):
         return "There is no such service."
     service = services[index]
-    price = shop.service_price(service, _charisma(player), _appearance(player), skill_system.bargain_factor(player))
+    price = shop.service_price(service, _charisma(player), _appearance(player), perks.bargain(player))
     worn = [slot['item'] for slot in player.equipment.values() if slot['item'] is not None]
     if service.effect == 'heal' and player.health >= player.max_health:
         return "You are not hurt."
@@ -541,8 +563,8 @@ def buy_service(shop: Shop, index: int, player: Entity) -> str:
         for item in worn:
             item.curse_known = True
         return f"{shop.kind.keeper} finds no curse on anything you wear."
-    if player.money < price:
-        return f"You can't afford that ({price} gold; you have {player.money})."
+    if purse(player) < price:
+        return f"You can't afford that ({price} gold; you have {purse(player)})."
     player.money -= price
     if service.effect == 'heal':
         player.health = player.max_health
