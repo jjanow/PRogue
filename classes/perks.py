@@ -546,8 +546,9 @@ def recipients(game: Game, action: dict[str, Any], moment: Moment) -> list[Entit
         return _near(game, player.x, player.y)
     if to == 'sight':
         reach = action.get('range', 99)
-        return [e for e in game.seen_enemies()
-                if e.health > 0 and chebyshev((player.x, player.y), (e.x, e.y)) <= reach]
+        here = (player.x, player.y)
+        found = [e for e in game.seen_enemies() if e.health > 0 and chebyshev(here, (e.x, e.y)) <= reach]
+        return sorted(found, key=lambda e: chebyshev(here, (e.x, e.y)))
     target = moment.target
     if target is None:
         return []
@@ -557,13 +558,13 @@ def recipients(game: Game, action: dict[str, Any], moment: Moment) -> list[Entit
 
 
 def _attack(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    """Melee attacks with the main weapon."""
+    """Melee attacks with the main weapon on creatures next to you."""
     from classes.systems.ai_system import COMBAT_NOISE
     player = game.player
     game.emit_noise(player.x, player.y, COMBAT_NOISE)
     for target in recipients(game, action, moment):
         for _ in range(int(action.get('count', 1))):
-            if not _alive(game, target):
+            if not _alive(game, target) or chebyshev((player.x, player.y), (target.x, target.y)) > 1:
                 break
             before = target.health
             with _tuned(player, action):
@@ -583,7 +584,7 @@ def _on_hit(game: Game, action: dict[str, Any], target: Entity) -> None:
 
 def _shoot(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Shots with the missile weapon, for as long as there is ammunition."""
-    for target in recipients(game, action, moment)[:int(action.get('max', 99))]:
+    for target in _shootable(game, action, moment)[:int(action.get('max', 99))]:
         for _ in range(int(action.get('count', 1))):
             if not _alive(game, target):
                 break
@@ -595,8 +596,25 @@ def _shoot(game: Game, action: dict[str, Any], moment: Moment) -> None:
                 _on_hit(game, action, target)
 
 
+def _shootable(game: Game, action: dict[str, Any], moment: Moment) -> list[Entity]:
+    """The creatures an action reaches that a missile would: in range, with nothing in front."""
+    launcher = game.missile_weapon()
+    if launcher is None or game.quiver() is None:
+        return []
+    return [e for e in recipients(game, action, moment) if clear_line(game, e, max(1, launcher.range))]
+
+
+def clear_line(game: Game, foe: Entity, reach: int) -> bool:
+    """True if a missile flying up to ``reach`` tiles would meet ``foe`` first."""
+    from classes.ranged import trace_flight
+    from classes.targeting import blocking_tiles
+    here = (game.player.x, game.player.y)
+    return trace_flight(game.map, here, (foe.x, foe.y), game.enemies, reach,
+                        blocking_tiles(game.in_overworld)).target is foe
+
+
 def _can_shoot(game: Game, action: dict[str, Any], moment: Moment) -> bool:
-    return game.quiver() is not None and bool(recipients(game, action, moment))
+    return bool(_shootable(game, action, moment))
 
 
 def _damage(game: Game, action: dict[str, Any], moment: Moment) -> None:
@@ -616,8 +634,11 @@ def _damage(game: Game, action: dict[str, Any], moment: Moment) -> None:
 
 
 def _status(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    effect = effects.EFFECTS[str(action['status'])]
     for target in recipients(game, action, moment):
-        effects.inflict(target, str(action['status']), game.messages, action.get('turns'), action.get('magnitude'),
+        if effect.stacking == 'replace' and target.status_comp.magnitude(effect.id) > action.get('magnitude', 0):
+            continue  # a stronger one is at work already
+        effects.inflict(target, effect.id, game.messages, action.get('turns'), action.get('magnitude'),
                         source=game.player.name)
 
 
@@ -658,22 +679,32 @@ def _landing(game: Game, moment: Moment) -> Optional[tuple[int, int]]:
 
 
 def free_tile(game: Game, x: int, y: int) -> bool:
-    """Open ground nobody stands on."""
-    return (game.is_valid_move(x, y) and (x, y) not in game.shops
+    """Open ground nobody stands on, and no way into or out of a place."""
+    from classes import town as town_life
+    if (x, y) == game.town_gate and game.in_town or game.in_overworld and game.world.at((x, y)) is not None:
+        return False
+    return (game.is_valid_move(x, y) and (x, y) not in game.shops and town_life.npc_at(game, x, y) is None
             and not any((e.x, e.y) == (x, y) for e in game.enemies))
 
 
 def _dash(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    """Move next to the target in a straight line, over traps."""
+    """Move next to the target in a straight line, over any trap on the way."""
     spot = _landing(game, moment)
     if spot is not None:
         _move_to(game, spot)
 
 
 def _move_to(game: Game, spot: tuple[int, int]) -> None:
+    """Land on ``spot`` and set off a trap there."""
+    from classes import traps
+    if spot == (game.player.x, game.player.y):
+        return
     game.player.x, game.player.y = spot
     game.invalidate_flow_field()
     game.update_fov()
+    trap = traps.trap_at(game.traps, *spot)
+    if trap is not None:
+        traps.trigger_trap(game, trap)
 
 
 def _blink(game: Game, action: dict[str, Any], moment: Moment) -> None:
@@ -699,11 +730,10 @@ def _recast(game: Game, action: dict[str, Any], moment: Moment) -> None:
         if _alive(game, target):
             power = modify(game.player, 'spell_power', moment.power * float(action.get('power', 1)),
                            replace(moment, target=target))
-            apply_spell(moment.spell, game.player, target, round(power),
-                        game.messages, game.player, game)
-            if target.health <= 0:
-                game.messages.append(f"{target.name} is defeated!")
-                game.credit_kill(target)
+            others = apply_spell(moment.spell, game.player, target, round(power), game.messages, game.player, game)
+            for victim in [e for e in (target, *others) if e.health <= 0 and e in game.enemies]:
+                game.messages.append(f"{victim.name} is defeated!")
+                game.credit_kill(victim)
 
 
 def _always(game: Game, action: dict[str, Any], moment: Moment) -> bool:
@@ -807,9 +837,7 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
     foe = foe_at(game, x, y)
     if foe is None:
         return "There is no enemy there."
-    from classes.ranged import trace_flight
-    from classes.targeting import blocking_tiles
-    if trace_flight(game.map, here, (x, y), game.enemies, reach, blocking_tiles(game.in_overworld)).target is not foe:
+    if not clear_line(game, foe, reach):
         return "Something is in the way."
     moment = Moment(target=foe)
     if any(a['do'] == 'dash' and not ACTIONS['dash'].possible(game, a, moment) for a in active.do):
@@ -838,6 +866,10 @@ def use(game: Game, perk: Perk, aim: Optional[tuple[int, int]] = None) -> bool:
     player.mana -= active.mana
     player.perks.uses[perk.id] += 1
     _start_cooldown(player, perk)
+    stumble = effects.stumble(player) if any(ACTIONS[a['do']].needs in ('melee', 'move') for a in active.do) else None
+    if stumble is not None:
+        game.stumble(*stumble)  # confused: the move goes wrong, as a step or a blow would
+        return True
     if not perk.text:
         game.messages.append(f"You use {perk.name}.")
     game.perk_aim = aim

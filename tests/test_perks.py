@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -21,6 +22,7 @@ from classes.perks import ACTIONS, CONDITIONS, EVENTS, MODIFIERS, PERKS, Moment,
 from classes.save_manager import PERKS_SAVE_VERSION, SaveManager
 from classes.spell_system import SPELLS
 from classes.systems.ai_system import AISystem
+from classes.traps import Trap
 
 SURE = 0.0  # a roll of 0 makes every chance and every attack succeed
 NEVER = 0.999
@@ -43,7 +45,7 @@ def game(minimal_game: Game) -> Game:
         piece = forge_equipment(template, depth=1, enchant=False)
         p.add_item(piece)
         p.equip_item(piece)
-    p.add_item(create_ammo(next(a for a in all_ammo if a.name == 'Arrow')), 20)
+    p.add_item(create_ammo(next(a for a in all_ammo if a.name == 'Arrow')), 90)
     g.map = [['#' if x in (0, 39) or y in (0, 19) else '.' for x in range(80)] for y in range(24)]
     g.height, g.width = 24, 80
     g.visible = [[False] * 80 for _ in range(24)]
@@ -318,6 +320,33 @@ def test_aimed_perks_need_reach_and_a_clear_line(game: Game) -> None:
     assert perks.aim_refusal(game, PERKS['shadowstep'], 5, 9) == ''
 
 
+def test_an_arrow_storm_takes_the_nearest_it_can_hit(game: Game) -> None:
+    give(game, 'arrow_storm')
+    foes = [add_monster(game, x, y) for x, y in ((11, 5), (5, 11), (9, 9), (9, 5), (5, 8), (8, 8), (5, 2))]
+    with patch('classes.rng.random', return_value=SURE):
+        assert perks.use(game, PERKS['arrow_storm'])
+    # (11, 5), (5, 11) and (9, 9) are screened by nearer foes; the rest are hit once each.
+    assert [f.health < 200 for f in foes] == [False, False, False, True, True, True, True]
+
+
+def test_a_blink_lands_on_a_hidden_trap(game: Game) -> None:
+    give(game, 'shadowstep')
+    game.traps = [Trap(5, 9, 'dart', hidden=True)]
+    health = game.player.health
+    with patch('classes.rng.random', return_value=SURE):
+        perks.use(game, PERKS['shadowstep'], (5, 9))
+    assert game.player.health < health and not game.traps[0].hidden
+
+
+def test_confusion_spoils_a_lunge(game: Game) -> None:
+    give(game, 'lunge')
+    foe = add_monster(game, 8, 5)
+    effects.apply(game.player, 'confuse')
+    with patch('classes.effects.random.random', return_value=SURE):
+        assert perks.use(game, PERKS['lunge'], (8, 5))
+    assert foe.health == 200 and 'You stumble' in texts(game)
+
+
 # ----------------------------------------------------------------------
 # Every perk does something
 # ----------------------------------------------------------------------
@@ -358,6 +387,22 @@ def player_attacks(g: Game, skill: str, state: dict[str, Any]) -> Entity:
     return foe
 
 
+def hits_in_fifty(g: Game, skill: str, foe: Entity) -> int:
+    """Attacks that hit a well-guarded foe when the hit roll takes every value from 0 to 0.98."""
+    foe.max_health = foe.health = 10_000
+    foe.base_defense = 25
+    hits = 0
+    for roll in range(50):
+        before = foe.health
+        with patch('classes.rng.random', return_value=roll / 50):
+            if skill == 'Archery':
+                g.shoot(foe.x, foe.y)
+            else:
+                g.combat_system.combat(g.player, foe, g.messages)
+        hits += foe.health < before
+    return hits
+
+
 def scene(g: Game, perk: Perk) -> dict[str, Any]:
     """Play the situation the perk is for; returns everything it could have changed."""
     p = g.player
@@ -368,28 +413,36 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
     if 'self_below' in state:
         p.health = 100
     foes: list[Entity] = []
+    hits = 0
     roll = SURE
     if perk.active is not None:
-        foes = [add_monster(g, 6, 5), add_monster(g, 4, 5), add_monster(g, 5, 9)]
+        kinds = {a['do'] for a in perk.active.do}
+        front = (8, 5) if 'dash' in kinds else (6, 5)
+        foes = [add_monster(g, *front), add_monster(g, 4, 5), add_monster(g, 5, 9)]
         p.health = 250
+        if 'cure' in kinds and perk.active.borg != 'cast':
+            for effect_id in ('root', 'poison', 'bleed'):
+                effects.apply(p, effect_id)
         p.perks.uses.clear()
         if perk.active.peaceful:
             g.enemies = foes = []
         if perk.id in p.perks.chosen:
-            aim = (9, 9) if perk.active.target == 'tile' else (6, 5)
+            aim = (9, 9) if perk.active.target == 'tile' else front
             with patch('classes.rng.random', return_value=SURE):
                 assert perks.use(g, perk, aim), texts(g)
         if perk.active.borg == 'cast':
-            foes = [player_attacks(g, perk.skill, {})]
+            foes.append(player_attacks(g, perk.skill, {}))
     elif names & {'defense', 'taken'} or events & {'evaded', 'struck', 'hurt'}:
         roll = NEVER if 'evaded' in events else SURE
         with patch('classes.rng.random', return_value=roll):
             if 'defense' in names:
-                foe = add_monster(g, 6, 5)
+                foe = add_monster(g, 6, 6)
                 against = Moment(str(state.get('attack', 'melee')), target=foe)
                 return {'defense': perks.modify(p, 'defense', p.defense, against),
                         'health': (hit_from(g, 'ranged'), p.health)[1]}
             foes = [hit_from(g, str(state.get('attack', 'melee')))]
+            if 'damage' in names:
+                g.combat_system.combat(p, foes[0], g.messages)
         with patch('classes.rng.random', return_value=SURE):
             perks.settle(g)
     elif 'noise' in names:
@@ -421,8 +474,11 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
         with patch('classes.rng.random', return_value=SURE):
             foes = [player_attacks(g, perk.skill, state)]
             perks.settle(g)
+        if 'accuracy' in names:
+            hits = hits_in_fifty(g, perk.skill, foes[0])
     return {
-        'me': (p.health, p.mana, p.x, p.y, p.defense, sorted(p.status_comp.effects)),
+        'hits': hits,
+        'me': (p.health, p.mana, p.x, p.y, p.defense, {e.id: e.turns for e in p.status_comp.effects.values()}),
         'foes': [(f.health, f.ai_state.state, sorted(f.status_comp.effects)) for f in foes],
         'reach': perks.tuned_spell(p, SPELLS['fire_bolt']),
     }
@@ -432,27 +488,49 @@ def _quiet_noise(self: Game, x: int, y: int, level: float) -> None:
     self.heard = getattr(self, 'heard', 0) + level  # type: ignore[attr-defined]
 
 
+def play_scene(game: Game, perk_id: str, tmp_path: Path, perk: Perk | None) -> dict[str, Any]:
+    """The scene of ``perk_id`` for a player with ``perk`` in its place, or with none."""
+    manager = SaveManager(str(tmp_path))
+    if not Path(manager.slot_path(1)).exists():
+        game.player.skills.values[PERKS[perk_id].skill] = 1000
+        manager.save_game(game, 1)
+    manager.load_game(game, 1)
+    game.update_fov()
+    rng.seed(11)
+    with patch.object(Game, 'emit_noise', _quiet_noise), patch.dict(PERKS, {perk_id: perk} if perk else {}):
+        if perk is not None:
+            assert perks.choose(game.player, perk_id)
+        game.heard = 0  # type: ignore[attr-defined]
+        return {**scene(game, perk or PERKS[perk_id]), 'noise': game.heard}  # type: ignore[attr-defined]
+
+
 @pytest.mark.parametrize('perk_id', list(PERKS))
 def test_every_perk_changes_what_happens(game: Game, perk_id: str, tmp_path: Path) -> None:
     """The same scene from the same seed with and without the perk must differ."""
-    perk = PERKS[perk_id]
-    game.player.skills.values[perk.skill] = 1000
-    manager = SaveManager(str(tmp_path))
-    manager.save_game(game, 1)
-    seen: list[dict[str, Any]] = []
-    for with_perk in (False, True):
-        manager.load_game(game, 1)
-        game.map = [row[:] for row in game.map]
-        game.update_fov()
-        if with_perk:
-            assert perks.choose(game.player, perk_id)
-        rng.seed(11)
-        with patch.object(Game, 'emit_noise', _quiet_noise):
-            game.heard = 0  # type: ignore[attr-defined]
-            outcome = scene(game, perk)
-            seen.append({**outcome, 'noise': game.heard})  # type: ignore[attr-defined]
-    assert seen[0] != seen[1]
-    assert game.player.perks.uses[perk_id] or perk_id in game.player.perks.cooldowns
+    without = play_scene(game, perk_id, tmp_path, None)
+    assert play_scene(game, perk_id, tmp_path, PERKS[perk_id]) != without
+
+
+def _parts(perk: Perk) -> list[Perk]:
+    """The perk without one of its modifiers or actions, for each of them."""
+    lesser = [replace(perk, modifiers=tuple(m for m in perk.modifiers if m is not gone)) for gone in perk.modifiers]
+    for trigger in perk.triggers:
+        lesser += [replace(perk, triggers=tuple(
+            replace(t, do=tuple(a for a in t.do if a is not gone)) for t in perk.triggers)) for gone in trigger.do]
+    if perk.active is not None and len(perk.active.do) > 1:
+        lesser += [replace(perk, active=replace(perk.active, do=tuple(a for a in perk.active.do if a is not gone)))
+                   for gone in perk.active.do]
+    return lesser
+
+
+MANY_PARTS = [perk_id for perk_id, perk in PERKS.items() if len(_parts(perk)) > 1]
+
+
+@pytest.mark.parametrize('perk_id', MANY_PARTS)
+def test_every_part_of_a_perk_counts(game: Game, perk_id: str, tmp_path: Path) -> None:
+    whole = play_scene(game, perk_id, tmp_path, PERKS[perk_id])
+    for lesser in _parts(PERKS[perk_id]):
+        assert play_scene(game, perk_id, tmp_path, lesser) != whole, lesser
 
 
 # ----------------------------------------------------------------------

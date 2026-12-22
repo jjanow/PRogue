@@ -598,12 +598,10 @@ def _slice_job(job: tuple[str, int, int]) -> SliceResult:
 # No perk may move the deaths of a depth slice by more than this many percentage points.
 PERK_BOUND = 10.0
 # Seeds per perk after each look; the slices without a perk get PERK_CONTROL times as many, because
-# every perk of the skill is compared with them. A cell goes on to the next look while its
-# standard error is above PERK_ERROR, and to the last one while its change is above PERK_DOUBT.
+# every perk of the skill is compared with them. A cell goes on to the next look until its change
+# is inside or outside the bound by two standard errors.
 PERK_LOOKS = (60, 160, 400)
 PERK_CONTROL = 3
-PERK_ERROR = 4.0
-PERK_DOUBT = 5.0
 
 PerkJob = tuple[str, int, int, str, str]
 
@@ -630,11 +628,12 @@ class PerkCell:
     change: float
     error: float
     used: float  # share of the runs in which it did something
-    low: float  # change in the lowest share of health, in percentage points
+    low: float  # change in the lowest share of health, in percentage points, and its standard error
+    low_error: float
 
     @property
     def done(self) -> bool:
-        return self.error <= PERK_ERROR and abs(self.change) <= PERK_DOUBT
+        return abs(abs(self.change) - PERK_BOUND) >= 2 * self.error
 
 
 def perk_cell(perk: str, depth: int, runs: dict[int, tuple[bool, int, float]],
@@ -647,14 +646,15 @@ def perk_cell(perk: str, depth: int, runs: dict[int, tuple[bool, int, float]],
     shared = [(d, control[s][0]) for s, (d, _, _) in runs.items() if s in control]
     covariance = sum((a - died) * (b - base) for a, b in shared) / max(1, len(shared))
 
+    lows = [low - control[s][2] for s, (_, _, low) in runs.items() if s in control]
+
     def variance(share: float, size: int) -> float:
         smooth = (share * size + 1) / (size + 2)  # no deaths in 60 runs is not certainty
         return smooth * (1 - smooth)
     error = max(1e-9, variance(died, n) / n + variance(base, m) / m - 2 * covariance / m) ** 0.5
     return PerkCell(perk, depth, n, 100 * base, 100 * (died - base), 100 * error,
-                    sum(u > 0 for _, u, _ in runs.values()) / n,
-                    100 * (statistics.mean([r[2] for r in runs.values()])
-                           - statistics.mean([control[s][2] for s in runs if s in control])))
+                    sum(u > 0 for _, u, _ in runs.values()) / n, 100 * statistics.mean(lows),
+                    100 * statistics.stdev(lows) / len(lows) ** 0.5)
 
 
 def measure_perks(skill: str, depths: Sequence[int], only: Sequence[str] = (), jobs: int = 0,
@@ -684,17 +684,18 @@ def probe_perks(skills: Sequence[str], depths: Sequence[int], only: Sequence[str
                 looks: Sequence[int] = PERK_LOOKS, first_seed: int = 1) -> str:
     out = [f"Perks: deaths with one perk against the same character without it, in percentage points (bound {PERK_BOUND:g}).",
            "'used': runs in which it did something; 'low': change in the lowest health reached; "
-           "OVER: past the bound; ?: the bound is within two standard errors"]
+           "with its error; OVER: past the bound; ?: the bound is within two standard errors; few: too few die there "
+           "for a perk to save that many, so judge it by 'low'"]
     for skill in skills:
         rows: list[list[object]] = []
         for c in measure_perks(skill, depths, only, jobs, looks, first_seed):
-            mark = ('OVER' if abs(c.change) > PERK_BOUND else '?' if abs(c.change) + 2 * c.error > PERK_BOUND else '')
+            mark = ('OVER' if abs(c.change) > PERK_BOUND else '?' if not c.done else 'few' if c.base < PERK_BOUND else '')
             if not c.used:
                 mark = 'NEVER USED'
             rows.append([c.perk, c.depth, c.runs, f"{c.base:.0f}%", f"{c.change:+.1f}", f"{c.error:.1f}",
-                         f"{100 * c.used:.0f}%", f"{c.low:+.1f}", mark])
+                         f"{100 * c.used:.0f}%", f"{c.low:+.1f}", f"{c.low_error:.1f}", mark])
         out.append(f"\n{skill} ({', '.join(perk_classes(skill))})")
-        out.append(_table(['perk', 'depth', 'runs', 'deaths', 'change', 'error', 'used', 'low', ''], rows))
+        out.append(_table(['perk', 'depth', 'runs', 'deaths', 'change', 'error', 'used', 'low', 'error', ''], rows))
     return '\n'.join(out)
 
 

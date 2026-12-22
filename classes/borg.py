@@ -1252,7 +1252,9 @@ class Borg:
         self._last_seen_target = None
         if enemies:
             hurt = self.player.health / self.player.max_health
-            if (hurt < 0.5 and self.use_perk('heal', enemies) or self.heal_if_low(0.35)
+            held = (blocker(self.player, 'melee') is not None or blocker(self.player, 'move') is not None
+                    or behaves(self.player, 'stumble'))
+            if ((hurt < 0.5 or held) and self.use_perk('heal', enemies) or self.heal_if_low(0.35)
                     or hurt < 0.35 and self.use_perk('escape', enemies) or self.recall_if_useful(threatened=True)
                     or self.blink_away(enemies, 0.35) or self.cure_if_poisoned()
                     or self.eat_if_hungry(FAMISHED_STATES) or self.restore_mana_if_dry()

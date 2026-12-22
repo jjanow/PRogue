@@ -562,7 +562,10 @@ class AISystem:
         if not self._can_perceive_player(enemy, game):
             return False
         dist = game.distance(enemy, game.player)
-        return (dist <= perks.modify(game.player, 'notice', enemy.perception) and
+        reach = enemy.perception
+        if enemy.ai_state.state == 'idle':
+            reach = perks.modify(game.player, 'notice', reach)
+        return (dist <= reach and
                 game.has_line_of_sight(enemy.x, enemy.y, game.player.x, game.player.y))
 
     def _become_alert(self, enemy: Entity, game: _GameLike, reason: str = "spots") -> None:

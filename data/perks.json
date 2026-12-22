@@ -60,7 +60,7 @@
    "description": "Behind a shield you take 15% less damage from melee attacks.",
    "modifiers": [{"modify": "taken", "factor": 0.85, "when": {"shield": true, "attack": "melee"}}]},
   {"id": "unbroken", "name": "Unbroken", "skill": "Shields", "milestone": 1000, "cooldown": 80,
-   "description": "Shake off fear, roots and every other loss of control, stand steadfast for 10 turns and recover 15% of your health. Needs a shield.",
+   "description": "Shake off fear, charm, confusion, blindness and roots, stand steadfast for 10 turns, recover 15% of your health. Needs a shield.",
    "text": "You will not be broken!",
    "active": {"when": {"shield": true}, "borg": "heal",
               "do": [{"do": "cure", "control": true}, {"do": "status", "to": "self", "status": "steadfast", "turns": 10},
@@ -97,7 +97,7 @@
    "modifiers": [{"modify": "pierce", "add": 0.5, "when": {"attack": "ranged", "skill": "Archery"}},
                  {"modify": "damage", "factor": 1.25, "when": {"attack": "ranged", "skill": "Archery", "target_above": 0.9}}]},
   {"id": "arrow_storm", "name": "Arrow Storm", "skill": "Archery", "milestone": 1000, "cooldown": 15,
-   "description": "One turn, one shot at each of up to 5 foes in sight, the nearest first.",
+   "description": "One turn, one shot at each of up to 5 foes in reach of your missiles, the nearest first.",
    "text": "You fill the air with missiles!",
    "active": {"when": {"wields": "Archery"}, "borg": "crowd", "do": [{"do": "shoot", "to": "sight", "max": 5}]}},
 

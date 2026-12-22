@@ -60,8 +60,8 @@ def handle_choice_key(game: Game, key: int) -> None:
         choice.marked = key - ord('a')
     elif key in ENTER and choice.marked is not None:
         perk = offered[choice.marked]
-        perks.choose(game.player, perk.id)
-        game.messages.append(f"You learn {perk.name}.")
+        if perks.choose(game.player, perk.id):
+            game.messages.append(f"You learn {perk.name}.")
         game.perk_choice = PerkChoice() if perks.pending(game.player) else None
 
 

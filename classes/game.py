@@ -3565,11 +3565,11 @@ class Game:
     def player_move_or_attack(self, dx: int, dy: int) -> None:
         stumble = effects.stumble(self.player)
         if stumble is not None:
-            self._stumble(*stumble)
+            self.stumble(*stumble)
             return
         self._step_or_attack(dx, dy)
 
-    def _stumble(self, dx: int, dy: int) -> None:
+    def stumble(self, dx: int, dy: int) -> None:
         """A confused step in a random direction. It walks into anything there, found traps
         included, and always takes a turn."""
         self.messages.append("You stumble.")
