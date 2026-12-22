@@ -610,6 +610,13 @@ def perk_skill_value(depth: int) -> int:
     return min(skill_system.SETTINGS.max_value, skill_system.RANK_POINTS * (2 + depth))
 
 
+class _BareHanded(Borg):
+    """A bot that fights with its hands whatever weapons turn up."""
+
+    def _equipment_score(self, item: Equipment | None, slot: str) -> float:
+        return -1000 if item is not None and item.is_weapon else super()._equipment_score(item, slot)
+
+
 def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turns: int = 6000,
                skill: str = '', perk: str = '') -> SliceResult:
     """Drop a character of level ``slice_level_for_depth(depth)``, geared for the depth, onto
@@ -633,7 +640,8 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
         if depth > 1:
             game._travel_to(depth, 'down')  # pyright: ignore[reportPrivateUsage]
         start = game.turn_count
-        bot = Borg(game, knows_all=True, forced_descent=True, max_turns=start + max_turns, takes_perks=not skill)
+        kind = _BareHanded if skill == skill_system.UNARMED else Borg
+        bot = kind(game, knows_all=True, forced_descent=True, max_turns=start + max_turns, takes_perks=not skill)
         low = 1.0
         goal = min(depth + levels, game.final_depth)
         end = ''
