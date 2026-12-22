@@ -65,7 +65,10 @@ class TurnSystem:
             # An enemy that left the level (fled up or down the stairs) acts no more.
             # Haste can yield fractional energy, so allow for rounding at the action threshold.
             while enemy.health > 0 and enemy.energy_comp.energy + 1e-9 >= ACTION_COST and enemy in game.enemies:
+                away = perks.apart(game.player, enemy)
                 self.ai_system.run_action(enemy, game)  # type: ignore[arg-type]
+                if away > 1 and perks.apart(game.player, enemy) <= 1 and not effects.behaves(enemy, 'serve'):
+                    perks.emit(game.player, 'closes', perks.Moment(target=enemy))
                 enemy.energy_comp.energy = max(0, enemy.energy_comp.energy - ACTION_COST)
                 if game.player.health <= 0:
                     return False

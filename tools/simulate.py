@@ -484,6 +484,7 @@ def default_level_for_depth(depth: int) -> int:
 # A slice character represents a full bot run arriving on the depth: about one level gained per
 # floor, every slot filled from depth 3-5, trained class skills, and about three healing potions.
 SLICE_POTIONS = ('Health Potion', 3)
+SLICE_THROWN = 6
 
 
 def slice_level_for_depth(depth: int) -> int:
@@ -524,10 +525,11 @@ class SliceResult:
     low: float = 1.0  # the lowest share of its health the character fell to
 
 
-def _slice_gear(game: Game, depth: int) -> None:
+def _slice_gear(game: Game, depth: int, skill: str = '') -> None:
     """Gear and train a character as a full bot run reaching ``depth`` would be: from depth 3 every
     slot filled (the kit's pieces re-made) in a material for the depth with ``slice_enchantment``
-    (known, never cursed), class skills raised, and a few healing potions."""
+    (known, never cursed), class skills raised, and a few healing potions. With a weapon ``skill``
+    the class's weapon makes way for one of that skill, if it is of another."""
     p = game.player
     enchant = slice_enchantment(depth)
     for slot in p.equipment.values():
@@ -549,6 +551,7 @@ def _slice_gear(game: Game, depth: int) -> None:
         slot['item'] = None
         p.add_item(piece)
         p.equip_item(piece)
+    _skill_weapon(p, skill, depth)
     for name, start in list(p.skills.values.items()):
         if start > 0:
             p.skills.values[name] = slice_skill_value(start, depth)
@@ -556,6 +559,24 @@ def _slice_gear(game: Game, depth: int) -> None:
         p.skills.values.setdefault(name, 20 * (depth - 1))
     potion = next(c for c in all_consumables if c.name == SLICE_POTIONS[0])
     p.add_item(potion, SLICE_POTIONS[1])
+
+
+def _skill_weapon(p: Entity, skill: str, depth: int) -> None:
+    """Swap the wielded weapon for one of ``skill``. A thrower gets ``SLICE_THROWN`` more to
+    throw and no launcher, or it would never throw."""
+    pool = [t for t in all_equipment if t.slot == 'weapon' and t.skill == skill]
+    if not pool or p.melee_weapon is not None and p.melee_weapon.skill == skill:
+        return
+    pieces = [forge_equipment(random.choice(pool), depth=depth, enchant=False)
+              for _ in range(1 + (SLICE_THROWN if skill == skill_system.THROWN else 0))]
+    for piece in pieces:
+        piece.enchantment, piece.cursed = slice_enchantment(depth), False
+        piece.enchant_known = piece.curse_known = True
+        p.add_item(piece)
+    for slot in p.equipment.values():
+        if slot['name'] == 'weapon' or slot['name'] == 'missile weapon' and skill == skill_system.THROWN:
+            slot['item'] = None
+    p.equip_item(pieces[0])
 
 
 def perk_skill_value(depth: int) -> int:
@@ -575,7 +596,7 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
         while p.level < slice_level_for_depth(depth):
             p.gain_xp(p.xp_to_next_level - p.xp)
             Borg.spend_stat_picks(p)
-        _slice_gear(game, depth)
+        _slice_gear(game, depth, skill)
         if skill:
             p.skills.values[skill] = max(perk_skill_value(depth), p.skills.values.get(skill, 0))
             if perk and not perks.choose(p, perk):

@@ -55,6 +55,7 @@ EVENTS: dict[str, str] = {
     'cast': 'you finished casting a spell',
     'hurt': 'you lost health to anything',
     'kill': 'a creature died and you got the credit',
+    'closes': 'a creature stepped next to you',
 }
 
 MODIFIERS: dict[str, str] = {
@@ -71,6 +72,7 @@ MODIFIERS: dict[str, str] = {
     'natural_healing': 'health each natural healing gives',
     'healing': 'health any potion, spell or perk gives you',
     'affliction': 'turns that poison, burning and bleeding last on you',
+    'catch': 'chance that a weapon you throw comes back to your pack (0 to 1)',
 }
 
 TARGETS = ('self', 'foe', 'tile')
@@ -108,6 +110,10 @@ def _share(entity: Optional[Entity]) -> float:
     return entity.health / entity.max_health if entity is not None and entity.max_health > 0 else 1.0
 
 
+def apart(one: Entity, other: Entity) -> int:
+    return chebyshev((one.x, one.y), (other.x, other.y))
+
+
 def _wields(owner: Entity, skill: str) -> bool:
     return any(slot['name'] in ('weapon', 'missile weapon') and slot['item'] is not None
                and slot['item'].skill == skill for slot in owner.equipment.values())
@@ -133,6 +139,8 @@ CONDITIONS: dict[str, Condition] = {
                               "the target has less than this share of its health"),
     'self_below': Condition(float, lambda o, m, v: _share(o) < v, 'you have less than this share of your health'),
     'within': Condition(float, lambda o, m, v: m.distance <= v, 'the target is at most this many tiles away'),
+    'target_has': Condition(str, lambda o, m, v: m.target is not None and m.target.has_effect(v),
+                            'this status effect is on the target (or on the creature that attacks you)'),
     'self_has': Condition(str, lambda o, m, v: o.has_effect(v), 'this status effect is on you'),
 }
 
@@ -251,7 +259,7 @@ def _parse_actions(where: str, raw: Sequence[dict[str, Any]], aimed: bool) -> tu
         if to in ('target', 'around') and not aimed:
             raise ValueError(f"{where} {kind}: nothing is aimed at, so 'to' can't be {to!r}")
         for key in ('count', 'accuracy', 'damage', 'pierce', 'amount', 'share', 'turns', 'magnitude', 'per_level',
-                    'power', 'range', 'max'):
+                    'power', 'range', 'max', 'tiles'):
             if key in action and not _is_number(action[key]):
                 raise ValueError(f"{where} {kind}: {key} must be a number")
     return tuple(dict(action) for action in raw)
@@ -292,7 +300,7 @@ def parse_perk(data: dict[str, Any]) -> Perk:
         _check_keys(where, raw, ('on', 'chance', 'when', 'do'))
         if raw.get('on') not in EVENTS:
             raise ValueError(f"{where}: unknown event {raw.get('on')!r} (known: {sorted(EVENTS)})")
-        aimed = raw['on'] in ('hit', 'evaded', 'struck', 'kill')
+        aimed = raw['on'] in ('hit', 'evaded', 'struck', 'kill', 'closes')
         triggers.append(Trigger(str(raw['on']), float(raw.get('chance', 1)), _parse_when(where, raw.get('when', {})),
                                 _parse_actions(where, raw.get('do', []), aimed)))
     cooldown = int(data.get('cooldown', 0))
@@ -333,7 +341,7 @@ def status_ids(perk: Perk) -> set[str]:
     whens = [b.when for b in perk.bonuses] + [m.when for m in perk.modifiers] + [t.when for t in perk.triggers]
     if perk.active is not None:
         whens.append(perk.active.when)
-    found.update(str(when['self_has']) for when in whens if 'self_has' in when)
+    found.update(str(when[key]) for when in whens for key in ('self_has', 'target_has') if key in when)
     return found
 
 
@@ -592,13 +600,14 @@ def recipients(game: Game, action: dict[str, Any], moment: Moment) -> list[Entit
 
 
 def _attack(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    """Melee attacks with the main weapon on creatures next to you."""
+    """Melee attacks with the main weapon on creatures next to you, or up to ``range`` tiles away."""
     from classes.systems.ai_system import COMBAT_NOISE
     player = game.player
+    reach = int(action.get('range', 1))
     game.emit_noise(player.x, player.y, COMBAT_NOISE)
     for target in recipients(game, action, moment):
         for _ in range(int(action.get('count', 1))):
-            if not _alive(game, target) or chebyshev((player.x, player.y), (target.x, target.y)) > 1:
+            if not _alive(game, target) or chebyshev((player.x, player.y), (target.x, target.y)) > reach:
                 break
             before = target.health
             with _tuned(player, action):
@@ -617,14 +626,15 @@ def _on_hit(game: Game, action: dict[str, Any], target: Entity) -> None:
 
 
 def _shoot(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    """Shots with the missile weapon, for as long as there is ammunition."""
+    """Shots with the missile weapon or throws from the pack, for as long as there is something to send."""
+    send = game.throw_weapon if action['do'] == 'throw' else game.shoot
     for target in _shootable(game, action, moment)[:int(action.get('max', 99))]:
         for _ in range(int(action.get('count', 1))):
             if not _alive(game, target):
                 break
             before = target.health
             with _tuned(game.player, action):
-                if not game.shoot(target.x, target.y):
+                if not send(target.x, target.y):
                     return
             if target.health < before and _alive(game, target):
                 _on_hit(game, action, target)
@@ -632,10 +642,17 @@ def _shoot(game: Game, action: dict[str, Any], moment: Moment) -> None:
 
 def _shootable(game: Game, action: dict[str, Any], moment: Moment) -> list[Entity]:
     """The creatures an action reaches that a missile would: in range, with nothing in front."""
+    reach = missile_reach(game, action)
+    return [e for e in recipients(game, action, moment) if clear_line(game, e, reach)] if reach else []
+
+
+def missile_reach(game: Game, action: dict[str, Any]) -> int:
+    """How far a ``shoot`` or ``throw`` action goes now; 0 with nothing to send."""
+    if action['do'] == 'throw':
+        weapon = game.throwing_weapon()
+        return game.throw_reach(weapon) if weapon is not None else 0
     launcher = game.missile_weapon()
-    if launcher is None or game.quiver() is None:
-        return []
-    return [e for e in recipients(game, action, moment) if clear_line(game, e, max(1, launcher.range))]
+    return max(1, launcher.range) if launcher is not None and game.quiver() is not None else 0
 
 
 def clear_line(game: Game, foe: Entity, reach: int) -> bool:
@@ -741,6 +758,24 @@ def _move_to(game: Game, spot: tuple[int, int]) -> None:
         traps.trigger_trap(game, trap)
 
 
+def _push(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Drive a creature up to ``tiles`` straight away from you, or with a number below 0 drag it
+    towards you, until something is in the way or it is next to you. One held fast stays."""
+    player, tiles = game.player, int(action['tiles'])
+    for target in recipients(game, action, moment):
+        moved = 0
+        while moved < abs(tiles) and effects.blocker(target, 'move') is None:
+            dx, dy = target.x - player.x, target.y - player.y
+            way = 1 if tiles > 0 else -1
+            spot = (target.x + way * ((dx > 0) - (dx < 0)), target.y + way * ((dy > 0) - (dy < 0)))
+            if way < 0 and max(abs(dx), abs(dy)) <= 1 or not free_tile(game, *spot):
+                break
+            target.x, target.y = spot
+            moved += 1
+        if moved:
+            game.messages.append(f"{target.name} is {'driven back' if tiles > 0 else 'dragged towards you'}.")
+
+
 def _blink(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Move to the aimed tile (``use_at`` checked it and set it)."""
     if game.perk_aim is not None:
@@ -789,12 +824,17 @@ class Action:
     needs: str = ''
 
 
+# ``throw`` is ``shoot`` with the throwing weapons in the pack.
 _STRIKE = frozenset({'to', 'count', 'accuracy', 'damage', 'pierce', 'status', 'turns', 'magnitude'})
 ACTIONS: dict[str, Action] = {
-    'attack': Action(_attack, _STRIKE, 'target',
+    'attack': Action(_attack, _STRIKE | {'range'}, 'target',
                      possible=_reaches, needs='melee'),
     'shoot': Action(_shoot, _STRIKE | {'max'}, 'target',
                     possible=_can_shoot, needs='shoot'),
+    'throw': Action(_shoot, _STRIKE | {'max'}, 'target',
+                    possible=_can_shoot, needs='shoot'),
+    'push': Action(_push, frozenset({'to', 'tiles'}), 'target', frozenset({'tiles'}),
+                   possible=_reaches),
     'damage': Action(_damage, frozenset({'to', 'amount', 'per_level', 'type'}), 'target', frozenset({'amount'}),
                      possible=_reaches, needs='melee'),
     'status': Action(_status, frozenset({'to', 'status', 'turns', 'magnitude', 'range'}), 'target',
@@ -840,6 +880,8 @@ def refusal(game: Game, perk: Perk) -> str:
             return blocker.text.get('refuse', f"You can't: you are {blocker.label.lower()}.")
         if action['do'] == 'shoot' and game.quiver() is None:
             return "You need a missile weapon and ammunition for it."
+        if action['do'] == 'throw' and game.throwing_weapon() is None:
+            return "You need a throwing weapon in your pack for it."
     if active.target == 'self' and not any(
             ACTIONS[a['do']].possible(game, a, Moment(target=None)) for a in active.do):
         return "No enemy is in reach."
@@ -860,9 +902,9 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
     assert active is not None
     here = (player.x, player.y)
     reach = active.range
-    launcher = game.missile_weapon()
-    if launcher is not None and any(a['do'] == 'shoot' for a in active.do):
-        reach = min(reach, max(1, launcher.range))
+    for action in active.do:
+        if action['do'] in ('shoot', 'throw'):
+            reach = min(reach, missile_reach(game, action))
     if chebyshev(here, (x, y)) > reach:
         return "That is too far away."
     if active.target == 'tile':

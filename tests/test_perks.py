@@ -20,6 +20,7 @@ from classes.combat_system import CombatSystem
 from classes.ecs import RangedAttack
 from classes.entity import Entity
 from classes.game import Game
+from classes.item import Equipment
 from classes.item_loader import all_ammo, all_equipment, create_ammo, forge_equipment
 from classes.perks import ACTIONS, CONDITIONS, EVENTS, MODIFIERS, PERKS, Perk
 from classes.save_manager import PERKS_SAVE_VERSION, SaveManager
@@ -44,10 +45,7 @@ def game(minimal_game: Game) -> Game:
     p.x, p.y = 5, 5
     p.known_spells = ['fire_bolt']
     for name in ('Arming Sword', 'Buckler', 'Hunting Bow'):
-        template = next(t for t in all_equipment if t.name == name)
-        piece = forge_equipment(template, depth=1, enchant=False)
-        p.add_item(piece)
-        p.equip_item(piece)
+        wield(g, name)
     p.add_item(create_ammo(next(a for a in all_ammo if a.name == 'Arrow')), 90)
     g.map = [['#' if x in (0, 39) or y in (0, 19) else '.' for x in range(80)] for y in range(24)]
     g.height, g.width = 24, 80
@@ -58,6 +56,16 @@ def game(minimal_game: Game) -> Game:
     g.invalidate_flow_field()
     g.update_fov()
     return g
+
+
+def pack(g: Game, name: str) -> Equipment:
+    piece = forge_equipment(next(t for t in all_equipment if t.name == name), depth=1, enchant=False)
+    g.player.add_item(piece)
+    return piece
+
+
+def wield(g: Game, name: str) -> None:
+    g.player.equip_item(pack(g, name))
 
 
 def add_monster(g: Game, x: int, y: int, health: float = 200) -> Entity:
@@ -147,7 +155,7 @@ def test_an_id_twice_is_an_error() -> None:
 
 def test_a_choice_opens_at_the_milestone_once_and_is_permanent(game: Game) -> None:
     p = game.player
-    p.skills.values.update({'Swords': 249, 'Axes': 1000})  # no axe perks in the data: nothing to offer
+    p.skills.values.update({'Swords': 249, 'Lockpicking': 1000})  # no such perks in the data: nothing to offer
     game.process_turn()
     assert perks.pending(p) == [] and 'choose a perk' not in texts(game)
     p.skills.values['Swords'] = 500
@@ -367,6 +375,50 @@ def test_a_blink_lands_on_a_hidden_trap(game: Game) -> None:
     assert game.player.health < health and not game.traps[0].hidden
 
 
+def test_a_push_stops_at_a_wall_and_a_drag_next_to_you(game: Game) -> None:
+    for start, tiles, held, end in [((6, 5), 3, False, (9, 5)), ((37, 5), 3, False, (38, 5)), ((6, 6), 1, False, (7, 7)),
+                                    ((8, 7), -9, False, (6, 6)), ((6, 5), -1, False, (6, 5)), ((6, 5), 2, True, (6, 5))]:
+        game.enemies = []
+        foe = add_monster(game, *start)
+        if held:
+            effects.apply(foe, 'root')
+        ACTIONS['push'].run(game, {'do': 'push', 'tiles': tiles}, perks.Moment(target=foe))
+        assert (foe.x, foe.y) == end, (start, tiles)
+    behind = add_monster(game, 7, 6)
+    effects.remove(foe, 'root')
+    foe.x, foe.y = 6, 5
+    behind.x, behind.y = 7, 5
+    ACTIONS['push'].run(game, {'do': 'push', 'tiles': 2}, perks.Moment(target=foe))
+    assert (foe.x, foe.y) == (6, 5)  # another monster is in the way
+
+
+def test_only_a_step_from_farther_off_closes_in(game: Game) -> None:
+    wield(game, 'Halberd')
+    give(game, 'brace')
+    foe = add_monster(game, 7, 5)
+    with patch('classes.rng.random', return_value=SURE):
+        game.turn_system.process(game)  # type: ignore[arg-type]
+        assert (foe.x, foe.health < 200) == (6, True)
+        health = foe.health
+        game.turn_system.process(game)  # type: ignore[arg-type]
+    assert foe.health == health  # it was next to you already
+
+
+def test_a_volley_throws_what_the_pack_holds(game: Game) -> None:
+    give(game, 'volley')
+    foe = add_monster(game, 9, 5)
+    volley = PERKS['volley']
+    assert not perks.use(game, volley, (9, 5)) and 'throwing weapon in your pack' in texts(game)
+    for _ in range(2):
+        pack(game, 'Javelin')
+    reach = game.throw_reach(pack(game, 'Javelin'))
+    assert 'too far' in perks.aim_refusal(game, volley, 5 + reach + 1, 5)
+    with patch('classes.rng.random', return_value=SURE):
+        assert perks.use(game, volley, (9, 5))
+    assert texts(game).count('You throw the') == 3 and foe.health < 200
+    assert game.throwing_weapon() is None and len(game.items) == 3
+
+
 def test_confusion_spoils_a_lunge(game: Game) -> None:
     give(game, 'lunge')
     foe = add_monster(game, 8, 5)
@@ -394,9 +446,13 @@ def hit_from(g: Game, attack: str) -> Entity:
     return foe
 
 
+# A melee weapon for every weapon skill whose perks need one (the fixture has a sword in hand).
+ARMS = {'Daggers': 'Dagger', 'Axes': 'Battle Axe', 'Blunt Weapons': 'War Mace', 'Polearms': 'Halberd'}
+
+
 def player_attacks(g: Game, skill: str, state: dict[str, Any]) -> Entity:
     """One attack of the kind ``skill`` makes on a monster in the state the perk asks for."""
-    near = skill in ('Swords', 'Stealth', 'First Aid') or 'within' in state
+    near = skill in ('Swords', 'Stealth', 'First Aid', *ARMS) or 'within' in state
     foe = add_monster(g, 6 if near else 11, 5, health=1 if state.get('killed') or state.get('kill') else 200)
     foe.max_health = 200
     plate = forge_equipment(next(t for t in all_equipment if t.slot == 'armor'), depth=1, enchant=False)
@@ -406,8 +462,12 @@ def player_attacks(g: Game, skill: str, state: dict[str, Any]) -> Entity:
         foe.health = 60
     if state.get('unaware'):
         foe.ai_state.state = 'idle'
+    if state.get('around'):
+        add_monster(g, foe.x, foe.y + 1)
     if skill == 'Archery':
         g.shoot(foe.x, foe.y)
+    elif skill == 'Thrown Weapons':
+        g.throw_weapon(foe.x, foe.y)
     elif skill == 'Evocation':
         g.cast_spell(perks.tuned_spell(g.player, SPELLS['fire_bolt']), (foe.x, foe.y))
     else:
@@ -444,6 +504,13 @@ def hits_on_me(g: Game) -> int:
     return hits
 
 
+def step_up(g: Game) -> Entity:
+    """A monster two tiles off that takes one step towards the player."""
+    foe = add_monster(g, 7, 5)
+    g.turn_system.process(g)  # type: ignore[arg-type]
+    return foe
+
+
 def scene(g: Game, perk: Perk) -> dict[str, Any]:
     """Play the situation the perk is for; returns everything it could have changed."""
     p = g.player
@@ -451,6 +518,7 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
     names = {m.name for m in perk.modifiers} | {key for b in perk.bonuses for key in b.add}
     events = {t.on for t in perk.triggers}
     state['kill'] = 'kill' in events
+    state['around'] = any(a.get('to') == 'around' for a in perk.actions())
     if 'self_below' in state:
         p.health = 100
     foes: list[Entity] = []
@@ -458,7 +526,7 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
     roll = SURE
     if perk.active is not None:
         kinds = {a['do'] for a in perk.active.do}
-        front = (8, 5) if 'dash' in kinds else (6, 5)
+        front = (8, 5) if kinds & {'dash', 'push'} else (6, 5)
         foes = [add_monster(g, *front), add_monster(g, 4, 5), add_monster(g, 5, 9)]
         p.health = 250
         if 'cure' in kinds and perk.active.borg != 'cast':
@@ -473,6 +541,24 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
                 assert perks.use(g, PERKS[perk.id], aim), texts(g)
         if perk.active.borg == 'cast':
             foes.append(player_attacks(g, perk.skill, {}))
+        if perk.triggers and perk.active.borg == 'guard':  # what the stance does later
+            g.enemies = []
+            with patch('classes.rng.random', return_value=SURE):
+                if 'closes' in events:
+                    foes.append(step_up(g))
+                    foes[-1].base_damage = 30
+                    AISystem().run_action(foes[-1], g)  # type: ignore[arg-type]
+                else:
+                    player_attacks(g, perk.skill, state)
+                    perks.settle(g)
+                    foes = list(g.enemies)
+    elif 'closes' in events:
+        with patch('classes.rng.random', return_value=SURE):
+            foes = [step_up(g)]
+    elif 'catch' in names:
+        with patch('classes.rng.random', return_value=SURE):
+            g.throw_weapon(9, 5)
+        return {'pack': sorted((i.name, n) for i, n in p.get_inventory_items())}
     elif names & {'defense', 'taken'} or events & {'evaded', 'struck', 'hurt'}:
         roll = NEVER if 'evaded' in events else SURE
         with patch('classes.rng.random', return_value=roll):
@@ -480,10 +566,14 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
             for kind in sorted(kinds):
                 g.enemies = []
                 foes.append(hit_from(g, kind))
-            if 'damage' in names:
-                g.combat_system.combat(p, foes[0], g.messages)
+                if 'hit' in events:  # what the player's hit does to the monster's next attack
+                    g.combat_system.combat(p, foes[-1], g.messages)
+                    perks.settle(g)
+                    AISystem().run_action(foes[-1], g)  # type: ignore[arg-type]
         with patch('classes.rng.random', return_value=SURE):
             perks.settle(g)
+            if 'damage' in names:
+                g.combat_system.combat(p, foes[0], g.messages)
     elif 'noise' in names:
         g.player_move_or_attack(1, 0)
         foes = []
@@ -511,16 +601,24 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
         return {'health': foe.health}
     else:
         with patch('classes.rng.random', return_value=SURE):
-            foes = [player_attacks(g, perk.skill, state)]
+            if any(a['do'] == 'cure' for a in perk.actions()):
+                effects.apply(p, 'root')
+            p.health = min(p.health, 400)
+            foe = player_attacks(g, perk.skill, state)
             perks.settle(g)
+            if 'target_has' in state:  # what the first hit did to it
+                g.combat_system.combat(p, foe, g.messages)
+            foes = list(g.enemies)
+            if state.get('killed') and 'damage' in names:  # what the kill leaves behind
+                foes.append(player_attacks(g, perk.skill, {}))
         if 'accuracy' in names:
             hits = hits_in_fifty(g, perk.skill, foes[0])
     if 'defense' in names:
         hits = hits_on_me(g)
     return {
         'hits': hits,
-        'me': (p.health, p.mana, p.x, p.y, p.defense, {e.id: e.turns for e in p.status_comp.effects.values()}),
-        'foes': [(f.health, f.ai_state.state, sorted(f.status_comp.effects)) for f in foes],
+        'me': (p.health, p.mana, p.x, p.y, p.defense, p.get_stat('speed'), {e.id: e.turns for e in p.status_comp.effects.values()}),
+        'foes': [(f.health, f.ai_state.state, f.x, f.y, sorted(f.status_comp.effects)) for f in foes],
         'reach': perks.tuned_spell(p, SPELLS['fire_bolt']),
     }
 
@@ -535,6 +633,10 @@ def play_scene(game: Game, perk_id: str, tmp_path: Path, perk: Perk | None) -> d
     manager = SaveManager(str(tmp_path))
     if not Path(manager.slot_path(1)).exists():
         game.player.skills.values[PERKS[perk_id].skill] = 1000
+        if shape.skill in ARMS:
+            wield(game, ARMS[shape.skill])
+        for _ in range(6 if shape.skill == 'Thrown Weapons' else 0):
+            pack(game, 'Javelin')
         manager.save_game(game, 1)
     manager.load_game(game, 1)
     game.update_fov()
@@ -651,11 +753,16 @@ def test_the_borg_takes_the_first_perk_without_a_random_number(game: Game) -> No
     ('lunge', [(8, 5)], 500), ('parry', [(6, 5)], 500), ('whirling_blade', [(6, 5), (4, 5)], 500),
     ('arrow_storm', [(12, 5), (12, 8)], 500), ('unbroken', [(6, 5)], 200), ('vanish', [(6, 5)], 100),
     ('shadowstep', [(6, 5)], 100), ('field_surgery', [], 200), ('overload', [(12, 5)], 500),
+    ('hook', [(8, 5)], 500), ('wide_sweep', [(7, 5), (4, 5)], 500), ('steel_rain', [(8, 5), (8, 7)], 500),
 ])
 def test_the_borg_uses_its_active_perks(game: Game, perk_id: str, foes: list[tuple[int, int]], health: int) -> None:
     give(game, perk_id)
     game.player.health = health
     game.player.inventory = Counter({i: n for i, n in game.player.inventory.items() if i.is_ammo})  # no potion
+    if PERKS[perk_id].skill == 'Polearms':
+        wield(game, 'Halberd')
+    if PERKS[perk_id].skill == 'Thrown Weapons':
+        pack(game, 'Javelin')
     for x, y in foes:
         add_monster(game, x, y)
     Borg(game, takes_perks=False).play_turn()

@@ -22,7 +22,7 @@ from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, skill_books, spellbook_spells
 from classes.monster_loader import all_monsters
-from classes.ranged import THROW_RANGE, range_factor, trace_flight
+from classes.ranged import range_factor, trace_flight
 from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer, sell_price
 from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits, learn_fail_chance
 from classes.targeting import blocking_tiles, enemy_seen
@@ -627,7 +627,7 @@ class Borg:
         if trace_flight(g.map, origin, aim, g.enemies, dist, blocking).target is not target:
             return False
         toxin = self._find(lambda item: item.material_type == 'toxin' and item.effect_type == 'inflict_poison'
-                           and dist <= max(2, THROW_RANGE - item.weight // 3))
+                           and dist <= g.throw_reach(item))
         if (toxin is not None and not target.poisoned and target.resisted('poison', toxin.value or 0)
                 and target.health > (toxin.value or 0)):
             g._throw_at(toxin, *aim)  # pyright: ignore[reportPrivateUsage]
@@ -636,7 +636,7 @@ class Borg:
         if dist >= 3:
             thrown = next((item for item in p.inventory if isinstance(item, Equipment)
                            and item.slot == 'weapon' and item.skill == skill_system.THROWN
-                           and dist <= max(2, THROW_RANGE - item.weight // 3)), None)
+                           and dist <= g.throw_reach(item)), None)
             if thrown is not None:
                 g._throw_at(thrown, *aim)  # pyright: ignore[reportPrivateUsage]
                 return True

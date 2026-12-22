@@ -1063,25 +1063,45 @@ class Game:
         )
 
     def _throw_at(self, item: Item, x: int, y: int) -> None:
-        from classes.ranged import THROW_RANGE
         if (x, y) == (self.player.x, self.player.y):
             self.messages.append("You keep hold of it.")
             return
         if self._refused('shoot'):
             return
+        if self._hurl(item, x, y):
+            self.process_turn()
+
+    def throwing_weapon(self) -> Equipment | None:
+        """The first weapon made for throwing in the pack (no artifact), for perks that throw."""
+        return next((item for item, _ in self.player.get_inventory_items()
+                     if isinstance(item, Equipment) and item.slot == 'weapon'
+                     and item.skill == skill_system.THROWN and not is_artifact(item)), None)
+
+    def throw_weapon(self, x: int, y: int) -> bool:
+        """Throw ``throwing_weapon`` at (x, y) without a turn passing; False without one."""
+        weapon = self.throwing_weapon()
+        return weapon is not None and self._hurl(weapon, x, y)
+
+    @staticmethod
+    def throw_reach(item: Item) -> int:
+        """How many tiles ``item`` flies when thrown."""
+        from classes.ranged import THROW_RANGE
+        return max(2, THROW_RANGE - item.weight // 3)
+
+    def _hurl(self, item: Item, x: int, y: int) -> bool:
+        """One throw without a turn passing; False if ``item`` is not in the pack."""
         x, y = self._confused_aim(x, y)
         if not self.player.remove_item(item):
-            return
+            return False
         if isinstance(item, Equipment) and isinstance(item.damage, dict) and item.slot == 'weapon':
             damage = dict(item.damage)
         elif item.ammo_damage is not None:
             damage = dict(item.ammo_damage)
         else:
             damage = {'min': 1, 'max': 2}
-        reach = max(2, THROW_RANGE - item.weight // 3)
         weapon = item if isinstance(item, Equipment) and item.slot == 'weapon' else None
-        self._launch(item, (x, y), reach, damage, fired=False, weapon=weapon)
-        self.process_turn()
+        self._launch(item, (x, y), self.throw_reach(item), damage, fired=False, weapon=weapon)
+        return True
 
     def _launch(
         self,
@@ -1145,6 +1165,9 @@ class Game:
                 self.messages.append(f"The {name} shatters.")
         elif item.is_ammo and random.random() < (BREAK_CHANCE_HIT if hit else BREAK_CHANCE_MISS):
             self.messages.append(f"The {name} breaks.")
+        elif not fired and weapon is not None and self._catches():
+            self.player.add_item(item)
+            self.messages.append(f"The {name} comes back to your hand.")
         else:
             landed = create_ammo(item) if item.is_ammo else copy.copy(item)
             landing = flight.landing
@@ -1153,6 +1176,10 @@ class Game:
                 landing = next(((x, y) for x, y in reversed(flight.path)
                                 if self.map[y][x] not in WORLD_BLOCKED), origin)
             self.place_on_floor(landed, *landing)
+
+    def _catches(self) -> bool:
+        chance = perks.modify(self.player, 'catch', 0, perks.Moment('ranged', skill_system.THROWN))
+        return chance > 0 and random.random() < chance
 
     # ------------------------------------------------------------------
     # Magic
