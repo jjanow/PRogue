@@ -94,7 +94,7 @@
   {"id": "death_touch", "label": "Death touch", "turns": 1, "stacking": "max", "text": {}},
   {"id": "wind_dance", "label": "Wind dance", "turns": 6, "stacking": "max", "stats": {"speed": 35}, "blocks_control": true,
    "text": {"start": "The wind takes you.", "end": "The wind lets you go."}},
-  {"id": "set_teeth", "label": "Teeth set", "turns": 3, "stacking": "max", "text": {}},
+  {"id": "grudge", "label": "Grudge", "turns": 4, "stacking": "max", "text": {}},
   {"id": "dug_in", "label": "Dug in", "turns": 6, "stacking": "max", "prevents": ["move"], "blocks_control": true,
    "text": {"start": "You dig in your heels. Nothing will shift you.", "refuse": "You have dug in and will not move.",
             "end": "You are ready to move again."}},

@@ -564,10 +564,10 @@ def _slice_gear(game: Game, depth: int, skill: str = '') -> None:
 
 def _skill_weapon(p: Entity, skill: str, depth: int) -> None:
     """Swap the wielded weapon for one of ``skill``. A thrower gets ``SLICE_THROWN`` more to
-    throw and no launcher, or it would never throw. For Unarmed both hands lay their weapons down."""
+    throw and no launcher, or it would never throw. For Unarmed every weapon goes, the launcher too."""
     if skill == skill_system.UNARMED:
         for slot in p.equipment.values():
-            if slot['name'] in ('weapon', 'shield') and slot['item'] is not None and slot['item'].is_weapon:
+            if slot['item'] is not None and slot['item'].is_weapon:
                 slot['item'] = None
         return
     pool = [t for t in all_equipment if t.slot == 'weapon' and t.skill == skill]

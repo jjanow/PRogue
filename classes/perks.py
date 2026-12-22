@@ -866,7 +866,7 @@ def _leap(game: Game, action: dict[str, Any], moment: Moment) -> None:
 def _swappable(game: Game, action: dict[str, Any], moment: Moment) -> bool:
     target = moment.target
     return (target is not None and _alive(game, target) and apart(game.player, target) == 1
-            and effects.blocker(target, 'move') is None)
+            and effects.blocker(target, 'move') is None and free_tile(game, game.player.x, game.player.y))
 
 
 def _swap(game: Game, action: dict[str, Any], moment: Moment) -> None:
@@ -1107,8 +1107,8 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
     if any(a['do'] == 'swap' or a['do'] == 'push' and (a['tiles'] < 0 or a.get('over')) for a in active.do) \
             and effects.blocker(foe, 'move') is not None:
         return f"{foe.name} is held fast."
-    if any(a['do'] == 'leap' or a.get('over') for a in active.do) and not all(
-            ACTIONS[a['do']].possible(game, a, moment) for a in active.do if a['do'] in ('leap', 'push')):
+    if any((a['do'] in ('leap', 'swap') or a.get('over')) and not ACTIONS[a['do']].possible(game, a, moment)
+           for a in active.do):
         return "There is no room for it."
     if any(a['do'] == 'banish' for a in active.do) and effects.is_boss(foe):
         return f"{foe.name} can't be sent away."

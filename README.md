@@ -386,7 +386,7 @@ Effects grow with every point; the table gives them per 100 points.
 | **Shields** | Steady Guard or Shield Wall* | Missile Ward or Shield Bash* | Spell Guard or Staggering Block | Bulwark or Unbroken* |
 | **Unarmed** | Combination or Hip Throw* | Flying Kick* or Redirect | Pressure Points or Joint Lock* | Hundred Hands or Death Touch* |
 | **Light Armour** | Moving Target or Spring Back* | Unburdened or Cut and Run | Never Cornered or Vault* | Wind Dance* or Blur |
-| **Heavy Armour** | Planted or Spiked Plates | Set Your Teeth or Dig In* | Lined Plates or Shoulder Charge* | Living Fortress or Weight of Iron |
+| **Heavy Armour** | Planted or Spiked Plates | Grudge or Dig In* | Lined Plates or Shoulder Charge* | Living Fortress or Weight of Iron |
 | **Dodging** | Opening or Turnabout* | Fool Me Once or Friendly Fire | Wrong-Foot or Tumble* | Uncanny Dodge or Fool's Dance* |
 | **Meditation** | Stillness or Drink the Storm | Flow or Deep Breath* | Clear Focus or Quiet Reserve | Boundless Mind or Transcendence* |
 | **Archery** | Long Shot or Aimed Shot* | Pinning Shot* or Double Nock* | Broadheads or Point Blank | Deadeye or Arrow Storm* |
