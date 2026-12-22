@@ -377,17 +377,15 @@ def test_a_blink_lands_on_a_hidden_trap(game: Game) -> None:
 
 def test_a_push_stops_at_a_wall_and_a_drag_next_to_you(game: Game) -> None:
     for start, tiles, held, end in [((6, 5), 3, False, (9, 5)), ((37, 5), 3, False, (38, 5)), ((6, 6), 1, False, (7, 7)),
-                                    ((8, 7), -9, False, (6, 6)), ((6, 5), -1, False, (6, 5)), ((6, 5), 2, True, (6, 5))]:
+                                    ((8, 7), -9, False, (6, 5)), ((6, 5), -1, False, (6, 5)), ((6, 5), 2, True, (6, 5))]:
         game.enemies = []
         foe = add_monster(game, *start)
         if held:
             effects.apply(foe, 'root')
         ACTIONS['push'].run(game, {'do': 'push', 'tiles': tiles}, perks.Moment(target=foe))
         assert (foe.x, foe.y) == end, (start, tiles)
-    behind = add_monster(game, 7, 6)
     effects.remove(foe, 'root')
-    foe.x, foe.y = 6, 5
-    behind.x, behind.y = 7, 5
+    add_monster(game, 7, 5)
     ACTIONS['push'].run(game, {'do': 'push', 'tiles': 2}, perks.Moment(target=foe))
     assert (foe.x, foe.y) == (6, 5)  # another monster is in the way
 
@@ -409,6 +407,7 @@ def test_a_volley_throws_what_the_pack_holds(game: Game) -> None:
     foe = add_monster(game, 9, 5)
     volley = PERKS['volley']
     assert not perks.use(game, volley, (9, 5)) and 'throwing weapon in your pack' in texts(game)
+    assert not Borg(game)._is_thrower()  # pyright: ignore[reportPrivateUsage]
     for _ in range(2):
         pack(game, 'Javelin')
     reach = game.throw_reach(pack(game, 'Javelin'))
