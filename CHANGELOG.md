@@ -22,6 +22,10 @@ development phases it arrived in.
   Restoration and First Aid have them. Some always work, others are abilities you use with the
   new `a` key. Characters from older saves can choose at once for every milestone they have
   passed. Other skills get theirs later.
+- **Masteries.** From level 10 you choose one of five for good, each joining two skills: Spellblade,
+  Warden, Shadow Archer, Battle Priest or Duelist. It needs 150 in both skills and gives three
+  abilities, at once and at 300 and 500 in both. Choose it where you choose perks (`S`, then `*`).
+  Characters of level 10 or more from older saves can choose at once.
 - **You learn from challenges.** An attempt teaches most when it is about as hard as you are
   skilled, nothing when it is far too easy, and failure teaches too. The same monster, lock
   or trap teaches less each time.
@@ -29,7 +33,8 @@ development phases it arrived in.
   Bartering, Item Lore, Tracking and Survival. `+` and `-` turn the skill screen's pages.
 - **Trainers** in the towns teach skills for gold, up to 400; walk into one to see what they
   teach. Each town has different ones. **Treatises**, found from depth 4 on and sometimes at
-  the Bookseller, raise a skill further, once each.
+  the Bookseller, raise a skill further, once each. In the window every trainer has a look of
+  their own.
 - **The status bar shows every effect on you**, good and bad. Behind it is one new set of rules
   for effects such as stun, fear, sleep and slow, shared by you and the monsters. Bosses shrug
   off loss of control faster, and neither you nor a boss can be held forever. No monster or

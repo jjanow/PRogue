@@ -22,6 +22,9 @@ prevent damage use a modifier. While the queue runs nothing new is queued: what 
 trigger never sets off another perk. An active perk's attacks do set off triggers. A dead player's
 triggers are dropped.
 
+A mastery's abilities (``classes/masteries.py``) are perks too, kept in ``MASTERED``: from the moment
+one opens it is in ``chosen`` with the rest.
+
 Without chosen perks every function here returns at once and draws no random number.
 """
 from __future__ import annotations
@@ -37,7 +40,9 @@ from classes import effects
 from classes import rng as random
 from classes.bonuses import PROVIDERS, Source, modifier as bonus_kind
 from classes.ecs import ACTION_COST
-from classes.skill_system import HEAVY_ARMOUR, LIGHT_ARMOUR, SKILL_CONFIG, UNARMED, armour_skill, is_unaware, skill_names, value
+from classes.skill_system import (
+    HEAVY_ARMOUR, LIGHT_ARMOUR, SKILL_CONFIG, UNARMED, armour_skill, is_unaware, skill_names, value,
+)
 from classes.targeting import chebyshev, enemy_seen
 
 if TYPE_CHECKING:
@@ -81,6 +86,9 @@ MODIFIERS: dict[str, str] = {
     'tinkering_time': 'turns it takes to pick a lock or disarm a trap (1, or 0 for none)',
     'sprung': 'chance that a trap goes off when you step on it or fumble it (0 to 1)',
 }
+
+# The least share of a hit or spell that all of a character's perks together leave (none could end near 0).
+LEAST_TAKEN = 0.25
 
 TARGETS = ('self', 'foe', 'tile')
 HANDS = {'main': (False,), 'off': (True,), 'both': (False, True)}  # is it the off hand's blow?
@@ -183,12 +191,16 @@ CONDITIONS: dict[str, Condition] = {
                                  'the target is asleep, slowed or under a loss of control (stunned, afraid, held, ...)'),
     'self_has': Condition(str, lambda o, m, v: o.has_effect(v), 'this status effect is on you'),
     'self_lacks': Condition(str, lambda o, m, v: not o.has_effect(v), 'this status effect is not on you'),
+    'foes_at_least': Condition(float, lambda o, m, v: o.perks.foes_near() >= v,
+                               'at least this many monsters are next to you'),
+    'foes_at_most': Condition(float, lambda o, m, v: o.perks.foes_near() <= v,
+                              'at most this many monsters are next to you'),
 }
 
 
 # Conditions a bonus may have: they look at the character alone, at any time.
 LASTING = frozenset({'wields', 'shield', 'light_armour', 'heavy_armour', 'two_weapons', 'moved', 'still', 'self_below',
-                     'mana_above', 'self_has', 'self_lacks'})
+                     'mana_above', 'self_has', 'self_lacks', 'foes_at_least', 'foes_at_most'})
 
 
 def matches(when: dict[str, Any], owner: Entity, moment: Moment) -> bool:
@@ -246,10 +258,12 @@ class Perk:
     modifiers: tuple[Modifier, ...]
     triggers: tuple[Trigger, ...]
     active: Optional[Active]
+    # The mastery it belongs to. Then ``skill`` is empty and ``milestone`` what both its skills need.
+    mastery: str = ''
 
     @property
     def slot(self) -> str:
-        return slot_key(self.skill, self.milestone)
+        return slot_key(self.skill, self.milestone) if not self.mastery else f"{self.mastery}/{self.id}"
 
     def actions(self) -> Iterator[dict[str, Any]]:
         for trigger in self.triggers:
@@ -309,16 +323,18 @@ def _parse_actions(where: str, raw: Sequence[dict[str, Any]], aimed: bool) -> tu
     return tuple(dict(action) for action in raw)
 
 
-def parse_perk(data: dict[str, Any]) -> Perk:
-    """One perk from its JSON record; ``ValueError`` for anything unknown or missing."""
+def parse_perk(data: dict[str, Any], mastery: str = '') -> Perk:
+    """One perk from its JSON record; ``ValueError`` for anything unknown or missing. An ability of
+    a ``mastery`` has ``at`` instead of ``skill`` and ``milestone``."""
     perk_id = str(data['id'])
     where = f"Perk {perk_id!r}"
-    _check_keys(where, data, ('id', 'name', 'skill', 'milestone', 'description', 'text', 'cooldown', 'bonuses',
+    place = ('at',) if mastery else ('skill', 'milestone')
+    _check_keys(where, data, ('id', 'name', *place, 'description', 'text', 'cooldown', 'bonuses',
                               'modifiers', 'triggers', 'active'))
-    skill, milestone = str(data['skill']), int(data['milestone'])
-    if skill not in SKILL_CONFIG.skills:
+    skill, milestone = ('', int(data['at'])) if mastery else (str(data['skill']), int(data['milestone']))
+    if not mastery and skill not in SKILL_CONFIG.skills:
         raise ValueError(f"{where}: unknown skill {skill!r}")
-    if milestone not in MILESTONES:
+    if not mastery and milestone not in MILESTONES:
         raise ValueError(f"{where}: milestone must be one of {list(MILESTONES)}")
     bonuses: list[Bonus] = []
     for raw in data.get('bonuses', []):
@@ -372,7 +388,7 @@ def parse_perk(data: dict[str, Any]) -> Perk:
     if not (bonuses or modifiers or triggers or active):
         raise ValueError(f"{where}: needs bonuses, modifiers, triggers or active")
     return Perk(perk_id, str(data['name']), skill, milestone, str(data['description']), str(data.get('text', '')),
-                cooldown, tuple(bonuses), tuple(modifiers), tuple(triggers), active)
+                cooldown, tuple(bonuses), tuple(modifiers), tuple(triggers), active, mastery)
 
 
 def status_ids(perk: Perk) -> set[str]:
@@ -389,12 +405,14 @@ def status_ids(perk: Perk) -> set[str]:
     return found
 
 
-def perks_from_records(raw: Sequence[dict[str, Any]], statuses: Optional[set[str]] = None) -> dict[str, Perk]:
-    """Perks by ID in data order. ``statuses`` are the known effect IDs (default: those loaded)."""
+def perks_from_records(raw: Sequence[dict[str, Any]], statuses: Optional[set[str]] = None,
+                       mastery: str = '') -> dict[str, Perk]:
+    """Perks (or the abilities of a ``mastery``) by ID in data order. ``statuses`` are the known
+    effect IDs (default: those loaded)."""
     known = set(effects.EFFECTS) if statuses is None else statuses
     perks: dict[str, Perk] = {}
     for entry in raw:
-        perk = parse_perk(entry)
+        perk = parse_perk(entry, mastery)
         if perk.id in perks:
             raise ValueError(f"perk ID {perk.id!r} is used twice")
         missing = sorted(status_ids(perk) - known)
@@ -417,9 +435,13 @@ def options(skill: str, milestone: int) -> list[Perk]:
     return [p for p in PERKS.values() if p.skill == skill and p.milestone == milestone]
 
 
+def find(perk_id: str) -> Optional[Perk]:
+    return PERKS.get(perk_id) or MASTERED.get(perk_id)
+
+
 def owned(entity: Entity) -> list[Perk]:
-    """The entity's perks, in the order it chose them."""
-    return [PERKS[perk_id] for perk_id in entity.perks.chosen if perk_id in PERKS]
+    """The entity's perks and its mastery's abilities, in the order it got them."""
+    return [perk for perk_id in entity.perks.chosen if (perk := find(perk_id)) is not None]
 
 
 def pending(entity: Entity) -> list[tuple[str, int]]:
@@ -457,20 +479,23 @@ def announce(entity: Entity, messages: list[str], key: str) -> None:
 
 def perks_to_dict(entity: Entity) -> dict[str, Any]:
     p = entity.perks
-    return {'chosen': list(p.chosen), 'cooldowns': dict(p.cooldowns), 'announced': list(p.announced)}
+    return {'chosen': list(p.chosen), 'cooldowns': dict(p.cooldowns), 'announced': list(p.announced),
+            'mastery': p.mastery}
 
 
 def perks_from_dict(entity: Entity, data: dict[str, Any]) -> None:
     """Restore ``perks_to_dict`` output. A perk no longer in the data is dropped and its choice
-    opens again; so is a second perk of one slot."""
+    opens again; so is a second perk of one slot. The same goes for a mastery and its abilities."""
     p = entity.perks
+    mastery = str(data.get('mastery', ''))
+    p.mastery = mastery if any(ability.mastery == mastery for ability in MASTERED.values()) else ''
     p.chosen, p.cooldowns, p.announced = [], {}, [str(s) for s in data.get('announced', [])]
     p.queue, p.settling, p.tuning, p.checked = [], False, {}, -1
     p.spot, p.stood = None, 0
     slots: set[str] = set()
     for perk_id in data.get('chosen', []):
-        perk = PERKS.get(str(perk_id))
-        if perk is not None and perk.slot not in slots:
+        perk = find(str(perk_id))
+        if perk is not None and perk.slot not in slots and perk.mastery in ('', p.mastery):
             slots.add(perk.slot)
             p.chosen.append(perk.id)
     p.cooldowns = {str(k): int(v) for k, v in dict(data.get('cooldowns', {})).items() if k in p.chosen}
@@ -531,10 +556,11 @@ def armor_against(attacker: Entity, defender: Entity, attack: Moment) -> int:
 
 
 def damage_taken(defender: Entity, dealt: int, against: Moment) -> int:
-    """``dealt`` damage after the defender's perks: at least 1 if any was dealt."""
+    """``dealt`` damage after the defender's perks: at least 1 if any was dealt, and never under
+    ``LEAST_TAKEN`` of it, however many perks add up."""
     if dealt <= 0 or not defender.perks.chosen:
         return dealt
-    return max(1, round(modify(defender, 'taken', dealt, against)))
+    return max(1, round(max(LEAST_TAKEN * dealt, modify(defender, 'taken', dealt, against))))
 
 
 def healed(entity: Entity, amount: float) -> float:
@@ -584,6 +610,8 @@ def settle(game: Game) -> None:
             perk, trigger, moment = component.queue.pop(0)
             if perk.active is None and component.cooldowns.get(perk.id):
                 continue
+            if 'self_has' in trigger.when and not player.has_effect(trigger.when['self_has']):
+                continue  # an earlier trigger used it up: a charge goes into one blow, not two
             if trigger.chance < 1 and random.random() >= trigger.chance:
                 continue
             if _run(game, perk, trigger.do, moment):
@@ -1075,6 +1103,8 @@ def _requirement(key: str, wanted: Any) -> str:
         if wanted == UNARMED:
             return 'your main hand free of any melee weapon'
         return f"a weapon of the {wanted} skill"
+    if key == 'foes_at_most':
+        return f"at most {wanted:g} foe{'s' if wanted != 1 else ''} next to you"
     if key == 'two_weapons':
         return 'a melee weapon in each hand' if wanted else 'a free off hand'
     if key == 'self_has':
@@ -1166,6 +1196,7 @@ def tuned_spell(caster: Entity, spell: Spell) -> Spell:
 
 
 PERKS: dict[str, Perk] = load_perks()
+MASTERED: dict[str, Perk] = {}  # the abilities of every mastery (``classes/masteries.py`` fills it)
 
 
 def install_perks(perks: dict[str, Perk]) -> None:

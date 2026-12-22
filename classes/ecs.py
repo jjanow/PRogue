@@ -1,4 +1,5 @@
 from __future__ import annotations
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from collections import Counter
 from fractions import Fraction
@@ -235,15 +236,20 @@ def _empty_counts() -> Counter[str]:
     return Counter()
 
 
+def _nobody_near() -> int:
+    return 0
+
+
 @dataclass
 class PerksComponent:
-    """Perks an entity chose at skill milestones (``data/perks.json``; rules in ``classes/perks.py``).
+    """Perks an entity chose at skill milestones (``data/perks.json``; rules in ``classes/perks.py``) and
+    its ``mastery`` (``classes/masteries.py``), whose open abilities are in ``chosen`` too.
 
     ``cooldowns`` are turns left by perk ID, ``announced`` the slots (``"skill:milestone"``) whose
     choice was reported. The rest is not saved: triggers waiting to run, whether they are running,
     the modifiers of the perk attack under way, how often each perk did something, and the sum of
     the skill values when open choices were last looked for, where the last turn ended and how many
-    turns in a row ended there.
+    turns in a row ended there, and how to count the monsters next to it (``Game`` sets it for the player).
     """
     chosen: list[str] = field(default_factory=_empty_names)
     cooldowns: dict[str, int] = field(default_factory=_empty_values)
@@ -255,6 +261,8 @@ class PerksComponent:
     checked: int = field(default=-1, compare=False, repr=False)
     spot: Optional[tuple[int, int]] = field(default=None, compare=False, repr=False)
     stood: int = field(default=0, compare=False, repr=False)
+    mastery: str = ''
+    foes_near: Callable[[], int] = field(default=_nobody_near, compare=False, repr=False)
 
 
 @dataclass

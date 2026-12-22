@@ -1,24 +1,28 @@
-"""The abilities menu (use an active perk, read the others) and the perk choice on the skill screen.
+"""The abilities menu (use an active perk, read the others) and the choice of perks and a
+mastery on the skill screen.
 
-Keys and text only; the rules are in ``classes/perks.py``. ``Renderer`` draws the lines, so both
+Keys and text only; the rules are in ``classes/perks.py`` and ``classes/masteries.py``. ``Renderer`` draws the lines, so both
 screens look the same in the window and in the terminal.
 """
 from __future__ import annotations
 
 import textwrap
+from collections.abc import Sequence
 from curses import KEY_DOWN, KEY_NPAGE, KEY_PPAGE, KEY_UP
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Optional
 
-from classes import perks
+from classes import masteries, perks, skill_system
 from classes.ecs import ACTION_COST
+from classes.masteries import Mastery
 from classes.perks import Perk
 from classes.targeting import visible_targets
 
 if TYPE_CHECKING:
+    from classes.entity import Entity
     from classes.game import Game
 
-# Opens the perk choice from the skill screen, whose letters spend points.
+# Opens the choice of perks and a mastery from the skill screen, whose letters spend points.
 CHOOSE_KEY = ord('*')
 ESCAPE = 27
 ENTER = frozenset({10, 13})
@@ -27,9 +31,13 @@ ROWS_PER_PERK = 3
 MAX_ROWS = 26 * ROWS_PER_PERK
 
 
+# Stands for the mastery among the choices the screen goes through.
+MASTERY = ('', 0)
+
+
 @dataclass
 class PerkChoice:
-    """The slot on show (an index into ``perks.pending``) and the perk marked, not yet taken."""
+    """The choice on show (an index into ``_choices``) and what is marked in it, not yet taken."""
     slot: int = 0
     marked: Optional[int] = None
 
@@ -38,49 +46,133 @@ class PerkChoice:
 # Choosing
 # ----------------------------------------------------------------------
 
+def _choices(player: Entity) -> list[tuple[str, int]]:
+    """What the screen shows: the mastery first while it can be chosen, then the pending perks. A
+    character without a mastery can read about them at any time, after its perks."""
+    waiting = perks.pending(player)
+    if masteries.options(player):
+        return [MASTERY, *waiting]
+    readable = player.skills.learns and masteries.of(player) is None and masteries.MASTERIES
+    return [*waiting, MASTERY] if readable else waiting
+
+
+def choice_open(player: Entity) -> bool:
+    """True if a perk or the mastery can be chosen now."""
+    return bool(perks.pending(player) or masteries.options(player))
+
+
+def _listed(player: Entity) -> list[Mastery]:
+    """Every mastery, those on offer first."""
+    offered = masteries.options(player)
+    return offered + [m for m in masteries.MASTERIES.values() if m not in offered]
+
+
 def handle_choice_key(game: Game, key: int) -> None:
-    """``*`` opens the first pending choice; a letter marks a perk, Enter takes the marked one
-    for good, up and down go through the pending choices, Escape goes back to the skills."""
-    waiting = perks.pending(game.player)
+    """``*`` opens the first choice; a letter marks a perk or opens a mastery to read, Enter takes
+    the marked one for good, up and down go through the choices, Escape goes back."""
+    player = game.player
+    shown = _choices(player)
     choice = game.perk_choice
     if choice is None:
-        if waiting:
+        if shown:
             game.perk_choice = PerkChoice()
         else:
-            game.messages.append("You have no perk to choose.")
+            game.messages.append("You have no perk or mastery to choose.")
         return
-    if key == ESCAPE or not waiting:
-        game.perk_choice = None
+    if key == ESCAPE or not shown:
+        reading = shown and shown[choice.slot] == MASTERY and choice.marked is not None
+        game.perk_choice = PerkChoice(choice.slot) if reading else None
         return
     if key in (KEY_UP, KEY_DOWN):
-        game.perk_choice = PerkChoice((choice.slot + (1 if key == KEY_DOWN else -1)) % len(waiting))
+        game.perk_choice = PerkChoice((choice.slot + (1 if key == KEY_DOWN else -1)) % len(shown))
         return
-    offered = perks.options(*waiting[choice.slot])
-    if 0 <= key - ord('a') < len(offered):
+    if shown[choice.slot] == MASTERY:
+        listed: list[Mastery] | list[Perk] = _listed(player)
+    else:
+        listed = perks.options(*shown[choice.slot])
+    if 0 <= key - ord('a') < len(listed):
         choice.marked = key - ord('a')
     elif key in ENTER and choice.marked is not None:
-        perk = offered[choice.marked]
-        if perks.choose(game.player, perk.id):
-            game.messages.append(f"You learn {perk.name}.")
-        game.perk_choice = PerkChoice() if perks.pending(game.player) else None
+        picked = listed[choice.marked]
+        if isinstance(picked, Perk):
+            taken = perks.choose(player, picked.id)
+            line = f"You learn {picked.name}."
+        else:
+            taken = masteries.choose(player, picked.id)
+            line = f"You are a {picked.name} now."
+        if taken:
+            game.messages.append(line)
+            game.perk_choice = PerkChoice() if choice_open(player) else None
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    return textwrap.wrap(text, max(20, width - 5), initial_indent='   ', subsequent_indent='   ')
+
+
+def side_text(side: Sequence[str]) -> str:
+    """A side of a mastery in words: "Archery", "Swords or Daggers"."""
+    return ' or '.join(part for part in (', '.join(side[:-1]), side[-1]) if part)
+
+
+def lacks_text(player: Entity, mastery: Mastery) -> str:
+    """What keeps the player from choosing ``mastery``, or ''."""
+    short = [f"{side_text(side)} {mastery.needs} (yours: {skill_system.value(player, masteries.best(player, side))})"
+             for side in mastery.skills if skill_system.value(player, masteries.best(player, side)) < mastery.needs]
+    if player.level < masteries.LEVEL:
+        short.insert(0, f"level {masteries.LEVEL}")
+    return ', '.join(short)
+
+
+def mastery_lines(player: Entity, mastery: Mastery, width: int) -> list[str]:
+    """A mastery's abilities, each with when it opens."""
+    names = ' and '.join(side_text(side) for side in mastery.skills)
+    lines = [*_wrap(f"{names}. {mastery.description}", width), '']
+    for ability in mastery.abilities:
+        when = "from the start" if ability.milestone == mastery.needs else f"at {ability.milestone} in both skills"
+        lines.append(f"{ability.name}{cost_text(ability)}: {when}")
+        lines += _wrap(ability.description, width)
+    return lines
+
+
+def _mastery_choice_lines(player: Entity, marked: Optional[int], width: int) -> tuple[str, list[str]]:
+    listed = _listed(player)
+    lines: list[str] = []
+    if marked is not None:
+        mastery = listed[marked]
+        lacking = lacks_text(player, mastery)
+        lines = mastery_lines(player, mastery, width)
+        if lacking:
+            return f"{mastery.name}: not yet, Esc back", [*lines, '', *_wrap(f"Needs {lacking}.", width)]
+        return f"{mastery.name}: Enter takes it for good, there is only one; Esc back", lines
+    for i, mastery in enumerate(listed):
+        lacking = lacks_text(player, mastery)
+        if lacking:
+            lines += textwrap.wrap(f"{chr(97 + i)}) {mastery.name}: needs {lacking}", max(20, width - 2),
+                                   subsequent_indent='   ')
+            continue
+        skills = ', '.join(f"{skill} {skill_system.value(player, skill)}"
+                           for skill in (masteries.best(player, side) for side in mastery.skills))
+        lines += [f"{chr(97 + i)}) {mastery.name} ({skills})", *_wrap(mastery.description, width)]
+    return "Mastery, one for good: a letter shows what it gives, Esc back", lines
 
 
 def choice_lines(game: Game, width: int) -> tuple[str, list[str]]:
-    """Header and lines of the perk choice."""
-    waiting = perks.pending(game.player)
+    """Header and lines of the choice on show."""
+    shown = _choices(game.player)
     choice = game.perk_choice
-    if choice is None or not waiting:
-        return "No perk to choose.", []
-    skill, milestone = waiting[choice.slot]
-    header = f"Perk for {skill} {milestone}: letter marks, Enter takes it for good, Esc back"
+    if choice is None or not shown:
+        return "Nothing to choose.", []
     lines: list[str] = []
-    for i, perk in enumerate(perks.options(skill, milestone)):
-        marked = '   <- Enter takes this one' if i == choice.marked else ''
-        lines.append(f"{chr(97 + i)}) {perk.name}{cost_text(perk)}{marked}")
-        lines += textwrap.wrap(perk.description, max(20, width - 5), initial_indent='   ', subsequent_indent='   ')
-        lines.append('')
-    if len(waiting) > 1:
-        lines.append(f"Choice {choice.slot + 1} of {len(waiting)}: Up and Down show the others.")
+    if shown[choice.slot] == MASTERY:
+        header, lines = _mastery_choice_lines(game.player, choice.marked, width)
+    else:
+        skill, milestone = shown[choice.slot]
+        header = f"Perk for {skill} {milestone}: letter marks, Enter takes it for good, Esc back"
+        for i, perk in enumerate(perks.options(skill, milestone)):
+            marked = '   <- Enter takes this one' if i == choice.marked else ''
+            lines += [f"{chr(97 + i)}) {perk.name}{cost_text(perk)}{marked}", *_wrap(perk.description, width), '']
+    if len(shown) > 1:
+        lines.append(f"Choice {choice.slot + 1} of {len(shown)}: Up and Down show the others.")
     return header, lines
 
 
@@ -125,14 +217,14 @@ def ability_lines(game: Game, width: int) -> tuple[str, list[str]]:
     if pages > 1:
         header += f"  Page {page + 1}/{pages} (+/-)"
     if not entries:
-        return header, ["You have no perks. Skills offer them at 250, 500, 700 and 1000."]
+        return header, ["You have no perks. Skills offer them at 250, 500, 700 and 1000; a mastery comes at level 10."]
     lines: list[str] = []
     for i, perk in enumerate(entries[page * size:(page + 1) * size]):
         key = f"{chr(97 + i)})" if perk.active is not None else ' -'
         turns = p.perks.cooldowns.get(perk.id, 0)
         state = f" [ready in {turns}]" if turns else ''
         lines.append(f"{key} {perk.name}{cost_text(perk)}{state}")
-        lines += textwrap.wrap(perk.description, max(20, width - 5), initial_indent='   ', subsequent_indent='   ')
+        lines += _wrap(perk.description, width)
     return header, lines
 
 

@@ -106,13 +106,14 @@ def test_every_slot_offers_two_perks_and_every_engine_part_is_used() -> None:
         assert perk.active is None or perk.active.borg, perk.id
     skills = {perk.skill for perk in PERKS.values()}
     assert slots == {f"{skill}:{m}": 2 for skill in skills for m in perks.MILESTONES}
-    whens = [m.when for p in PERKS.values() for m in p.modifiers] + [t.when for p in PERKS.values() for t in p.triggers]
-    whens += [b.when for p in PERKS.values() for b in p.bonuses]
-    whens += [p.active.when for p in PERKS.values() if p.active is not None]
-    assert {m.name for p in PERKS.values() for m in p.modifiers} == set(MODIFIERS)
-    assert {t.on for p in PERKS.values() for t in p.triggers} == set(EVENTS)
+    used = [*PERKS.values(), *perks.MASTERED.values()]
+    whens = [m.when for p in used for m in p.modifiers] + [t.when for p in used for t in p.triggers]
+    whens += [b.when for p in used for b in p.bonuses]
+    whens += [p.active.when for p in used if p.active is not None]
+    assert {m.name for p in used for m in p.modifiers} == set(MODIFIERS)
+    assert {t.on for p in used for t in p.triggers} == set(EVENTS)
     assert {key for when in whens for key in when} == set(CONDITIONS)
-    assert {a['do'] for p in PERKS.values() for a in p.actions()} == set(ACTIONS)
+    assert {a['do'] for p in used for a in p.actions()} == set(ACTIONS)
 
 
 BASE: dict[str, Any] = {'id': 'x', 'name': 'X', 'skill': 'Swords', 'milestone': 250, 'description': 'd'}
@@ -182,7 +183,7 @@ def test_choosing_on_the_skill_screen(game: Game) -> None:
     p.skills.points = 0
     game.handle_input(ord('S'))
     header, lines = game.renderer.skill_screen_lines()
-    assert '* perk' in header and len(header) < 80 and sum(line[1] == '*' for line in lines) == 2
+    assert '* pick' in header and len(header) < 80 and sum(line[1] == '*' for line in lines) == 2
     order = perks.pending(p)
     game.handle_input(ord('*'))
     title, shown = perk_menu.choice_lines(game, 80)
@@ -1018,3 +1019,11 @@ def test_the_borg_uses_its_active_perks(game: Game, perk_id: str, foes: list[tup
         add_monster(game, x, y)
     Borg(game, takes_perks=False).play_turn()
     assert perk_id in game.player.perks.cooldowns
+
+
+def test_perks_never_cut_damage_below_the_floor() -> None:
+    hero = Entity(0, 0, '@', 'Hero', 10, 0, 0)
+    hero.perks.chosen = [p.id for p in PERKS.values() if any(m.name == 'taken' for m in p.modifiers)]
+    with patch.object(perks, 'modify', return_value=1.0):
+        assert perks.damage_taken(hero, 200, perks.Moment('spell')) == round(200 * perks.LEAST_TAKEN)
+        assert perks.damage_taken(hero, 2, perks.Moment('spell')) == 1

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from math import exp
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from classes import features, perks, skill_system, training
+from classes import features, masteries, perks, skill_system, training
 from classes.effects import behaves, blocker
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
@@ -360,6 +360,25 @@ class Borg:
         self.game.cast_spell(wards[0], (p.x, p.y))
         return True
 
+    def heal_for_effect(self, enemies: list[Entity]) -> bool:
+        """With a foe within two steps and some health missing, cast a healing spell for the effect a
+        perk or mastery puts on whoever casts one (Fervour), if the mana pays for a second."""
+        p = self.player
+        if p.health >= p.max_health * 0.85 or not any(
+                chebyshev(p.x, p.y, e.x, e.y) <= 2 and e.ai_state.state != 'fleeing' for e in enemies):
+            return False
+        for trigger in (t for perk in perks.owned(p) for t in perk.triggers if t.on == 'cast'):
+            gains = [str(a['status']) for a in trigger.do if a['do'] == 'status' and a.get('to') == 'self']
+            if not gains or 'self_has' in trigger.when or all(p.has_effect(status) for status in gains):
+                continue
+            spell = next((s for s in self._spells(('heal',)) if s.targeting == 'self' and 2 * s.mana_cost <= p.mana
+                          and skill_system.school_skill(s.school) == trigger.when.get('skill')), None)
+            if spell is not None:
+                self.result.casts += 1
+                self.game.cast_spell(spell, (p.x, p.y))
+                return True
+        return False
+
     def eat_if_hungry(self, states: frozenset[str] = HUNGRY_STATES) -> bool:
         if self.player.hunger_state_name not in states:
             return False
@@ -454,7 +473,11 @@ class Borg:
 
     # -- perks (``classes/perks.py``) ----------------------------------------
     def choose_perks(self) -> None:
-        """Take the first perk in data order of every pending choice: no thought, no random number."""
+        """Take the first perk in data order of every pending choice, and the mastery whose
+        lesser skill is best: no thought, no random number."""
+        mastery = masteries.borg_choice(self.player)
+        if mastery is not None:
+            masteries.choose(self.player, mastery.id)
         for skill, milestone in perks.pending(self.player):
             perks.choose(self.player, perks.options(skill, milestone)[0].id)
 
@@ -522,7 +545,7 @@ class Borg:
         target = min(enemies, key=lambda e: chebyshev(p.x, p.y, e.x, e.y))
         dist = chebyshev(p.x, p.y, target.x, target.y)
         before = len(g.enemies)
-        if self.ward_up(enemies):
+        if self.ward_up(enemies) or self.heal_for_effect(enemies):
             return
         if self.fight_with_perks(enemies):
             self.result.kills += max(0, before - len(g.enemies))
@@ -1262,7 +1285,11 @@ class Borg:
         self.game.next_level()
 
     def spend_skill_points(self) -> None:
-        """Put level-up points into the best fighting skill the character already has (its class's)."""
+        """Put level-up points into the best fighting skill the character already has (its class's); from
+        level 10 first into what the nearest mastery still needs."""
+        while self.takes_perks and self.player.skills.points and (skill := masteries.skill_to_raise(self.player)):
+            if not skill_system.spend_points(self.player, skill)[0]:
+                return  # save up for it
         self.spend_skill_points_of(self.player)
 
     @staticmethod

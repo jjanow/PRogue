@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from textwrap import wrap
 from typing import TYPE_CHECKING, NamedTuple
 
-from classes import backgrounds, bonuses, character_values as values, effects, perk_menu, perks, skill_system
+from classes import backgrounds, bonuses, character_values as values, effects, masteries, perk_menu, perks, skill_system
 from classes.bonuses import Source, total
 from classes.ecs import STAT_NAMES
 from classes.equipment_affixes import gear_recovery
@@ -185,9 +185,10 @@ def _wrapped(text: str, width: int, indent: str = '  ') -> list[str]:
 def _character_page(game: Game, width: int) -> list[str]:
     p = game.player
     background = backgrounds.of(p)
+    mastery = masteries.of(p)
     traits = ', '.join(trait.name for trait in backgrounds.traits_of(p))
     lines = _pairs([
-        (f"Name: {p.name.title()}", f"Class: {p.player_class or 'None'}"),
+        (f"Name: {p.name.title()}", f"Class: {p.player_class or 'None'}{f' ({mastery.name})' if mastery else ''}"),
         (f"Race: {p.race or 'Unknown'}", f"Sex: {p.sex or 'Unknown'}  Gender: {(p.gender or 'Unknown').title()}"),
         (f"Background: {background.name if background else 'None'}", f"Traits: {traits or 'None'}"),
         (f"Level: {p.level}  XP: {p.xp}/{p.xp_to_next_level}", f"Money: {p.money} gold"),
@@ -242,19 +243,28 @@ def _effects_page(game: Game, width: int) -> list[str]:
 
 
 def _perks_page(game: Game, width: int) -> list[str]:
-    """The perks chosen, what they do, and the choices that wait."""
+    """The mastery and perks chosen, what they do, and the choices that wait."""
     p = game.player
-    lines = ["Perks"]
-    for perk in perks.owned(p):
+    mastery = masteries.of(p)
+    if mastery is None:
+        lines = [f"Mastery: none (one from level {masteries.LEVEL}; {chr(perk_menu.CHOOSE_KEY)} on the skill screen lists them)"]
+    else:
+        lines = [f"Mastery: {mastery.name}", *perk_menu.mastery_lines(p, mastery, width)]
+    lines += ["", "Perks"]
+    chosen = [perk for perk in perks.owned(p) if not perk.mastery]
+    for perk in chosen:
         lines.append(f"  {perk.name} ({perk.skill} {perk.milestone}){perk_menu.cost_text(perk)}")
         lines += _wrapped(perk.description, width, '    ')
-    if len(lines) == 1:
+    if not chosen:
         lines.append("  None")
     waiting = perks.pending(p)
     if waiting:
         lines += ["", f"To choose ({chr(perk_menu.CHOOSE_KEY)} on the skill screen)"]
         lines += [f"  {skill} {milestone}: {' or '.join(perk.name for perk in perks.options(skill, milestone))}"
                   for skill, milestone in waiting]
+    offered = masteries.options(p)
+    if offered:
+        lines += ["", f"Masteries to choose from: {', '.join(m.name for m in offered)}"]
     return lines
 
 
