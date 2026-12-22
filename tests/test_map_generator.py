@@ -91,7 +91,7 @@ class TestTileBudget:
 
     def test_room_coverage_at_least_40_percent(self) -> None:
         for seed in SEEDS:
-            gen, m, rooms = _generate(seed)
+            _, m, rooms = _generate(seed)
             traversable = sum(
                 1 for row in m
                 for c in row
@@ -151,7 +151,7 @@ class TestRoomGeometry:
 class TestConnectivity:
     def test_all_rooms_reachable_from_stairs(self) -> None:
         for seed in SEEDS:
-            gen, m, rooms, ux, uy, dx, dy = _generate_level(seed)
+            _, m, rooms, ux, uy, _, _ = _generate_level(seed)
             reached = _reachable(m, ux, uy)
             for idx, (rx, ry, rw, rh) in enumerate(rooms):
                 cx, cy = rx + rw // 2, ry + rh // 2
@@ -248,14 +248,14 @@ class TestValidTiles:
 class TestFallback:
     def test_fallback_produces_valid_map(self) -> None:
         gen = MapGenerator(_SCREEN_H, _SCREEN_W)
-        grid, rooms = gen._minimal_fallback()
+        grid, rooms = gen._minimal_fallback()  # pyright: ignore[reportPrivateUsage]
         assert len(grid) == 23
         assert all(len(row) == 80 for row in grid)
         assert len(rooms) == 8  # 4 cols × 2 rows
 
     def test_fallback_rooms_are_connected(self) -> None:
         gen = MapGenerator(_SCREEN_H, _SCREEN_W)
-        grid, rooms = gen._minimal_fallback()
+        grid, rooms = gen._minimal_fallback()  # pyright: ignore[reportPrivateUsage]
         r0 = rooms[0]
         sx, sy = r0[0] + r0[2] // 2, r0[1] + r0[3] // 2
         reached = _reachable(grid, sx, sy)

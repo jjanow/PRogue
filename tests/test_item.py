@@ -82,6 +82,7 @@ class TestItemSerialization:
         restored = Item.from_dict(d)
         assert restored.duration == 30
         player = Entity(5, 5, '@', 'Hero', 100, 0, 0)
+        assert restored.effect is not None
         restored.effect(player)
         assert player.status_comp.boosts['strength']['duration'] == 30
 

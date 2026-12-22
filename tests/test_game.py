@@ -561,8 +561,10 @@ class TestConsumableCopiesKeepDuration:
         elixir = next(c for c in item_loader.all_consumables if c.name == 'Minor Strength Elixir')
         food = next(c for c in item_loader.all_consumables if c.material_type == 'food')
         with patch('classes.game.random.choice', return_value=elixir):
-            assert game.create_specific_item('potion').duration == 30
+            potion = game.create_specific_item('potion')
+            assert potion is not None and potion.duration == 30
         with patch('classes.game.random.choice', return_value=elixir):
             assert game.create_random_item().duration == 30
         with patch('classes.game.random.choice', return_value=food):
-            assert game.create_food_item().duration == food.duration
+            ration = game.create_food_item()
+            assert ration is not None and ration.duration == food.duration

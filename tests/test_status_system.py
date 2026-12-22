@@ -396,7 +396,9 @@ class TestRestInterruption(unittest.TestCase):
 
 class TestHudLabels(unittest.TestCase):
     def test_labels_show_hunger_and_poison_but_not_normal(self) -> None:
-        cases = [('Normal', False, []), ('Satiated', False, ['Satiated']), ('Weak', True, ['Weak', 'Poisoned'])]
+        cases: list[tuple[str, bool, list[str]]] = [
+            ('Normal', False, []), ('Satiated', False, ['Satiated']), ('Weak', True, ['Weak', 'Poisoned']),
+        ]
         for state, poisoned, labels in cases:
             with self.subTest(state=state, poisoned=poisoned):
                 game = make_game()

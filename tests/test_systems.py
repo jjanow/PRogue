@@ -260,7 +260,6 @@ class TestAISystem:
         enemy.ai_state.wander_dy = 0
         enemy.ai_state.wander_turns_left = 3
         minimal_game.enemies.append(enemy)
-        old_x, old_y = enemy.x, enemy.y
         ai.run_action(enemy, minimal_game)
         # Enemy should have moved or at least not crashed
         assert enemy.ai_state.state in ("idle", "alert")
