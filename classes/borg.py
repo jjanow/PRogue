@@ -17,7 +17,7 @@ from math import exp
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
 from classes import features, skill_system
-from classes.effects import blocker
+from classes.effects import behaves, blocker
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, spellbook_spells
@@ -1203,6 +1203,9 @@ class Borg:
             self.fight(enemies)
             return None
         if self.eat_if_hungry() or self.cure_if_poisoned() or self.heal_if_low(0.3):
+            return None
+        if blocker(self.player, 'move') is not None or behaves(self.player, 'stumble'):
+            g.process_turn()  # rooted or confused with nobody about: let it pass before walking on
             return None
         if g.in_town:
             self._food_trip = False
