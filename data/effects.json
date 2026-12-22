@@ -68,6 +68,12 @@
    "text": {"start": "You plant your shield.", "end": "You lower your shield."}},
   {"id": "overload", "label": "Overloaded", "turns": 5, "stacking": "max",
    "text": {"start": "Your next evocation will strike harder.", "end": "The gathered power slips away."}},
+  {"id": "spellcharged", "label": "Charged", "turns": 5, "stacking": "max",
+   "text": {"start": "A spell crackles in your weapon.", "end": "The spell in your weapon fades."}},
+  {"id": "flowing_steel", "label": "Flowing", "turns": 4, "stacking": "max", "text": {}},
+  {"id": "fervour", "label": "Fervour", "turns": 6, "stacking": "max",
+   "text": {"start": "Fervour fills your arms.", "end": "Your fervour cools."}},
+  {"id": "opening", "label": "Opening", "turns": 3, "stacking": "max", "text": {}},
 
   {"id": "boost_strength", "label": "Str {amount}", "stacking": "replace", "stat": "strength",
    "text": {"end": "Your Strength boost wears off."}},

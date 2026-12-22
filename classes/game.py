@@ -17,7 +17,7 @@ from classes.identification import Identification, kind_of, true_name
 from classes.inventory_view import InventoryRows, InventoryView
 from classes.item import SEAL_SHARD_MATERIAL, Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
-from classes import data_packs, effects, perks, scripting
+from classes import data_packs, effects, masteries, perks, scripting
 from classes.data_packs import PackRef
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
@@ -171,6 +171,7 @@ class Game:
         self.rooms: list[tuple[int, int, int, int]] = []
         self.player = Entity(width // 2, height // 2, '@', "Player", 100, 0, 0)
         self.player.initialize_player()
+        self.player.perks.foes_near = self.foes_near
         self.enemies: list[Entity] = []
         self.items_per_page: int = 26
         self.items: list[Item] = []
@@ -665,6 +666,7 @@ class Game:
 
         game.player = Entity(width // 2, height // 2, '@', "Player", 100, 0, 0)
         game.player.initialize_player()
+        game.player.perks.foes_near = game.foes_near
 
         game.enemies = []
         game.items = []
@@ -1198,7 +1200,7 @@ class Game:
         self.skills_page = 0
 
     def handle_skills_input(self, key: int) -> None:
-        """Skill screen: a letter spends skill points on that skill, ``*`` chooses a perk, + and - turn
+        """Skill screen: a letter spends skill points on that skill, ``*`` chooses a perk or mastery, + and - turn
         the page, Esc closes."""
         if self.perk_choice is not None or key == perk_menu.CHOOSE_KEY:
             perk_menu.handle_choice_key(self, key)
@@ -1221,7 +1223,7 @@ class Game:
             return
         _, message = skill_system.spend_points(self.player, names[index])
         self.messages.append(message)
-        perks.announce(self.player, self.messages, first_key(self.input_handler.kb.skills))
+        self._announce_choices()
 
     def _cast_at(self, spell: Spell, x: int, y: int) -> None:
         if (x, y) == (self.player.x, self.player.y):
@@ -2404,12 +2406,23 @@ class Game:
         perks.settle(self)
         perks.tick(self)
         if not self.game_over:
-            perks.announce(self.player, self.messages, first_key(self.input_handler.kb.skills))
+            self._announce_choices()
         trap_system.passive_detect(self)
         self._note_creatures()
         if self.in_town:
             town_life.wander_npcs(self)
         return result
+
+    def _announce_choices(self) -> None:
+        """Tell the player of perks and masteries to choose, and of abilities that opened."""
+        key = first_key(self.input_handler.kb.skills)
+        perks.announce(self.player, self.messages, key)
+        masteries.announce(self.player, self.messages, key)
+
+    def foes_near(self) -> int:
+        """Monsters next to the player that are not on its side."""
+        return sum(e.health > 0 and max(abs(e.x - self.player.x), abs(e.y - self.player.y)) <= 1
+                   and not effects.behaves(e, 'serve') for e in self.enemies)
 
     def tracked_enemies(self) -> list[Entity]:
         """The monsters out of sight that Tracking tells the player of."""

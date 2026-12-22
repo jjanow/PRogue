@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.31'
+SAVE_VERSION = '2.32'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -747,7 +747,7 @@ class SaveManager:
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
         # conquered dungeons (< 2.24), skill values (< 2.26), status effects (< 2.27), trainers
         # (< 2.29, placed below in a save made in town; elsewhere on the next visit) and perks (< 2.31). The
-        # terrain added in 2.25 needs no migration, nor does a missing background (< 2.30).
+        # terrain added in 2.25 needs no migration, nor does a missing background (< 2.30) or mastery (< 2.32).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
