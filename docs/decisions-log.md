@@ -30,6 +30,9 @@ Built two at a time in worktrees (user). Choices made while building (not the us
   Backstab. Bosses can't be banished. Stunned or afraid, you strike back with nothing. The bound is measured at the depths where at
   least 5% of the characters without a perk die (for a Warrior or Cleric only depth 19, for a Mage from 9 on): elsewhere no perk could lower
   deaths by 10 points. Found: past depth 9 monsters' blows almost never land on a geared character (chunk 90).
+- **59 part 4:** a character's perks together never leave less than 25% of a hit (`LEAST_TAKEN`), since stacked stances reached 5%. Shops always pay less than
+  you could buy the same thing for, whatever your Charisma, Bartering and perks. `On the Slate` lets gold go down to -500. Changes perks make to
+  shops draw from their own generator. The borg takes the first perk of a pair, so `check` never plays the second.
 - **Trainer tiles** are `npc.trainer.<id>`, falling back to `npc.trainer`, then `npc`; made on u2 in the one art style.
 - **61 part 2:** level 10 and 150 in both skills to choose a mastery; its abilities open at 150, 300 and 500 of the lesser skill. A whole mastery is held to a
   single perk's bound (10 points), measured at depths 10 and 19. Abilities are perk records on the same engine. Beastmaster, Artificer and
