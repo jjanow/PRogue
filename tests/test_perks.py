@@ -492,10 +492,11 @@ def test_banish_sends_a_foe_far_off_but_not_a_boss(game: Game) -> None:
     foe, boss = add_monster(game, 8, 5), add_monster(game, 5, 8)
     boss.abilities.flags = {'boss'}
     assert not perks.use(game, PERKS['banish'], (5, 8)) and "can't be sent away" in texts(game)
-    with patch.object(game, 'get_random_floor', side_effect=[(7, 7), (30, 9), None, (9, 9), (12, 3)]), \
-            patch.object(game, 'process_turn'):
+    assert not perks.use(game, PERKS['banish'], (8, 5)) and 'nowhere to send' in texts(game)  # one open room
+    wall_across(game)
+    with patch.object(game, 'process_turn'):
         assert perks.use(game, PERKS['banish'], (8, 5))
-    assert (foe.x, foe.y, foe.ai_state.state) == (30, 9, 'idle') and game.player.mana == 44
+    assert foe.x > 20 and foe.ai_state.state == 'idle' and game.player.mana == 44
 
 
 def test_a_trap_that_does_not_go_off_is_found(game: Game) -> None:
@@ -544,8 +545,6 @@ def player_attacks(g: Game, skill: str, state: dict[str, Any]) -> Entity:
         add_monster(g, foe.x, foe.y + 1)
     if state.get('crowd'):
         add_monster(g, 4, 5)
-    if state.get('target_hindered'):
-        effects.apply(foe, 'slow')
     if skill == 'Archery':
         g.shoot(foe.x, foe.y)
     elif skill == 'Thrown Weapons':
@@ -559,6 +558,14 @@ def player_attacks(g: Game, skill: str, state: dict[str, Any]) -> Entity:
             if foe in g.enemies and g.combat_system.combat(g.player, foe, g.messages, offhand):
                 g.credit_kill(foe)
     return foe
+
+
+def wall_across(g: Game) -> None:
+    """A wall across the room at x = 20 with a gap at the bottom."""
+    for y in range(1, 18):
+        g.map[y][20] = '#'
+    g.invalidate_flow_field()
+    g.update_fov()
 
 
 def work_at_trap(g: Game, roll: float) -> dict[str, Any]:
@@ -635,6 +642,8 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
         foes = [add_monster(g, *front), add_monster(g, 4, 5), add_monster(g, 5, 9)]
         if state['around']:
             foes.append(add_monster(g, front[0], front[1] + 1))
+        if 'banish' in kinds:
+            wall_across(g)
         if 'disarm' in events:
             trap = work_at_trap(g, SURE)
         if 'self_has' in perk.active.when:
@@ -681,7 +690,7 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
     elif 'strike_noise' in names:
         add_monster(g, 6, 5).ai_state.state = 'idle'
         g.player_move_or_attack(1, 0)
-    elif 'cast' in events and perk.skill != 'Evocation' or perk.skill == 'Restoration':  # a spell on yourself
+    elif 'cast' in events and perk.skill != 'Evocation' or 'spell_power' in names and perk.skill == 'Restoration':  # a spell on yourself
         p.health = min(p.health, 150)
         for effect_id in ('root', 'poison', 'bleed'):
             effects.apply(p, effect_id)
@@ -706,11 +715,13 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
                 g.enemies = []
                 foes.append(hit_from(g, kind))
                 if 'hit' in events:  # what the player's hit does to the monster's next attack
-                    g.combat_system.combat(p, foes[-1], g.messages)
+                    g.combat_system.combat(p, foes[-1], g.messages, offhand=perk.skill == 'Dual Wielding')
                     perks.settle(g)
                     AISystem().run_action(foes[-1], g)  # type: ignore[arg-type]
         with patch('classes.rng.random', return_value=SURE):
             perks.settle(g)
+            if 'hurt' in events and 'taken' in names:  # what the first wound brought on
+                foes.append(hit_from(g, 'melee'))
             if 'damage' in names:
                 g.combat_system.combat(p, foes[0], g.messages)
     elif 'noise' in names:
@@ -722,7 +733,7 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
         AISystem().run_action(foe, g)  # type: ignore[arg-type]
         return {'state': foe.ai_state.state}
     elif 'natural_healing' in names:
-        p.health = 100
+        p.health, p.mana = 100, 10
         for _ in range(20):
             g.process_turn()
     elif 'healing' in names:
@@ -743,11 +754,16 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
             if any(a['do'] == 'cure' for a in perk.actions()):
                 effects.apply(p, 'root')
             p.health = min(p.health, 400)
+            if {t.when.get('unaware') for t in perk.triggers} == {True, False}:
+                foes.append(player_attacks(g, perk.skill, {**state, 'unaware': False}))
+                perks.settle(g)
+                foes += g.enemies
+                g.enemies = []
             foe = player_attacks(g, perk.skill, state)
             perks.settle(g)
-            if 'target_has' in state:  # what the first hit did to it
+            if 'target_has' in state or 'target_hindered' in state:  # what the first hit did to it
                 g.combat_system.combat(p, foe, g.messages)
-            foes = list(g.enemies)
+            foes += g.enemies
             if state.get('killed') and 'damage' in names:  # what the kill leaves behind
                 foes.append(player_attacks(g, perk.skill, {}))
         if 'accuracy' in names:

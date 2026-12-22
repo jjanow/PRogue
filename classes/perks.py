@@ -129,8 +129,8 @@ def _wields(owner: Entity, skill: str) -> bool:
 
 
 def _hindered(entity: Optional[Entity]) -> bool:
-    return entity is not None and any(effects.EFFECTS[e].control or effects.EFFECTS[e].speed_factor < 1
-                                      for e in entity.status_comp.effects)
+    return entity is not None and (entity.ai_state.state == 'asleep' or any(
+        effects.EFFECTS[e].control or effects.EFFECTS[e].speed_factor < 1 for e in entity.status_comp.effects))
 
 
 @dataclass(frozen=True)
@@ -161,7 +161,7 @@ CONDITIONS: dict[str, Condition] = {
     'target_has': Condition(str, lambda o, m, v: m.target is not None and m.target.has_effect(v),
                             'this status effect is on the target (or on the creature that attacks you)'),
     'target_hindered': Condition(bool, lambda o, m, v: _hindered(m.target) == v,
-                                 'the target is slowed or under a loss of control (stunned, afraid, held, ...)'),
+                                 'the target is asleep, slowed or under a loss of control (stunned, afraid, held, ...)'),
     'self_has': Condition(str, lambda o, m, v: o.has_effect(v), 'this status effect is on you'),
 }
 
@@ -844,15 +844,21 @@ def _forget(game: Game, action: dict[str, Any], moment: Moment) -> None:
             enemy.ai_state.state = 'idle'
 
 
+def _exiles(game: Game) -> list[tuple[int, int]]:
+    """Where a creature can be sent: free ground out of sight that has a way back to the player."""
+    distance, _ = game.get_flow_field()
+    return game.monster_spawn_tiles(spot for spot in distance if game.is_valid_move(*spot))
+
+
 def _banish(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Send creatures far off on the level, where they no longer know where you are. Bosses resist."""
-    here = (game.player.x, game.player.y)
+    distance, _ = game.get_flow_field()
     for target in recipients(game, action, moment):
-        spots = [spot for _ in range(5) if (spot := game.get_random_floor()) is not None]
+        spots = _exiles(game)
         if effects.is_boss(target) or not spots:
             game.messages.append(f"{target.name} is unaffected.")
             continue
-        target.x, target.y = max(spots, key=lambda spot: chebyshev(here, spot))
+        target.x, target.y = max((random.choice(spots) for _ in range(5)), key=lambda spot: distance[spot])
         target.ai_state.state = 'idle'
         effects.remove(target, effects.ROOT)
         game.messages.append(f"{target.name} is gone.")
@@ -1011,6 +1017,8 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
         return f"{foe.name} is held fast."
     if any(a['do'] == 'banish' for a in active.do) and effects.is_boss(foe):
         return f"{foe.name} can't be sent away."
+    if any(a['do'] == 'banish' for a in active.do) and not _exiles(game):
+        return "There is nowhere to send it."
     return ''
 
 
