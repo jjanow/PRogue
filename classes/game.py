@@ -212,6 +212,7 @@ class Game:
         self.spell_mode: bool = False
         # The skill screen (S): values, titles, effects and spending skill points.
         self.skills_mode: bool = False
+        self.skills_page: int = 0
         self.shop_mode: bool = False
         self.active_shop: Shop | None = None
         self.shop_selling: bool = False
@@ -551,6 +552,11 @@ class Game:
     def travel_page_size(self) -> int:
         return self.menu_page_size(TRAVEL_PAGE_SIZE, 2)
 
+    @property
+    def skills_page_size(self) -> int:
+        """Skills a page lists: the header, a blank row and the message at the bottom take four rows."""
+        return self.menu_page_size(26, 4)
+
     def resize_menus(self) -> None:
         """Reflow the visible list and reset its letter assignments when row counts change."""
         if self.stdscr is None:
@@ -560,6 +566,7 @@ class Game:
             self.backpack_page = 0
             self.shop_page = 0
             self.travel_page = 0
+            self.skills_page = 0
             if self.town_menu is not None:
                 self.town_menu.page = 0
         self.screen_height, self.screen_width = height, width
@@ -670,6 +677,7 @@ class Game:
         game.identify_mode = False
         game.spell_mode = False
         game.skills_mode = False
+        game.skills_page = 0
         game.shop_mode = False
         game.active_shop = None
         game.shop_selling = False
@@ -1130,17 +1138,25 @@ class Game:
 
     def open_skill_screen(self) -> None:
         self.skills_mode = True
+        self.skills_page = 0
 
     def handle_skills_input(self, key: int) -> None:
-        """Skill screen: a letter spends skill points on that skill, Esc closes."""
+        """Skill screen: a letter spends skill points on that skill, + and - turn the page, Esc closes."""
         if key == 27:
             self.skills_mode = False
             return
-        if not 97 <= key <= 122:
-            return
         names = skill_system.skill_names()
-        index = key - 97
-        if not 0 <= index < len(names):
+        size = self.skills_page_size
+        if key in (ord('+'), ord('='), KEY_NPAGE):
+            self.skills_page = min(self.skills_page + 1, (len(names) - 1) // size)
+            return
+        if key in (ord('-'), KEY_PPAGE):
+            self.skills_page = max(0, self.skills_page - 1)
+            return
+        if not 97 <= key < 97 + size:
+            return
+        index = key - 97 + self.skills_page * size
+        if index >= len(names):
             return
         _, message = skill_system.spend_points(self.player, names[index])
         self.messages.append(message)
@@ -1155,7 +1171,7 @@ class Game:
             return
         self.cast_spell(spell, (x, y))
 
-    def _cast_challenge(self, spell: Spell) -> Optional[tuple[float, Optional[Entity]]]:
+    def _cast_challenge(self, spell: Spell) -> tuple[float, Entity | None] | None:
         """What a spell on the player themselves is cast against: (difficulty, creature that teaches).
 
         Healing answers a wound, so it needs one and counts the depth. Any other spell (a ward,
@@ -1189,8 +1205,9 @@ class Game:
             challenge = (skill_system.creature_difficulty(foe), foe)
         if challenge is not None:
             against, source = challenge
+            event = 'spell_cast' if victims else 'spell_heal' if spell.effect == 'heal' else 'spell_ward'
             self.messages.extend(skill_system.practice(
-                self.player, skill_system.school_skill(spell.school), 'spell_cast',
+                self.player, skill_system.school_skill(spell.school), event,
                 skill_system.spell_difficulty(spell.level, against), source))
         self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE * 0.5)
         if spell.effect == 'teleport':

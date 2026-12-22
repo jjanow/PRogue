@@ -489,7 +489,7 @@ def slice_level_for_depth(depth: int) -> int:
 
 def slice_skill_value(start: int, depth: int) -> int:
     """What a class skill that starts at ``start`` has reached on arriving on ``depth`` (``pace`` probe)."""
-    return start + (27 if start >= 200 else 20) * (depth - 1)
+    return start + (30 if start >= 200 else 25) * (depth - 1)
 
 
 def slice_enchantment(depth: int) -> int:

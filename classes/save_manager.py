@@ -250,8 +250,11 @@ def migrate_lessons(save_data: dict[str, Any]) -> None:
     if _version_tuple(str(save_data.get('version', '1.0'))) >= _version_tuple(LESSONS_SAVE_VERSION):
         return
     save_data['player']['skills'].setdefault('lessons', {})
-    for level in [save_data.get('game_state', {}), *(save_data.get('level_cache') or [])]:
-        for enemy in level.get('enemies', []):
+    cache: list[dict[str, Any]] = save_data.get('level_cache') or []
+    levels: list[dict[str, Any]] = [save_data.get('game_state', {}), *cache]
+    for level in levels:
+        enemies: list[dict[str, Any]] = level.get('enemies', [])
+        for enemy in enemies:
             enemy.setdefault('lessons', {})
             enemy.setdefault('teaches', True)
 

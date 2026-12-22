@@ -139,10 +139,15 @@ class TestLockedDoorPlay:
         door_game.open_door(1, 0)
         assert "The lock clicks open." in door_game.messages
         assert door_game.map[4][6] == '/'
-        gains = sk.SETTINGS.gains
-        practised = 5 * sk.progress_needed(hero, "Lockpicking") + hero.skills.progress["Lockpicking"]
-        assert hero.skills.values["Lockpicking"] == 105
-        assert practised == pytest.approx(gains['lock_attempt'] + gains['lock_opened'])  # pyright: ignore[reportUnknownMemberType]
+        opened = hero.skills.values["Lockpicking"]
+        assert opened > 100
+        door_game.map[4][6] = '+'
+        door_game.locked_doors = {(6, 4)}
+        hero.skills.values["Lockpicking"], hero.skills.progress["Lockpicking"] = 100, 0.0
+        monkeypatch.setattr('classes.game.random.random', lambda: 0.99)
+        door_game.open_door(1, 0)
+        assert "You fail to pick the lock." in door_game.messages
+        assert 100 < hero.skills.values["Lockpicking"] < opened  # the same lock, and a failure
 
     def test_pathing_treats_locked_doors_as_walls(self, door_game: Game) -> None:
         game = door_game

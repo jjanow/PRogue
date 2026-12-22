@@ -45,6 +45,10 @@ def _practised(e: Entity, name: str) -> float:
     return sk.value(e, name) % sk.RANK_POINTS * sk.progress_needed(e, name) + e.skills.progress.get(name, 0.0)
 
 
+def _even(points: float, difficulty: float) -> float:
+    return 1.0
+
+
 def _weapon(name: str = "Dagger") -> Equipment:
     template = next(t for t in all_equipment if t.name == name)
     return forge_equipment(template, all_materials[0], enchant=False)
@@ -108,8 +112,8 @@ class TestSkillData:
 class TestValues:
     @pytest.mark.parametrize("aptitude", [0.6, 0.7, 0.8, 1.0, 1.2, 1.5])
     @pytest.mark.parametrize("event", ['weapon_hit', 'backstab_hit', 'sneak_step', 'shield_block', 'first_aid_heal'])
-    def test_practice_reaches_every_hundred_at_the_old_cost(self, aptitude: float, event: str) -> None:
-        """Rank r + 1 took 35 * (r + 1) * aptitude: the same uses must bring each multiple of 100, never a
+    def test_practice_reaches_every_hundred_at_its_cost(self, aptitude: float, event: str) -> None:
+        """Rank r + 1 takes progress_per_rank * (r + 1) * aptitude: that many uses bring each multiple of 100, never a
         point short, however many small gains add up."""
         def exact(x: float) -> Fraction:
             return Fraction(str(x))
@@ -136,7 +140,7 @@ class TestValues:
             for e in (whole, single):
                 e.skills.aptitudes["Swords"] = aptitude
             need = sk.progress_needed(whole, "Swords")
-            monkeypatch.setitem(sk.SETTINGS.gains, 'weapon_hit', 35 * (band + 1) * aptitude)
+            monkeypatch.setitem(sk.SETTINGS.gains, 'weapon_hit', sk.SETTINGS.progress_per_rank * (band + 1) * aptitude)
             sk.practice(whole, "Swords", 'weapon_hit')
             monkeypatch.setitem(sk.SETTINGS.gains, 'weapon_hit', need)
             for _ in range(100):
@@ -145,7 +149,7 @@ class TestValues:
 
     def test_a_gain_carries_into_the_next_rank_at_its_price(self, monkeypatch: pytest.MonkeyPatch) -> None:
         e = _learner()
-        monkeypatch.setitem(sk.SETTINGS.gains, 'weapon_hit', 35 + 35)
+        monkeypatch.setitem(sk.SETTINGS.gains, 'weapon_hit', 2 * sk.SETTINGS.progress_per_rank)
         assert sk.practice(e, "Swords", 'weapon_hit') == ["Your Swords skill rises to 150!"]
 
     def test_messages_at_tens_and_titles_only(self) -> None:
@@ -180,15 +184,14 @@ class TestValues:
         assert sk.value(e, "Stealth") == 1000 and e.skills.progress["Stealth"] == 0
 
     @pytest.mark.parametrize("aptitude", [0.6, 0.8, 1.0, 1.2, 1.5])
-    def test_a_hundred_points_cost_what_a_rank_did(self, aptitude: float) -> None:
-        """A rank cost ceil((r + 1) * aptitude / 2) of 2 points a level; now 20 a level come in."""
+    def test_a_hundred_points_cost_ten_steps(self, aptitude: float) -> None:
         for band in range(10):
             e = _learner(Swords=band)
             e.skills.aptitudes["Swords"] = aptitude
             e.skills.points = budget = 1000
             while sk.value(e, "Swords") < 100 * (band + 1):
                 assert sk.spend_points(e, "Swords")[0]
-            assert budget - e.skills.points == 10 * max(1, math.ceil((band + 1) * aptitude / 2))
+            assert budget - e.skills.points == 10 * max(1, math.ceil(round((band + 1) * aptitude * sk.SETTINGS.point_cost_per_rank, 6)))
             assert sk.value(e, "Swords") == 100 * (band + 1)
 
     def test_spending(self) -> None:
@@ -196,8 +199,8 @@ class TestValues:
         e.skills.aptitudes["Swords"] = 1.5
         e.skills.progress["Swords"] = 1.25
         ok, message = sk.spend_points(e, "Swords")
-        assert not ok and "costs 3" in message
-        e.skills.points = 5
+        assert not ok and "costs 12" in message
+        e.skills.points = 14
         ok, message = sk.spend_points(e, "Swords")
         assert ok and sk.value(e, "Swords") == 310 and e.skills.points == 2
         assert e.skills.progress["Swords"] == 1.25  # practice toward the next point is kept
@@ -237,6 +240,50 @@ class TestValues:
         other = Entity(0, 0, '@', 'Copy', 10, 0, 0)
         sk.skills_from_dict(other, data)
         assert other.skills == e.skills
+
+
+class TestChallenge:
+    def test_factor_is_best_at_the_own_value(self) -> None:
+        rules = sk.SETTINGS.challenge
+        for gap, share in [(-rules.easy - 50, 0), (-rules.easy, 0), (-rules.easy / 2, 0.5), (0, 1), (rules.hard, 1),
+                           (rules.hopeless, rules.hopeless_share), (900, rules.hopeless_share)]:
+            assert sk.challenge_factor(500, 500 + gap) == approx(share)
+
+    def test_difficulty_grows_from_first_floor_to_the_bottom(self) -> None:
+        assert sk.depth_difficulty(0) == 100 and sk.depth_difficulty(20) == 700
+        assert sk.creature_difficulty(Entity(1, 1, 'o', 'Orc', 10, 1, 0)) == sk.depth_difficulty(1)
+        assert sk.spell_difficulty(6, 700) == (580 + 700) / 2
+
+    def test_a_trivial_monster_teaches_nothing_in_500_blows(self) -> None:
+        hero = _learner(Daggers=4, Backstab=4, Dual_Wielding=4, Shields=4)
+        hero.equipment['b']['item'] = hero.equipment['e']['item'] = _weapon("Dirk")
+        rat = Entity(6, 5, 'r', 'Rat', 10 ** 9, 1, 0)
+        rat.ai_state.state = 'asleep'
+        before = dict(hero.skills.values)
+        for i in range(500):
+            CombatSystem.combat(hero, rat, [], offhand=i % 2 == 1)
+            CombatSystem.combat(rat, hero, [])
+            hero.health = hero.max_health
+        assert hero.skills.values == before and not any(hero.skills.progress.values())
+
+    def test_the_same_target_or_lock_teaches_less_each_time(self) -> None:
+        orc = Entity(6, 5, 'o', 'Orc', 10, 1, 0)
+        for source in (orc, sk.place('dungeon', 3, 4, 5)):
+            hero = _learner()
+            gained: list[float] = []
+            for _ in range(500):
+                hero.skills.values["Swords"], hero.skills.progress["Swords"] = 100, 0.0
+                sk.practice(hero, "Swords", 'thrown_hit', 100, source)
+                gained.append(_practised(hero, "Swords"))
+            assert gained == sorted(gained, reverse=True) and gained[1] < gained[0]
+            assert sum(gained) < 15 * sk.SETTINGS.gains['thrown_hit']
+
+    def test_failure_teaches_a_share(self) -> None:
+        won, lost = _learner(), _learner()
+        sk.practice(won, "Archery", 'ranged_hit', 0, None, True)
+        sk.practice(lost, "Archery", 'ranged_hit', 0, None, False)
+        assert _practised(won, "Archery") > 0
+        assert _practised(lost, "Archery") == approx(_practised(won, "Archery") * sk.SETTINGS.challenge.failure)
 
 
 # ----------------------------------------------------------------------
@@ -360,6 +407,11 @@ class TestHooks:
 # ----------------------------------------------------------------------
 
 class TestMeleeSkills:
+    @pytest.fixture(autouse=True)
+    def even_match(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Every attempt suits the hero: these tests are about what trains, not how much."""
+        monkeypatch.setattr(sk, 'challenge_factor', _even)
+
     def _fight(self, monkeypatch: pytest.MonkeyPatch, attacker: Entity, target: Entity,
                offhand: bool = False) -> tuple[float, list[str]]:
         monkeypatch.setattr('classes.combat_system.random', _FixedRandom())
@@ -432,10 +484,10 @@ class TestMeleeSkills:
         CombatSystem.combat(self._orc('alert'), hero, [])
         assert _practised(hero, "Shields") == approx(sk.SETTINGS.gains['shield_block'])
 
-    def test_a_hit_does_not_train_shields(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_a_hit_trains_shields_a_little(self, monkeypatch: pytest.MonkeyPatch) -> None:
         hero = self._shielded_hero()
         self._fight(monkeypatch, self._orc('alert'), hero)
-        assert hero.skills.progress.get("Shields", 0) == 0
+        assert _practised(hero, "Shields") == approx(sk.SETTINGS.gains['shield_hit'])
 
     def test_monsters_never_backstab(self, monkeypatch: pytest.MonkeyPatch) -> None:
         orc = self._orc('alert')
@@ -498,6 +550,11 @@ class TestDualWieldEquip:
 # ----------------------------------------------------------------------
 
 class TestGameSkills:
+    @pytest.fixture(autouse=True)
+    def even_match(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Every attempt suits the hero: these tests are about what trains, not how much."""
+        monkeypatch.setattr(sk, 'challenge_factor', _even)
+
     def test_stealth_lowers_footstep_noise(self, minimal_game: Game) -> None:
         game = minimal_game
         game.enemies = []
@@ -624,7 +681,49 @@ class TestGameSkills:
         assert spell is not None
         hero.mana = hero.max_mana = 50
         game.cast_spell(spell, (hero.x, hero.y))
-        assert _practised(hero, "Restoration") == approx(sk.SETTINGS.gains['spell_cast'])
+        assert _practised(hero, "Restoration") == 0  # nothing to heal
+        hero.health -= 5
+        game.cast_spell(spell, (hero.x, hero.y))
+        assert _practised(hero, "Restoration") == approx(sk.SETTINGS.gains['spell_heal'])
+
+    def test_a_ward_needs_a_foe_that_has_noticed(self, minimal_game: Game) -> None:
+        game = minimal_game
+        hero = game.player
+        hero.skills.learns = True
+        spell = get_spell('mage_armour')
+        assert spell is not None
+        orc = Entity(8, 4, 'o', 'Orc', 500, 1, 0)
+        orc.speed = 0
+        orc.ai_state.state = 'idle'
+        game.enemies = [orc]
+        game.visible[4][8] = True
+        hero.mana = hero.max_mana = 50
+        assert game._cast_challenge(spell) is None  # pyright: ignore[reportPrivateUsage]
+        orc.ai_state.state = 'alert'
+        game.cast_spell(spell, (hero.x, hero.y))
+        assert _practised(hero, "Conjuration") == approx(sk.SETTINGS.gains['spell_ward'])
+
+    def test_a_spell_that_hits_nothing_teaches_nothing(self, minimal_game: Game) -> None:
+        game = minimal_game
+        game.enemies = []
+        hero = game.player
+        hero.skills.learns = True
+        spell = get_spell('magic_missile')
+        assert spell is not None
+        hero.mana = hero.max_mana = 50
+        game.cast_spell(spell, (8, 4))
+        assert hero.mana < 50 and _practised(hero, "Evocation") == 0
+
+    def test_summoned_monsters_teach_nothing(self, minimal_game: Game) -> None:
+        game = minimal_game
+        game.enemies = []
+        orc = Entity(1, 1, 'o', 'Orc', 10, 1, 0)
+        game._make_enemy = lambda x, y: orc  # type: ignore[method-assign]
+        game.monster_spawn_tiles = lambda candidates=None: [(1, 1)]  # type: ignore[method-assign]
+        assert game.summon_monsters(1) == 1
+        hero = _learner(Swords=1)
+        sk.practice(hero, "Swords", 'weapon_hit', 100, orc)
+        assert hero.skills.progress["Swords"] == 0
 
     def test_strong_lockpicker_bashes_when_picking_is_hopeless(self, minimal_game: Game) -> None:
         game = minimal_game
@@ -637,9 +736,29 @@ class TestGameSkills:
         game.try_locked_door(6, 4)
         assert any("throw your weight" in m for m in game.messages)
 
+    def test_skill_screen_turns_pages_on_a_small_terminal(self, minimal_game: Game, mock_stdscr: MagicMock) -> None:
+        game = minimal_game
+        mock_stdscr.getmaxyx.return_value = (14, 80)  # ten skills a page
+        game.stdscr = mock_stdscr
+        names = sk.skill_names()
+        game.handle_input(ord('S'))
+        game.handle_input(ord('+'))
+        game.player.skills.points = 380
+        header, lines = game.renderer.skill_screen_lines()
+        assert "page (2 of" in header and len(header) < 80
+        assert len(lines) == min(10, len(names) - 10) and lines[1].startswith(f"b) {names[11]}")
+        game.handle_input(ord('b'))
+        assert sk.value(game.player, names[11]) == 10
+        for _ in names:
+            game.handle_input(ord('+'))
+        assert game.renderer.skill_screen_lines()[1]  # it stops at the last page
+        for _ in names:
+            game.handle_input(ord('-'))
+        assert game.skills_page == 0
+
     def test_skill_screen_spends_points(self, minimal_game: Game) -> None:
         game = minimal_game
-        game.player.skills.points = 1
+        game.player.skills.points = 2
         game.handle_input(ord('S'))
         assert game.skills_mode
         index = sk.skill_names().index("Stealth")
@@ -649,7 +768,7 @@ class TestGameSkills:
         game.player.skills.values["Stealth"] = 301
         header, lines = game.renderer.skill_screen_lines()
         assert "Unspent points: 0" in header
-        assert lines[index].startswith(f"{chr(97 + index)}) Stealth") and " 301 Apprentice  [####----] cost 2 " in lines[index]
+        assert lines[index].startswith(f"{chr(97 + index)}) Stealth") and " 301 Apprentice  [####----] cost 8 " in lines[index]
         assert "noise -21%" in lines[index]
         # Every line keeps its effect in an 80-column terminal, at any value.
         for value in (0, 99, 199, 1000):
@@ -674,6 +793,32 @@ class TestSkillSaves:
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         SaveManager(save_dir=str(tmp_path)).load_game(loaded, 1)
         assert loaded.player.skills == game.player.skills
+
+    def test_lessons_survive_a_save_and_old_saves_have_none(
+            self, minimal_game: Game, mock_stdscr: MagicMock, tmp_path: Path) -> None:
+        game = minimal_game
+        orc, ghost = Entity(8, 4, 'o', 'Orc', 500, 1, 0), Entity(9, 4, 'G', 'Ghost', 9, 1, 0)
+        ghost.skills.teaches = False
+        game.enemies = [orc, ghost]
+        game.player.skills.learns = True
+        for source in (orc, sk.place('dungeon', 2, 3, 4)):
+            sk.practice(game.player, "Swords", 'weapon_hit', 100, source)
+        manager = SaveManager(save_dir=str(tmp_path))
+        manager.save_game(game, 1)
+        loaded = Game.create_minimal(24, 80, mock_stdscr)
+        manager.load_game(loaded, 1)
+        assert loaded.player.skills == game.player.skills and loaded.player.skills.lessons
+        assert [e.skills for e in loaded.enemies] == [orc.skills, ghost.skills]
+        path = tmp_path / "save_1.json"
+        data = json.loads(path.read_text())
+        data['version'] = '2.26'
+        del data['player']['skills']['lessons']
+        for enemy in data['game_state']['enemies']:
+            del enemy['lessons'], enemy['teaches']
+        path.write_text(json.dumps(data))
+        manager.load_game(loaded, 1)
+        assert loaded.player.skills.lessons == {}
+        assert all(e.skills.lessons == {} and e.skills.teaches for e in loaded.enemies)
 
     def test_migrate_old_save(self) -> None:
         data: dict[str, Any] = {
@@ -719,7 +864,8 @@ class TestSkillSaves:
         manager.load_game(loaded, 1)
         hero = loaded.player
         assert hero.skills.values == {'Stealth': 506, 'Daggers': 183} and hero.skills.points == 30
-        assert _practised(hero, "Stealth") == approx(8.0) and _practised(hero, "Daggers") == approx(35.0)
+        # Practice left over is on the scale of 2.25: 35 per rank, 0.35 * 6 * 0.6 a point.
+        assert hero.skills.progress == {'Stealth': approx(8.0 - 6 * 1.26), 'Daggers': approx(35.0 - 83 * 0.42)}
 
     def test_current_save_not_migrated(self) -> None:
         data: dict[str, Any] = {'version': '2.8', 'player': {'skills': {'points': 7}}, 'game_state': {}}

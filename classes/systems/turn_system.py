@@ -31,6 +31,7 @@ class _GameLike(Protocol):
     killed_by: str
     visible: list[list[bool]]
     rest_mode: bool
+    dungeon_level: int
 
     def handle_player_death(self) -> None: ...
     def spawn_from_stairs(self) -> None: ...

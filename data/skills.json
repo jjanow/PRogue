@@ -1,9 +1,10 @@
 {
   "settings": {
     "max_value": 1000,
-    "progress_per_rank": 35,
+    "progress_per_rank": 40,
     "points_per_level": 20,
     "purchase_step": 10,
+    "point_cost_per_rank": 2,
     "starting_value": 100,
     "titles": [
       {"value": 0, "name": "Novice"},
@@ -17,17 +18,19 @@
     "gains": {
       "weapon_hit": 1,
       "offhand_hit": 1,
-      "backstab_hit": 3,
+      "backstab_hit": 12,
       "ranged_hit": 1,
       "thrown_hit": 1,
-      "sneak_step": 0.5,
+      "sneak_step": 3,
       "spell_cast": 1,
-      "disarm_attempt": 1,
-      "lock_attempt": 1,
-      "lock_opened": 3,
-      "shield_block": 0.3,
+      "spell_ward": 3,
+      "spell_heal": 3,
+      "disarm_attempt": 12,
+      "lock_attempt": 4,
+      "lock_opened": 8,
+      "shield_block": 0.35,
       "shield_hit": 0.1,
-      "first_aid_heal": 0.2
+      "first_aid_heal": 0.4
     },
     "stealth_noise_per_rank": 0.07,
     "stealth_min_noise_factor": 0.3,
@@ -54,10 +57,10 @@
     "first_aid_min_interval": 4,
     "challenge": {
       "base": 100,
-      "per_level": 32.5,
+      "per_level": 30,
       "spell_base": 100,
       "spell_per_level": 80,
-      "easy": 150,
+      "easy": 120,
       "hard": 100,
       "hopeless": 400,
       "hopeless_share": 0.15,

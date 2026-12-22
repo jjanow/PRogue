@@ -521,13 +521,21 @@ class Renderer:
             stdscr.addstr(i + 2, 0, line[:width - 1], screen_colour(stdscr, 4))
         stdscr.refresh()
 
+    def _skills_on_page(self) -> list[str]:
+        size = self.game.skills_page_size
+        start = self.game.skills_page * size
+        return skill_system.skill_names()[start:start + size]
+
     def skill_screen_lines(self) -> tuple[str, list[str]]:
-        """Header and one line per skill: key, name, value, title, bar to the next title, point cost, effect."""
+        """Header and one line per skill on this page: key, name, value, title, bar to the next title, point cost, effect."""
         p = self.game.player
-        header = (f"Skills: a letter spends points for +{skill_system.SETTINGS.purchase_step}, escape exits.  "
+        names = self._skills_on_page()
+        pages = (len(skill_system.skill_names()) - 1) // self.game.skills_page_size + 1
+        turn = f"+/- page ({self.game.skills_page + 1} of {pages}), " if pages > 1 else ""
+        header = (f"Skills: letters buy +{skill_system.SETTINGS.purchase_step}, {turn}escape exits.  "
                   f"Unspent points: {p.skills.points}")
         lines: list[str] = []
-        for i, name in enumerate(skill_system.skill_names()[:26]):
+        for i, name in enumerate(names):
             maxed = skill_system.value(p, name) >= skill_system.SETTINGS.max_value
             cost = "-" if maxed else str(skill_system.point_cost(p, name))
             filled = int(8 * skill_system.title_progress(p, name))
@@ -541,7 +549,7 @@ class Renderer:
         header, lines = self.skill_screen_lines()
         stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         descriptions = skill_system.SKILL_CONFIG.skills
-        names = skill_system.skill_names()
+        names = self._skills_on_page()
         for i, line in enumerate(lines):
             if i + 2 >= height - 2:
                 break

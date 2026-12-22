@@ -157,7 +157,7 @@ The window tests need `pygame-ce` (installed with the game). They use SDL's dumm
 
 ### Balance check
 
-`python tools/simulate.py check` (about 15 seconds on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1, 5, 9, 14 and 19 for every class on 4 fixed seeds (100 slices) and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release. A pass means no large shift, not no change: reverting two balance fixes together (caves sight and unique depth) scored z 3.9 against a bar of 3, so one small tweak can pass; compare such a change with `slices` on the depths it touches.
+`python tools/simulate.py check` (about 15 seconds on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1, 5, 9, 14 and 19 for every class on 4 fixed seeds (100 slices) and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release. `python tools/simulate.py pace` (about a minute) shows how far each class's skills get over a full run, put together from short recorded floors. A pass means no large shift, not no change: reverting two balance fixes together (caves sight and unique depth) scored z 3.9 against a bar of 3, so one small tweak can pass; compare such a change with `slices` on the depths it touches.
 
 ---
 
@@ -298,23 +298,32 @@ Every 10 turns the player passively regenerates 1 HP (sooner with First Aid and 
 
 ### Skills
 
-Every skill (`data/skills.json`) has a value from 0 to 1000, and any character can learn any of them. A skill rises a point at a time by practice: every use counts, and a point takes 0.35 × (value ÷ 100, rounded down, + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2; your class's aptitudes replace these). So the first 100 points take 35 uses at multiplier 1.0, the next 100 take 70, and so on. A message tells you at every 10 points and at each new title: Novice (0), Apprentice (200), Journeyman (400), Adept (600), Expert (800), Master (900) and Grandmaster (1000).
+Every skill (`data/skills.json`) has a value from 0 to 1000, and any character can learn any of them. A skill rises a point at a time by practice, and a point takes 0.4 × (value ÷ 100, rounded down, + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2; your class's aptitudes replace these). So the first 100 points take 40 well-matched uses at multiplier 1.0, the next 100 take 80, and so on. A message tells you at every 10 points and at each new title: Novice (0), Apprentice (200), Journeyman (400), Adept (600), Expert (800), Master (900) and Grandmaster (1000).
 
-Each level gained also gives 20 skill points. Buying 10 points of a skill costs ⌈(value ÷ 100, rounded down, + 1) × cost multiplier ÷ 2⌉ of them. The skill screen (`S`) shows each skill's value, title, a bar toward the next title, the price of 10 more points, and what the skill does for you now.
+**You learn from challenges.** Everything you attempt has a difficulty on the same scale of 0 to 1000: 100 + 30 per level for a monster (twice its challenge rating), 100 + 30 per dungeon level for a lock, a trap or a wound, and for a spell halfway between 100 + 80 per spell level and what you cast it at (for healing, the depth).
+
+- You learn most from things between your own value and 100 above it. Something easier teaches less, and nothing at all once it is 120 below your value. Something hopelessly hard (400 above) still teaches 15%.
+- Failing teaches half as much as succeeding.
+- The same monster, lock or trap teaches 7% less each time you practise on it. Summoned monsters (from traps and fountains) teach nothing.
+- A spell needs a purpose: healing a wound, hitting a monster, or a ward or blink with a monster in sight that has noticed you.
+
+Monsters near the bottom of the Crypt (difficulty about 700) carry a skill to about 800. The rest of the way to 1000 takes skill points, saved for that one skill.
+
+Each level gained also gives 20 skill points. Buying 10 points of a skill costs ⌈(value ÷ 100, rounded down, + 1) × cost multiplier × 2⌉ of them. The skill screen (`S`; `+` and `-` turn the page) shows each skill's value, title, a bar toward the next title, the price of 10 more points, and what the skill does for you now.
 
 Effects grow with every point; the table gives them per 100 points.
 
 | Skill | Effect per 100 points | Practised by |
 |-------|-----------------|--------------|
-| **Stealth** | Footsteps 7% quieter (down to 30% of the noise at 1000) | Each step with a sleeping monster in view within 6 tiles that stays asleep |
-| **Backstab** | +25% melee damage against a sleeping or wandering (unaware) monster | Hitting an unaware monster |
-| **Daggers**, **Swords**, **Axes**, **Blunt Weapons**, **Polearms** | +1 accuracy and +0.25 damage with a weapon of that kind (each weapon names its skill) | Melee hits with such a weapon |
-| **Archery** | +1 accuracy and +0.3 damage with bows, crossbows and slings | Hits with a missile weapon |
-| **Thrown Weapons** | +1 accuracy and +0.3 damage on anything thrown (javelins and throwing axes also use it in melee) | Hits with a thrown item |
-| **Dual Wielding** | From 100 a light weapon (weight 3 or less) can go in the empty shield slot while you wield a light weapon; it swings after your main attack each turn at −6 accuracy (0.5 less per 100) for 40% damage (+4% per 100) | Off-hand hits |
-| **Shields** | +0.5 defense while a shield is worn | Each melee attack that misses you while you wear a shield |
+| **Stealth** | Footsteps 7% quieter (down to 30% of the noise at 1000) | Each step with a sleeping monster in view within 6 tiles (less if it wakes) |
+| **Backstab** | +25% melee damage against a sleeping or wandering (unaware) monster | Attacking an unaware monster |
+| **Daggers**, **Swords**, **Axes**, **Blunt Weapons**, **Polearms** | +1 accuracy and +0.25 damage with a weapon of that kind (each weapon names its skill) | Attacks with such a weapon |
+| **Archery** | +1 accuracy and +0.3 damage with bows, crossbows and slings | Shots with a missile weapon |
+| **Thrown Weapons** | +1 accuracy and +0.3 damage on anything thrown (javelins and throwing axes also use it in melee) | Throwing at a monster |
+| **Dual Wielding** | From 100 a light weapon (weight 3 or less) can go in the empty shield slot while you wield a light weapon; it swings after your main attack each turn at −6 accuracy (0.5 less per 100) for 40% damage (+4% per 100) | Off-hand attacks |
+| **Shields** | +0.5 defense while a shield is worn | Each melee attack on you while you wear a shield, mostly those that miss |
 | **Lockpicking** | +2 Dexterity when disarming traps; picks locked doors | Disarm attempts, lock attempts (more for a lock opened) |
-| **Conjuration**, **Evocation**, **Restoration** | Lowers the chance to fail when studying that school's books by 4 percentage points. Adds 1.5 power to Evocation spells and 0.5 to Conjuration or Restoration spells, rounded down in total | Casting a spell of that school |
+| **Conjuration**, **Evocation**, **Restoration** | Lowers the chance to fail when studying that school's books by 4 percentage points. Adds 1.5 power to Evocation spells and 0.5 to Conjuration or Restoration spells, rounded down in total | Casting a spell of that school to some purpose |
 | **First Aid** | Natural healing every 10 turns, minus 0.6 per 100 points (rounded to whole turns), at least every 4 | Each point healed naturally |
 
 **Locked doors.** Some treasure rooms have their doors locked (drawn as a yellow `+`; look says "a locked door"). A locked door never stands between the stairs or blocks any other part of the level. Walk into it (or `o`) to work on it; it takes a turn. With Lockpicking of 100 or more you pick the lock: 30% + 3% per point of Dexterity over 10 + 8% per 100 points of Lockpicking − 1% per dungeon level (5% to 95%); a failure makes a little noise. Without Lockpicking, or when bashing is likelier to work, you bash it: 15% + 3% per point of Strength over 10 (5% to 60%), and every try is loud. Monsters can't open locked doors, and auto-explore and auto-walk go around them.
@@ -634,7 +643,7 @@ PRogue/
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
 ├── tiles/default/         # The bundled tileset: tileset.json and the 40 px and 24 px atlases
 ├── tools/tiles/           # Tile generation, review renders and the atlas build (development only)
-├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, duels, levels, shops, altar, skills, spells
+├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, the `pace` of skills, duels, levels, shops, altar, skills, spells
 ├── tools/balance_baseline.json # The `check` baseline: every slice's outcome on the fixed seeds
 ├── tests/                 # Unit tests, one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)

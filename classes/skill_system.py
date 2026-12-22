@@ -8,7 +8,7 @@ player) gains practice; monsters have 0 everywhere, which makes every hook neutr
 ``RANK_POINTS`` (100) points are one rank, the unit of every ``*_per_rank`` setting: ``rank``
 gives ``value / 100`` as a fraction, so every point counts. One point takes ``progress_per_rank
 / 100 * (value // 100 + 1) * cost_multiplier`` practice, and ``purchase_step`` (10) points cost
-``ceil((value // 100 + 1) * cost_multiplier / 2)`` skill points. The multiplier is the entity's
+``ceil((value // 100 + 1) * cost_multiplier * point_cost_per_rank)`` skill points. The multiplier is the entity's
 own aptitude when it has one (``SkillsComponent.aptitudes``), otherwise the skill's
 ``cost_multiplier``. Every hook returns the plain (pre-skill) value at 0 and draws no random
 number.
@@ -55,7 +55,7 @@ _POINT_EPSILON = 1e-9
 # Practice events and what earns them (the amounts are ``settings.gains``).
 GAIN_EVENTS = frozenset({
     'weapon_hit', 'offhand_hit', 'backstab_hit', 'ranged_hit', 'thrown_hit', 'sneak_step',
-    'spell_cast', 'disarm_attempt', 'lock_attempt', 'lock_opened', 'shield_block', 'shield_hit',
+    'spell_cast', 'spell_ward', 'spell_heal', 'disarm_attempt', 'lock_attempt', 'lock_opened', 'shield_block', 'shield_hit',
     'first_aid_heal',
 })
 
@@ -93,10 +93,10 @@ class LockSettings:
 class ChallengeSettings:
     """How much an attempt teaches by its difficulty (see ``challenge_factor``)."""
     base: float = 100.0
-    per_level: float = 32.5
+    per_level: float = 30.0
     spell_base: float = 100.0
     spell_per_level: float = 80.0
-    easy: float = 150.0
+    easy: float = 120.0
     hard: float = 100.0
     hopeless: float = 400.0
     hopeless_share: float = 0.15
@@ -118,9 +118,10 @@ class SkillTitle:
 @dataclass(frozen=True)
 class SkillSettings:
     max_value: int = 1000
-    progress_per_rank: float = 12.0
+    progress_per_rank: float = 40.0
     points_per_level: int = 20
     purchase_step: int = 10
+    point_cost_per_rank: float = 2.0
     starting_value: int = 100
     titles: tuple[SkillTitle, ...] = (SkillTitle(0, "Novice"),)
     gains: dict[str, float] = field(default_factory=_default_gains)
@@ -395,8 +396,10 @@ def practice(entity: Entity, name: Optional[str], event: str, difficulty: Option
 
 
 def point_cost(entity: Entity, name: str) -> int:
-    """Skill points to buy ``purchase_step`` more of ``name``: ``ceil(next rank * multiplier / 2)``, at least 1."""
-    return max(1, math.ceil(_next_rank(entity, name) * cost_multiplier(entity, name) / 2))
+    """Skill points to buy ``purchase_step`` more of ``name``: ``ceil(next rank * multiplier *
+    point_cost_per_rank)``, at least 1."""
+    price = _next_rank(entity, name) * cost_multiplier(entity, name) * SETTINGS.point_cost_per_rank
+    return max(1, math.ceil(price - _POINT_EPSILON))
 
 
 def spend_points(entity: Entity, name: str) -> tuple[bool, str]:
