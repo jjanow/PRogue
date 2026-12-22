@@ -151,8 +151,9 @@ def announce(entity: Entity, messages: list[str], key: str) -> None:
 # ----------------------------------------------------------------------
 
 def borg_choice(entity: Entity) -> Optional[Mastery]:
-    """The mastery on offer whose two skills are best together, the first of equals."""
-    return max(options(entity), key=lambda m: sum(side_values(entity, m)), default=None)
+    """The mastery on offer whose lesser skill is best (it opens the abilities), then the better one,
+    then the first."""
+    return max(options(entity), key=lambda m: sorted(side_values(entity, m)), default=None)
 
 
 def skill_to_raise(entity: Entity) -> str:

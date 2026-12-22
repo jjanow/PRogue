@@ -452,8 +452,8 @@ class Borg:
 
     # -- perks (``classes/perks.py``) ----------------------------------------
     def choose_perks(self) -> None:
-        """Take the first perk in data order of every pending choice, and the mastery whose two
-        skills are best: no thought, no random number."""
+        """Take the first perk in data order of every pending choice, and the mastery whose
+        lesser skill is best: no thought, no random number."""
         mastery = masteries.borg_choice(self.player)
         if mastery is not None:
             masteries.choose(self.player, mastery.id)

@@ -584,6 +584,9 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
             for side in masteries.MASTERIES[skill].skills:
                 name = masteries.best(p, side)
                 p.skills.values[name] = max(mastery_skill_value(depth), p.skills.values.get(name, 0))
+                school = sorted((s for s in SPELLS.values() if skill_system.school_skill(s.school) == name), key=lambda s: s.level)
+                if school and not any(s.id in p.known_spells for s in school):
+                    p.known_spells.append(school[0].id)  # whoever is that good at magic knows some
             if perk and not masteries.choose(p, perk):
                 raise ValueError(f"{perk} is out of reach at depth {depth}")
         elif skill:
@@ -641,7 +644,7 @@ MASTERY_DEPTHS = (10, 19)
 
 def mastery_skill_value(depth: int) -> int:
     """Both skills of a mastery on reaching ``depth``: the pace of a class's best skill, and at least
-    enough for every ability, so that the probe measures the whole mastery."""
+    enough for every ability. At depth 10 few have them all, so that cell shows the most a mastery can do there."""
     return max(slice_skill_value(200, depth), *(a.milestone for a in perks.MASTERED.values()))
 
 
