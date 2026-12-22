@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Callable
+from unittest import mock
 
 from classes import morgue
 from tools import simulate
@@ -54,6 +56,51 @@ class TestProbes(unittest.TestCase):
 
     def test_cli_runs_a_probe(self) -> None:
         self.assertEqual(simulate.main(['skills']), 0)
+
+
+class _InlinePool:
+    """Stands in for a process pool: the jobs run here, and are kept."""
+
+    def __init__(self, jobs: list[simulate.PerkJob]) -> None:
+        self.jobs = jobs
+
+    def __enter__(self) -> _InlinePool:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        pass
+
+    def imap_unordered(self, fn: Callable[[simulate.PerkJob], object], work: list[simulate.PerkJob],
+                       chunksize: int = 1) -> list[object]:
+        self.jobs += work
+        return [fn(job) for job in work]
+
+
+class TestPerkProbe(unittest.TestCase):
+    def test_auto_measures_only_where_enough_die_and_reuses_the_first_runs(self) -> None:
+        jobs: list[simulate.PerkJob] = []
+        every = {5: 1000, 9: 25, 14: 20, 19: 4}  # one in so many dies: 0, 4, 5 and 25 %
+
+        def fake(job: simulate.PerkJob) -> tuple[simulate.PerkJob, bool, int, float]:
+            return job, job[2] % every[job[1]] == 0, 1, 0.5
+
+        def make_pool(_jobs: int) -> _InlinePool:
+            return _InlinePool(jobs)
+
+        context = mock.Mock()
+        context.Pool.side_effect = make_pool
+        with mock.patch.object(simulate, '_perk_job', fake), \
+                mock.patch.object(simulate.multiprocessing, 'get_context', return_value=context):
+            cells, skipped = simulate.measure_perks('Swords', only=['riposte'], looks=(100,))
+            report = simulate.probe_perks(['Swords'], None, ['riposte'], 1, looks=(100,))
+            given, none_skipped = simulate.measure_perks('Swords', [5], ['riposte'], looks=(100,))
+        self.assertEqual([(c.perk, c.depth) for c in cells], [('riposte', 14), ('riposte', 19)])
+        self.assertEqual(skipped, {5: 0.0, 9: 4.0})
+        self.assertIn('depth 5 (0.0%), depth 9 (4.0%)', report)
+        self.assertEqual(([c.depth for c in given], none_skipped), ([5], {}))
+        first = jobs[:4 * 300 + 2 * 100]  # the runs without a perk at four depths, then the perk's at two
+        self.assertEqual(len(set(first)), len(first))
+        self.assertEqual(sum(job[4] == 'riposte' for job in first), 200)
 
 
 if __name__ == '__main__':
