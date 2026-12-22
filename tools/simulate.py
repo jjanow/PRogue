@@ -598,10 +598,13 @@ def _slice_job(job: tuple[str, int, int]) -> SliceResult:
 # No perk may move the deaths of a depth slice by more than this many percentage points.
 PERK_BOUND = 10.0
 # Seeds per perk after each look; the slices without a perk get PERK_CONTROL times as many, because
-# every perk of the skill is compared with them. A cell goes on to the next look until its change
-# is inside or outside the bound by two standard errors.
+# every perk of the skill is compared with them. A cell stops once its change is inside or outside
+# the bound by two standard errors, or once a change as large as the bound would show (PERK_ERROR)
+# and what shows is at most half of it (PERK_DOUBT).
 PERK_LOOKS = (30, 60, 160, 400)
 PERK_CONTROL = 3
+PERK_ERROR = 4.0
+PERK_DOUBT = 5.0
 
 PerkJob = tuple[str, int, int, str, str]
 
@@ -633,6 +636,10 @@ class PerkCell:
 
     @property
     def done(self) -> bool:
+        return self.clear or self.error <= PERK_ERROR and abs(self.change) <= PERK_DOUBT
+
+    @property
+    def clear(self) -> bool:
         return abs(abs(self.change) - PERK_BOUND) >= 2 * self.error
 
 
@@ -675,6 +682,7 @@ def measure_perks(skill: str, depths: Sequence[int], only: Sequence[str] = (), j
                     for seed in range(first_seed, first_seed + size) if seed not in runs.get((perk, d), {})]
             for (_, d, seed, _, perk), died, uses, low in pool.imap_unordered(_perk_job, work, chunksize=4):
                 runs.setdefault((perk, d), {})[seed] = (died, uses, low)
+            print(f"{skill}: {len(work)} runs, {len(open_cells)} cells", file=sys.stderr, flush=True)
             for perk, d in open_cells:
                 results[(perk, d)] = perk_cell(perk, d, runs[(perk, d)], runs[('', d)])
     return [results[c] for c in cells]
@@ -689,7 +697,7 @@ def probe_perks(skills: Sequence[str], depths: Sequence[int], only: Sequence[str
     for skill in skills:
         rows: list[list[object]] = []
         for c in measure_perks(skill, depths, only, jobs, looks, first_seed):
-            mark = ('OVER' if abs(c.change) > PERK_BOUND else '?' if not c.done else 'few' if c.base < PERK_BOUND else '')
+            mark = ('OVER' if abs(c.change) > PERK_BOUND else '?' if not c.clear else 'few' if c.base < PERK_BOUND else '')
             if not c.used:
                 mark = 'NEVER USED'
             rows.append([c.perk, c.depth, c.runs, f"{c.base:.0f}%", f"{c.change:+.1f}", f"{c.error:.1f}",
