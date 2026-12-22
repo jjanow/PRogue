@@ -15,6 +15,8 @@ Probes:
   check   the slices of CHECK_DEPTHS against the committed baseline
   pace    skill values a full run ends with: practice recorded in one-floor slices of every
           depth, played back floor by floor with the skill points of each level
+  gold    what a run earns by each depth (one-floor slices of every depth, added up) against what
+          trainers charge
 
 Every probe seeds the run RNG (``classes.rng``), so a seed gives the same numbers on the same
 code. Run records the game writes on death go to a temporary
@@ -46,12 +48,12 @@ from classes.combat_system import CombatSystem  # noqa: E402
 from classes.entity import Entity  # noqa: E402
 from classes.game import Game  # noqa: E402
 from classes.game_config import GAME_CONFIG  # noqa: E402
-from classes.item import Equipment  # noqa: E402
-from classes.item_loader import all_consumables, all_equipment, forge_equipment  # noqa: E402
+from classes.item import GOLD_MATERIAL, Equipment  # noqa: E402
+from classes.item_loader import all_consumables, all_equipment, forge_equipment, is_artifact  # noqa: E402
 from classes.monster_loader import all_monsters, spawnable_monsters  # noqa: E402
 from classes.options import Options  # noqa: E402
 from classes.race_loader import all_races  # noqa: E402
-from classes.shop import SHOP_CONFIG, make_shop  # noqa: E402
+from classes.shop import SHOP_CONFIG, make_shop, sell_offer  # noqa: E402
 from classes.spell_system import SPELLS, cast as resolve_cast  # noqa: E402
 from classes.systems import turn_system  # noqa: E402
 
@@ -727,6 +729,72 @@ def pace_report(classes: Sequence[str], logs: Sequence[PracticeLog]) -> str:
 
 def probe_pace(classes: Sequence[str], seeds: Sequence[int], jobs: int = 0) -> str:
     return pace_report(classes, pace_logs(classes, seeds, jobs))
+
+
+# ---------------------------------------------------------------------------
+# Gold earned over a full run
+# ---------------------------------------------------------------------------
+
+GOLD_SEEDS = tuple(range(1, 7))
+
+
+@dataclass(frozen=True)
+class GoldLog:
+    """What one floor earned: ``coins`` picked up or paid, and ``goods``, what a shop would pay
+    for the gear brought out of it. ``there`` is all the gold and gear value the floor held."""
+    depth: int
+    died: bool
+    coins: int
+    goods: int
+    there: int
+
+
+def record_gold(job: tuple[str, int, int]) -> GoldLog:
+    """Play one floor as ``play_slice`` does and count its income."""
+    class_name, depth, seed = job
+    seen: dict[str, Any] = {'coins': 0, 'there': 0}
+    play_turn = Borg.play_turn
+
+    def worth(items: Sequence[Any], player: Entity) -> int:
+        return sum(sell_offer(i, 1, player) for i in items if isinstance(i, Equipment) and not is_artifact(i))
+
+    def turn(bot: Borg) -> Optional[str]:
+        g, p = bot.game, bot.player
+        if 'pack' not in seen:
+            seen['player'] = p
+            seen['pack'] = {id(i) for i in p.inventory} | {id(i) for i in p.get_equipped_items().values()}
+            seen['there'] = (sum(int(i.value or 0) for i in g.items if i.material_type == GOLD_MATERIAL)
+                             + sum(e.gold_reward for e in g.enemies) + worth(g.items, p))
+        before = p.money
+        stop = play_turn(bot)
+        seen['coins'] += max(0, p.money - before)
+        return stop
+
+    with mock.patch.object(Borg, 'play_turn', turn):
+        result = play_slice(class_name, depth, seed, levels=1, max_turns=2000)
+    p = seen['player']
+    new = [i for i in (*p.inventory, *p.get_equipped_items().values()) if id(i) not in seen['pack']]
+    return GoldLog(depth, result.died, seen['coins'], worth(new, p), seen['there'])
+
+
+def gold_logs(classes: Sequence[str], seeds: Sequence[int], jobs: int = 0) -> list[GoldLog]:
+    work = [(c, d, s) for c in classes for d in range(1, GAME_CONFIG.final_depth + 1) for s in seeds]
+    with multiprocessing.get_context('spawn').Pool(jobs or max(1, min(12, (os.cpu_count() or 2) - 2))) as pool:
+        return pool.map(record_gold, work, chunksize=1)
+
+
+def income_by_depth(logs: Sequence[GoldLog], chains: int = 200, seed: int = 1) -> dict[int, list[int]]:
+    """Gold earned (coins and goods) on leaving each depth, sorted, over ``chains`` full runs each put
+    together from one recorded floor per depth (floors the bot died on are left out, as in ``pace_runs``)."""
+    pick = random.Random(seed)
+    totals = [0] * chains
+    out: dict[int, list[int]] = {}
+    for depth in sorted({log.depth for log in logs}):
+        floor = [log for log in logs if log.depth == depth]
+        floor = [log for log in floor if not log.died] or floor
+        totals = [total + log.coins + log.goods for total, log in ((t, pick.choice(floor)) for t in totals)]
+        out[depth] = sorted(totals)
+    return out
 
 
 def _death_table(results: Sequence[SliceResult], classes: Sequence[str], depths: Sequence[int]) -> list[list[object]]:
