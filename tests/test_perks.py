@@ -168,7 +168,7 @@ def test_choosing_on_the_skill_screen(game: Game) -> None:
     p.skills.points = 0
     game.handle_input(ord('S'))
     header, lines = game.renderer.skill_screen_lines()
-    assert '* choose' in header and len(header) < 80 and sum(line[1] == '*' for line in lines) == 2
+    assert '* pick' in header and len(header) < 80 and sum(line[1] == '*' for line in lines) == 2
     order = perks.pending(p)
     game.handle_input(ord('*'))
     title, shown = perk_menu.choice_lines(game, 80)

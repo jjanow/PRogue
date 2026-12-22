@@ -16,7 +16,7 @@
       "triggers": [{"on": "hit", "when": {"attack": "melee"}, "do": [{"do": "status", "to": "self", "status": "flowing_steel", "turns": 4}]},
                    {"on": "cast", "when": {"skill": "Evocation", "self_has": "flowing_steel"}, "do": [{"do": "cure", "effects": ["flowing_steel"]}]}]},
      {"id": "drink_magic", "name": "Drink Magic", "at": 500,
-      "description": "Spells do 12% less damage to you. Each one that reaches you gives you 2 mana and charges your weapon as Spellstrike does.",
+      "description": "Spells do 12% less damage to you. One that reaches you gives 2 mana and, as Spellstrike does, charges your weapon for 5 turns.",
       "modifiers": [{"modify": "taken", "factor": 0.88, "when": {"attack": "spell"}}],
       "triggers": [{"on": "struck", "when": {"attack": "spell"},
                     "do": [{"do": "mana", "amount": 2}, {"do": "status", "to": "self", "status": "spellcharged", "turns": 5}]}]}

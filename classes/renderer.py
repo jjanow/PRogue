@@ -466,7 +466,7 @@ class Renderer:
         waiting = {skill for skill, _ in perks.pending(p)}
         if perk_menu.choice_open(p):  # short enough for 80 columns
             turn = f"+/- page {self.game.skills_page + 1} of {pages}, " if pages > 1 else ""
-            header = (f"Skills: letters buy +{skill_system.SETTINGS.purchase_step}, {chr(perk_menu.CHOOSE_KEY)} choose, "
+            header = (f"Skills: letters buy +{skill_system.SETTINGS.purchase_step}, {chr(perk_menu.CHOOSE_KEY)} pick, "
                       f"{turn}Esc exits. Unspent points: {p.skills.points}")
         lines: list[str] = []
         for i, name in enumerate(names):
