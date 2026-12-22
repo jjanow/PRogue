@@ -115,7 +115,8 @@ gives zero-based column and row coordinates. Paths are relative to the manifest.
 or `item.scroll`. A tile without art falls back step by step: an ID drops its last dotted part
 (`dungeon.wall.caves`, then `dungeon.wall`), and a monster tries `monster.<name>` (lowercase, underscores
 between words), then `monster.family.<archetype>` (`animal`, `humanoid`, `undead`, `abomination`,
-`construct`), then `monster`. Each key is looked up in your tileset first and then the bundled one, and the
+`construct`), then `monster`. A skill trainer is `npc.trainer.<id>` (the `id` in `trainers.json`), then
+`npc.trainer`, then the townsfolk's `npc`. Each key is looked up in your tileset first and then the bundled one, and the
 map glyph is the last resort, also when an image is missing or the wrong size. `underlays` names the tile
 drawn beneath a terrain sprite's transparent pixels, looked up the same way (here every dungeon sprite gets the
 floor). Supply both `40` and `24` entries if you play at both sizes.
@@ -480,7 +481,7 @@ Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 - **Townsfolk** (`t`, `p`, cyan) wander towns. Walk into one to hear a rumour about a unique monster, a trap, a room feature, or a shop. Talking takes no time. Walk into the same person again straight away to trade places. Names, topics and rumour lines are in `data/npcs.json`.
 - **The quest board** (`%`, in the market square). Walk into it to see your quests and the notices. A letter `a`-`z` takes a notice, `A`-`Z` gives up one of your quests, `Esc` leaves. You can hold 2 quests at once; the notices change every time you come back to town. Quests are **slay** (kill a named unique; it is sure to appear on the first new level you enter at or below the quest's depth) or **fetch** (bring an item back from a given depth; it lies somewhere on that level, and if you have already been there it is put on the level you left). Walking into the board with a finished quest pays its reward: gold, and for some quests a known +1 or +2 piece of equipment. Your quests and their status are also on the character screen (`@`). Rewards and quest items are in `data/quests.json`.
 - **The bank** (`_`) shares deposits across towns. Choose a letter to withdraw that stack, or press Tab to switch to deposits. Press `$` to move all your gold in the direction shown, `+` or `-` to change pages, or Esc to leave. Banking takes no time.
-- **Trainers** (`M` in the terminal; in the window they look like other townsfolk) stand in the streets and teach skills for gold: see Trainers and skill books under Skills. Each town has its own; `J` in a town lists them and walks you there, and Look (`x`) names them.
+- **Trainers** (`M` in the terminal; in the window each has a look of their own) stand in the streets and teach skills for gold: see Trainers and skill books under Skills. Each town has its own; `J` in a town lists them and walks you there, and Look (`x`) names them.
 
 ### Map Generation
 

@@ -401,6 +401,69 @@
      1
     ]
    },
+   "npc.trainer.armsman": {
+    "image": "tiles-40.png",
+    "cell": [
+     4,
+     18
+    ]
+   },
+   "npc.trainer.ascetic": {
+    "image": "tiles-40.png",
+    "cell": [
+     5,
+     18
+    ]
+   },
+   "npc.trainer.blademaster": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     18
+    ]
+   },
+   "npc.trainer.caravaner": {
+    "image": "tiles-40.png",
+    "cell": [
+     2,
+     19
+    ]
+   },
+   "npc.trainer.drill_captain": {
+    "image": "tiles-40.png",
+    "cell": [
+     3,
+     18
+    ]
+   },
+   "npc.trainer.healer": {
+    "image": "tiles-40.png",
+    "cell": [
+     1,
+     19
+    ]
+   },
+   "npc.trainer.hunter": {
+    "image": "tiles-40.png",
+    "cell": [
+     6,
+     18
+    ]
+   },
+   "npc.trainer.magister": {
+    "image": "tiles-40.png",
+    "cell": [
+     0,
+     19
+    ]
+   },
+   "npc.trainer.retired_thief": {
+    "image": "tiles-40.png",
+    "cell": [
+     7,
+     18
+    ]
+   },
    "player": {
     "image": "tiles-40.png",
     "cell": [
@@ -1174,57 +1237,57 @@
    "world.shore.e": {
     "image": "tiles-40.png",
     "cell": [
-     3,
-     18
+     4,
+     19
     ]
    },
    "world.shore.n": {
     "image": "tiles-40.png",
     "cell": [
-     2,
-     18
+     3,
+     19
     ]
    },
    "world.shore.ne": {
     "image": "tiles-40.png",
     "cell": [
-     6,
-     18
+     7,
+     19
     ]
    },
    "world.shore.nw": {
     "image": "tiles-40.png",
     "cell": [
-     1,
-     19
+     2,
+     20
     ]
    },
    "world.shore.s": {
     "image": "tiles-40.png",
     "cell": [
-     4,
-     18
+     5,
+     19
     ]
    },
    "world.shore.se": {
     "image": "tiles-40.png",
     "cell": [
-     7,
-     18
+     0,
+     20
     ]
    },
    "world.shore.sw": {
     "image": "tiles-40.png",
     "cell": [
-     0,
-     19
+     1,
+     20
     ]
    },
    "world.shore.w": {
     "image": "tiles-40.png",
     "cell": [
-     5,
-     18
+     6,
+     19
     ]
    },
    "world.snow": {
@@ -1733,6 +1796,69 @@
      1
     ]
    },
+   "npc.trainer.armsman": {
+    "image": "tiles-24.png",
+    "cell": [
+     4,
+     18
+    ]
+   },
+   "npc.trainer.ascetic": {
+    "image": "tiles-24.png",
+    "cell": [
+     5,
+     18
+    ]
+   },
+   "npc.trainer.blademaster": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     18
+    ]
+   },
+   "npc.trainer.caravaner": {
+    "image": "tiles-24.png",
+    "cell": [
+     2,
+     19
+    ]
+   },
+   "npc.trainer.drill_captain": {
+    "image": "tiles-24.png",
+    "cell": [
+     3,
+     18
+    ]
+   },
+   "npc.trainer.healer": {
+    "image": "tiles-24.png",
+    "cell": [
+     1,
+     19
+    ]
+   },
+   "npc.trainer.hunter": {
+    "image": "tiles-24.png",
+    "cell": [
+     6,
+     18
+    ]
+   },
+   "npc.trainer.magister": {
+    "image": "tiles-24.png",
+    "cell": [
+     0,
+     19
+    ]
+   },
+   "npc.trainer.retired_thief": {
+    "image": "tiles-24.png",
+    "cell": [
+     7,
+     18
+    ]
+   },
    "player": {
     "image": "tiles-24.png",
     "cell": [
@@ -2506,57 +2632,57 @@
    "world.shore.e": {
     "image": "tiles-24.png",
     "cell": [
-     3,
-     18
+     4,
+     19
     ]
    },
    "world.shore.n": {
     "image": "tiles-24.png",
     "cell": [
-     2,
-     18
+     3,
+     19
     ]
    },
    "world.shore.ne": {
     "image": "tiles-24.png",
     "cell": [
-     6,
-     18
+     7,
+     19
     ]
    },
    "world.shore.nw": {
     "image": "tiles-24.png",
     "cell": [
-     1,
-     19
+     2,
+     20
     ]
    },
    "world.shore.s": {
     "image": "tiles-24.png",
     "cell": [
-     4,
-     18
+     5,
+     19
     ]
    },
    "world.shore.se": {
     "image": "tiles-24.png",
     "cell": [
-     7,
-     18
+     0,
+     20
     ]
    },
    "world.shore.sw": {
     "image": "tiles-24.png",
     "cell": [
-     0,
-     19
+     1,
+     20
     ]
    },
    "world.shore.w": {
     "image": "tiles-24.png",
     "cell": [
-     5,
-     18
+     6,
+     19
     ]
    },
    "world.snow": {
