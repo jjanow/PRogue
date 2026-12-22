@@ -74,6 +74,8 @@
    "text": {"start_other": "The guard of {name} is battered!", "end_other": "{name} has its guard up again."}},
   {"id": "broken_bones", "label": "Broken bones", "turns": 5, "stacking": "max",
    "text": {"start_other": "Something breaks in {name}!", "end_other": "{name} shakes off the pain."}},
+  {"id": "knife_dance", "label": "Knife dance", "turns": 6, "stacking": "max",
+   "text": {"start": "Your knives begin to dance.", "end": "Your knives are still again."}},
   {"id": "momentum", "label": "Momentum", "turns": 8, "stacking": "max",
    "text": {"start": "Your axe keeps swinging!", "end": "Your axe comes to rest."}},
   {"id": "rampage", "label": "Rampage", "turns": 6, "stacking": "max",

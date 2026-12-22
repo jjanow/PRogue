@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import pytest
 
-from classes import data_packs, effects, perk_menu, perks, rng, skill_system
+from classes import data_packs, effects, perk_menu, perks, rng, skill_system, spell_system
 from classes.bonuses import total
 from classes.borg import Borg
 from classes.character_sheet import sheet_pages
@@ -377,7 +377,7 @@ def test_a_blink_lands_on_a_hidden_trap(game: Game) -> None:
 
 def test_a_push_stops_at_a_wall_and_a_drag_next_to_you(game: Game) -> None:
     for start, tiles, held, end in [((6, 5), 3, False, (9, 5)), ((37, 5), 3, False, (38, 5)), ((6, 6), 1, False, (7, 7)),
-                                    ((8, 7), -9, False, (6, 5)), ((6, 5), -1, False, (6, 5)), ((6, 5), 2, True, (6, 5))]:
+                                    ((9, 7), -9, False, (6, 6)), ((6, 5), -1, False, (6, 5)), ((6, 5), 2, True, (6, 5))]:
         game.enemies = []
         foe = add_monster(game, *start)
         if held:
@@ -400,6 +400,44 @@ def test_only_a_step_from_farther_off_closes_in(game: Game) -> None:
         health = foe.health
         game.turn_system.process(game)  # type: ignore[arg-type]
     assert foe.health == health  # it was next to you already
+
+
+def test_a_stunned_player_does_not_strike_back(game: Game) -> None:
+    wield(game, 'Halberd')
+    give(game, 'brace')
+    effects.apply(game.player, 'stun')
+    foe = add_monster(game, 7, 5)
+    with patch('classes.rng.random', return_value=SURE):
+        game.turn_system.process(game)  # type: ignore[arg-type]
+    assert (foe.x, foe.health) == (6, 200)
+
+
+def test_a_hook_drags_along_the_aimed_line_and_not_a_held_foe(game: Game) -> None:
+    wield(game, 'Halberd')
+    give(game, 'hook')
+    foe = add_monster(game, 9, 7)
+    game.map[5][7] = '#'  # beside the line, on the way that goes diagonally first
+    effects.apply(foe, 'root')
+    assert 'held fast' in perks.aim_refusal(game, PERKS['hook'], 9, 7)
+    effects.remove(foe, 'root')
+    with patch('classes.rng.random', return_value=SURE):
+        assert perks.use(game, PERKS['hook'], (9, 7))
+    assert foe.health < 200
+
+
+def test_broken_bones_weaken_spells_too(game: Game) -> None:
+    wield(game, 'War Mace')
+    give(game, 'broken_bones')
+    lost: list[float] = []
+    for broken in (False, True):
+        game.enemies, game.player.health = [], 500
+        foe = add_monster(game, 6, 5)
+        if broken:
+            effects.apply(foe, 'broken_bones')
+        rng.seed(3)
+        spell_system.apply_spell(SPELLS['fire_bolt'], foe, game.player, 40, game.messages, game.player, game)
+        lost.append(500 - game.player.health)
+    assert lost[1] == round(lost[0] * 0.85)
 
 
 def test_a_volley_throws_what_the_pack_holds(game: Game) -> None:
@@ -547,6 +585,10 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
                     foes.append(step_up(g))
                     foes[-1].base_damage = 30
                     AISystem().run_action(foes[-1], g)  # type: ignore[arg-type]
+                elif 'evaded' in events:
+                    with patch('classes.rng.random', return_value=NEVER):
+                        foes.append(hit_from(g, 'melee'))
+                    perks.settle(g)
                 else:
                     player_attacks(g, perk.skill, state)
                     perks.settle(g)

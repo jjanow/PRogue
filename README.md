@@ -375,7 +375,7 @@ Effects grow with every point; the table gives them per 100 points.
 | Skill | 250 | 500 | 700 | 1000 |
 |-------|-----|-----|-----|------|
 | **Swords** | Riposte or Lunge* | Deep Cut or Parry* | Finishing Blow or Flurry* | Perfect Edge or Whirling Blade* |
-| **Daggers** | Quick Hands or Open Vein* | Footwork or Twist the Knife | Opportunist or Throat Jab* | Quicksilver or Thousand Cuts* |
+| **Daggers** | Quick Hands or Open Vein* | Footwork or Twist the Knife | Opportunist or Throat Jab* | Quicksilver or Knife Dance* |
 | **Axes** | Cleave or Overhead Chop* | Momentum or Hamstring | Blood Rush or Headlong* | Unstoppable or Rampage* |
 | **Blunt Weapons** | Ringing Blows or Dent Armour | Broken Bones or Concussive Blow* | Knockdown or Earthshaker* | Titan's Blow* or Aftershock |
 | **Polearms** | Brace or Long Thrust* | Hold at Bay or Hook* | Trip or Wide Sweep* | Phalanx* or Impale |

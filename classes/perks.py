@@ -551,9 +551,15 @@ def _start_cooldown(player: Entity, perk: Perk) -> None:
         player.perks.cooldowns[perk.id] = perk.cooldown
 
 
+def _held_back(player: Entity, action: dict[str, Any]) -> bool:
+    """True if an effect (stunned, afraid) keeps the player from an attack, on the monsters' turn too."""
+    return action['do'] in ('attack', 'shoot', 'throw') and any(
+        effects.blocker(player, kind) is not None for kind in ('act', ACTIONS[action['do']].needs))
+
+
 def _run(game: Game, perk: Perk, actions: Sequence[dict[str, Any]], moment: Moment) -> bool:
     """Do the actions in order; True if any did something. The perk's text comes first."""
-    ready = [a for a in actions if ACTIONS[a['do']].possible(game, a, moment)]
+    ready = [a for a in actions if ACTIONS[a['do']].possible(game, a, moment) and not _held_back(game.player, a)]
     if not ready:
         return False
     if perk.text:
@@ -760,19 +766,23 @@ def _move_to(game: Game, spot: tuple[int, int]) -> None:
 
 def _push(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Drive a creature up to ``tiles`` straight away from you, or with a number below 0 drag it
-    towards you, until something is in the way or it is next to you. One held fast stays."""
-    player, tiles = game.player, int(action['tiles'])
+    along the line to you, until something is in the way or it is next to you. One held fast stays."""
+    from classes.targeting import blocking_tiles, project_path
+    here, tiles = (game.player.x, game.player.y), int(action['tiles'])
     for target in recipients(game, action, moment):
-        moved = 0
-        while moved < abs(tiles) and effects.blocker(target, 'move') is None:
-            dx, dy = target.x - player.x, target.y - player.y
-            way = 1 if tiles > 0 else -1
-            spot = (target.x + way * ((dx > 0) - (dx < 0)), target.y + way * ((dy > 0) - (dy < 0)))
-            if way < 0 and max(abs(dx), abs(dy)) <= 1 or not free_tile(game, *spot):
+        if effects.blocker(target, 'move') is not None:
+            continue
+        start = (target.x, target.y)
+        if tiles > 0:
+            dx, dy = ((d > 0) - (d < 0) for d in (start[0] - here[0], start[1] - here[1]))
+            path = [(start[0] + dx * n, start[1] + dy * n) for n in range(1, tiles + 1)]
+        else:
+            path = project_path(game.map, here, start, blocking_tiles(game.in_overworld))[-2::-1][:-tiles]
+        for spot in path:
+            if not free_tile(game, *spot):
                 break
             target.x, target.y = spot
-            moved += 1
-        if moved:
+        if (target.x, target.y) != start:
             game.messages.append(f"{target.name} is {'driven back' if tiles > 0 else 'dragged towards you'}.")
 
 
@@ -918,6 +928,8 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
     moment = Moment(target=foe)
     if any(a['do'] == 'dash' and not ACTIONS['dash'].possible(game, a, moment) for a in active.do):
         return "There is no clear way there."
+    if any(a['do'] == 'push' and a['tiles'] < 0 for a in active.do) and effects.blocker(foe, 'move') is not None:
+        return f"{foe.name} is held fast."
     return ''
 
 
