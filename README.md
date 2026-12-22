@@ -380,10 +380,15 @@ Effects grow with every point; the table gives them per 100 points.
 | **Blunt Weapons** | Ringing Blows or Dent Armour | Broken Bones or Concussive Blow* | Knockdown or Earthshaker* | Titan's Blow* or Aftershock |
 | **Polearms** | Brace or Long Thrust* | Hold at Bay or Hook* | Trip or Wide Sweep* | Phalanx* or Impale |
 | **Thrown Weapons** | Snap Throw* or Sure Catch | Volley* or Pin Down | Skirmisher or Heavy Throw* | Steel Rain* or Ricochet |
+| **Dual Wielding** | Sinister Edge or Crossed Blades | Follow Through or Cross Cut* | Find the Gap or Break Out* | Endless Rhythm or Eye of the Storm* |
+| **Backstab** | Cheap Shot or Quiet Work | Heartseeker or Dread | Exploit Weakness or Feint* | Death Mark or From Nowhere* |
+| **Lockpicking** | Steady Fingers or Salvage | Soft Step or Borrowed Trap* | Weak Points or Hidden Stash | Snares or Master Key |
 | **Shields** | Steady Guard or Shield Wall* | Missile Ward or Shield Bash* | Spell Guard or Staggering Block | Bulwark or Unbroken* |
 | **Archery** | Long Shot or Aimed Shot* | Pinning Shot* or Double Nock* | Broadheads or Point Blank | Deadeye or Arrow Storm* |
 | **Stealth** | Feather Step or Shade | Ambush or Flash Powder* | Vanish* or Shadowstep* | Phantom or Last Shadow |
 | **Evocation** | Thrift or Far Reach | Searing or Concussion | Reclaim or Opening Salvo | Twin Cast or Overload* |
+| **Conjuration** | Lasting Magic or Slipstream | Hard Shell or Choking Fumes | Answering Shell or Banish* | Half Elsewhere or Miasma* |
+| **Restoration** | Afterglow or Cleansing | Sanctuary or Desperate Prayer | Radiance or Calm Heart | Reprieve* or Quickening |
 | **First Aid** | Steady Recovery or Quick Binding* | Stimulant* or Field Surgery* | Healer's Touch or Clean Wounds | Second Wind or Last Stand |
 
 Perks marked * are abilities. The menus describe each one; they live in `data/perks.json`.
