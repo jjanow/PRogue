@@ -314,7 +314,7 @@ Each level gained also gives 20 skill points. Buying 10 points of a skill costs 
 
 **Trainers and skill books.** Every town has two or more trainers (`M`), each teaching two or three skills; between them the towns of a world teach every skill, and which town has whom depends on the run's seed. Walk into a trainer and press a skill's letter to pay for a lesson: 20 points, up to a value of 400. A point costs 2.5 + 1.75 × (value ÷ 100, rounded down, + 1)² gold times the skill's cost multiplier for your class, adjusted like shop prices by Charisma, Appearance and Bartering. At multiplier 1 the first 100 points cost 425 gold, and 300 to 400 costs 3,050. A lesson takes no time.
 
-Skill books (*Treatise on Swords* and so on, one for each skill) lie on some dungeon levels from depth 4, and the Bookseller has one now and then. Reading one (`Enter` or its letter in the backpack) raises its skill by 50, trainers' limit or not, if you have 200 to 800 in it. Outside that range the book says so and stays in your pack. Each kind teaches a character once; sell what you can't use.
+Skill books (*Treatise on Swords* and so on, one for each skill) lie on some dungeon levels from depth 4, and the Bookseller has one now and then. Reading one (`i`, then its letter) raises its skill by 50, trainers' limit or not, if you have 200 to 800 in it. Outside that range the book says so and stays in your pack. Each kind teaches a character once; sell what you can't use.
 
 Effects grow with every point; the table gives them per 100 points.
 
