@@ -16,6 +16,9 @@ development phases it arrived in.
   or trap teaches less each time.
 - **Ten new skills**: Unarmed, Light Armour, Heavy Armour, Dodging, Perception, Meditation,
   Bartering, Item Lore, Tracking and Survival. `+` and `-` turn the skill screen's pages.
+- **Trainers** in the towns teach skills for gold, up to 400; walk into one to see what they
+  teach. Each town has different ones. **Treatises**, found from depth 4 on and sometimes at
+  the Bookseller, raise a skill further, once each.
 - **The status bar shows every effect on you**, good and bad. Behind it is one new set of rules
   for effects such as stun, fear, sleep and slow, shared by you and the monsters. Bosses shrug
   off loss of control faster, and neither you nor a boss can be held forever. No monster or

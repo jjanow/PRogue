@@ -18,6 +18,11 @@ Built two at a time in worktrees (user). Choices made while building (not the us
   levelling, decides most of a character. Learning stops 120 below your value; failure teaches half; each repeat on one creature, lock or trap
   teaches 7% less. A spell counts halfway between its own level and its target. Starting skills at 100: Warrior Heavy Armour, Ranger Tracking,
   Mage Meditation, Rogue Dodging, Cleric none. The borg buys no Perception, Bartering, Item Lore, Tracking or Survival.
+- **61 part 1:** nine trainers, dealt over the run's towns once (at least two a town, every one somewhere, saved), up to 400. A point costs
+  2.5 + 1.75 x rank squared, times aptitude and the shop price factors: a class skill to 400 is about all the gold earned by depth 3, half
+  by 5, a quarter to a third by 7. Books give +50 once per kind, for values 200-800, and roll on their own stream (40% a level from depth 4).
+  Gold is still plentiful deep down (the borg leaves town at depth 10 with two thirds of its income): for chunk 90.
+- **Save versions follow the merge order**, not the chunk order, so no migration is skipped by a save from in between.
 - **Bars the backlog left open:** 58's pace is measured by a probe of short samples over all depths, not by full runs. 59: no single perk moves
   deaths in a depth slice by more than 10 percentage points. 61: training costs at most about half the gold a character earns by that depth.
 
