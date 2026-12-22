@@ -18,7 +18,7 @@ from classes.ecs import RangedAttack
 from classes.entity import Entity
 from classes.game import Game
 from classes.item_loader import all_ammo, all_equipment, create_ammo, forge_equipment
-from classes.perks import ACTIONS, CONDITIONS, EVENTS, MODIFIERS, PERKS, Moment, Perk
+from classes.perks import ACTIONS, CONDITIONS, EVENTS, MODIFIERS, PERKS, Perk
 from classes.save_manager import PERKS_SAVE_VERSION, SaveManager
 from classes.spell_system import SPELLS
 from classes.systems.ai_system import AISystem
