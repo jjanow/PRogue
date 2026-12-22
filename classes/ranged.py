@@ -33,9 +33,9 @@ class Flight:
     target: Optional[Entity]
 
 
-def range_factor(distance: int) -> float:
+def range_factor(distance: int, falloff: float = RANGE_FALLOFF_PER_TILE) -> float:
     """Multiplier on the hit chance at ``distance`` tiles (1.0 when adjacent)."""
-    return max(MIN_RANGE_FACTOR, 1.0 - RANGE_FALLOFF_PER_TILE * max(0, distance - 1))
+    return max(MIN_RANGE_FACTOR, 1.0 - falloff * max(0, distance - 1))
 
 
 def trace_flight(

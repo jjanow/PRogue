@@ -205,6 +205,9 @@ def apply(target: Entity, effect_id: str, turns: Optional[int] = None, magnitude
     if resistance >= 1.0:
         return False
     active = target.status_comp.effects
+    if effect.damage and target.perks.chosen:
+        from classes import perks
+        turns = max(1, round(perks.modify(target, 'affliction', turns)))
     if effect.control:
         if any(EFFECTS[e].blocks_control for e in active):
             return False

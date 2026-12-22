@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from classes import effects
+from classes import effects, perks
 from classes import rng as random
 from typing import TYPE_CHECKING, Protocol
 
@@ -69,6 +69,7 @@ class TurnSystem:
                 enemy.energy_comp.energy = max(0, enemy.energy_comp.energy - ACTION_COST)
                 if game.player.health <= 0:
                     return False
+                perks.settle(game)  # type: ignore[arg-type]
         return True
 
     @staticmethod
@@ -104,7 +105,8 @@ class TurnSystem:
 
         if game.turn_count % regen_interval(game.player) == 0:
             # One point per interval, ``multiplier`` points while resting.
-            heal_amount = min(game.player.max_health - game.player.health, int(multiplier))
+            heal_amount = min(game.player.max_health - game.player.health,
+                              int(perks.modify(game.player, 'natural_healing', int(multiplier))))
             game.player.health += heal_amount
             if heal_amount > 0:
                 game.messages.append(f"You feel a bit better. (+{heal_amount} HP)")

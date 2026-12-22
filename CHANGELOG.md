@@ -16,6 +16,10 @@ development phases it arrived in.
   A level gives 20 skill points, and a purchase adds 10 to a skill, at a higher price than
   before, so practice matters most. The skill screen (`S`)
   shows each value, its title and what it does now. Older saves are converted.
+- **Perks.** At 250, 500, 700 and 1000 in Swords, Shields, Archery, Stealth, Evocation or First
+  Aid you choose one of two perks for good: on the skill screen (`S`) press `*`. Some always work,
+  others are abilities you use with the new `a` key. Characters from older saves can choose at once
+  for every milestone they have passed. Other skills get theirs later.
 - **You learn from challenges.** An attempt teaches most when it is about as hard as you are
   skilled, nothing when it is far too easy, and failure teaches too. The same monster, lock
   or trap teaches less each time.

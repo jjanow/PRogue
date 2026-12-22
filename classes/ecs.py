@@ -223,6 +223,37 @@ class SkillsComponent:
     books_read: set[str] = field(default_factory=lambda: set[str]())
 
 
+def _empty_events() -> list[Any]:
+    return []
+
+
+def _no_tuning() -> dict[str, tuple[float, float]]:
+    return {}
+
+
+def _empty_counts() -> Counter[str]:
+    return Counter()
+
+
+@dataclass
+class PerksComponent:
+    """Perks an entity chose at skill milestones (``data/perks.json``; rules in ``classes/perks.py``).
+
+    ``cooldowns`` are turns left by perk ID, ``announced`` the slots (``"skill:milestone"``) whose
+    choice was reported. The rest is not saved: triggers waiting to run, whether they are running,
+    the modifiers of the perk attack under way, how often each perk did something, and the sum of
+    the skill values when open choices were last looked for.
+    """
+    chosen: list[str] = field(default_factory=_empty_names)
+    cooldowns: dict[str, int] = field(default_factory=_empty_values)
+    announced: list[str] = field(default_factory=_empty_names)
+    queue: list[Any] = field(default_factory=_empty_events, compare=False, repr=False)
+    settling: bool = field(default=False, compare=False, repr=False)
+    tuning: dict[str, tuple[float, float]] = field(default_factory=_no_tuning, compare=False, repr=False)
+    uses: Counter[str] = field(default_factory=_empty_counts, compare=False, repr=False)
+    checked: int = field(default=-1, compare=False, repr=False)
+
+
 @dataclass
 class AIStateComponent:
     state: str = "idle"  # "asleep" | "idle" | "alert" | "fleeing"

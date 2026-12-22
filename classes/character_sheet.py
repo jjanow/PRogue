@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from textwrap import wrap
 from typing import TYPE_CHECKING, NamedTuple
 
-from classes import backgrounds, bonuses, character_values as values, effects, skill_system
+from classes import backgrounds, bonuses, character_values as values, effects, perk_menu, perks, skill_system
 from classes.bonuses import Source, total
 from classes.ecs import STAT_NAMES
 from classes.equipment_affixes import gear_recovery
@@ -241,6 +241,23 @@ def _effects_page(game: Game, width: int) -> list[str]:
     return [*lines, "Recovery, senses and learning", *_all_lines(p, other_entries(game), width)]
 
 
+def _perks_page(game: Game, width: int) -> list[str]:
+    """The perks chosen, what they do, and the choices that wait."""
+    p = game.player
+    lines = ["Perks"]
+    for perk in perks.owned(p):
+        lines.append(f"  {perk.name} ({perk.skill} {perk.milestone}){perk_menu.cost_text(perk)}")
+        lines += _wrapped(perk.description, width, '    ')
+    if len(lines) == 1:
+        lines.append("  None")
+    waiting = perks.pending(p)
+    if waiting:
+        lines += ["", f"To choose ({chr(perk_menu.CHOOSE_KEY)} on the skill screen)"]
+        lines += [f"  {skill} {milestone}: {' or '.join(perk.name for perk in perks.options(skill, milestone))}"
+                  for skill, milestone in waiting]
+    return lines
+
+
 def _deeds_page(game: Game, width: int) -> list[str]:
     """What the game keeps a record of."""
     locations = game.world.locations
@@ -260,6 +277,7 @@ PAGES: list[tuple[str, Callable[['Game', int], list[str]]]] = [
     ("Character", _character_page),
     ("Skills", _skills_page),
     (COMBAT_PAGE, _combat_page),
+    ("Perks", _perks_page),
     ("Effects", _effects_page),
     ("Deeds", _deeds_page),
 ]

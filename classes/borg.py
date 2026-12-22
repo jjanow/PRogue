@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from math import exp
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from classes import features, skill_system, training
+from classes import features, perks, skill_system, training
 from classes.effects import behaves, blocker
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
@@ -149,8 +149,9 @@ class Borg:
     """
 
     def __init__(self, game: Game, knows_all: bool = False, forced_descent: bool = False,
-                 max_turns: int = 20000, turns_per_level: int = 2500) -> None:
+                 max_turns: int = 20000, turns_per_level: int = 2500, takes_perks: bool = True) -> None:
         self.game = game
+        self.takes_perks = takes_perks
         self.knows_all = knows_all
         self.forced_descent = forced_descent
         self.max_turns = max_turns
@@ -239,11 +240,16 @@ class Borg:
                 return True
         return False
 
+    def _spell(self, spell_id: str) -> Optional[Spell]:
+        """A spell with the cost and range it has for this character."""
+        spell = SPELLS.get(spell_id)
+        return perks.tuned_spell(self.player, spell) if spell is not None else None
+
     def _spells(self, effects: Sequence[str]) -> list[Spell]:
         p = self.player
         if blocker(p, 'cast') is not None:
             return []
-        return [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+        return [s for sid in p.known_spells if (s := self._spell(sid)) is not None
                 and s.effect in effects and s.mana_cost <= p.mana
                 and (s.targeting == 'self' or blocker(p, 'harm') is None)]
 
@@ -307,7 +313,7 @@ class Borg:
     def restore_mana_if_dry(self) -> bool:
         """A caster that can't pay for any attack spell it knows drinks a mana potion."""
         p = self.player
-        attack = [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+        attack = [s for sid in p.known_spells if (s := self._spell(sid)) is not None
                   and s.effect in ('damage', 'poison')]
         if not attack or p.mana >= min(s.mana_cost for s in attack):
             return False
@@ -343,7 +349,7 @@ class Borg:
         if not any(chebyshev(p.x, p.y, e.x, e.y) <= 2 and e.ai_state.state != 'fleeing' for e in enemies):
             return False
         wards = [s for s in self._spells(('ward',)) if s.targeting == 'self']
-        attack = [s.mana_cost for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+        attack = [s.mana_cost for sid in p.known_spells if (s := self._spell(sid)) is not None
                   and s.effect in ('damage', 'poison')]
         if not wards or p.mana < wards[0].mana_cost + min(attack, default=0):
             return False
@@ -444,6 +450,50 @@ class Borg:
         self._use(detect)
         return True
 
+    # -- perks (``classes/perks.py``) ----------------------------------------
+    def choose_perks(self) -> None:
+        """Take the first perk in data order of every pending choice: no thought, no random number."""
+        for skill, milestone in perks.pending(self.player):
+            perks.choose(self.player, perks.options(skill, milestone)[0].id)
+
+    def use_perk(self, kind: str, enemies: list[Entity]) -> bool:
+        """Use the first ready active perk meant for ``kind`` (the record's ``borg``); False if none is."""
+        g, p = self.game, self.player
+        for perk in perks.abilities(p):
+            active = perk.active
+            if active is None or active.borg != kind or perks.refusal(g, perk):
+                continue
+            aim: tuple[int, int] | None = None
+            if active.target == 'foe':
+                foes = sorted(enemies, key=lambda e: chebyshev(p.x, p.y, e.x, e.y))
+                aim = next(((e.x, e.y) for e in foes if not perks.aim_refusal(g, perk, e.x, e.y)), None)
+            elif active.target == 'tile':
+                aim = self._refuge(perk, active.range, enemies)
+            if active.target != 'self' and aim is None:
+                continue
+            if perks.use(g, perk, aim):
+                return True
+        return False
+
+    def _refuge(self, perk: perks.Perk, reach: int, enemies: list[Entity]) -> tuple[int, int] | None:
+        """The tile an aimed perk can reach that is farthest from the nearest foe."""
+        g, p = self.game, self.player
+        spots = [(x, y) for y in range(p.y - reach, p.y + reach + 1) for x in range(p.x - reach, p.x + reach + 1)
+                 if known_trap_at(g.traps, x, y) is None and not perks.aim_refusal(g, perk, x, y)]
+        return max(spots, default=None,
+                   key=lambda s: min((chebyshev(*s, e.x, e.y) for e in enemies), default=0))
+
+    def fight_with_perks(self, enemies: list[Entity]) -> bool:
+        """A guard against a foe that matters or casts, a sweep at a crowd, else a strike."""
+        p = self.player
+        near = [e for e in enemies if e.ai_state.state != 'fleeing' and chebyshev(p.x, p.y, e.x, e.y) <= 2]
+        if ((self.under_fire() or len(near) > 1 or near and near[0].health > p.max_health * 0.3)
+                and self.use_perk('guard', enemies)):
+            return True
+        if len(enemies) > 1 and (len(near) > 1 or self.game.quiver() is not None) and self.use_perk('crowd', enemies):
+            return True
+        return self.use_perk('strike', enemies)
+
     def boost_for_fight(self, enemies: list[Entity]) -> bool:
         """Use one combat boost before a dangerous fight when there is time to drink it."""
         p = self.player
@@ -471,6 +521,9 @@ class Borg:
         dist = chebyshev(p.x, p.y, target.x, target.y)
         before = len(g.enemies)
         if self.ward_up(enemies):
+            return
+        if self.fight_with_perks(enemies):
+            self.result.kills += max(0, before - len(g.enemies))
             return
         if self._try_spell(enemies):
             self.result.kills += max(0, before - len(g.enemies))
@@ -525,6 +578,8 @@ class Borg:
                     best = score, spell, (target.x, target.y)
         if best is None:
             return False
+        if self.use_perk('cast', enemies) and (self.game.game_over or self.player.mana < best[1].mana_cost):
+            return True
         self.result.casts += 1
         self.game.cast_spell(best[1], best[2])
         return True
@@ -827,7 +882,7 @@ class Borg:
         attack or healing spell, or ``MANA_RESERVE_SHARE`` of its maximum, whichever is more.
         Zero when it knows no spell it casts in a fight (a racial spell it never uses)."""
         p = self.player
-        costs = [s.mana_cost for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
+        costs = [s.mana_cost for sid in p.known_spells if (s := self._spell(sid)) is not None
                  and s.effect in ('damage', 'poison', 'heal')]
         if not costs or p.max_mana <= 0:
             return 0.0
@@ -1233,7 +1288,11 @@ class Borg:
         last_seen = self._last_seen_target
         self._last_seen_target = None
         if enemies:
-            if (self.heal_if_low(0.35) or self.recall_if_useful(threatened=True)
+            hurt = self.player.health / self.player.max_health
+            held = (blocker(self.player, 'melee') is not None or blocker(self.player, 'move') is not None
+                    or behaves(self.player, 'stumble'))
+            if ((hurt < 0.5 or held) and self.use_perk('heal', enemies) or self.heal_if_low(0.35)
+                    or hurt < 0.35 and self.use_perk('escape', enemies) or self.recall_if_useful(threatened=True)
                     or self.blink_away(enemies, 0.35) or self.cure_if_poisoned()
                     or self.eat_if_hungry(FAMISHED_STATES) or self.restore_mana_if_dry()
                     or self.boost_for_fight(enemies)):
@@ -1300,6 +1359,9 @@ class Borg:
         if under_fire:
             self.result.under_fire_steps += 1
         elif self.pray_if_safe():
+            return None
+        if (not under_fire and self.player.health < self.player.max_health * 0.6
+                and self.use_perk('recover', enemies)):
             return None
         if self.needs_rest() and not under_fire and self.rest():
             return None
@@ -1384,9 +1446,13 @@ class Borg:
             self._depth, self._level_start = g.dungeon_level, g.turn_count
             self._site = g.dungeon_id
         self.spend_stat_picks(self.player)
+        if self.takes_perks:
+            self.choose_perks()
         stop = self.step()
         self.spend_stat_picks(self.player)
         self.spend_skill_points()
+        if self.takes_perks:
+            self.choose_perks()
         if stop is not None:
             return stop
         if (g.dungeon_level, g.dungeon_id) != (self._depth, self._site):  # stairs, a forced descent, a pit

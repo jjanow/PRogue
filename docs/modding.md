@@ -1,6 +1,6 @@
 # Data packs
 
-A data pack adds or replaces monsters, items, materials, spells, status effects and dungeon spawn tables without
+A data pack adds or replaces monsters, items, materials, spells, status effects, perks and dungeon spawn tables without
 touching PRogue's own files. A pack can also carry Python scripts that define new item and spell
 effects (see "Scripts" below). The terminal and the graphical window use the same packs.
 
@@ -22,7 +22,7 @@ The repository includes two example packs: `examples/packs/ashen-wilds/` (data o
 The base game loads first. Then each enabled pack loads in the order shown on the Mods screen.
 
 - A record whose ID matches an earlier record replaces it whole and keeps its place in the list.
-  The ID is `name` for monsters, items and materials, `id` for spells and status effects, and the theme ID for
+  The ID is `name` for monsters, items and materials, `id` for spells, status effects and perks, and the theme ID for
   dungeon themes. Item names share one namespace across all `items/` files, and an override
   must stay the same kind of item: consumable, equipment or artifact.
 - A record with a new ID is added after the existing ones.
@@ -52,6 +52,7 @@ my-pack/
 ├── materials/materials.json
 ├── spells.json
 ├── effects.json               # status effects, as in data/effects.json
+├── perks.json                 # perks, as in data/perks.json
 ├── trainers.json              # skill trainers, as in data/trainers.json
 ├── backgrounds.json           # character backgrounds, as in data/backgrounds.json
 ├── traits.json                # character traits, as in data/traits.json
@@ -85,6 +86,15 @@ A spell applies one with `"effect": "status", "status": "<id>"`, a monster's hit
 `boss` flag resists loss of control as the named monsters do. The game itself uses the base IDs
 (`poison`, `burn`, `chill`, `steadfast`, `haste` and so on), so replace those with care.
 
+`perks.json` holds the perks skills offer at 250, 500, 700 and 1000. A record has an `id`, `name`, `skill`, `milestone`, `description` and at least one of:
+
+- `bonuses`: what it adds to your own numbers, with the keys of traits (below), as `{"add": {"defense": 1.5}, "when": {"shield": true}}`; the character sheet lists them;
+- `modifiers`: numbers it changes in a given situation, as `{"modify": "damage", "factor": 1.2, "when": {"skill": "Axes"}}`;
+- `triggers`: what happens on an event, as `{"on": "hit", "chance": 0.25, "when": {"attack": "melee"}, "do": [{"do": "status", "status": "bleed", "turns": 4, "magnitude": 2}]}`;
+- `active`: a use from the abilities menu, as `{"target": "foe", "range": 1, "mana": 0, "energy": 100, "do": [{"do": "attack", "count": 2}]}` with a `cooldown` in turns on the record.
+
+The base file shows every kind in use, the tables at the top of `classes/perks.py` list them all, and the Mods screen names a word it doesn't know. A pack may add perks to any skill, a third to a milestone included. Choices are permanent; if a save's perk is no longer in the data, that choice opens again.
+
 `trainers.json` holds skill trainers: an `id`, a `name`, `skills` (names of the game's skills) and an
 optional one-letter `char`. Every trainer stands in some town of the run. A skill book is a record in
 `items/consumables.json` with `"effect": "teach_skill"`, `skill`, `value` (the points it gives), `up_to` and
@@ -108,7 +118,6 @@ writes the benefits and drawbacks from them. The keys:
   `resist_<damage type>` (1 is immune, below 0 takes more).
 
 A save keeps the IDs, so don't rename them.
-
 `dungeon_themes.json` in a pack may hold:
 
 - `themes`: themes to add or replace, by ID;
@@ -147,7 +156,6 @@ def burn(ctx):
         if not creature.is_player:
             ctx.damage(creature, ctx.randint(3, 6), 'fire')
     ctx.state['read'] = ctx.state.get('read', 0) + 1
-
 
 def register(api):
     api.item_effect('cinder_burst', burn, description="Burns monsters within {value} steps.")

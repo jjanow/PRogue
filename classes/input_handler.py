@@ -3,6 +3,7 @@ from __future__ import annotations
 import curses
 from typing import TYPE_CHECKING
 
+from classes import perk_menu
 from classes.character_sheet import sheet_pages
 from classes.inventory_view import InventoryEntry, SORT_ORDERS
 from classes.keybindings_loader import Keybindings, load_keybindings
@@ -297,6 +298,10 @@ class InputHandler:
 
         if key in self.kb.skills:
             self.game.open_skill_screen()
+            return
+
+        if key in self.kb.abilities:
+            perk_menu.open_abilities(self.game)
             return
 
         if key in self.kb.auto_explore:

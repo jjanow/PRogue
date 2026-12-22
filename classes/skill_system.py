@@ -59,6 +59,8 @@ REQUIRED_SKILLS = frozenset({
     HEAVY_ARMOUR, DODGING, PERCEPTION, MEDITATION, BARTERING, ITEM_LORE, TRACKING, SURVIVAL,
 })
 
+# The least of the usual footstep noise anyone makes.
+WHISPER = 0.05
 # Points of a skill in one rank, the unit of the ``*_per_rank`` settings.
 RANK_POINTS = 100
 # A gain is reported whenever it passes a multiple of this.
@@ -552,9 +554,11 @@ def footstep_noise(entity: Entity, base: float) -> float:
 
 
 def noise_sources(entity: Entity) -> list[Source]:
-    """The share of the usual footstep noise the entity makes."""
-    return at_least(SETTINGS.stealth_min_noise_factor, [
-        ("Base", 1.0), (STEALTH, -SETTINGS.stealth_noise_per_rank * rank(entity, STEALTH)), *extra_sources(entity, 'noise')])
+    """The share of the usual footstep noise the entity makes. Skill alone stops at
+    ``stealth_min_noise_factor``; traits and perks can go on to a whisper."""
+    skilled = at_least(SETTINGS.stealth_min_noise_factor, [
+        ("Base", 1.0), (STEALTH, -SETTINGS.stealth_noise_per_rank * rank(entity, STEALTH))])
+    return at_least(WHISPER, [*skilled, *extra_sources(entity, 'noise')])
 
 
 def is_unaware(target: Entity) -> bool:

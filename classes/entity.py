@@ -3,7 +3,7 @@ import copy
 from collections import Counter
 from fractions import Fraction
 from typing import Any, Optional
-from classes import character_values, effects
+from classes import character_values, effects, perks
 from classes.bonuses import share_sources, total
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
@@ -31,6 +31,7 @@ from classes.ecs import (
     ManaComponent,
     CharacterInfoComponent,
     MoneyComponent,
+    PerksComponent,
     LootComponent,
     StatusEffectsComponent,
     SkillsComponent,
@@ -91,6 +92,7 @@ class Entity:
         self.ai_state = AIStateComponent()
         self.abilities = AbilitiesComponent()
         self.skills = SkillsComponent()
+        self.perks = PerksComponent()
         # What this entity knows about item kinds (the player only; None for monsters).
         self.identification: Optional[Identification] = None
 
@@ -148,6 +150,8 @@ class Entity:
         self.health_comp.health = v
         if hurt and self.status_comp.effects:
             effects.note_hurt(self)
+        if hurt and self.perks.chosen:
+            perks.emit(self, 'hurt')
 
     @property
     def max_health(self) -> float: return self.health_comp.max_health
@@ -668,7 +672,7 @@ class Entity:
 
     def heal(self, amount: float) -> str:
         prev_health = self.health
-        self.health = min(self.max_health, self.health + amount)
+        self.health = min(self.max_health, self.health + perks.healed(self, amount))
         gained = self.health - prev_health
         if gained > 0:
             return f"You healed for {gained} HP."

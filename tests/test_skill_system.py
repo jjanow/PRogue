@@ -770,7 +770,8 @@ class TestGameSkills:
         game.player.skills.values["Stealth"] = 301
         header, lines = game.renderer.skill_screen_lines()
         assert "Unspent points: 0" in header
-        assert lines[index].startswith(f"{chr(97 + index)}) Stealth") and " 301 Apprentice  [####----] cost 8 " in lines[index]
+        assert lines[index].startswith(f"{chr(97 + index)}* Stealth")  # a perk to choose
+        assert " 301 Apprentice  [####----] cost 8 " in lines[index]
         assert "noise -21%" in lines[index]
         # Every line keeps its effect in an 80-column terminal, at any value.
         for value in (0, 99, 199, 1000):
