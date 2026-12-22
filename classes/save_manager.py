@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.31'
+SAVE_VERSION = '2.29'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -90,8 +90,8 @@ SKILL_VALUES_SAVE_VERSION = '2.26'
 EFFECTS_SAVE_VERSION = '2.27'
 # What each creature, lock and trap has already taught, and whether a creature teaches (2.27 is chunk 62's).
 LESSONS_SAVE_VERSION = '2.28'
-# Trainers in towns, and the skill books learned from (2.29 and 2.30 are chunks 59 and 60).
-TRAINING_SAVE_VERSION = '2.31'
+# Trainers in towns, and the skill books learned from.
+TRAINING_SAVE_VERSION = '2.29'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -721,7 +721,7 @@ class SaveManager:
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
         # conquered dungeons (< 2.24), skill values (< 2.26), status effects (< 2.27) and
-        # trainers (< 2.31, placed below in a save made in town; elsewhere on the next visit). The
+        # trainers (< 2.29, placed below in a save made in town; elsewhere on the next visit). The
         # terrain added in 2.25 needs no migration.
         migrate_level_cache(save_data)
         migrate_spells(save_data)
