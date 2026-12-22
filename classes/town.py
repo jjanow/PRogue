@@ -236,7 +236,8 @@ def _trainer_tiles(game: Game) -> list[tuple[int, int]]:
 
 def place_trainers(game: Game) -> None:
     """Put this town's trainers in the street, a few steps apart. Townsfolk in the way step aside, so
-    they are scattered as they would be without trainers."""
+    they are scattered as they would be without trainers. Only the player standing on a trainer's tile
+    (Recall, an older save) moves that trainer, until the next visit."""
     folk = game.town.npcs = [n for n in game.town.npcs if not n.trainer]
     tiles = [t for t in _trainer_tiles(game) if t != (game.player.x, game.player.y)]
     for trainer_id in training.deal(game).get(game.town_id, []):

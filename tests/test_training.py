@@ -117,6 +117,16 @@ def test_trainers_stand_still_and_are_walked_around() -> None:
             assert spot not in path or spot == point
 
 
+@pytest.mark.parametrize('seed', range(1, 5))
+def test_every_town_has_its_trainers_and_nothing_is_cut_off(seed: int) -> None:
+    game = _game(seed)
+    for town in game.town.trainers:
+        game.return_to_town(town)
+        assert [npc.trainer for npc in _trainers(game)] == game.town.trainers[town]
+        for name, point in game.town_travel_destinations():
+            assert game.find_path(game.player, point) is not None, (town, name)
+
+
 def test_a_townsperson_on_a_trainers_tile_steps_aside() -> None:
     game = _game()
     trainer = _trainers(game)[0]
@@ -317,3 +327,17 @@ def test_the_borg_trains_with_half_its_purse_and_leaves() -> None:
     assert training.lesson_price(game.player, skill) * 2 > game.player.money > 0
     assert game.town_menu is None
     assert borg.leave_town() is None
+
+
+def test_the_borg_gets_past_a_townsperson_on_its_way_out() -> None:
+    game = _game()
+    borg = Borg(game)
+    assert game.town_gate is not None
+    path = game.find_path(game.player, game.town_gate)
+    assert path is not None and len(path) > 2
+    folk = next(npc for npc in game.town.npcs if not npc.trainer)
+    folk.x, folk.y = path[1]
+    assert borg.leave_town() is None  # talks, which takes no turn
+    assert (game.player.x, game.player.y) == path[0]
+    assert borg.leave_town() is None
+    assert (game.player.x, game.player.y) != path[0]

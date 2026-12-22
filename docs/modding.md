@@ -52,6 +52,7 @@ my-pack/
 ├── materials/materials.json
 ├── spells.json
 ├── effects.json               # status effects, as in data/effects.json
+├── trainers.json              # skill trainers, as in data/trainers.json
 ├── dungeon_themes.json        # spawn tables
 └── scripts/*.py               # optional; listed in pack.json
 ```
@@ -81,6 +82,12 @@ A spell applies one with `"effect": "status", "status": "<id>"`, a monster's hit
 `{"effect": "status", "status": "<id>", "amount": 2, "duration": 4}` in `on_hit`. A monster with the
 `boss` flag resists loss of control as the named monsters do. The game itself uses the base IDs
 (`poison`, `burn`, `chill`, `steadfast`, `haste` and so on), so replace those with care.
+
+`trainers.json` holds skill trainers: an `id`, a `name`, `skills` (names of the game's skills) and an
+optional one-letter `char`. Every trainer stands in some town of the run. A skill book is a record in
+`items/consumables.json` with `"effect": "teach_skill"`, `skill`, `value` (the points it gives), `up_to` and
+optionally `from` (it teaches a reader with a value from `from` to `up_to`, once per character); its
+`name` is its ID, and `min_depth` is where it starts to turn up.
 
 `dungeon_themes.json` in a pack may hold:
 
