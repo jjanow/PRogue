@@ -479,10 +479,11 @@ class Borg:
                    key=lambda s: min((chebyshev(*s, e.x, e.y) for e in enemies), default=0))
 
     def fight_with_perks(self, enemies: list[Entity]) -> bool:
-        """A guard before blows with a foe that matters, a sweep at a crowd, else a strike."""
+        """A guard against a foe that matters or casts, a sweep at a crowd, else a strike."""
         p = self.player
         near = [e for e in enemies if e.ai_state.state != 'fleeing' and chebyshev(p.x, p.y, e.x, e.y) <= 2]
-        if near and (len(near) > 1 or near[0].health > p.max_health * 0.3) and self.use_perk('guard', enemies):
+        if ((self.under_fire() or len(near) > 1 or near and near[0].health > p.max_health * 0.3)
+                and self.use_perk('guard', enemies)):
             return True
         if len(enemies) > 1 and (len(near) > 1 or self.game.quiver() is not None) and self.use_perk('crowd', enemies):
             return True

@@ -62,8 +62,10 @@
    "text": {"start": "A shell of force surrounds you.", "start_other": "A shell of force surrounds {name}.",
             "end": "Your Defense boost wears off."}},
 
-  {"id": "guarding", "label": "Guarding {amount}", "turns": 6, "stacking": "max", "stat": "defense",
-   "text": {"start": "You raise your guard.", "end": "You lower your guard."}},
+  {"id": "parrying", "label": "Parrying", "turns": 6, "stacking": "max", "stats": {"defense": 5},
+   "text": {"start": "You fight behind your blade.", "end": "You stop parrying."}},
+  {"id": "shield_wall", "label": "Shield wall", "turns": 8, "stacking": "max", "stats": {"defense": 5},
+   "text": {"start": "You plant your shield.", "end": "You lower your shield."}},
   {"id": "overload", "label": "Overloaded", "turns": 5, "stacking": "max",
    "text": {"start": "Your next evocation will strike harder.", "end": "The gathered power slips away."}},
 

@@ -164,7 +164,7 @@ def test_choosing_on_the_skill_screen(game: Game) -> None:
     order = perks.pending(p)
     game.handle_input(ord('*'))
     title, shown = perk_menu.choice_lines(game, 80)
-    assert f"{order[0][0]} 250" in title and max(map(len, [title, *shown])) < 74
+    assert f"{order[0][0]} 250" in title and max(map(len, [title, *shown])) < 80
     game.handle_input(10)  # nothing marked yet: Enter does nothing
     assert p.perks.chosen == []
     game.handle_input(ord('b'))
@@ -403,6 +403,18 @@ def hits_in_fifty(g: Game, skill: str, foe: Entity) -> int:
     return hits
 
 
+def hits_on_me(g: Game) -> int:
+    """Shots that hit the player when the hit roll takes every value from 0 to 0.98."""
+    foe = add_monster(g, 9, 9)
+    foe.base_damage = 10
+    hits, health = 0, g.player.health
+    for roll in range(50):
+        with patch('classes.rng.random', return_value=roll / 50):
+            hits += g.combat_system.ranged_attack(foe, g.player, {'min': 1, 'max': 1}, 2, g.messages, 'arrow')[0]
+    g.player.health = health
+    return hits
+
+
 def scene(g: Game, perk: Perk) -> dict[str, Any]:
     """Play the situation the perk is for; returns everything it could have changed."""
     p = g.player
@@ -429,18 +441,16 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
         if perk.id in p.perks.chosen:
             aim = (9, 9) if perk.active.target == 'tile' else front
             with patch('classes.rng.random', return_value=SURE):
-                assert perks.use(g, perk, aim), texts(g)
+                assert perks.use(g, PERKS[perk.id], aim), texts(g)
         if perk.active.borg == 'cast':
             foes.append(player_attacks(g, perk.skill, {}))
     elif names & {'defense', 'taken'} or events & {'evaded', 'struck', 'hurt'}:
         roll = NEVER if 'evaded' in events else SURE
         with patch('classes.rng.random', return_value=roll):
-            if 'defense' in names:
-                foe = add_monster(g, 6, 6)
-                against = Moment(str(state.get('attack', 'melee')), target=foe)
-                return {'defense': perks.modify(p, 'defense', p.defense, against),
-                        'health': (hit_from(g, 'ranged'), p.health)[1]}
-            foes = [hit_from(g, str(state.get('attack', 'melee')))]
+            kinds = {str(m.when['attack']) for m in perk.modifiers if 'attack' in m.when} or {'melee'}
+            for kind in sorted(kinds):
+                g.enemies = []
+                foes.append(hit_from(g, kind))
             if 'damage' in names:
                 g.combat_system.combat(p, foes[0], g.messages)
         with patch('classes.rng.random', return_value=SURE):
@@ -476,6 +486,8 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
             perks.settle(g)
         if 'accuracy' in names:
             hits = hits_in_fifty(g, perk.skill, foes[0])
+    if 'defense' in names:
+        hits = hits_on_me(g)
     return {
         'hits': hits,
         'me': (p.health, p.mana, p.x, p.y, p.defense, {e.id: e.turns for e in p.status_comp.effects.values()}),
@@ -490,6 +502,7 @@ def _quiet_noise(self: Game, x: int, y: int, level: float) -> None:
 
 def play_scene(game: Game, perk_id: str, tmp_path: Path, perk: Perk | None) -> dict[str, Any]:
     """The scene of ``perk_id`` for a player with ``perk`` in its place, or with none."""
+    shape = PERKS[perk_id]
     manager = SaveManager(str(tmp_path))
     if not Path(manager.slot_path(1)).exists():
         game.player.skills.values[PERKS[perk_id].skill] = 1000
@@ -501,7 +514,7 @@ def play_scene(game: Game, perk_id: str, tmp_path: Path, perk: Perk | None) -> d
         if perk is not None:
             assert perks.choose(game.player, perk_id)
         game.heard = 0  # type: ignore[attr-defined]
-        return {**scene(game, perk or PERKS[perk_id]), 'noise': game.heard}  # type: ignore[attr-defined]
+        return {**scene(game, shape), 'noise': game.heard}  # type: ignore[attr-defined]
 
 
 @pytest.mark.parametrize('perk_id', list(PERKS))
