@@ -61,7 +61,9 @@ from classes.targeting import TargetingState, blocking_tiles, chebyshev, compass
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.borg import Borg
-from classes.stat_effects import corridor_sight_radius, doorway_sight, effect_hint, senses_kind
+from classes.bonuses import total
+from classes.character_values import dark_sight_sources, light_sources, shot_dice
+from classes.stat_effects import effect_hint, senses_kind
 from classes import skill_system
 from classes.locks import place_locks
 from classes.spell_system import Spell, ball_hits, cast as resolve_cast, get_spell, learn_spell, max_mana_for
@@ -992,11 +994,7 @@ class Game:
         x, y = self._confused_aim(x, y)
         ammo, _ = stack
         self.player.remove_item(ammo)
-        damage = dict(ammo.ammo_damage or {'min': 1, 'max': 2})
-        if isinstance(launcher.damage, dict):
-            damage['min'] = damage.get('min', 1) + launcher.damage.get('min', 0)
-            damage['max'] = damage.get('max', 1) + launcher.damage.get('max', 0)
-        self._launch(ammo, (x, y), max(1, launcher.range), damage, fired=True, weapon=launcher)
+        self._launch(ammo, (x, y), max(1, launcher.range), shot_dice(ammo, launcher), fired=True, weapon=launcher)
 
     def start_throw(self) -> None:
         if self._refused('shoot'):
@@ -1100,13 +1098,9 @@ class Game:
                 if defeated:
                     self.messages.append(f"{target.name} is defeated!")
             else:
-                skill_accuracy, skill_damage = skill_system.ranged_bonuses(self.player, fired)
-                accuracy_bonus = weapon.attack_accuracy if weapon else 0
-                damage_bonus = weapon.damage_bonus if weapon else 0
                 hit, defeated = self.combat_system.ranged_attack(
                     self.player, target, damage, chebyshev(origin, flight.landing),
-                    self.messages, name, accuracy_bonus + skill_accuracy, damage_bonus,
-                    skill_damage=skill_damage, weapon=weapon,
+                    self.messages, name, weapon, fired,
                 )
                 self.messages.extend(skill_system.practice(
                     self.player, skill_system.ARCHERY if fired else skill_system.THROWN,
@@ -2381,7 +2375,7 @@ class Game:
 
     def tracked_enemies(self) -> list[Entity]:
         """The monsters out of sight that Tracking tells the player of."""
-        radius = skill_system.tracking_radius(self.player)
+        radius = int(total(skill_system.sensing_sources(self.player)))
         if radius <= 0:
             return []
         origin = (self.player.x, self.player.y)
@@ -3382,16 +3376,16 @@ class Game:
         px, py = self.player.x, self.player.y
         player_room = self.get_room(px, py)
         perception = self.player.get_stat('perception')
-        corridor_radius = corridor_sight_radius(perception)
+        corridor_radius = int(total(dark_sight_sources(self.player)))
         open_sight = (self.world.sight_radius if self.in_overworld else
                       0 if self.in_town else get_theme(self.level_theme).sight_radius)
+        doorway_reach = corridor_radius - 1
         if open_sight:
             # An open layout (caves): plain line of sight to this radius, chambers or not.
             player_room = None
             corridor_radius = max(corridor_radius, open_sight)
         limited_sight = player_room is None or player_room in self.dark_rooms
-        doorway_reach = doorway_sight(perception)
-        light = int(effects.stat_bonus(self.player, 'light'))
+        light = int(total(light_sources(self.player)))
         corridor_radius += light
         doorway_reach += light
         if radius is None:

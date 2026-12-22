@@ -26,6 +26,7 @@ import os
 from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any, Iterable, Optional
 
+from classes.bonuses import Source, at_least, extra, extra_sources, total
 from classes.stat_effects import constitution_regen_cut
 
 if TYPE_CHECKING:
@@ -430,7 +431,7 @@ def practice(entity: Entity, name: Optional[str], event: str, difficulty: Option
     if name is None or not entity.skills.learns or name not in SKILL_CONFIG.skills:
         return []
     before = value(entity, name)
-    gain = SETTINGS.gains.get(event, 0.0)
+    gain = SETTINGS.gains.get(event, 0.0) * (1 + extra(entity, 'practice'))
     if difficulty is not None:
         gain *= challenge_factor(before, difficulty)
     if not success:
@@ -496,7 +497,12 @@ def spend_points(entity: Entity, name: str) -> tuple[bool, str]:
 def grant_level_points(entity: Entity) -> None:
     """A level gained: ``points_per_level`` skill points for an entity that learns."""
     if entity.skills.learns:
-        entity.skills.points += SETTINGS.points_per_level
+        entity.skills.points += int(total(level_point_sources(entity)))
+
+
+def level_point_sources(entity: Entity) -> list[Source]:
+    """The skill points a new level brings."""
+    return [("Base", SETTINGS.points_per_level), *extra_sources(entity, 'level_points')]
 
 
 def apply_starting_skills(entity: Entity, names: list[str]) -> None:
@@ -542,8 +548,13 @@ def skills_from_dict(entity: Entity, data: dict[str, Any]) -> None:
 
 def footstep_noise(entity: Entity, base: float) -> float:
     """Footstep noise after Stealth: ``base`` × (1 − 0.07 × rank), never below 30 % of it."""
-    factor = max(SETTINGS.stealth_min_noise_factor, 1.0 - SETTINGS.stealth_noise_per_rank * rank(entity, STEALTH))
-    return base * factor
+    return base * total(noise_sources(entity))
+
+
+def noise_sources(entity: Entity) -> list[Source]:
+    """The share of the usual footstep noise the entity makes."""
+    return at_least(SETTINGS.stealth_min_noise_factor, [
+        ("Base", 1.0), (STEALTH, -SETTINGS.stealth_noise_per_rank * rank(entity, STEALTH)), *extra_sources(entity, 'noise')])
 
 
 def is_unaware(target: Entity) -> bool:
@@ -690,6 +701,12 @@ def tracking_radius(entity: Entity) -> int:
     return int(SETTINGS.tracking_radius_per_rank * rank(entity, TRACKING))
 
 
+def sensing_sources(entity: Entity) -> list[Source]:
+    """How far off the player senses creatures out of sight: ``tracking_radius`` and what traits add.
+    Only ``tracking_radius`` counts for practice, so a gift doesn't train the skill."""
+    return [(TRACKING, tracking_radius(entity)), *extra_sources(entity, 'sensing')]
+
+
 def spares_hunger(entity: Entity, turn: int) -> bool:
     """Survival: whether a travel step on ``turn`` costs no hunger (5 % of steps per rank, spread evenly)."""
     share = int(100 * SETTINGS.survival_hunger_per_rank * rank(entity, SURVIVAL))
@@ -729,9 +746,15 @@ def offhand_modifiers(entity: Entity) -> tuple[float, float]:
 def regen_interval(entity: Entity) -> int:
     """Turns per point of natural healing: 10, minus round(0.6 × First Aid rank), minus the
     Constitution cut (``stat_effects.constitution_regen_cut``), at least 4."""
-    cut = int(round(SETTINGS.first_aid_interval_per_rank * rank(entity, FIRST_AID)))
-    cut += constitution_regen_cut(entity.get_stat('constitution'))
-    return max(SETTINGS.first_aid_min_interval, SETTINGS.regen_interval - cut)
+    return int(total(regen_sources(entity)))
+
+
+def regen_sources(entity: Entity) -> list[Source]:
+    return at_least(SETTINGS.first_aid_min_interval, [
+        ("Base", SETTINGS.regen_interval),
+        (FIRST_AID, -int(round(SETTINGS.first_aid_interval_per_rank * rank(entity, FIRST_AID)))),
+        ("Constitution", -constitution_regen_cut(entity.get_stat('constitution'))),
+        *extra_sources(entity, 'healing_interval')])
 
 
 def lockpick_chance(entity: Entity, depth: int, locks: LockSettings = SETTINGS.locks) -> float:

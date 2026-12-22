@@ -3,7 +3,8 @@ import copy
 from collections import Counter
 from fractions import Fraction
 from typing import Any, Optional
-from classes import effects
+from classes import character_values, effects
+from classes.bonuses import extra, total
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.identification import ENCHANT_REVEAL_TURNS, Identification, kind_of
@@ -34,11 +35,8 @@ from classes.ecs import (
     StatusEffectsComponent,
     SkillsComponent,
 )
-from classes.systems.status_system import STATUS_CONFIG, hunger_stat_penalty, hunger_state
-from classes.skill_system import (
-    can_dual_wield, dodge_defense, grant_level_points, heavy_armour_absorption, is_one_handed, light_armour_defense,
-    shield_defense,
-)
+from classes.systems.status_system import STATUS_CONFIG, hunger_state
+from classes.skill_system import can_dual_wield, grant_level_points, is_one_handed
 
 
 # Equipment slots a monster with ``uses_items`` fills with armour it finds.
@@ -112,7 +110,7 @@ class Entity:
 
     def resisted(self, damage_type: str, amount: float) -> int:
         """``amount`` of ``damage_type`` damage after resistance (0 when immune, at least 1 otherwise)."""
-        resist = self.abilities.resistances.get(damage_type, 0.0)
+        resist = self.resistance(damage_type)
         if resist >= 1.0:
             return 0
         return max(1, int(round(amount * (1.0 - resist))))
@@ -400,96 +398,22 @@ class Entity:
 
     @property
     def damage(self) -> float:
-        """Melee attack score: ``base_attack`` plus the melee weapon's bonus (a launcher adds nothing)."""
-        weapon = self.melee_weapon
-        weapon_bonus = weapon.damage_bonus if weapon else 0
-        return round(self.base_attack + weapon_bonus, 1)
+        """The melee attack score with the wielded weapon, which combat compares with a defense."""
+        return round(total(character_values.attack_sources(self, self.melee_weapon)), 2)
 
     @property
     def defense(self) -> float:
         """Total defense score including stat and level bonuses."""
-        armor_bonus: float = sum(
-            slot['item'].defense_bonus
-            for slot in self.equipment.values()
-            if slot['item']
-        )
-        dexterity_bonus = self.get_stat('dexterity') * 0.3
-        constitution_bonus = self.get_stat('constitution') * 0.2
-        level_bonus = self.level * 0.5
-        total_defense = (
-            self.base_defense
-            + armor_bonus
-            + dexterity_bonus
-            + constitution_bonus
-            + level_bonus
-            + shield_defense(self)
-            + light_armour_defense(self)
-            + dodge_defense(self)
-            + self.ward_defense
-        )
-        return round(total_defense, 1)
-
-    @property
-    def ward_defense(self) -> float:
-        """Defense from a ward spell (a temporary ``defense`` boost), 0 without one."""
-        return float(effects.stat_bonus(self, 'defense'))
+        return round(total(character_values.defense_sources(self)), 1)
 
     @property
     def armor(self) -> int:
         """Total damage absorption from equipped armor (AC)."""
-        return sum(
-            (getattr(slot['item'], 'ac', 0) or 0)
-            for slot in self.equipment.values()
-            if slot['item']
-        ) + heavy_armour_absorption(self)
+        return int(total(character_values.armor_sources(self)))
 
-    # ------------------------------------------------------------------
-    # Combat breakdown helpers
-    # ------------------------------------------------------------------
-
-    def damage_breakdown(self) -> list[tuple[str, float]]:
-        components: list[tuple[str, float]] = [("Base damage", self.base_damage)]
-        weapon = self.melee_weapon
-        if weapon:
-            if weapon.damage is not None:
-                if isinstance(weapon.damage, dict):
-                    w_min: int = weapon.damage.get("min", 0)
-                    w_max: int = weapon.damage.get("max", 0)
-                    avg: float = (w_min + w_max) / 2
-                else:
-                    avg = float(weapon.damage)
-                components.append((f"{self.item_name(weapon)} base", avg))
-            if weapon.damage_bonus:
-                components.append((f"{self.item_name(weapon)} bonus", weapon.damage_bonus))
-        strength = self.get_stat("strength")
-        components.append((f"Strength {strength}", strength * 0.5))
-        components.append((f"Level {self.level}", self.level * 0.5))
-        return components
-
-    def defense_breakdown(self) -> list[tuple[str, float]]:
-        components: list[tuple[str, float]] = [("Base defense", self.base_defense)]
-        for slot in self.equipment.values():
-            item: Optional[Equipment] = slot.get("item")
-            if item:
-                if item.defense_bonus:
-                    components.append((self.item_name(item), item.defense_bonus))
-                if getattr(item, 'ac', 0):
-                    components.append((f"{self.item_name(item)} AC", item.ac))
-        dexterity = self.get_stat("dexterity")
-        constitution = self.get_stat("constitution")
-        components.append((f"Dexterity {dexterity}", dexterity * 0.3))
-        components.append((f"Constitution {constitution}", constitution * 0.2))
-        components.append((f"Level {self.level}", self.level * 0.5))
-        shields = shield_defense(self)
-        if shields:
-            components.append(("Shields skill", shields))
-        for label, amount in (("Light Armour skill", light_armour_defense(self)), ("Dodging skill", dodge_defense(self)),
-                              ("Heavy Armour skill AC", heavy_armour_absorption(self))):
-            if amount:
-                components.append((label, amount))
-        if self.ward_defense:
-            components.append(("Ward", self.ward_defense))
-        return components
+    def resistance(self, damage_type: str) -> float:
+        """The fraction of ``damage_type`` damage this entity shrugs off (1 or more: immune)."""
+        return total(character_values.resistance_sources(self, damage_type))
 
     # ------------------------------------------------------------------
     # Inventory / equipment management
@@ -687,9 +611,10 @@ class Entity:
     def gain_xp(self, amount: int, *, source_level: int | None = None) -> int:
         """Award XP and return whole points credited, scaling monster XP by relative level."""
         if source_level is not None:
-            total = self.stats.xp_remainder + Fraction(amount * source_level, self.level)
-            amount = int(total)
-            self.stats.xp_remainder = total - amount
+            share = 1 + Fraction(extra(self, 'kill_xp')).limit_denominator(1000)
+            earned = self.stats.xp_remainder + Fraction(amount * source_level, self.level) * share
+            amount = int(earned)
+            self.stats.xp_remainder = earned - amount
         self.xp += amount
         while self.xp >= self.xp_to_next_level:
             self.level_up()
@@ -771,10 +696,8 @@ class Entity:
         return f"Your {stat.capitalize()} increases by {value} for {duration} turns."
 
     def get_stat(self, stat: str) -> float:
-        base_value: float = getattr(self, stat)
-        if self.status_comp.effects:
-            base_value += effects.stat_bonus(self, stat)
-        return base_value - hunger_stat_penalty(self.status_comp.hunger, stat)
+        """``stat`` as it counts now: the entity's own, with effects, hunger and traits."""
+        return total(character_values.stat_sources(self, stat))
 
     def apply_poison(self, damage: float, duration: int) -> str:
         """Poison for ``duration`` turns at ``damage`` HP per turn; stronger/longer values win when stacking."""
@@ -788,7 +711,8 @@ class Entity:
         return "You are not poisoned."
 
     def satiate(self, amount: float) -> str:
-        self.status_comp.hunger = max(0, self.status_comp.hunger - int(amount))
+        amount = int(amount * (1 + extra(self, 'food')))
+        self.status_comp.hunger = max(0, self.status_comp.hunger - amount)
         return f"You feel less hungry. (-{amount} hunger)"
 
     def identify_item(self, item: Optional[Item] = None) -> str:

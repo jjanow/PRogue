@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
 
 from classes.item import Equipment, Item
+from classes.bonuses import total
 from classes.equipment_affixes import apply_weapon_affixes
 
 
@@ -21,42 +22,21 @@ class CombatSystem:
         penalty and damage share. A learning attacker practises the weapon's skill (and
         Backstab, Dual Wielding) with every blow, a miss for less; a learning defender practises Shields, body armour and Dodging.
         """
-        from classes import skill_system as skills
+        from classes import character_values as values, skill_system as skills
         # A launcher is no club: without a melee weapon the attacker fights unarmed.
         weapon: Optional[Equipment] = attacker.offhand_weapon if offhand else attacker.melee_weapon
-        accuracy_bonus: float = weapon.attack_accuracy if weapon else 0
-        skill_accuracy, skill_damage = skills.weapon_bonuses(attacker, weapon)
-        offhand_accuracy, offhand_share = skills.offhand_modifiers(attacker) if offhand else (0.0, 1.0)
+        offhand_share = skills.offhand_modifiers(attacker)[1] if offhand else 1.0
 
-        # Determine base weapon damage
-        if weapon and weapon.damage is not None:
-            if isinstance(weapon.damage, dict):
-                damage_dict: dict[str, int] = weapon.damage  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
-                w_min = damage_dict.get('min', 0)
-                w_max = damage_dict.get('max', 0)
-                weapon_damage: float = random.randint(w_min, w_max)
-            else:
-                weapon_damage = weapon.damage
-        else:
-            weapon_damage = random.randint(1, 3)
-
-        # Strength and other bonuses directly affect raw damage
-        raw_damage: float = (
-            weapon_damage
-            + attacker.base_damage
-            + (weapon.damage_bonus if weapon else 0)
-            + attacker.get_stat('strength') * 0.5
-            + attacker.level * 0.5
-            + skill_damage
-        )
-        raw_damage += random.randint(-2, 2)
+        low, high = values.weapon_dice(weapon)
+        # A fixed damage number is not rolled.
+        fixed = weapon is not None and isinstance(weapon.damage, int)
+        weapon_damage = low if fixed else random.randint(low, high)
+        swing = random.randint(-values.DAMAGE_SWING, values.DAMAGE_SWING)
         backstab = skills.backstab_multiplier(attacker, defender)
-        raw_damage = max(1, int(raw_damage * backstab * offhand_share))
+        raw_damage = values.blow(weapon_damage, total(values.damage_sources(attacker, weapon)), swing, backstab,
+                                 offhand_share)
 
-        # Calculate attack and defense scores
-        weapon_score = attacker.damage if not offhand else round(
-            attacker.base_attack + (weapon.damage_bonus if weapon else 0), 1)
-        attack_score = weapon_score + accuracy_bonus + skill_accuracy + offhand_accuracy
+        attack_score = total(values.attack_sources(attacker, weapon, offhand))
         defense_score = defender.defense
 
         # Logistic function converts score difference into win probability
@@ -76,7 +56,7 @@ class CombatSystem:
 
         if hit:
             absorbed = defender.armor
-            damage = defender.resisted('physical', max(1, int(raw_damage) - absorbed))
+            damage = defender.resisted('physical', max(1, raw_damage - absorbed))
             defender.health -= damage
             msg = f"{attacker.name} hits {defender.name} for {damage} damage"
             if offhand:
@@ -107,30 +87,24 @@ class CombatSystem:
         distance: int,
         messages: list[str],
         projectile: str,
-        accuracy_bonus: float = 0,
-        damage_bonus: float = 0,
-        skill_damage: float = 0,
         weapon: Equipment | None = None,
+        fired: bool = True,
     ) -> tuple[bool, bool]:
         """Shoot or throw ``projectile`` at ``defender`` from ``distance`` tiles away.
 
-        Returns ``(hit, defeated)``. The hit chance is the melee chance scaled by
-        ``range_factor``; the attack score is ``base_attack`` plus the launcher's
-        bonuses (a wielded melee weapon does not count). Damage is the missile's
-        roll plus half dexterity (plus ``skill_damage``, which does not count toward the hit).
+        Returns ``(hit, defeated)``. ``weapon`` is the launcher or the thrown weapon, if any. The
+        hit chance is the melee chance scaled by ``range_factor``, with the attack score of
+        ``ranged_attack_sources`` (a wielded melee weapon does not count). Damage is the missile's
+        roll plus ``ranged_damage_sources``.
         """
+        from classes import character_values as values
         from classes.ranged import range_factor
-        diff = attacker.base_attack + damage_bonus + accuracy_bonus - defender.defense
+        diff = total(values.ranged_attack_sources(attacker, weapon, fired)) - defender.defense
         hit_chance = range_factor(distance) / (1 + math.exp(-diff / 5))
         if random.random() >= hit_chance:
             messages.append(f"The {projectile} misses {defender.name}.")
             return False, False
-        raw = (
-            random.randint(damage.get('min', 1), max(damage.get('min', 1), damage.get('max', 1)))
-            + damage_bonus
-            + skill_damage
-            + attacker.get_stat('dexterity') * 0.5
-        )
+        raw = random.randint(*values.missile_dice(damage)) + total(values.ranged_damage_sources(attacker, weapon, fired))
         dealt = defender.resisted('physical', max(1, int(raw) - defender.armor))
         defender.health -= dealt
         messages.append(f"The {projectile} hits {defender.name} for {dealt} damage.")

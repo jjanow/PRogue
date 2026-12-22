@@ -158,9 +158,9 @@ class StatusSystem:
         return self.config.poison_default_damage if active.id == effects.POISON else 1.0
 
     def _player_amount(self, entity: Entity, active: ActiveEffect) -> float:
-        """Poison without resistance hurts the player by its exact, unrounded strength."""
-        if active.id == effects.POISON and not entity.abilities.resistances.get('poison'):
-            return self._magnitude(active)
+        """Poison hurts the player by its exact, unrounded strength (so half of 1 is not 1)."""
+        if active.id == effects.POISON:
+            return self._magnitude(active) * max(0.0, 1.0 - entity.resistance('poison'))
         return self._amount(entity, active)
 
     def _amount(self, entity: Entity, active: ActiveEffect) -> float:
