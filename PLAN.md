@@ -49,9 +49,10 @@ Planned 2026-12-22 (user: full character development, quests, crafting, runes, p
 New chunks start at 92.
 
 **In progress (session 53, two chunks at a time, user: up to 62):** merged: 61 part 1 (trainers, books) and 59 part 1 (perk engine, 48
-perks for Swords, Shields, Archery, Stealth, Evocation, First Aid; its balance probe still runs in `../PRogue-wt-59`). Running: 59 part 2
-(`chunk-59b`: Daggers, Axes, Blunt Weapons, Polearms, Thrown Weapons) and 61 part 2, masteries (`chunk-61b`, save 2.32). Then 59 part 3
-(Dual Wielding, Backstab, Lockpicking, Conjuration, Restoration) and part 4 (the ten skills of chunk 58).
+perks for Swords, Shields, Archery, Stealth, Evocation, First Aid; its balance probe still runs in `../PRogue-wt-59`). Also merged: 59
+part 2 (Daggers, Axes, Blunt Weapons, Polearms, Thrown Weapons; probe running in `../PRogue-wt-59b`). Running: 59 part 3 (`chunk-59c`:
+Dual Wielding, Backstab, Lockpicking, Conjuration, Restoration) and 61 part 2, masteries (`chunk-61b`, save 2.32). Then 59 part 4 (the ten
+skills of chunk 58), the probes of parts 3 and 4, and a new balance baseline.
 
 ## Parked
 
