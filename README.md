@@ -193,8 +193,8 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `Z` | Cast a spell (opens your spell list) |
 | `s` | Search for hidden traps around you (takes a turn) |
 | `D` | Disarm a trap you have found next to you (asks for a direction if there are several) |
-| `S` | Skills: values, titles, effects and skill points; press a skill's letter to spend points on it, `*` to choose a perk |
-| `a` | Abilities: use an active perk (a letter; aim it if it needs a target), and read what your other perks do |
+| `S` | Skills: values, titles, effects and skill points; press a skill's letter to spend points on it, `*` to choose a perk or mastery |
+| `a` | Abilities: use an active perk or mastery ability (a letter; aim it if it needs a target), and read what your others do |
 | `i` | Inventory: press an item's letter to equip or use it |
 | `d` | Drop an item (rebindable like every key) |
 | `@` | Character sheet: attributes, skills, combat, effects and deeds. `+`/`-`, Page Up/Down, the arrows or Tab turn the page |
@@ -382,6 +382,18 @@ Effects grow with every point; the table gives them per 100 points.
 | **First Aid** | Steady Recovery or Quick Binding* | Stimulant* or Field Surgery* | Healer's Touch or Clean Wounds | Second Wind or Last Stand |
 
 Perks marked * are abilities. The menus describe each one; they live in `data/perks.json`.
+
+**Masteries.** From level 10 you can choose one mastery, for good. Each joins two skills and needs 150 in both; where several skills are named, your best one counts. A message tells you when you can choose. The choice waits on the skill screen (`S`, then `*`), where you can read about every mastery at any time. The first ability is yours at once, the second when both skills reach 300, the third at 500. They work like perks: abilities marked * are used with `a`, the others always work. A character of level 10 or more from an older save can choose at once.
+
+| Mastery | Skills | From the start | Both at 300 | Both at 500 |
+|---------|--------|----------------|-------------|-------------|
+| **Spellblade** | Swords, Daggers, Axes or Polearms + Evocation | Spellstrike* | Flowing Steel | Drink Magic |
+| **Warden** | Shields + Heavy Armour | Rebuke | Juggernaut* | Hold the Line |
+| **Shadow Archer** | Archery + Stealth | From Hiding | Fading Shot* | Silencing Arrow* |
+| **Battle Priest** | Blunt Weapons + Restoration | Healing Blows | Fervour | Consecrate* |
+| **Duelist** | Swords, Daggers, Axes, Blunt Weapons, Polearms or Unarmed + Dodging | En Garde | Opening | Decisive Thrust* |
+
+The skill screen and the character sheet (`@`) describe each one; they live in `data/masteries.json`.
 
 **Locked doors.** Some treasure rooms have their doors locked (drawn as a yellow `+`; look says "a locked door"). A locked door never stands between the stairs or blocks any other part of the level. Walk into it (or `o`) to work on it; it takes a turn. With Lockpicking of 100 or more you pick the lock: 30% + 3% per point of Dexterity over 10 + 8% per 100 points of Lockpicking − 1% per dungeon level (5% to 95%); a failure makes a little noise. Without Lockpicking, or when bashing is likelier to work, you bash it: 15% + 3% per point of Strength over 10 (5% to 60%), and every try is loud. Monsters can't open locked doors, and auto-explore and auto-walk go around them.
 
@@ -706,7 +718,7 @@ PRogue/
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
 ├── tiles/default/         # The bundled tileset: tileset.json and the 40 px and 24 px atlases
 ├── tools/tiles/           # Tile generation, review renders and the atlas build (development only)
-├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, `perks`, the `pace` of skills, `gold` earned against training prices, duels, levels, shops, altar, skills, spells
+├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, `perks`, `masteries`, the `pace` of skills, `gold` earned against training prices, duels, levels, shops, altar, skills, spells
 ├── tools/balance_baseline.json # The `check` baseline: every slice's outcome on the fixed seeds
 ├── tests/                 # Unit tests, one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
@@ -764,7 +776,8 @@ PRogue/
 │   ├── quests.py          # The quest board: slay and fetch quests (data/quests.json), completion, rewards
 │   ├── stat_effects.py    # Perception, Intelligence and Willpower rules: corridor sight, telling sleepers, item hints, drain resistance
 │   ├── perks.py           # Perks at skill milestones: modifiers, events, active abilities
-│   ├── perk_menu.py       # The abilities menu and the perk choice
+│   ├── masteries.py       # Masteries from level 10: two skills, three abilities
+│   ├── perk_menu.py       # The abilities menu, and the choice of perks and a mastery
 │   ├── skill_system.py    # Skills: data/skills.json, values from practice and points, every skill's effect
 │   ├── locks.py           # Locked doors on treasure rooms: placement that never cuts off the stairs
 │   ├── morgue.py          # End-of-run score, morgue files and high-score table
@@ -792,6 +805,7 @@ PRogue/
     ├── dungeon_themes.json # Themes (layout, monster archetypes, room mix, wall colour), depth bands, special levels
     ├── status.json         # Hunger states and rates, poison defaults
     ├── perks.json          # Perks: skill, milestone, what each does
+    ├── masteries.json      # Masteries: two skills, and abilities written like perks
     ├── effects.json        # Status effects: turns, stacking, resistance, what each does, messages
     ├── traps.json          # Trap kinds, detection and disarm tuning, traps per level
     ├── maps/
@@ -849,6 +863,7 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields). A weapon or missile weapon also names its `skill` (a skill from `data/skills.json`, e.g. `"Swords"`, `"Archery"`).
 - **New skill**: add an entry to `skills` in `data/skills.json` with `name`, `cost_multiplier` and `description` (a magic skill also names its spell `school`). A skill does something only once code reads its value; weapon skills need nothing more than weapons naming them.
 - **New perk**: add a record to `data/perks.json` (an example of every kind is in the file; `docs/modding.md` explains the parts).
+- **New mastery**: add a record to `data/masteries.json`: two skills and abilities written like perks.
 - **New background**: add an entry to `data/backgrounds.json` with `id`, `name`, `description`, `skills` (points added to the class's), `items` (names as in a class kit) and a `contact`: `npc` (a name in `data/npcs.json`), `greeting`, and `items` or `gold`. **New trait**: add to `data/traits.json` an `id`, `name`, `description` and `modifiers`; the keys are `MODIFIERS` in `classes/bonuses.py`, plus `resist_<damage type>`.
 - **New trainer**: add an entry to `data/trainers.json` with `id`, `name`, `skills` (skill names) and an optional one-letter `char`. Every trainer is dealt to some town. Prices are `settings.training` in `data/skills.json`. **New skill book**: a consumable with `"effect": "teach_skill"`, `skill`, `value` (points), `from` and `up_to` (the values it can teach), `min_depth` and `"material_type": "book"`; how often books turn up is `skill_books` in `data/game.json`.
 - **New status effect**: add a record to `data/effects.json` with an `id` and any of: `label` (status bar), default `turns` and `magnitude`, `stacking` (`max`: the longer turns and the greater magnitude, each on its own; `replace`; `add`: magnitudes add up), `resist` (the resistance that stops it when 1.0; defaults to its `damage` type, else its `id`), `damage` (a damage type, `magnitude` HP a turn) or `heals`, `stat` (the stat its `magnitude` is added to), `stats` (fixed changes), `speed_factor`, `prevents` (`act`, `move`, `melee`, `shoot`, `cast`, `harm` (aimed spells), `see`), `behavior` (`flee`, `serve`, `stumble`), `control` (loss of control: shorter on bosses, then a few steadfast turns), `blocks_control`, `invisible`, `ends_when_hurt`, `clears_when_away` and `text` (`start`, `tick`, `end` and the same with `_other` for monsters, plus `refuse`; `{name}` and `{amount}` are filled in). Spells use it with `"effect": "status", "status": "<id>"` (their `duration` and `power` set turns and magnitude), monsters through `on_hit`. An unknown key or rule stops the game at load.

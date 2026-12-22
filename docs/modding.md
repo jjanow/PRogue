@@ -1,6 +1,6 @@
 # Data packs
 
-A data pack adds or replaces monsters, items, materials, spells, status effects, perks and dungeon spawn tables without
+A data pack adds or replaces monsters, items, materials, spells, status effects, perks, masteries and dungeon spawn tables without
 touching PRogue's own files. A pack can also carry Python scripts that define new item and spell
 effects (see "Scripts" below). The terminal and the graphical window use the same packs.
 
@@ -22,7 +22,7 @@ The repository includes two example packs: `examples/packs/ashen-wilds/` (data o
 The base game loads first. Then each enabled pack loads in the order shown on the Mods screen.
 
 - A record whose ID matches an earlier record replaces it whole and keeps its place in the list.
-  The ID is `name` for monsters, items and materials, `id` for spells, status effects and perks, and the theme ID for
+  The ID is `name` for monsters, items and materials, `id` for spells, status effects, perks and masteries, and the theme ID for
   dungeon themes. Item names share one namespace across all `items/` files, and an override
   must stay the same kind of item: consumable, equipment or artifact.
 - A record with a new ID is added after the existing ones.
@@ -53,6 +53,7 @@ my-pack/
 ├── spells.json
 ├── effects.json               # status effects, as in data/effects.json
 ├── perks.json                 # perks, as in data/perks.json
+├── masteries.json             # masteries, as in data/masteries.json
 ├── trainers.json              # skill trainers, as in data/trainers.json
 ├── backgrounds.json           # character backgrounds, as in data/backgrounds.json
 ├── traits.json                # character traits, as in data/traits.json
@@ -94,6 +95,13 @@ A spell applies one with `"effect": "status", "status": "<id>"`, a monster's hit
 - `active`: a use from the abilities menu, as `{"target": "foe", "range": 1, "mana": 0, "energy": 100, "do": [{"do": "attack", "count": 2}]}` with a `cooldown` in turns on the record.
 
 The base file shows every kind in use, the tables at the top of `classes/perks.py` list them all, and the Mods screen names a word it doesn't know. A pack may add perks to any skill, a third to a milestone included. Choices are permanent; if a save's perk is no longer in the data, that choice opens again.
+
+`masteries.json` holds the masteries a character can choose one of from level 10. A record has an `id`, a `name`, a `description`, `skills` and `abilities`:
+
+- `skills`: two sides, each a skill or a list of skills of which the best counts, as `[["Swords", "Axes"], "Evocation"]`. The skills must exist;
+- `abilities`: a list of perk records, each with `at` in place of `skill` and `milestone`: the value both sides need before it opens. The lowest `at` is what choosing the mastery takes. Their IDs must differ from every perk's and every other mastery's abilities.
+
+A mastery is permanent; if a save's mastery is no longer in the data, the choice opens again.
 
 `trainers.json` holds skill trainers: an `id`, a `name`, `skills` (names of the game's skills) and an
 optional one-letter `char`. Every trainer stands in some town of the run. A skill book is a record in

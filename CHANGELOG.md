@@ -20,6 +20,10 @@ development phases it arrived in.
   Aid you choose one of two perks for good: on the skill screen (`S`) press `*`. Some always work,
   others are abilities you use with the new `a` key. Characters from older saves can choose at once
   for every milestone they have passed. Other skills get theirs later.
+- **Masteries.** From level 10 you choose one of five for good, each joining two skills: Spellblade,
+  Warden, Shadow Archer, Battle Priest or Duelist. It needs 150 in both skills and gives three
+  abilities, at once and at 300 and 500 in both. Choose it where you choose perks (`S`, then `*`).
+  Characters of level 10 or more from older saves can choose at once.
 - **You learn from challenges.** An attempt teaches most when it is about as hard as you are
   skilled, nothing when it is far too easy, and failure teaches too. The same monster, lock
   or trap teaches less each time.
