@@ -33,7 +33,8 @@ development phases it arrived in.
   Bartering, Item Lore, Tracking and Survival. `+` and `-` turn the skill screen's pages.
 - **Trainers** in the towns teach skills for gold, up to 400; walk into one to see what they
   teach. Each town has different ones. **Treatises**, found from depth 4 on and sometimes at
-  the Bookseller, raise a skill further, once each.
+  the Bookseller, raise a skill further, once each. In the window every trainer has a look of
+  their own.
 - **The status bar shows every effect on you**, good and bad. Behind it is one new set of rules
   for effects such as stun, fear, sleep and slow, shared by you and the monsters. Bosses shrug
   off loss of control faster, and neither you nor a boss can be held forever. No monster or
