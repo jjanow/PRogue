@@ -16,6 +16,7 @@ from classes import rng as random
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
+from textwrap import wrap
 from typing import TYPE_CHECKING, Any, Optional
 
 from curses import KEY_NPAGE, KEY_PPAGE
@@ -468,7 +469,7 @@ def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
             points, price = training.lesson_points(player, skill), training.lesson_price(player, skill)
             offer = f"+{points} for {price} gold" if points else "nothing left to teach"
             lines.append(f"{chr(ord('a') + i)}) {skill} {skill_system.value(player, skill)}: {offer}")
-            lines.append(f"     {skill_system.SKILL_CONFIG.skills[skill].description}")
+            lines += [f"     {line}" for line in wrap(skill_system.SKILL_CONFIG.skills[skill].description, 74)]
         lines += ["", f"Trainers teach up to {skill_system.SETTINGS.training.max_value}. "
                       "Practice and skill books go further."]
         return header, lines, "a-z: pay for a lesson   Esc: leave"

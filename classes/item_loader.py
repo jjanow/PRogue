@@ -139,11 +139,11 @@ def build_consumable(item_data: dict[str, Any]) -> Item:
 
 def build_skill_book(item_data: dict[str, Any]) -> SkillBook:
     """What a ``teach_skill`` record teaches; ``ValueError`` when its numbers make no sense."""
-    book = SkillBook(str(item_data['skill']), item_data['value'], item_data.get('from', 0), item_data['up_to'])
-    if any(isinstance(n, bool) or not isinstance(n, int) for n in (book.points, book.lowest, book.highest)) \
-            or book.points < 1 or not 0 <= book.lowest <= book.highest:
+    points, lowest, highest = item_data['value'], item_data.get('from', 0), item_data['up_to']
+    if any(isinstance(n, bool) or not isinstance(n, int) for n in (points, lowest, highest)) \
+            or points < 1 or not 0 <= lowest <= highest:
         raise ValueError("a skill book needs whole numbers: value of 1 or more, and from no higher than up_to")
-    return book
+    return SkillBook(str(item_data['skill']), points, lowest, highest)
 
 
 def build_gear(item_data: dict[str, Any]) -> Item:
