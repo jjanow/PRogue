@@ -1192,6 +1192,7 @@
   },
   {
    "name": "Trainers",
+   "revision": "7083249 (workflow unchanged since 29a3308)",
    "assets": [
     {
      "key": "trainer_blademaster",
@@ -1199,8 +1200,10 @@
      "ids": [
       "npc.trainer.blademaster"
      ],
-     "prompt": "Single tiny iconic swordsman figure facing front, both arms raised high, a long bright steel sword in each hand, red headband, black hair, crimson red tunic, black trousers, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9001
+     "prompt": "Single tiny iconic swordsman figure facing front, big tan face, black topknot hair, red headband, crimson red tunic, black trousers, elbows bent, holding two short wide white swords pointing up, one on each side of the body, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 9106,
+     "colours": "kwWsXxpPRr",
+     "accepted": true
     },
     {
      "key": "trainer_drill_captain",
@@ -1208,8 +1211,10 @@
      "ids": [
       "npc.trainer.drill_captain"
      ],
-     "prompt": "Single tiny iconic woman soldier figure facing front, holding a very tall halberd with a huge steel axe blade upright beside her, thick blonde braids, yellow tunic, brown boots, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9011
+     "prompt": "Single tiny iconic woman army sergeant figure facing front, big tan face, short bright red hair, plain steel cap, bright yellow tunic with a brown belt, brown boots, holding upright a brown pole topped with one huge white crescent axe blade, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 9112,
+     "colours": "kswWXxYypPRrm",
+     "accepted": true
     },
     {
      "key": "trainer_armsman",
@@ -1218,7 +1223,9 @@
       "npc.trainer.armsman"
      ],
      "prompt": "Single tiny iconic knight figure facing front in full light grey plate armour, closed steel helmet with a red plume, a huge blue tower shield with a white stripe covering half the body, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9021
+     "seed": 9021,
+     "colours": "kGswWXxBb",
+     "accepted": true
     },
     {
      "key": "trainer_ascetic",
@@ -1227,7 +1234,8 @@
       "npc.trainer.ascetic"
      ],
      "prompt": "Single tiny iconic bald monk figure facing front in a bright orange robe with one bare shoulder, both bare fists raised in a boxing stance, no weapon, bare feet, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9031
+     "seed": 9031,
+     "accepted": true
     },
     {
      "key": "trainer_hunter",
@@ -1236,7 +1244,9 @@
       "npc.trainer.hunter"
      ],
      "prompt": "Single tiny iconic hunter figure facing front, dark green pointed hood and cloak, brown leather clothes, holding a huge curved wooden longbow upright in one hand, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9041
+     "seed": 9041,
+     "colours": "keFRrmMpPy",
+     "accepted": true
     },
     {
      "key": "trainer_retired_thief",
@@ -1244,8 +1254,9 @@
      "ids": [
       "npc.trainer.retired_thief"
      ],
-     "prompt": "Single tiny iconic old thief figure facing front, black hooded cloak, short grey beard, holding up a huge golden key in one hand, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9051
+     "prompt": "Single tiny iconic old thief figure facing front, dark grey hooded cloak, big tan face with black eyes, short light grey beard, holding up beside him one huge bright yellow key with a big round open ring at the top and teeth at the bottom, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 9353,
+     "accepted": true
     },
     {
      "key": "trainer_magister",
@@ -1254,7 +1265,8 @@
       "npc.trainer.magister"
      ],
      "prompt": "Single tiny iconic old wizard figure facing front, tall pointed purple hat, long purple robe, long white beard, holding a wooden staff topped with a big glowing light blue orb, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9061
+     "seed": 9064,
+     "accepted": true
     },
     {
      "key": "trainer_healer",
@@ -1262,8 +1274,9 @@
      "ids": [
       "npc.trainer.healer"
      ],
-     "prompt": "Single tiny iconic nun healer figure facing front, long white robe and white veil, light blue sash, holding a big round red potion bottle in front of her with both hands, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9071
+     "prompt": "Single tiny iconic nun healer figure facing front, big tan face clearly visible, light blue veil, long light blue robe with a white apron, holding up one huge round bright red potion bottle in one hand beside her, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 9271,
+     "accepted": true
     },
     {
      "key": "trainer_caravaner",
@@ -1272,7 +1285,9 @@
       "npc.trainer.caravaner"
      ],
      "prompt": "Single tiny iconic woman traveller figure facing front, wide brown brimmed hat, teal coat, an enormous brown backpack with a rolled red blanket on top showing above both shoulders, walking stick in one hand, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 9081
+     "seed": 9083,
+     "colours": "krRmTXpP",
+     "accepted": true
     }
    ]
   }
