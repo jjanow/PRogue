@@ -94,10 +94,10 @@ def test_a_haggler_pays_less_for_everything(game: Game) -> None:
     before = prices()
     give(game, 'haggler')
     for old, new in zip(before, prices(), strict=True):
-        assert abs(new - old * 0.92) <= 1.1
+        assert abs(new - old * 0.9) <= 1.1
 
 
-def test_a_good_salesman_gets_more_and_full_price_for_the_unknown(game: Game) -> None:
+def test_a_good_salesman_gets_more_most_of_all_for_the_unknown(game: Game) -> None:
     p = game.player
     p.charisma, p.appearance = 10, 10
     set_skill(game, 'Bartering', 250)
@@ -114,7 +114,7 @@ def test_a_good_salesman_gets_more_and_full_price_for_the_unknown(game: Game) ->
     before, unknown = offers()
     assert unknown == before // 2
     assert perks.choose(p, 'good_salesman')
-    assert all(abs(offer - before * 1.15) <= 1 for offer in offers())
+    assert all(abs(offer - before * share) <= 1 for offer, share in zip(offers(), (1.1, 0.825), strict=True))
 
 
 BARTERING = [perk.id for perk in PERKS.values() if perk.skill == 'Bartering']
