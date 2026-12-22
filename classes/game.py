@@ -1171,7 +1171,7 @@ class Game:
     def cast_spell(self, spell: Spell, aim: tuple[int, int]) -> None:
         """The player casts ``spell`` at ``aim``; kills are credited, then a turn passes."""
         from classes.systems.ai_system import COMBAT_NOISE
-        if self._refused('cast'):
+        if self._refused('cast') or spell.targeting != 'self' and self._refused('harm'):
             return
         if spell.targeting != 'self' and self.player.mana >= spell.mana_cost:
             aim = self._confused_aim(*aim)
@@ -1211,6 +1211,9 @@ class Game:
             return False
         if self.confirm_prompt is not None:
             self.handle_confirm_key(key)
+            return False
+        if self.on_map_screen() and effects.blocker(self.player, 'act') is not None:
+            self.process_turn()  # it struck outside a turn (an item's script): no free action
             return False
         if self.targeting_mode or self.message_log_mode or self.shop_mode:
             self.input_handler.handle_input(key)
@@ -1335,6 +1338,7 @@ class Game:
             self._generate_random_level()
 
     def _load_town_map(self) -> None:
+        effects.remove(self.player, effects.ROOT)  # it held the player to a spot left behind
         loader = StaticMapLoader()
         self.map, self.rooms, spawns, meta = loader.load(
             self.world.locations[self.town_id].map_path or _TOWN_MAP_PATH)
@@ -1456,6 +1460,7 @@ class Game:
     def _load_overworld(self, position: tuple[int, int] | None = None) -> None:
         self.in_town = False
         self.in_overworld = True
+        effects.remove(self.player, effects.ROOT)  # it held the player to a spot left behind
         self.dungeon_level = 0
         self.map = [list(row) for row in self.world.tiles]
         self.rooms = list(self.world.rooms)
@@ -2935,6 +2940,7 @@ class Game:
 
         Arriving ``via`` 'down' puts the player on the level's ``<``, 'up' on its ``>``.
         """
+        effects.remove(self.player, effects.ROOT)  # it held the player to a spot left behind
         self.max_depth = max(self.max_depth, self.dungeon_level)
         self.enemies = []
         self.items = []

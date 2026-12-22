@@ -39,7 +39,8 @@ ROOT = 'root'
 STEADFAST = 'steadfast'
 
 STACKING_RULES = frozenset({'max', 'replace', 'add'})
-ACTIONS = frozenset({'act', 'move', 'melee', 'shoot', 'cast', 'see'})
+# ``cast`` is any spell, ``harm`` one aimed at others.
+ACTIONS = frozenset({'act', 'move', 'melee', 'shoot', 'cast', 'harm', 'see'})
 BEHAVIORS = frozenset({'', 'flee', 'serve', 'stumble'})
 _TEXTS = frozenset({'start', 'start_other', 'tick', 'tick_other', 'end', 'end_other', 'refuse'})
 _KEYS = frozenset({

@@ -193,7 +193,7 @@ def test_what_the_player_cannot_do(game: Game) -> None:
     p.known_spells, p.max_mana, p.mana = ['magic_missile'], 50, 50
     refusals: dict[str, tuple[Callable[[], Any], ...]] = {
         'fear': (lambda: game.player_move_or_attack(1, 0),),
-        'charm': (lambda: game.player_move_or_attack(1, 0), game.start_fire, game.start_throw, game.start_cast,
+        'charm': (lambda: game.player_move_or_attack(1, 0), game.start_fire, game.start_throw,
                   lambda: game.cast_spell(SPELLS['magic_missile'], (6, 5))),
         'silence': (game.start_cast, lambda: game.cast_spell(SPELLS['magic_missile'], (6, 5))),
     }
@@ -205,6 +205,38 @@ def test_what_the_player_cannot_do(game: Game) -> None:
             assert str(game.messages[-1]).startswith(EFFECTS[effect_id].text['refuse']) and game.turn_count == turn
         p.status_comp.effects.clear()
     assert monster.health == 200 and p.mana == 50 and not game.spell_mode
+
+
+def test_a_charmed_player_may_still_cast_on_themself(game: Game) -> None:
+    game.player.mana = 50
+    effects.apply(game.player, 'charm', 5)
+    game.cast_spell(SPELLS['mage_armour'], (5, 5))
+    assert game.player.has_effect('shielded')
+
+
+def test_a_stun_from_outside_a_turn_leaves_no_free_action(game: Game) -> None:
+    monster = add_monster(game, 6, 5)
+    effects.apply(monster, 'stun', 50)
+    effects.apply(game.player, 'stun', 3)
+    game.handle_input(next(k for k, step in game.input_handler.direction_keys().items() if step == (1, 0)))
+    assert monster.health == 200 and not game.player.has_effect('stun')
+
+
+@pytest.mark.parametrize('effect_id', [*CONTROL, 'slow', 'silence'])
+def test_walking_exploring_and_resting_end_under_every_effect(game: Game, effect_id: str) -> None:
+    game.stdscr = None
+    for command in (lambda: game.walk_to(20, 10), game.auto_explore, game.rest_until_healed):
+        game.player.status_comp.effects.clear()
+        game.player.x, game.player.y, game.player.health = 5, 5, 499
+        effects.apply(game.player, effect_id, 6)
+        command()
+    assert not game.game_over
+
+
+def test_a_change_of_place_frees_a_rooted_player(game: Game) -> None:
+    effects.apply(game.player, 'root', 50)
+    game._load_overworld()  # pyright: ignore[reportPrivateUsage]
+    assert not game.player.has_effect('root')
 
 
 def test_a_rooted_player_strains_in_place_and_teleporting_frees_it(game: Game) -> None:

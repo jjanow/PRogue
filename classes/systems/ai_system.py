@@ -229,7 +229,7 @@ class AISystem:
                     setattr(player.stats, effect.stat, lowered)
                     game.messages.append(f"You feel your {effect.stat} drain away!")
             elif effect.kind == 'status':
-                effects.inflict(player, effect.status, game.messages, effect.duration or None, effect.amount,
+                effects.inflict(player, effect.status, game.messages, effect.duration or None, effect.amount or None,
                                 source=enemy.name)
             elif effect.kind == 'steal_gold':
                 stolen = min(player.money, random.randint(1, max(1, int(effect.amount))))

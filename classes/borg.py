@@ -239,7 +239,8 @@ class Borg:
         if blocker(p, 'cast') is not None:
             return []
         return [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
-                and s.effect in effects and s.mana_cost <= p.mana]
+                and s.effect in effects and s.mana_cost <= p.mana
+                and (s.targeting == 'self' or blocker(p, 'harm') is None)]
 
     def _restorative(self, effect: str, missing: float) -> Item | None:
         """Use the smallest dose that fills the deficit, or the strongest available."""

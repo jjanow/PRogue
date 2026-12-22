@@ -27,7 +27,7 @@
             "refuse": "You are too afraid to attack!",
             "end": "You are no longer afraid.", "end_other": "{name} is no longer afraid."}},
   {"id": "charm", "label": "Charmed", "turns": 5, "stacking": "max", "resist": "mind", "control": true,
-   "prevents": ["melee", "shoot", "cast"], "behavior": "serve", "ends_when_hurt": true,
+   "prevents": ["melee", "shoot", "harm"], "behavior": "serve", "ends_when_hurt": true,
    "text": {"start": "You are charmed!", "start_other": "{name} is charmed!",
             "refuse": "You can't bring yourself to do harm.",
             "end": "You are no longer charmed.", "end_other": "{name} is no longer charmed."}},
