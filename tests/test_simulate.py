@@ -67,9 +67,20 @@ class TestSlices(unittest.TestCase):
         worn = [s['item'] for s in game.player.equipment.values() if s['item'] is not None]
         self.assertGreaterEqual(len(worn), 12)
         self.assertTrue(all(w.enchantment == simulate.slice_enchantment(7) and not w.cursed for w in worn))
-        self.assertEqual(game.player.skills.values['Swords'], 600)
+        self.assertEqual(game.player.skills.values['Swords'], simulate.slice_skill_value(200, 7))
         self.assertEqual(simulate.slice_level_for_depth(1), 1)
         self.assertEqual(simulate.slice_level_for_depth(9), 9)
+
+    def test_pace_plays_recorded_floors_back(self) -> None:
+        log = simulate.record_practice('Warrior', 1, 3, max_turns=400)
+        self.assertTrue(any(isinstance(arg, simulate.Creature) for call in log.calls for arg in call))
+        blows = tuple(('Swords', 'weapon_hit', 200.0, simulate.Creature(0, True), True) for _ in range(40))
+        floors = [simulate.PracticeLog('Warrior', depth, False, blows) for depth in (1, 2, 5, 10, 15)]
+        values = simulate.replay_run('Warrior', floors, spend=False)
+        self.assertGreater(values[1]['Swords'], 200)
+        self.assertGreater(values[2]['Swords'], values[1]['Swords'])  # each floor has its own creatures
+        self.assertGreater(simulate.replay_run('Warrior', floors)[2]['Swords'], values[2]['Swords'])
+        self.assertIn('Swords', simulate.pace_report(['Warrior'], floors))
 
     def test_slice_is_reproducible(self) -> None:
         a = simulate.play_slice('Rogue', 3, 2, max_turns=600)

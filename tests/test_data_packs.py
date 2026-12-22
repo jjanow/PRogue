@@ -218,6 +218,10 @@ def test_a_pack_with_errors_is_left_out_and_named(tmp_path: Path) -> None:
     ({'materials/materials.json': [{'name': 'Odd Ore'}]}, 'power must be a number'),
     ({'monsters/a.json': {'name': 'x'}}, 'must hold a JSON list'),
     ({'monsters/a.json': [{'xp': 1}]}, "needs a text 'name'"),
+    ({'traits.json': [{'id': 'odd', 'name': 'Odd', 'modifiers': {'luck': 1}}]}, "unknown modifier 'luck'"),
+    ({'backgrounds.json': [{'id': 'odd', 'name': 'Odd', 'items': ['Spork']}]}, "unknown item 'Spork'"),
+    ({'backgrounds.json': [{'id': 'odd', 'name': 'Odd', 'contact': {'npc': 'Nobody', 'greeting': 'Hi', 'gold': 1}}]},
+     "unknown townsperson 'Nobody'"),
     ({'dungeon_themes.json': {'default': 'maze'}}, 'unknown keys'),
     ({'dungeon_themes.json': {'bands': [{'from': 1, 'to': 99, 'themes': {'nowhere': 1}}]}}, 'nowhere'),
 ])
@@ -529,3 +533,23 @@ def test_a_pack_adds_effects_that_its_monsters_and_spells_use(tmp_path: Path) ->
     assert effects.EFFECTS['dread'].control and spell_system.SPELLS['hush'].status == 'dread'
     data_packs.activate_base()
     assert 'dread' not in effects.EFFECTS and 'poison' in effects.EFFECTS
+
+
+def test_a_pack_adds_a_background_and_replaces_a_trait(tmp_path: Path) -> None:
+    from classes import backgrounds, class_loader
+    from classes.entity import Entity
+    base_traits = dict(backgrounds.TRAITS)
+    make_pack(tmp_path, 'origins', 'origins', {
+        'items/swords.json': [{'name': 'Oar', 'type': 'weapon', 'damage': {'min': 1, 'max': 4}}],
+        'backgrounds.json': [{'id': 'ferryman', 'name': 'Ferryman', 'items': ['Crude Oar', {'name': 'Wine', 'count': 2}],
+                              'contact': {'npc': 'Little Wren', 'greeting': 'Ahoy.', 'gold': 5}}],
+        'traits.json': [{'id': 'haunted', 'name': 'Haunted', 'modifiers': {'resist_cold': 0.5, 'speed': -5}}]})
+    data_packs.activate(list(installed().values()))
+    player = Entity(1, 1, '@', 'Hero', 50, 0, 0)
+    class_loader.apply_class(player, class_loader.all_classes[0])
+    backgrounds.apply_background(player, 'ferryman')
+    backgrounds.apply_traits(player, ['haunted'])
+    assert {'Crude Oar', 'Wine'} <= {item.name.removeprefix('+0 ') for item in player.inventory}
+    assert player.resistance('cold') == 0.5 and player.get_stat('speed') == player.speed - 5
+    data_packs.activate_base()
+    assert backgrounds.TRAITS == base_traits and 'ferryman' not in backgrounds.BACKGROUNDS

@@ -11,8 +11,11 @@ from unittest.mock import patch
 
 import pytest
 
-from classes import data_packs, effects, perk_menu, perks, rng
+from classes import data_packs, effects, perk_menu, perks, rng, skill_system
+from classes.bonuses import total
 from classes.borg import Borg
+from classes.character_sheet import sheet_pages
+from classes.character_values import damage_sources, defense_sources
 from classes.combat_system import CombatSystem
 from classes.ecs import RangedAttack
 from classes.entity import Entity
@@ -89,6 +92,7 @@ def test_every_slot_offers_two_perks_and_every_engine_part_is_used() -> None:
     skills = {perk.skill for perk in PERKS.values()}
     assert slots == {f"{skill}:{m}": 2 for skill in skills for m in perks.MILESTONES}
     whens = [m.when for p in PERKS.values() for m in p.modifiers] + [t.when for p in PERKS.values() for t in p.triggers]
+    whens += [b.when for p in PERKS.values() for b in p.bonuses]
     whens += [p.active.when for p in PERKS.values() if p.active is not None]
     assert {m.name for p in PERKS.values() for m in p.modifiers} == set(MODIFIERS)
     assert {t.on for p in PERKS.values() for t in p.triggers} == set(EVENTS) - {'struck'}  # see the test of it
@@ -100,14 +104,17 @@ BASE: dict[str, Any] = {'id': 'x', 'name': 'X', 'skill': 'Swords', 'milestone': 
 
 
 MISTAKES: list[tuple[dict[str, Any], str]] = [
-    ({}, 'needs modifiers'),
+    ({}, 'needs bonuses'),
     ({'milestone': 300}, 'milestone'),
     ({'skill': 'Juggling'}, 'unknown skill'),
     ({'colour': 1}, 'unknown keys'),
+    ({'bonuses': [{'add': {'luck': 1}}]}, 'unknown modifier'),
+    ({'bonuses': [{'add': {'armor': 1.5}}]}, 'whole number'),
+    ({'bonuses': [{'add': {'armor': 1}, 'when': {'killed': True}}]}, 'only depend on'),
     ({'modifiers': [{'modify': 'luck'}]}, 'unknown modifier'),
-    ({'modifiers': [{'modify': 'noise', 'add': 'x'}]}, 'numbers'),
-    ({'modifiers': [{'modify': 'noise', 'when': {'moon': True}}]}, 'unknown keys'),
-    ({'modifiers': [{'modify': 'noise', 'when': {'shield': 1}}]}, 'needs a bool'),
+    ({'modifiers': [{'modify': 'notice', 'add': 'x'}]}, 'numbers'),
+    ({'modifiers': [{'modify': 'notice', 'when': {'moon': True}}]}, 'unknown keys'),
+    ({'modifiers': [{'modify': 'notice', 'when': {'shield': 1}}]}, 'needs a bool'),
     ({'triggers': [{'on': 'sneeze', 'do': [{'do': 'forget'}]}]}, 'unknown event'),
     ({'triggers': [{'on': 'hit', 'do': []}]}, 'at least one action'),
     ({'triggers': [{'on': 'hurt', 'do': [{'do': 'attack'}]}]}, 'nothing is aimed at'),
@@ -129,7 +136,7 @@ def test_loader_names_what_is_wrong(extra: dict[str, Any], wrong: str) -> None:
 
 
 def test_an_id_twice_is_an_error() -> None:
-    record = {**BASE, 'modifiers': [{'modify': 'noise'}]}
+    record = {**BASE, 'modifiers': [{'modify': 'notice'}]}
     with pytest.raises(ValueError, match='twice'):
         perks.perks_from_records([record, record])
 
@@ -160,7 +167,7 @@ def test_choosing_on_the_skill_screen(game: Game) -> None:
     p.skills.points = 0
     game.handle_input(ord('S'))
     header, lines = game.renderer.skill_screen_lines()
-    assert '* picks a perk' in header and len(header) < 80 and sum(line[1] == '*' for line in lines) == 2
+    assert '* perk' in header and len(header) < 80 and sum(line[1] == '*' for line in lines) == 2
     order = perks.pending(p)
     game.handle_input(ord('*'))
     title, shown = perk_menu.choice_lines(game, 80)
@@ -182,6 +189,28 @@ def test_pending_choices_wait_without_a_screen_or_prompt(game: Game) -> None:
     game.player.skills.values['Swords'] = 1000
     game.handle_input(ord('l'))
     assert game.on_map_screen() and game.confirm_prompt is None and game.player.x == 6
+
+
+def test_the_sheet_counts_and_lists_perks(game: Game) -> None:
+    p = game.player
+    p.skills.values.update({'Swords': 1000, 'Shields': 1000})
+    before = total(damage_sources(p, p.melee_weapon)), p.defense
+    assert perks.choose(p, 'perfect_edge') and perks.choose(p, 'steady_guard') and perks.choose(p, 'shield_bash')
+    assert ('Perfect Edge', 3) in damage_sources(p, p.melee_weapon) and ('Steady Guard', 1.5) in defense_sources(p)
+    assert (total(damage_sources(p, p.melee_weapon)), p.defense) == (before[0] + 3, before[1] + 1.5)
+    page = '\n'.join(line for page in sheet_pages(game, 200, 80) if page.title == 'Perks' for line in page.lines)
+    assert 'Shield Bash (Shields 500) (1 turn, range 1, every 15 turns)' in page
+    assert 'Swords 250: Riposte or Lunge' in page and max(map(len, page.split('\n'))) < 80
+    next(s for s in p.equipment.values() if s['name'] == 'shield')['item'] = None
+    assert ('Steady Guard', 1.5) not in defense_sources(p)
+
+
+def test_a_lesson_past_a_milestone_opens_the_choice(game: Game) -> None:
+    game.player.skills.values['Swords'] = 240
+    game.process_turn()
+    skill_system.raise_value(game.player, 'Swords', 20)
+    game.process_turn()
+    assert perks.pending(game.player) == [('Swords', 250)] and 'has reached 250' in texts(game)
 
 
 # ----------------------------------------------------------------------
@@ -418,8 +447,8 @@ def hits_on_me(g: Game) -> int:
 def scene(g: Game, perk: Perk) -> dict[str, Any]:
     """Play the situation the perk is for; returns everything it could have changed."""
     p = g.player
-    state = {k: v for part in (*perk.modifiers, *perk.triggers) for k, v in part.when.items()}
-    names = {m.name for m in perk.modifiers}
+    state = {k: v for part in (*perk.bonuses, *perk.modifiers, *perk.triggers) for k, v in part.when.items()}
+    names = {m.name for m in perk.modifiers} | {key for b in perk.bonuses for key in b.add}
     events = {t.on for t in perk.triggers}
     state['kill'] = 'kill' in events
     if 'self_below' in state:
@@ -526,7 +555,8 @@ def test_every_perk_changes_what_happens(game: Game, perk_id: str, tmp_path: Pat
 
 def _parts(perk: Perk) -> list[Perk]:
     """The perk without one of its modifiers or actions, for each of them."""
-    lesser = [replace(perk, modifiers=tuple(m for m in perk.modifiers if m is not gone)) for gone in perk.modifiers]
+    lesser = [replace(perk, bonuses=tuple(b for b in perk.bonuses if b is not gone)) for gone in perk.bonuses]
+    lesser += [replace(perk, modifiers=tuple(m for m in perk.modifiers if m is not gone)) for gone in perk.modifiers]
     for trigger in perk.triggers:
         lesser += [replace(perk, triggers=tuple(
             replace(t, do=tuple(a for a in t.do if a is not gone)) for t in perk.triggers)) for gone in trigger.do]

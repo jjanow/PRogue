@@ -117,6 +117,13 @@ def enemy_seen(enemy: Entity, visible: Sequence[Sequence[bool]], origin: tuple[i
     return not effects.is_invisible(enemy) or chebyshev(origin, (enemy.x, enemy.y)) <= 1
 
 
+def compass(dx: int, dy: int) -> str:
+    """The direction of an offset in words: "north", "southeast" (y grows southward)."""
+    vertical = '' if abs(dy) * 2 < abs(dx) else 'south' if dy > 0 else 'north'
+    horizontal = '' if abs(dx) * 2 < abs(dy) else 'east' if dx > 0 else 'west'
+    return vertical + horizontal
+
+
 def _empty_targets() -> list[Entity]:
     return []
 
@@ -265,11 +272,12 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
     """What the player knows about the tile at (x, y): terrain, monster and items."""
     if not (0 <= y < len(game.map) and 0 <= x < len(game.map[y])):
         return ["There is nothing there."]
+    tracked = [f"You track {with_article(e.name)} here." for e in game.tracked_enemies() if (e.x, e.y) == (x, y)]
     if not game.explored[y][x]:
-        return ["You don't know what is there."]
+        return tracked or ["You don't know what is there."]
     visible = game.visible[y][x]
     where = "You see" if visible else "You remember"
-    lines: list[str] = []
+    lines: list[str] = tracked
     if (x, y) == (game.player.x, game.player.y):
         lines.append("That is you.")
     elif visible:
@@ -284,7 +292,7 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
         if game.in_town:
             npc = next((n for n in game.town.npcs if (n.x, n.y) == (x, y)), None)
             if npc is not None:
-                lines.append(f"You see {npc.name}. Walk into them to talk.")
+                lines.append(f"You see {npc.name}. Walk into them to {'train' if npc.trainer else 'talk'}.")
     items = [
         game.item_name(item) for item in game.items
         if (item.x, item.y) == (x, y) and (visible or item.seen)

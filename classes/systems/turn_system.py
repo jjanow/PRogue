@@ -4,10 +4,14 @@ from classes import effects, perks
 from classes import rng as random
 from typing import TYPE_CHECKING, Protocol
 
-from classes.class_loader import get_class
+from classes.bonuses import total
+from classes.character_values import mana_bonus_sources
 from classes.ecs import ACTION_COST
 from classes.equipment_affixes import regenerate_from_gear
-from classes.skill_system import FIRST_AID, practice, regen_interval
+from classes.skill_system import (
+    FIRST_AID, MEDITATION, camp_safety, depth_difficulty, practice, regen_interval,
+    whole_level,
+)
 from classes.spell_system import regenerate_mana
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import StatusSystem, StatusTickResult
@@ -32,6 +36,8 @@ class _GameLike(Protocol):
     killed_by: str
     visible: list[list[bool]]
     rest_mode: bool
+    dungeon_level: int
+    dungeon_id: str
 
     def handle_player_death(self) -> None: ...
     def spawn_from_stairs(self) -> None: ...
@@ -89,10 +95,13 @@ class TurnSystem:
             return StatusTickResult()
 
         game.turn_count += 1
-        player_class = get_class(game.player.player_class)
         multiplier = game.game_config.rest_regen_multiplier if game.rest_mode else 1.0
-        regenerate_mana(game.player, bonus=player_class.mana_regen_bonus if player_class else 0.0,
-                        multiplier=multiplier)
+        mana = int(game.player.mana)
+        regenerate_mana(game.player, multiplier=multiplier, bonus=total(mana_bonus_sources(game.player)))
+        if int(game.player.mana) > mana:
+            game.messages.extend(practice(
+                game.player, MEDITATION, 'mana_recovered', depth_difficulty(game.dungeon_level),
+                whole_level(game.dungeon_id, game.dungeon_level)))
 
         if game.turn_count % regen_interval(game.player) == 0:
             # One point per interval, ``multiplier`` points while resting.
@@ -101,13 +110,14 @@ class TurnSystem:
             game.player.health += heal_amount
             if heal_amount > 0:
                 game.messages.append(f"You feel a bit better. (+{heal_amount} HP)")
-                game.messages.extend(practice(game.player, FIRST_AID, 'first_aid_heal'))
+                game.messages.extend(practice(
+                    game.player, FIRST_AID, 'first_aid_heal', depth_difficulty(game.dungeon_level)))
 
         respawn = game.game_config.respawn
         if (game.allow_enemy_spawning and respawn.chance > 0
                 and game.turn_count - game.last_spawn_turn >= respawn.interval):
             game.last_spawn_turn = game.turn_count
-            if random.random() < respawn.chance:
+            if random.random() < respawn.chance * (camp_safety(game.player) if game.rest_mode else 1.0):
                 game.spawn_from_stairs()
 
         for item in game.items:

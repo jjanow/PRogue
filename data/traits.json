@@ -1,0 +1,14 @@
+[
+  {"id": "night_eyes", "name": "Night Eyes", "description": "Your eyes shine in the dark, and flame hurts them.",
+   "modifiers": {"dark_sight": 2, "appearance": -4, "resist_fire": -0.25}},
+  {"id": "glass_jaw", "name": "Glass Jaw", "description": "You learned to dodge because you can't take a punch.",
+   "modifiers": {"defense": 2, "resist_physical": -0.2}},
+  {"id": "iron_stomach", "name": "Iron Stomach", "description": "Nothing you swallow does you harm, or much good.",
+   "modifiers": {"resist_poison": 0.5, "food": -0.3}},
+  {"id": "haunted", "name": "Haunted", "description": "The dead whisper what is near, and rattle after you.",
+   "modifiers": {"sensing": 4, "noise": 0.3}},
+  {"id": "quick_study", "name": "Quick Study", "description": "You learn by doing; killing teaches you less.",
+   "modifiers": {"practice": 0.25, "kill_xp": -0.1}},
+  {"id": "bad_luck", "name": "Bad Luck", "description": "Things go wrong around you. You learn from every one.",
+   "modifiers": {"level_points": 5, "attack": -1, "ranged_attack": -1, "defense": -1}}
+]

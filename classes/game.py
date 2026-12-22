@@ -44,6 +44,7 @@ from classes.item_loader import (
     forge_equipment,
     is_artifact,
     quest_artifact_names,
+    SKILL_BOOK_EFFECT,
     spellbook_spells,
 )
 from classes.game_config import GameConfig, OverworldConfig, load_game_config
@@ -56,14 +57,17 @@ from curses import KEY_DOWN, KEY_NPAGE, KEY_PPAGE, KEY_UP
 from classes.input_handler import InputHandler
 from classes.message_log import MessageLog, more_pages, plural, unread_lines, with_article
 from classes.options import Options, auto_pickup_wanted, is_gold, load_options
-from classes.targeting import TargetingState, blocking_tiles, chebyshev, describe_tile, enemy_seen, visible_targets
+from classes.targeting import TargetingState, blocking_tiles, chebyshev, compass, describe_tile, enemy_seen, visible_targets
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.borg import Borg
-from classes import perk_menu
+from classes import backgrounds, perk_menu
+from classes.bonuses import total
+from classes.character_sheet import COMBAT_PAGE, sheet_pages
+from classes.character_values import dark_sight_sources, light_sources, shot_dice, sight_sources
 from classes.keybindings_loader import first_key
 from classes.perk_menu import PerkChoice
-from classes.stat_effects import corridor_sight_radius, doorway_sight, effect_hint, senses_kind
+from classes.stat_effects import effect_hint, senses_kind
 from classes import skill_system
 from classes.locks import place_locks
 from classes.spell_system import Spell, ball_hits, cast as resolve_cast, get_spell, learn_spell, max_mana_for
@@ -92,6 +96,7 @@ from classes import features as room_features
 from classes.features import FeatureMenu, FeatureState
 from classes import quests
 from classes import town as town_life
+from classes import training
 from classes.town import BANK_TILE, BOARD_TILE, TownMenu, TownState
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import STATUS_CONFIG, StatusSystem, StatusTickResult, hunger_state
@@ -100,6 +105,11 @@ from classes.systems.turn_system import TurnSystem
 _TOWN_MAP_PATH = Path(__file__).parent.parent / "data" / "maps" / "town.json"
 # Monsters never spawn this close (Chebyshev tiles) to where the player arrives on a level.
 ARRIVAL_SAFE_RADIUS = 5
+# Survival: what foraging finds, and the dungeon depth travel on the overworld is as hard as.
+FORAGE_ITEM = 'Wild Berries'
+TRAVEL_DEPTH = 5
+# A shorter rest teaches nothing about camping.
+CAMP_TURNS = 20
 # Chance per new dungeon level that an out-of-depth unique is placed on it,
 # and how far (in challenge rating) above the level's normal pool it may be.
 UNIQUE_SPAWN_CHANCE = 0.15
@@ -203,8 +213,8 @@ class Game:
         self.town_menu: TownMenu | None = None
         self.inventory_view = InventoryView()
         self.inventory_mode: bool = False
-        self.character_screen_mode: bool = False
         self.character_stats_mode: bool = False
+        self.sheet_page: int = 0
         self.equipment_mode: bool = False
         self.equipment_slot: str | None = None
         self.backpack_mode: bool = False
@@ -215,6 +225,7 @@ class Game:
         self.spell_mode: bool = False
         # The skill screen (S): values, titles, effects and spending skill points.
         self.skills_mode: bool = False
+        self.skills_page: int = 0
         # The abilities menu (a) and the perk choice opened from the skill screen
         # (``classes/perk_menu.py``); ``perk_aim`` is the tile an active perk is used on.
         self.ability_mode: bool = False
@@ -262,7 +273,6 @@ class Game:
         self.speed_field: str | None = None
         self.speed_input: str = ""
         self.options_status: str = ""
-        self.combat_stats_mode: bool = False
         self.save_manager = SaveManager()
         self.save_mode: bool = False
         self.load_mode: bool = False
@@ -443,7 +453,7 @@ class Game:
         """True when the main loop draws the plain map (no menu, screen or targeting cursor)."""
         return not (
             self.player.stats.pending_stat_levels or self.message_log_mode
-            or self.character_stats_mode or self.combat_stats_mode
+            or self.character_stats_mode
             or self.examined_item is not None or self.inventory_mode or self.backpack_mode
             or self.drop_mode or self.throw_mode or self.shop_mode or self.spell_mode
             or self.skills_mode or self.ability_mode or self.identify_mode or self.feature_menu is not None
@@ -559,6 +569,11 @@ class Game:
     def travel_page_size(self) -> int:
         return self.menu_page_size(TRAVEL_PAGE_SIZE, 2)
 
+    @property
+    def skills_page_size(self) -> int:
+        """Skills a page lists: the header, a blank row and the message at the bottom take four rows."""
+        return self.menu_page_size(26, 4)
+
     def resize_menus(self) -> None:
         """Reflow the visible list and reset its letter assignments when row counts change."""
         if self.stdscr is None:
@@ -568,6 +583,7 @@ class Game:
             self.backpack_page = 0
             self.shop_page = 0
             self.travel_page = 0
+            self.skills_page = 0
             if self.town_menu is not None:
                 self.town_menu.page = 0
         self.screen_height, self.screen_width = height, width
@@ -602,7 +618,20 @@ class Game:
             self.messages.append(f"You picked up {count} {plural(self.item_name(item), count)}.")
         else:
             self.messages.append(f"You picked up {with_article(self.item_name(item))}.")
+        self._handle_unknown(item)
         self._sense_item(item)
+
+    def _handle_unknown(self, item: Item) -> None:
+        """Item Lore: handling an unidentified item trains it, and identifies one within the player's skill."""
+        if self.identification.is_fully_known(item):
+            return
+        known = skill_system.recognises(self.player, item)
+        if known:
+            self.identification.identify_fully(item)
+            self.messages.append(f"You know your goods: this is {with_article(self.item_name(item))}.")
+        self.messages.extend(skill_system.practice(
+            self.player, skill_system.ITEM_LORE, 'item_handled', skill_system.worth_difficulty(skill_system.full_worth(item)),
+            item.name, known))
 
     @property
     def identification(self) -> Identification:
@@ -667,8 +696,8 @@ class Game:
         game.inventory_view = InventoryView()
         game.items_per_page = 26
         game.inventory_mode = False
-        game.character_screen_mode = False
         game.character_stats_mode = False
+        game.sheet_page = 0
         game.equipment_mode = False
         game.equipment_slot = None
         game.backpack_mode = False
@@ -678,6 +707,7 @@ class Game:
         game.identify_mode = False
         game.spell_mode = False
         game.skills_mode = False
+        game.skills_page = 0
         game.ability_mode = False
         game.perk_choice = None
         game.perk_aim = None
@@ -717,7 +747,6 @@ class Game:
         game.speed_field = None
         game.speed_input = ""
         game.options_status = ""
-        game.combat_stats_mode = False
         game.save_manager = SaveManager()
         game.save_mode = False
         game.load_mode = False
@@ -762,9 +791,12 @@ class Game:
 
     def open_character_stats_screen(self) -> None:
         self.character_stats_mode = True
+        self.sheet_page = 0
 
     def open_combat_stats_screen(self) -> None:
-        self.combat_stats_mode = True
+        """The character sheet, open at its combat page."""
+        self.character_stats_mode = True
+        self.sheet_page = next(i for i, page in enumerate(sheet_pages(self)) if page.title == COMBAT_PAGE)
 
     def spawn_item_in_inventory(self) -> None:
         item = self.create_random_item()
@@ -991,11 +1023,7 @@ class Game:
         x, y = self._confused_aim(x, y)
         ammo, _ = stack
         self.player.remove_item(ammo)
-        damage = dict(ammo.ammo_damage or {'min': 1, 'max': 2})
-        if isinstance(launcher.damage, dict):
-            damage['min'] = damage.get('min', 1) + launcher.damage.get('min', 0)
-            damage['max'] = damage.get('max', 1) + launcher.damage.get('max', 0)
-        self._launch(ammo, (x, y), max(1, launcher.range), damage, fired=True, weapon=launcher)
+        self._launch(ammo, (x, y), max(1, launcher.range), shot_dice(ammo, launcher), fired=True, weapon=launcher)
         return True
 
     def start_throw(self) -> None:
@@ -1101,19 +1129,13 @@ class Game:
                 if defeated:
                     self.messages.append(f"{target.name} is defeated!")
             else:
-                skill_accuracy, skill_damage = skill_system.ranged_bonuses(self.player, fired)
-                accuracy_bonus = weapon.attack_accuracy if weapon else 0
-                damage_bonus = weapon.damage_bonus if weapon else 0
                 hit, defeated = self.combat_system.ranged_attack(
                     self.player, target, damage, chebyshev(origin, flight.landing),
-                    self.messages, name, accuracy_bonus + skill_accuracy, damage_bonus,
-                    skill_damage=skill_damage, weapon=weapon,
-                    skill=skill_system.ARCHERY if fired else skill_system.THROWN,
+                    self.messages, name, weapon, fired,
                 )
-                if hit:
-                    skill = skill_system.ARCHERY if fired else skill_system.THROWN
-                    self.messages.extend(skill_system.practice(
-                        self.player, skill, 'ranged_hit' if fired else 'thrown_hit'))
+                self.messages.extend(skill_system.practice(
+                    self.player, skill_system.ARCHERY if fired else skill_system.THROWN,
+                    'ranged_hit' if fired else 'thrown_hit', skill_system.creature_difficulty(target), target, hit))
             if defeated and target in self.enemies:
                 self._enemy_defeated(self.player, target)
             elif target in self.enemies:
@@ -1173,20 +1195,29 @@ class Game:
 
     def open_skill_screen(self) -> None:
         self.skills_mode = True
+        self.skills_page = 0
 
     def handle_skills_input(self, key: int) -> None:
-        """Skill screen: a letter spends skill points on that skill, Esc closes."""
+        """Skill screen: a letter spends skill points on that skill, ``*`` chooses a perk, + and - turn
+        the page, Esc closes."""
         if self.perk_choice is not None or key == perk_menu.CHOOSE_KEY:
             perk_menu.handle_choice_key(self, key)
             return
         if key == 27:
             self.skills_mode = False
             return
-        if not 97 <= key <= 122:
-            return
         names = skill_system.skill_names()
-        index = key - 97
-        if not 0 <= index < len(names):
+        size = self.skills_page_size
+        if key in (ord('+'), ord('='), KEY_NPAGE):
+            self.skills_page = min(self.skills_page + 1, (len(names) - 1) // size)
+            return
+        if key in (ord('-'), KEY_PPAGE):
+            self.skills_page = max(0, self.skills_page - 1)
+            return
+        if not 97 <= key < 97 + size:
+            return
+        index = key - 97 + self.skills_page * size
+        if index >= len(names):
             return
         _, message = skill_system.spend_points(self.player, names[index])
         self.messages.append(message)
@@ -1202,11 +1233,30 @@ class Game:
             return
         self.cast_spell(spell, (x, y))
 
+    def _cast_challenge(self, spell: Spell) -> tuple[float, Entity | None] | None:
+        """What a spell on the player themselves is cast against: (difficulty, creature that teaches).
+
+        Healing answers a wound, so it needs one and counts the depth. Any other spell (a ward,
+        a blink) needs a foe in sight that has noticed the player. ``None``: nothing to learn.
+        """
+        if spell.targeting != 'self':
+            return None
+        if spell.effect == 'heal':
+            hurt = self.player.health < self.player.max_health
+            return (skill_system.depth_difficulty(self.dungeon_level), None) if hurt else None
+        foes = [e for e in self.enemies
+                if e.health > 0 and not skill_system.is_unaware(e) and self.visible[e.y][e.x]]
+        if not foes:
+            return None
+        foe = skill_system.best_teacher(foes)
+        return skill_system.creature_difficulty(foe), foe
+
     def cast_spell(self, spell: Spell, aim: tuple[int, int]) -> None:
         """The player casts ``spell`` at ``aim``; kills are credited, then a turn passes."""
         from classes.systems.ai_system import COMBAT_NOISE
         if self._refused('cast') or spell.targeting != 'self' and self._refused('harm'):
             return
+        challenge = self._cast_challenge(spell)
         if spell.targeting != 'self' and self.player.mana >= spell.mana_cost:
             aim = self._confused_aim(*aim)
         result = resolve_cast(
@@ -1215,8 +1265,16 @@ class Game:
         )
         if result is None:
             return
-        self.messages.extend(skill_system.practice(
-            self.player, skill_system.school_skill(spell.school), 'spell_cast'))
+        victims = [v for v in result.hits if v is not self.player]
+        if victims:
+            foe = skill_system.best_teacher(victims)
+            challenge = (skill_system.creature_difficulty(foe), foe)
+        if challenge is not None:
+            against, source = challenge
+            event = 'spell_cast' if victims else 'spell_heal' if spell.effect == 'heal' else 'spell_ward'
+            self.messages.extend(skill_system.practice(
+                self.player, skill_system.school_skill(spell.school), event,
+                skill_system.spell_difficulty(spell.level, against), source))
         self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE * 0.5)
         if spell.effect == 'teleport':
             self.invalidate_flow_field()
@@ -1282,8 +1340,6 @@ class Game:
             town_life.handle_town_menu_key(self, key)
         elif self.travel_mode:
             self.handle_travel_key(key)
-        elif self.character_screen_mode:
-            self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
             self.input_handler.handle_character_stats_input(key)
         elif key in kb.inventory:
@@ -1355,9 +1411,6 @@ class Game:
 
     def draw_inventory(self, stdscr: Screen) -> None:
         self.renderer.draw_inventory(stdscr)
-
-    def draw_character_screen(self, stdscr: Screen) -> None:
-        self.renderer.draw_character_screen(stdscr)
 
     def draw_equipment_screen(self, stdscr: Screen) -> None:
         self.renderer.draw_equipment_screen(stdscr)
@@ -1452,6 +1505,7 @@ class Game:
             self.invalidate_flow_field()
         self._scatter_floor_gold()
         self._choose_dark_rooms()
+        training.place_book(self)
         self.update_fov()
 
     def _choose_dark_rooms(self) -> None:
@@ -1547,6 +1601,7 @@ class Game:
                     destinations.append(('Quest board', (x, y)))
                 elif tile == BANK_TILE:
                     destinations.append(('Valley Bank', (x, y)))
+        destinations += [(npc.name, (npc.x, npc.y)) for npc in self.town.npcs if npc.trainer]
         if self.town_gate is not None:
             destinations.insert(0, ('Town gate', self.town_gate))
         return destinations
@@ -1646,6 +1701,7 @@ class Game:
         enemy.ai_state.state = 'alert'
         self.enemies.append(enemy)
         self.messages.append('You hear something following you.')
+        self._hear_arrival(enemy)
 
     def _drop_lost_pursuers(self) -> list[Entity]:
         """Remove (and return) the overworld monsters out of sight with no path to the player
@@ -1730,7 +1786,8 @@ class Game:
 
     def _place_town_items(self) -> None:
         for item in self.items:
-            if item.x is None or item.y is None or not self.is_valid_move(item.x, item.y):
+            if (item.x is None or item.y is None or not self.is_valid_move(item.x, item.y)
+                    or (item.x, item.y) in town_life.trainer_spots(self)):
                 item.x, item.y = self.player.x, self.player.y
 
     def restore_legacy_town(self) -> None:
@@ -1968,6 +2025,7 @@ class Game:
             if (x, y) != (self.player.x, self.player.y):
                 self.map[y][x] = SHOPKEEPER_TILE
                 self.shops[(x, y)] = make_shop(kind_id, x, y, depth)
+        training.stock_books(self)
 
     def add_town_shops(self) -> None:
         """Shopkeepers for a town map saved before shops existed (stamped in, freshly stocked)."""
@@ -2179,6 +2237,7 @@ class Game:
         for x, y in tiles[:count]:
             enemy = self._make_enemy(x, y)
             enemy.ai_state.state = 'alert'
+            enemy.skills.teaches = False
             self.enemies.append(enemy)
         return min(count, len(tiles))
 
@@ -2206,6 +2265,7 @@ class Game:
         enemy.ai_state.state = "idle"
         self.enemies.append(enemy)
         self._spawn_pack_mates(enemy, template)
+        self._hear_arrival(enemy)
 
     def _stair_entry_spot(self) -> tuple[int, int] | None:
         """A free tile on or next to a stair that the player cannot see, or ``None``."""
@@ -2284,6 +2344,7 @@ class Game:
         queue: deque[tuple[int, int]] = deque([(px, py)])
         directions = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]
         limit = max(OVERWORLD_PURSUIT_STEPS, self.world.sight_radius) if self.in_overworld else None
+        trainers = town_life.trainer_spots(self)
         while queue:
             x, y = queue.popleft()
             if limit is not None and dist[(x, y)] >= limit:
@@ -2291,7 +2352,8 @@ class Game:
             for dx, dy in directions:
                 nx, ny = x + dx, y + dy
                 if (nx, ny) not in dist and 0 <= nx < self.width and 0 <= ny < self.height:
-                    if self.map[ny][nx] in passable and (nx, ny) not in self.locked_doors:
+                    if (self.map[ny][nx] in passable and (nx, ny) not in self.locked_doors
+                            and (nx, ny) not in trainers):
                         dist[(nx, ny)] = dist[(x, y)] + 1
                         prev[(nx, ny)] = (x, y)
                         queue.append((nx, ny))
@@ -2344,9 +2406,60 @@ class Game:
         if not self.game_over:
             perks.announce(self.player, self.messages, first_key(self.input_handler.kb.skills))
         trap_system.passive_detect(self)
+        self._note_creatures()
         if self.in_town:
             town_life.wander_npcs(self)
         return result
+
+    def tracked_enemies(self) -> list[Entity]:
+        """The monsters out of sight that Tracking tells the player of."""
+        radius = int(total(skill_system.sensing_sources(self.player)))
+        if radius <= 0:
+            return []
+        origin = (self.player.x, self.player.y)
+        # An invisible monster on a tile in view stays hidden: there is nothing there to follow.
+        return [e for e in self.enemies if e.health > 0 and chebyshev(origin, (e.x, e.y)) <= radius
+                and not self.visible[e.y][e.x]]
+
+    def _note_creatures(self) -> None:
+        """The first sight of each creature trains Tracking, more when it was near enough to be tracked."""
+        if not self.player.skills.learns:
+            return
+        radius = skill_system.tracking_radius(self.player)
+        origin = (self.player.x, self.player.y)
+        for enemy in self.enemies:
+            if skill_system.TRACKING not in enemy.skills.lessons and enemy_seen(enemy, self.visible, origin):
+                self.messages.extend(skill_system.practice(
+                    self.player, skill_system.TRACKING, 'creature_met', skill_system.creature_difficulty(enemy), enemy,
+                    chebyshev(origin, (enemy.x, enemy.y)) <= radius))
+                enemy.skills.lessons.setdefault(skill_system.TRACKING, 1)
+
+    def _hear_arrival(self, enemy: Entity) -> None:
+        """Perception: maybe hear where a monster that arrives out of sight is."""
+        chance = skill_system.ambush_hearing(self.player)
+        heard = chance > 0 and random.random() < chance
+        if heard:
+            where = compass(enemy.x - self.player.x, enemy.y - self.player.y)
+            self.messages.append(f"You hear {with_article(enemy.name)} to the {where}.")
+        self.messages.extend(skill_system.practice(
+            self.player, skill_system.PERCEPTION, 'ambush_heard', skill_system.creature_difficulty(enemy), enemy, heard))
+
+    def _live_off_the_land(self) -> None:
+        """Survival on a travel step: maybe no hunger, maybe a handful of berries (never more than two carried)."""
+        p = self.player
+        if skill_system.spares_hunger(p, self.turn_count):
+            p.status_comp.hunger_ticks -= 1
+        challenge = skill_system.depth_difficulty(TRAVEL_DEPTH)
+        self.messages.extend(skill_system.practice(p, skill_system.SURVIVAL, 'travel_step', challenge))
+        chance = skill_system.forage_chance(p)
+        wild = self.world.encounter_chances.get(self.map[p.y][p.x], 0) > 0
+        if not wild or chance <= 0 or sum(n for i, n in p.inventory.items() if i.name == FORAGE_ITEM) >= 2:
+            return
+        if random.random() < chance:
+            berries = copy.copy(next(i for i in all_consumables if i.name == FORAGE_ITEM))
+            p.add_item(berries)
+            self.messages.append(f"You find {self.item_name(berries)} on the way.")
+            self.messages.extend(skill_system.practice(p, skill_system.SURVIVAL, 'forage', challenge))
 
     def _refused(self, action: str) -> bool:
         """True, with the reason logged, if a status effect keeps the player from ``action``."""
@@ -2503,9 +2616,6 @@ class Game:
                 self.equip_item(item)
             else:
                 self.use_item(item)
-
-    def open_character_screen(self) -> None:
-        self.character_screen_mode = True
 
     def use_stairs(self, direction: str) -> None:
         if self._refused('move'):
@@ -2769,6 +2879,15 @@ class Game:
         return (p.health >= p.max_health and p.mana >= p.max_mana * mana_fraction - 1e-9
                 and p.psi >= p.max_psi)
 
+    def _practise_camping(self, undisturbed: bool) -> None:
+        """A rest in the wild or a dungeon trains Survival, less each time on the same level."""
+        if self.in_town:
+            return
+        self.messages.extend(skill_system.practice(
+            self.player, skill_system.SURVIVAL, 'camp',
+            skill_system.depth_difficulty(TRAVEL_DEPTH if self.in_overworld else self.dungeon_level),
+            'wild' if self.in_overworld else skill_system.whole_level(self.dungeon_id, self.dungeon_level), undisturbed))
+
     def rest_until_healed(self, mana_fraction: float = 1.0) -> None:
         """Rest until health and psi are full and mana is at least ``mana_fraction`` of its
         maximum (full by default), or something interrupts."""
@@ -2783,6 +2902,7 @@ class Game:
 
         self.messages.append("You begin to rest...")
         self.rest_mode = True
+        began = self.turn_count
 
         display = as_display(self.stdscr) if self.stdscr is not None else None
 
@@ -2798,11 +2918,14 @@ class Game:
 
                 if self._rested(mana_fraction):
                     self.messages.append("You wake feeling fully rested.")
+                    if self.turn_count - began >= CAMP_TURNS:
+                        self._practise_camping(True)
                     need_draw = True
                     break
 
                 if self.any_enemy_seen():
                     self.messages.append("Your rest is interrupted by a nearby enemy!")
+                    self._practise_camping(False)
                     need_draw = True
                     break
 
@@ -2902,6 +3025,8 @@ class Game:
             race=player.race,
             player_class=player.player_class,
             borg_used=self.borg_used,
+            background=background.name if (background := backgrounds.of(player)) else '',
+            traits=[trait.name for trait in backgrounds.traits_of(player)],
             seed=self.seed,
             character_level=player.level,
             depth=max(self.dungeon_level, self.max_depth),
@@ -3144,9 +3269,9 @@ class Game:
         in_overworld = self.in_overworld
         distance_estimate = chebyshev if in_overworld else self.heuristic
 
-        avoid: set[tuple[int, int]] = set()
+        avoid = town_life.trainer_spots(self) - {goal_pos}
         if consider_enemies:
-            avoid = {
+            avoid |= {
                 (e.x, e.y)
                 for e in self.enemies
                 if (e.x, e.y) != start_pos and (e.x, e.y) != goal_pos and e.health > 0
@@ -3154,7 +3279,7 @@ class Game:
         if avoid_other_locations:
             avoid.update(site.position for site in self.world.locations.values() if site.position != goal_pos)
         if avoid_town_npcs:
-            avoid.update((npc.x, npc.y) for npc in self.town.npcs)
+            avoid.update((npc.x, npc.y) for npc in self.town.npcs if (npc.x, npc.y) != goal_pos)
 
         neighbors = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]
         close_set: set[tuple[int, int]] = set()
@@ -3283,23 +3408,25 @@ class Game:
             prev_x, prev_y = x, y
         return True
 
+    @property
+    def open_sight(self) -> int:
+        """The least the player sees on open ground here (the overworld, caves); 0 where walls close in."""
+        if self.in_overworld:
+            return self.world.sight_radius
+        return 0 if self.in_town else get_theme(self.level_theme).sight_radius
+
     def update_fov(self, radius: int | None = None) -> None:
         """Update which tiles are visible using line of sight and mark them as explored."""
         px, py = self.player.x, self.player.y
         player_room = self.get_room(px, py)
         perception = self.player.get_stat('perception')
-        corridor_radius = corridor_sight_radius(perception)
-        open_sight = (self.world.sight_radius if self.in_overworld else
-                      0 if self.in_town else get_theme(self.level_theme).sight_radius)
+        open_sight = self.open_sight
+        corridor_radius = int(total(sight_sources(self.player, open_sight)))
+        doorway_reach = int(total(dark_sight_sources(self.player)) - 1 + total(light_sources(self.player)))
         if open_sight:
             # An open layout (caves): plain line of sight to this radius, chambers or not.
             player_room = None
-            corridor_radius = max(corridor_radius, open_sight)
         limited_sight = player_room is None or player_room in self.dark_rooms
-        doorway_reach = doorway_sight(perception)
-        light = int(effects.stat_bonus(self.player, 'light'))
-        corridor_radius += light
-        doorway_reach += light
         if radius is None:
             radius = corridor_radius if limited_sight else max(self.width, self.height)
         elif limited_sight:
@@ -3394,6 +3521,7 @@ class Game:
         else:
             eq_item = item_key
 
+        self._handle_unknown(eq_item)
         message = self.player.equip_item(eq_item)
         self.messages.append(message)
 
@@ -3436,6 +3564,13 @@ class Game:
             return
         if item.effect_type == 'learn_spell':
             self._read_spellbook(item, name_before)
+            return
+        if item.effect_type == SKILL_BOOK_EFFECT:
+            refusal = training.book_refusal(self.player, item)
+            if refusal is None:
+                self.player.remove_item(item)
+                refusal = f"You study the {name_before}. {training.read_book(self.player, item)}"
+            self.messages.append(refusal)
             return
         if item.effect_type == 'recall':
             self._read_recall(item)
@@ -3626,7 +3761,7 @@ class Game:
             self.trap_step_confirm = None
             self.player.x, self.player.y = new_x, new_y
             noise = skill_system.footstep_noise(self.player, FOOTSTEP_NOISE)
-            self.emit_noise(new_x, new_y, perks.modify(self.player, 'noise', noise))
+            self.emit_noise(new_x, new_y, noise)
             sleepers = self._sleepers_near_player()
             self.invalidate_flow_field()
             trap = trap_at(self.traps, new_x, new_y)
@@ -3639,6 +3774,7 @@ class Game:
             site = self.world.at((new_x, new_y)) if self.in_overworld else None
             if self.in_overworld and site is None:
                 self._roll_overworld_encounter()
+                self._live_off_the_land()
             self.process_turn()
             if self.game_over:
                 return
@@ -3646,9 +3782,13 @@ class Game:
                 self._enter_location(site)
             elif self.in_town and self.town_gate == (new_x, new_y):
                 self.leave_location()
-            if any(e.ai_state.state == 'asleep' and e.health > 0 for e in sleepers):
-                # Sneaking past a sleeper that stays asleep trains Stealth.
-                self.messages.extend(skill_system.practice(self.player, skill_system.STEALTH, 'sneak_step'))
+            sleepers = [e for e in sleepers if e.health > 0]
+            if sleepers:
+                # Sneaking past a sleeper trains Stealth, less when it wakes.
+                sleeper = skill_system.best_teacher(sleepers)
+                self.messages.extend(skill_system.practice(
+                    self.player, skill_system.STEALTH, 'sneak_step', skill_system.creature_difficulty(sleeper),
+                    sleeper, sleeper.ai_state.state == 'asleep'))
 
     def _sleepers_near_player(self) -> list[Entity]:
         """Sleeping monsters the player can see within ``sneak_radius`` (Stealth practice)."""
@@ -3692,10 +3832,14 @@ class Game:
         can_pick = skill_system.has_rank(p, skill_system.LOCKPICKING)
         if can_pick and skill_system.lockpick_chance(p, self.dungeon_level) >= skill_system.bash_chance(p):
             self.messages.append("The door is locked. You try to pick the lock...")
-            self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_attempt'))
-            if random.random() < skill_system.lockpick_chance(p, self.dungeon_level):
+            challenge = (skill_system.depth_difficulty(self.dungeon_level),
+                         skill_system.place(self.dungeon_id, self.dungeon_level, x, y))
+            opened = random.random() < skill_system.lockpick_chance(p, self.dungeon_level)
+            self.messages.extend(skill_system.practice(
+                p, skill_system.LOCKPICKING, 'lock_attempt', *challenge, opened))
+            if opened:
                 self.messages.append("The lock clicks open.")
-                self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_opened'))
+                self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_opened', *challenge))
                 self._unlock_door(x, y)
             else:
                 self.messages.append("You fail to pick the lock.")

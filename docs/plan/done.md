@@ -903,3 +903,72 @@ sample world has been looked at.
   clears the flow field;
   `test_game_drops_follow_the_level` only tries level 1. Dead code seen: `Game.check_collisions`,
   `MapGenerator.has_tension_room`.
+
+### Chunk 57 - Skills from 0 to 1000
+
+- **Goal:** every skill is a value from 0 to 1000 and rises a point at a time. Learning keeps its present pace.
+- **Files:** `data/skills.json`, `classes/skill_system.py`, `classes/ecs.py`, `classes/class_loader.py`, `data/classes.json`,
+  `classes/renderer.py` (skill screen), `classes/borg.py`, `classes/save_manager.py`, `tools/simulate.py`.
+- **Design:**
+  - One old rank is 100 points. Effects read `value / 100` as a fraction, so every `*_per_rank` number keeps its meaning and
+    every point counts. Between old ranks this is up to one rank stronger than before, so expect a small upward balance shift.
+    Integer hooks (`regen_interval`, `spell_power_bonus`) still round; `can_dual_wield` needs 100.
+  - Practice for one point is a hundredth of the old rank's cost: `progress_per_rank / 100 * (value // 100 + 1) * aptitude`.
+  - Training points: 20 a level instead of 2. A purchase adds 10 to a skill for the old price of a rank, so 100 points of
+    skill cost what a rank did, on the new scale.
+  - No cap on the total. Time and aptitude are the limit, so any character may learn anything.
+  - Titles by value: Novice 0, Apprentice 200, Journeyman 400, Adept 600, Expert 800, Master 900, Grandmaster 1000.
+  - A message at every 10 points and at each title, not at every point. The screen shows value, title, bar and effect.
+- **Saves and packs:** a migration turns rank `r` with its progress into `100 * r` plus the earned fraction, and multiplies
+  unspent points by 10. A pack class that still gives ranks (1-10) is read as ranks; new data uses `skill_values`.
+- **Done when:** at each multiple of 100 every hook gives exactly the old rank's effect, and so does the cost of getting
+  there; a real 2.25 save loads, keeping its partial progress; the balance shift is explained and baselined.
+- **Built:** 66eb8b5..e5448c8, baseline 49fd9bf (2026-12-22, session 53). Practice cost matches the exact count at every hundred
+  for 9 aptitudes; three real 2.25 saves loaded with partial practice kept. Balance check +3/-5 at whole hundreds (z -0.7); starting half a rank
+  up, 210 paired slices went from 35 deaths to 26, the expected gain from every point counting.
+
+### Chunk 62 - One system for status effects
+
+- **Goal:** spells, psionics, perks and monsters share timed effects instead of special cases.
+- **Files:** `classes/systems/`, `classes/ecs.py`, `data/status.json`, `classes/spell_system.py`, `classes/save_manager.py`.
+- **Design:** data-driven effects with duration, stacking rule, resistance, tick and end message: stun, sleep, fear, charm,
+  confuse, slow, haste, root, bleed, burn, chill, blind, silence, invisible, regenerate, shielded. Poison and stat boosts move
+  onto it. Bosses resist loss of control and gain brief immunity after it, so no chain of stuns is a win.
+- **Done when:** old poison and boosts behave exactly as before, each effect works on both the player and monsters, and the
+  sidebar shows what is active.
+- **Built:** 42ead09..fb1c471, merged f6b4e28 (2026-12-22, session 53). `classes/effects.py`, `data/effects.json`. Balance +0/-0 before and
+  after merging 57. 42 seeds of 250 borg decisions matched the old code in state, messages and RNG; 42 real 2.25 saves load the same. Open for
+  chunk 64: an effect a monster puts on itself lasts a turn less than stated (as boosts always did); silence doesn't block scrolls.
+
+### Chunk 58 - Learn from challenges, and new skills
+
+- **Needs:** 57.
+- **Goal:** what you attempt decides what you learn, as in Ultima Online, and more of play trains something.
+- **Design:** each attempt has a difficulty from 0 to 1000 (monster CR, lock depth, spell level). Gain is best near your own
+  value, falls to nothing when the task is far too easy, and is small when it is hopeless. Failure teaches too.
+  New skills, each with an effect in code: Unarmed, Light Armour, Heavy Armour, Dodging, Perception (secret doors, traps,
+  ambushes), Meditation (mana), Bartering (prices), Item Lore (identify by handling), Tracking (shows nearby creatures by
+  kind), Survival (travel hunger, foraging, camp safety). Crafting, taming and psionic skills come with their chunks.
+- **Guard against grinding:** the same target or the same lock teaches less each time; summoned creatures teach nothing.
+- **Done when:** a simulated full run reaches the Crypt's bottom with its main skills at about 600-800 and second ones at
+  300-500 (today: rank 6 for most, 10 for Evocation), 1000 takes devotion to one skill or the Rift (chunk 89), and hitting a trivial monster 500 times raises nothing.
+- **Built:** 2bc4d64..bf73715, merged f8a13cf (2026-12-22, session 53). `python tools/simulate.py pace` measures the bar: at the Crypt's bottom main
+  skills reach 680-810 and second ones mostly 300-600 (Tracking and Perception 200-250 outside the Ranger). Rogue Stealth (310) and
+  Cleric Restoration (212) need skill points to reach 680. Six real full runs ended with main skills at 700-836. "Rank 6 for most" above was
+  stale: real runs under the old rule ended with 2-4 skills at 1000. Not done: Perception has no secret doors to find (the game has
+  none); ranged attacks on you train no defence.
+
+### Chunk 60 - Backgrounds, traits and a full character sheet
+
+- **Needs:** 57.
+- **Goal:** two characters of one class start and play differently.
+- **Design:** character creation adds a background (Farmhand, Deserter, Scribe, Smuggler, Temple Orphan, Miner, Hedge Witch,
+  Minstrel: starting skills, an item, a contact in town) and up to two traits with a drawback each (Night Eyes, Glass Jaw,
+  Iron Stomach, Haunted, Quick Study, Bad Luck). Data in `data/backgrounds.json` and `data/traits.json`.
+  The `@` screen gets pages: attributes, skills, perks, effects and where each bonus comes from, deeds.
+- **Done when:** quick start still takes no extra key, old saves load with "no background", and every number on the sheet
+  matches the value combat uses (tested from one source, not recomputed).
+- **Built:** a6ca436..2bae736, 4fd595c (2026-12-22, session 53). `classes/backgrounds.py`, `classes/bonuses.py` (append a provider and combat and the
+  sheet both count it), `classes/character_values.py`, `classes/character_sheet.py`. Balance +0/-0; the sheet's numbers are tested against real
+  blows, shots, sight and healing over 24 characters. Open for chunk 90: how strong the traits are is unmeasured, and the borg's gear
+  scoring ignores them.

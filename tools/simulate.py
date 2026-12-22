@@ -12,6 +12,12 @@ Probes:
   skills  practice needed per 100 points of a skill, by cost multiplier
   perks   the change in deaths one perk makes in the depth slices where a character could own it
   spells  ball and beam spells cast on real levels: hits, self hits, errors
+  slices  short runs that start on a depth with a character as a full run brings there
+  check   the slices of CHECK_DEPTHS against the committed baseline
+  pace    skill values a full run ends with: practice recorded in one-floor slices of every
+          depth, played back floor by floor with the skill points of each level
+  gold    what a run earns by each depth (one-floor slices of every depth, added up) against what
+          trainers charge
 
 Every probe seeds the run RNG (``classes.rng``), so a seed gives the same numbers on the same
 code. Run records the game writes on death go to a temporary
@@ -28,7 +34,8 @@ import sys
 import tempfile
 from collections import Counter
 from dataclasses import dataclass
-from typing import Callable, Iterator, Optional, Sequence
+from typing import Any, Callable, Iterator, Optional, Sequence
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -37,18 +44,20 @@ from classes import morgue  # noqa: E402
 from classes import perks  # noqa: E402
 from classes import rng as random  # noqa: E402
 from classes.borg import Borg, BorgStats as RunResult, chebyshev  # noqa: E402
-from classes import skill_system  # noqa: E402
+from classes import skill_system, training  # noqa: E402
 from classes.class_loader import all_classes, apply_class, apply_class_bonuses, get_class  # noqa: E402
 from classes.combat_system import CombatSystem  # noqa: E402
 from classes.entity import Entity  # noqa: E402
 from classes.game import Game  # noqa: E402
-from classes.item import Equipment  # noqa: E402
-from classes.item_loader import all_consumables, all_equipment, forge_equipment  # noqa: E402
+from classes.game_config import GAME_CONFIG  # noqa: E402
+from classes.item import GOLD_MATERIAL, Equipment  # noqa: E402
+from classes.item_loader import all_consumables, all_equipment, forge_equipment, is_artifact  # noqa: E402
 from classes.monster_loader import all_monsters, spawnable_monsters  # noqa: E402
 from classes.options import Options  # noqa: E402
 from classes.race_loader import all_races  # noqa: E402
-from classes.shop import SHOP_CONFIG, make_shop  # noqa: E402
+from classes.shop import SHOP_CONFIG, make_shop, sell_offer  # noqa: E402
 from classes.spell_system import SPELLS, cast as resolve_cast  # noqa: E402
+from classes.systems import turn_system  # noqa: E402
 
 ATTRIBUTES = (
     'strength', 'dexterity', 'constitution', 'intelligence',
@@ -475,13 +484,20 @@ def default_level_for_depth(depth: int) -> int:
 # A slice character represents a full bot run arriving on the depth: about one level gained per
 # floor, every slot filled from depth 3-5, trained class skills, and about three healing potions.
 SLICE_POTIONS = ('Health Potion', 3)
-SLICE_SKILL_CAP = {'Evocation': 1000}
-SLICE_SKILL_DEFAULT_CAP = 600
 
 
 def slice_level_for_depth(depth: int) -> int:
     """Character level of a full bot run arriving on ``depth``."""
     return max(1, depth)
+
+
+# Skills every full run picks up by fighting, whatever its class (``pace`` probe).
+SLICE_PRACTISED = (skill_system.LIGHT_ARMOUR, skill_system.HEAVY_ARMOUR, skill_system.DODGING, skill_system.FIRST_AID)
+
+
+def slice_skill_value(start: int, depth: int) -> int:
+    """What a class skill that starts at ``start`` has reached on arriving on ``depth`` (``pace`` probe)."""
+    return start + (30 if start >= 200 else 25) * (depth - 1)
 
 
 def slice_enchantment(depth: int) -> int:
@@ -535,8 +551,9 @@ def _slice_gear(game: Game, depth: int) -> None:
         p.equip_item(piece)
     for name, start in list(p.skills.values.items()):
         if start > 0:
-            trained = min(SLICE_SKILL_CAP.get(name, SLICE_SKILL_DEFAULT_CAP), skill_system.RANK_POINTS * (2 + depth))
-            p.skills.values[name] = max(start, trained)
+            p.skills.values[name] = slice_skill_value(start, depth)
+    for name in SLICE_PRACTISED:
+        p.skills.values.setdefault(name, 20 * (depth - 1))
     potion = next(c for c in all_consumables if c.name == SLICE_POTIONS[0])
     p.add_item(potion, SLICE_POTIONS[1])
 
@@ -719,6 +736,245 @@ def run_slices(classes: Sequence[str], depths: Sequence[int], seeds: Sequence[in
         return pool.map(_slice_job, work, chunksize=1)
 
 
+# ---------------------------------------------------------------------------
+# Pace of the skills over a full run
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Creature:
+    """A creature in a ``PracticeLog``: its number on the floor, and whether it teaches."""
+    number: int
+    teaches: bool
+
+
+@dataclass(frozen=True)
+class PracticeLog:
+    """What one floor taught: the arguments of every ``skill_system.practice`` call for the
+    player, each ``Entity`` replaced by a ``Creature``."""
+    class_name: str
+    depth: int
+    died: bool
+    calls: tuple[tuple[Any, ...], ...]
+
+
+def record_practice(class_name: str, depth: int, seed: int, max_turns: int = 2000) -> PracticeLog:
+    """Play one floor as ``play_slice`` does and note every attempt the player learns from. Most floors
+    take under 1000 turns; the rare longer ones are one endless fight, which stops teaching early."""
+    calls: list[tuple[Any, ...]] = []
+    met: dict[int, tuple[Entity, Creature]] = {}  # keeps every creature alive, so no id() is used twice
+    practice = skill_system.practice
+
+    def note(entity: Entity, *args: Any) -> list[str]:
+        if entity.skills.learns:
+            row: list[Any] = []
+            for arg in args:
+                if isinstance(arg, Entity):
+                    known = met.setdefault(id(arg), (arg, Creature(len(met), arg.skills.teaches)))
+                    row.append(known[1])
+                else:
+                    row.append(arg)
+            calls.append(tuple(row))
+        return practice(entity, *args)
+
+    with mock.patch.object(skill_system, 'practice', note), mock.patch.object(turn_system, 'practice', note):
+        result = play_slice(class_name, depth, seed, levels=1, max_turns=max_turns)
+    return PracticeLog(class_name, depth, result.died, tuple(calls))
+
+
+def _record_job(job: tuple[str, int, int]) -> PracticeLog:
+    return record_practice(*job)
+
+
+def replay_run(class_name: str, floors: Sequence[PracticeLog], spend: bool = True) -> dict[int, dict[str, int]]:
+    """Skill values on leaving each floor of a run whose floors taught ``floors``, in order. The
+    character starts as at creation and, with ``spend``, puts each level's skill points where the borg does:
+    all in its best skill until that is full."""
+    player = Entity(0, 0, '@', class_name, 1, 0, 0)
+    cls = get_class(class_name)
+    assert cls is not None
+    apply_class(player, cls, [], [])
+    values: dict[int, dict[str, int]] = {}
+    for floor in floors:
+        while player.level < slice_level_for_depth(floor.depth):
+            player.level += 1
+            skill_system.grant_level_points(player)
+        if spend:
+            Borg.spend_skill_points_of(player)
+        met: dict[int, Entity] = {}
+        for call in floor.calls:
+            args: list[Any] = []
+            for arg in call:
+                if isinstance(arg, Creature):
+                    if arg.number not in met:
+                        met[arg.number] = Entity(0, 0, 'm', 'monster', 1, 0, 0)
+                        met[arg.number].skills.teaches = arg.teaches
+                    arg = met[arg.number]
+                args.append(arg)
+            skill_system.practice(player, *args)
+        values[floor.depth] = dict(player.skills.values)
+    return values
+
+
+PACE_SEEDS = tuple(range(1, 6))
+PACE_CHAINS = 40
+PACE_SHOWN_DEPTHS = (1, 5, 10, 15)
+
+
+def pace_logs(classes: Sequence[str], seeds: Sequence[int], jobs: int = 0) -> list[PracticeLog]:
+    work = [(c, d, s) for c in classes for d in range(1, GAME_CONFIG.final_depth + 1) for s in seeds]
+    with multiprocessing.get_context('spawn').Pool(jobs or max(1, min(12, (os.cpu_count() or 2) - 2))) as pool:
+        return pool.map(_record_job, work, chunksize=1)
+
+
+def pace_runs(class_name: str, logs: Sequence[PracticeLog], spend: bool = True, chains: int = PACE_CHAINS,
+              seed: int = 1) -> list[dict[int, dict[str, int]]]:
+    """``chains`` full runs, each put together from one recorded floor per depth. A floor the bot
+    died on is left out where another sample got through: a full run clears every floor."""
+    pick = random.Random(seed)
+    by_depth: dict[int, list[PracticeLog]] = {}
+    for log in logs:
+        if log.class_name == class_name:
+            by_depth.setdefault(log.depth, []).append(log)
+    pools = [[log for log in by_depth[d] if not log.died] or by_depth[d] for d in sorted(by_depth)]
+    return [replay_run(class_name, [pick.choice(pool) for pool in pools], spend) for _ in range(chains)]
+
+
+def pace_report(classes: Sequence[str], logs: Sequence[PracticeLog]) -> str:
+    out = ["Skill values on leaving a depth, median of runs put together from recorded floors; "
+           "bottom: median (10%-90%) at the end; practice: the same without spending skill points"]
+    rows: list[list[object]] = []
+    for name in classes:
+        runs = pace_runs(name, logs)
+        unspent = pace_runs(name, logs, spend=False)
+        last = max(runs[0])
+        skills = sorted({k for r in runs for k in r[last]},
+                        key=lambda k: -statistics.median(r[last].get(k, 0) for r in runs))
+        for skill in skills:
+            final = sorted(r[last].get(skill, 0) for r in runs)
+            row: list[object] = [name, skill]
+            row += [round(statistics.median(r[d].get(skill, 0) for r in runs)) for d in PACE_SHOWN_DEPTHS]
+            row.append(f"{statistics.median(final):.0f} ({final[len(final) // 10]}-{final[-1 - len(final) // 10]})")
+            row.append(round(statistics.median(r[last].get(skill, 0) for r in unspent)))
+            rows.append(row)
+    out.append(_table(['class', 'skill', *(f"d{d}" for d in PACE_SHOWN_DEPTHS), 'bottom', 'practice'], rows))
+    return '\n'.join(out)
+
+
+def probe_pace(classes: Sequence[str], seeds: Sequence[int], jobs: int = 0) -> str:
+    return pace_report(classes, pace_logs(classes, seeds, jobs))
+
+
+# ---------------------------------------------------------------------------
+# Gold earned over a full run
+# ---------------------------------------------------------------------------
+
+GOLD_SEEDS = tuple(range(1, 7))
+
+
+@dataclass(frozen=True)
+class GoldLog:
+    """What one floor earned: ``coins`` picked up or paid, and ``goods``, what a shop would pay
+    for the gear brought out of it. ``there`` is all the gold and gear value the floor held."""
+    depth: int
+    died: bool
+    coins: int
+    goods: int
+    there: int
+
+
+def record_gold(job: tuple[str, int, int]) -> GoldLog:
+    """Play one floor as ``play_slice`` does and count its income."""
+    class_name, depth, seed = job
+    seen: dict[str, Any] = {'coins': 0, 'there': 0}
+    play_turn = Borg.play_turn
+
+    def worth(items: Sequence[Any], player: Entity) -> int:
+        return sum(sell_offer(i, 1, player) for i in items if isinstance(i, Equipment) and not is_artifact(i))
+
+    def turn(bot: Borg) -> Optional[str]:
+        g, p = bot.game, bot.player
+        if 'pack' not in seen:
+            seen['player'] = p
+            seen['pack'] = {id(i) for i in p.inventory} | {id(i) for i in p.get_equipped_items().values()}
+            seen['there'] = (sum(int(i.value or 0) for i in g.items if i.material_type == GOLD_MATERIAL)
+                             + sum(e.gold_reward for e in g.enemies) + worth(g.items, p))
+        before = p.money
+        stop = play_turn(bot)
+        seen['coins'] += max(0, p.money - before)
+        return stop
+
+    with mock.patch.object(Borg, 'play_turn', turn):
+        result = play_slice(class_name, depth, seed, levels=1, max_turns=2000)
+    p = seen['player']
+    new = [i for i in (*p.inventory, *p.get_equipped_items().values()) if id(i) not in seen['pack']]
+    return GoldLog(depth, result.died, seen['coins'], worth(new, p), seen['there'])
+
+
+def gold_logs(classes: Sequence[str], seeds: Sequence[int], jobs: int = 0) -> list[GoldLog]:
+    work = [(c, d, s) for c in classes for d in range(1, GAME_CONFIG.final_depth + 1) for s in seeds]
+    with multiprocessing.get_context('spawn').Pool(jobs or max(1, min(12, (os.cpu_count() or 2) - 2))) as pool:
+        return pool.map(record_gold, work, chunksize=1)
+
+
+def income_by_depth(logs: Sequence[GoldLog], chains: int = 200, seed: int = 1) -> dict[int, list[int]]:
+    """Gold earned (coins and goods) on leaving each depth, sorted, over ``chains`` full runs each put
+    together from one recorded floor per depth (floors the bot died on are left out, as in ``pace_runs``)."""
+    pick = random.Random(seed)
+    totals = [0] * chains
+    out: dict[int, list[int]] = {}
+    for depth in sorted({log.depth for log in logs}):
+        floor = [log for log in logs if log.depth == depth]
+        floor = [log for log in floor if not log.died] or floor
+        totals = [total + log.coins + log.goods for total, log in ((t, pick.choice(floor)) for t in totals)]
+        out[depth] = sorted(totals)
+    return out
+
+
+def training_cost(class_name: str, skill: str, start: int) -> int:
+    """Gold for every lesson from ``start`` to the most trainers teach, with average Charisma and looks."""
+    player = Entity(0, 0, '@', class_name, 1, 0, 0)
+    player.charisma = player.appearance = 10
+    cls = get_class(class_name)
+    assert cls is not None
+    player.skills.aptitudes = dict(cls.aptitudes)
+    player.skills.values[skill] = start
+    total = 0
+    while points := training.lesson_points(player, skill):
+        total += training.lesson_price(player, skill)
+        skill_system.raise_value(player, skill, points)
+    return total
+
+
+# The class skill each class leans on, and one it has no gift for.
+GOLD_SKILLS = {'Warrior': 'Swords', 'Rogue': 'Backstab', 'Mage': 'Evocation', 'Ranger': 'Archery', 'Cleric': 'Blunt Weapons'}
+GOLD_PLAIN_SKILL = ('Warrior', 'Dodging')
+GOLD_SHOWN_DEPTHS = (1, 2, 3, 5, 7, 10, 15, 20)
+
+
+def gold_report(logs: Sequence[GoldLog]) -> str:
+    """Income by depth against lessons up to the most trainers teach, from where practice has the skill
+    by then (``slice_skill_value``), as a share of the median income."""
+    top = skill_system.SETTINGS.training.max_value
+    income = income_by_depth(logs)
+    rows: list[list[object]] = []
+    for depth in GOLD_SHOWN_DEPTHS:
+        earned = income.get(depth)
+        if earned is None:
+            continue
+        median = statistics.median(earned)
+        mains = [training_cost(c, s, slice_skill_value(100, depth)) for c, s in GOLD_SKILLS.items()]
+        untrained = training_cost(*GOLD_PLAIN_SKILL, 0)
+        rows.append([depth, round(median), f"{earned[len(earned) // 10]}-{earned[-1 - len(earned) // 10]}",
+                     *(f"{cost} ({cost / median:.0%})" for cost in (min(mains), max(mains), untrained))])
+    return (f"Gold earned (coins, and gear at what shops pay) by the end of a depth, median and 10%-90% of runs put "
+            f"together from recorded floors, against lessons to {top} (share of the median)\n"
+            + _table(['depth', 'earned', '10%-90%', 'main skill, cheapest', 'dearest', 'plain skill from 0'], rows))
+
+
+def probe_gold(classes: Sequence[str], jobs: int = 0) -> str:
+    return gold_report(gold_logs(classes, GOLD_SEEDS, jobs))
+
+
 def _death_table(results: Sequence[SliceResult], classes: Sequence[str], depths: Sequence[int]) -> list[list[object]]:
     rows: list[list[object]] = []
     for d in depths:
@@ -837,7 +1093,7 @@ def probe_check(jobs: int = 0, update: bool = False, path: str = BASELINE_PATH) 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('probe', choices=['runs', 'duel', 'levels', 'shops', 'altar', 'skills', 'spells', 'slices', 'check', 'perks',
-                                      'all'])
+                                      'pace', 'gold', 'all'])
     ap.add_argument('--classes', default=','.join(class_names()), help='comma list (default: all)')
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--runs', type=int, default=10, help='bot runs per class')
@@ -878,6 +1134,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         'duel': lambda: probe_duel(classes, depths, args.trials, args.seed, level_fn),
         'runs': lambda: probe_runs(classes, seeds, args.max_turns),
         'slices': lambda: probe_slices(classes, depths, seeds, args.jobs),
+        'pace': lambda: probe_pace(classes, PACE_SEEDS, args.jobs),
+        'gold': lambda: probe_gold(classes, args.jobs),
     }
     chosen = list(probes) if args.probe == 'all' else [args.probe]
     for i, name in enumerate(chosen):

@@ -19,6 +19,7 @@ APPEARANCES_FILENAME = 'appearances.json'
 DETECT_MAGIC_RADIUS = 8
 LIGHT_SIGHT_BONUS = 3
 LIGHT_DURATION = 30
+SKILL_BOOK_EFFECT = 'teach_skill'
 MATERIAL_GROUPS = {
     'missile weapon': 'wood', 'cloak': 'cloth', 'boots': 'cloth', 'girdle': 'cloth',
     'ring': 'jewel', 'amulet': 'jewel',
@@ -31,6 +32,20 @@ _ARTIFACTS_PATH = os.path.join(
 # Spellbook name -> the spell id it teaches (consumables with ``"effect": "learn_spell"``).
 spellbook_spells: dict[str, str] = {}
 consumable_min_depths: dict[str, int] = {}
+
+
+@dataclass(frozen=True)
+class SkillBook:
+    """What a skill book teaches: ``points`` in ``skill`` to a reader whose value is ``lowest``..``highest``."""
+    skill: str
+    points: int
+    lowest: int
+    highest: int
+
+
+# Skill book name -> what it teaches (consumables with ``"effect": "teach_skill"``).
+skill_books: dict[str, SkillBook] = {}
+# Consumables never in the random floor, loot and shop pools (``shop_only`` ones and skill books).
 shop_only_consumables: set[str] = set()
 
 
@@ -100,6 +115,7 @@ class ItemSet:
     spellbooks: dict[str, str]
     min_depths: dict[str, int]
     shop_only: set[str]
+    skill_books: dict[str, SkillBook]
 
     @property
     def items(self) -> list[Item | Equipment]:
@@ -119,6 +135,15 @@ def build_consumable(item_data: dict[str, Any]) -> Item:
         gold_value=item_data.get('gold', 10),
         material_type=item_data.get('material_type'),
     )
+
+
+def build_skill_book(item_data: dict[str, Any]) -> SkillBook:
+    """What a ``teach_skill`` record teaches; ``ValueError`` when its numbers make no sense."""
+    points, lowest, highest = item_data['value'], item_data.get('from', 0), item_data['up_to']
+    if any(isinstance(n, bool) or not isinstance(n, int) for n in (points, lowest, highest)) \
+            or points < 1 or not 0 <= lowest <= highest:
+        raise ValueError("a skill book needs whole numbers: value of 1 or more, and from no higher than up_to")
+    return SkillBook(str(item_data['skill']), points, lowest, highest)
 
 
 def build_gear(item_data: dict[str, Any]) -> Item:
@@ -178,13 +203,15 @@ def build_item_set(
     materials: list[Material],
 ) -> ItemSet:
     """Build every item template without touching the loaded content."""
-    result = ItemSet([], [], [], materials, {}, {}, set())
+    result = ItemSet([], [], [], materials, {}, {}, set(), {})
     for item_data in consumable_data:
         if item_data.get('spell'):
             result.spellbooks[item_data['name']] = str(item_data['spell'])
         if 'min_depth' in item_data:
             result.min_depths[item_data['name']] = int(item_data['min_depth'])
-        if item_data.get('shop_only'):
+        if item_data.get('effect') == SKILL_BOOK_EFFECT:
+            result.skill_books[item_data['name']] = build_skill_book(item_data)
+        if item_data.get('shop_only') or item_data.get('effect') == SKILL_BOOK_EFFECT:
             result.shop_only.add(item_data['name'])
         result.consumables.append(build_consumable(item_data))
     for item_data in gear_data:
@@ -217,6 +244,8 @@ def items_from_records(
     consumable_min_depths.update(built.min_depths)
     shop_only_consumables.clear()
     shop_only_consumables.update(built.shop_only)
+    skill_books.clear()
+    skill_books.update(built.skill_books)
     return built.consumables, built.equipment, built.misc, all_mats, built.items
 
 
@@ -298,6 +327,7 @@ CONSUMABLE_EFFECTS = (
     'heal', 'restore_mana', 'boost_strength', 'boost_dexterity', 'boost_constitution', 'boost_intelligence',
     'boost_speed', 'boost_charisma', 'cure_poison', 'inflict_poison', 'satiate', 'identify', 'remove_curse',
     'detect_magic', 'recall', 'light', 'learn_spell', 'poison', 'damage',
+    'teach_skill',
 )
 
 
@@ -343,6 +373,9 @@ def create_effect(
         fn = lambda e: e.apply_temporary_boost('light', value or LIGHT_SIGHT_BONUS, duration or LIGHT_DURATION)
     elif effect_type == 'learn_spell':
         # Game.use_item handles spellbooks (learning needs the fail roll and messages).
+        fn = lambda e: "You leaf through the book."
+    elif effect_type == SKILL_BOOK_EFFECT:
+        # Game.use_item handles skill books (they may be refused).
         fn = lambda e: "You leaf through the book."
     elif effect_type in ('poison', 'damage'):
         fn = lambda e: e.take_damage(value)
@@ -488,6 +521,8 @@ def install_items(
     consumable_min_depths.update(built.min_depths)
     shop_only_consumables.clear()
     shop_only_consumables.update(built.shop_only)
+    skill_books.clear()
+    skill_books.update(built.skill_books)
     artifact_caches[:] = caches
     all_artifacts[:] = artifacts
     quest_artifact_names.clear()

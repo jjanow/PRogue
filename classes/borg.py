@@ -16,11 +16,11 @@ from dataclasses import dataclass, field
 from math import exp
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from classes import features, perks, skill_system
+from classes import features, perks, skill_system, training
 from classes.effects import behaves, blocker
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
-from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, spellbook_spells
+from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, skill_books, spellbook_spells
 from classes.monster_loader import all_monsters
 from classes.ranged import THROW_RANGE, range_factor, trace_flight
 from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer, sell_price
@@ -40,6 +40,11 @@ UNDER_FIRE_TURNS = 15
 # Fleeing a dungeon by Recall twice within this many character levels keeps the borg out of it
 # until it has grown that much past the first of them.
 RETREAT_LEVELS = 2
+# Skills the borg leaves to practice: it makes no plans around what they show or save.
+TRAVEL_SKILLS = frozenset({
+    skill_system.PERCEPTION, skill_system.BARTERING, skill_system.ITEM_LORE, skill_system.TRACKING,
+    skill_system.SURVIVAL,
+})
 # Turns between detours to Millhaven for food when the pack holds none.
 FOOD_STOP_TURNS = 1000
 # Mana rests: start below 3 casts of the cheapest fighting spell or 30% of the pool, stop at 80%.
@@ -405,9 +410,9 @@ class Borg:
         return 1 - learn_fail_chance(p.get_stat('intelligence'), spell.level, reduction)
 
     def study_if_useful(self) -> bool:
-        """Study a usable unknown spell when the odds favor learning it."""
-        book = self._find(lambda item: item.effect_type == 'learn_spell'
-                          and (self._study_chance(item) or 0) >= 0.5)
+        """Study a usable unknown spell when the odds favor learning it, or a skill book it can learn from."""
+        book = self._find(lambda item: item.name in skill_books and training.book_refusal(self.player, item) is None
+                          or item.effect_type == 'learn_spell' and (self._study_chance(item) or 0) >= 0.5)
         if book is None:
             return False
         self._use(book)
@@ -920,6 +925,7 @@ class Borg:
         """Return the priority, price and index of an affordable purchase the borg can use."""
         p = self.player
         charisma, appearance = p.get_stat('charisma'), p.get_stat('appearance')
+        bargain = skill_system.bargain_factor(p)
         if shop.kind.is_temple:
             needs = {
                 'cure_poison': p.poisoned,
@@ -927,7 +933,7 @@ class Borg:
                 'remove_curse': any(i.curse_known and i.cursed for i in p.get_equipped_items().values()),
             }
             for index, service in enumerate(shop.kind.services):
-                price = shop.service_price(service, charisma, appearance)
+                price = shop.service_price(service, charisma, appearance, bargain)
                 if needs.get(service.effect) and price <= p.money:
                     return 0, price, index
             return None
@@ -954,7 +960,7 @@ class Borg:
         choices: list[tuple[int, int, int]] = []
         gear: list[tuple[float, int, int]] = []
         for index, entry in enumerate(shop.stock):
-            price = shop.price_of(entry, charisma, appearance)
+            price = shop.price_of(entry, charisma, appearance, bargain)
             if entry.count <= 0 or price > p.money or not self._known(entry.item):
                 continue
             item = entry.item
@@ -1034,19 +1040,21 @@ class Borg:
             drink = self._find(lambda item: item.effect_type == 'boost_charisma')
             if drink is not None:
                 charisma, appearance = p.get_stat('charisma'), p.get_stat('appearance')
+                bargain = skill_system.bargain_factor(p)
                 boosted = charisma + (drink.value or 0)
                 if isinstance(trade, Equipment):
-                    worthwhile = (sell_price(item_value(trade), boosted, True, appearance=appearance)
+                    worthwhile = (sell_price(item_value(trade), boosted, True, appearance=appearance, bargain=bargain)
                                   > sell_offer(trade, 1, p))
                 elif shop.kind.is_temple:
                     service = shop.kind.services[trade]
-                    worthwhile = (shop.service_price(service, boosted, appearance)
-                                  < shop.service_price(service, charisma, appearance))
+                    worthwhile = (shop.service_price(service, boosted, appearance, bargain)
+                                  < shop.service_price(service, charisma, appearance, bargain))
                 else:
                     entry = shop.stock[trade]
                     value = item_value(entry.item, shop.unit_count(entry))
-                    worthwhile = (buy_price(value, boosted, shop.markup, appearance=appearance)
-                                  < shop.price_of(entry, charisma, appearance))
+                    worthwhile = (buy_price(value, boosted, shop.markup, appearance=appearance,
+                                            bargain=bargain)
+                                  < shop.price_of(entry, charisma, appearance, bargain))
                 if worthwhile:
                     self._use(drink)
                     return True
@@ -1068,6 +1076,30 @@ class Borg:
         finally:
             g.close_shop()
         return True
+
+    def train_if_useful(self) -> bool:
+        """Take a step toward a trainer of a skill the borg already has (the best first) or buy one
+        lesson, while a lesson costs at most half its purse."""
+        g, p = self.game, self.player
+        if self.under_fire() or self.seen_enemies():
+            return False
+        lessons = [(-skill_system.value(p, skill), skill, npc)
+                   for npc in g.town.npcs if npc.trainer in training.TRAINERS
+                   for skill in training.TRAINERS[npc.trainer].skills
+                   if skill_system.value(p, skill) >= skill_system.RANK_POINTS and skill not in TRAVEL_SKILLS
+                   and training.lesson_points(p, skill) and training.lesson_price(p, skill) * 2 <= p.money]
+        for _, skill, npc in sorted(lessons, key=lambda lesson: lesson[:2]):
+            path = g.find_path((p.x, p.y), (npc.x, npc.y))
+            if path is None or len(path) < 2:
+                continue
+            x, y = path[1]
+            if (x, y) == (npc.x, npc.y):
+                g.messages.append(training.train(p, skill))
+                return True
+            before = (p.x, p.y, g.turn_count, g.town.talked)
+            g.player_move_or_attack(x - p.x, y - p.y)
+            return before != (p.x, p.y, g.turn_count, g.town.talked)
+        return False
 
     def dungeon_finished(self, site_id: str) -> bool:
         """Nothing left to do in dungeon ``site_id``: its seal shard is claimed, or it is the main
@@ -1222,11 +1254,15 @@ class Borg:
         self.game.next_level()
 
     def spend_skill_points(self) -> None:
-        """Put level-up points into the best skill the character already has (its class's)."""
-        p = self.player
+        """Put level-up points into the best fighting skill the character already has (its class's)."""
+        self.spend_skill_points_of(self.player)
+
+    @staticmethod
+    def spend_skill_points_of(p: Entity) -> None:
+        """``spend_skill_points`` for any character (the pace probe has no game)."""
         while p.skills.points > 0:
             owned = sorted((v // skill_system.RANK_POINTS, n) for n, v in p.skills.values.items()
-                           if v >= skill_system.RANK_POINTS)
+                           if v >= skill_system.RANK_POINTS and n not in TRAVEL_SKILLS)
             for _, name in reversed(owned):
                 ok, _msg = skill_system.spend_points(p, name)
                 if ok:
@@ -1274,7 +1310,7 @@ class Borg:
                 return self.leave_town()
             if not self.under_fire() and (self.use_utility() or self.equip_from_pack()
                                           or self.identify_if_useful() or self.study_if_useful()
-                                          or self.shop_if_safe()):
+                                          or self.shop_if_safe() or self.train_if_useful()):
                 return None
             # Town rests are for health only: the walk out and the dungeon's rests refill mana.
             if self.needs_rest(mana=False) and not self.under_fire() and self.rest():
@@ -1384,6 +1420,7 @@ class Borg:
         scroll = next((item for item in all_consumables if item.effect_type == 'recall'), None)
         return scroll is not None and p.money >= buy_price(
             item_value(scroll), p.get_stat('charisma'), appearance=p.get_stat('appearance'),
+            bargain=skill_system.bargain_factor(p),
         )
 
     def leave_town(self) -> Optional[str]:
@@ -1394,9 +1431,10 @@ class Borg:
         if (p.x, p.y) == g.town_gate:
             g.use_stairs('up')
         else:
-            before = (p.x, p.y, g.turn_count)
+            before = (p.x, p.y, g.turn_count, g.town.talked)
             g.walk_to(*g.town_gate)
-            if g.in_town and (p.x, p.y, g.turn_count) == before:
+            # Talking to someone in the way takes no turn; the next try trades places with them.
+            if g.in_town and (p.x, p.y, g.turn_count, g.town.talked) == before:
                 return 'no route to the town gate'
         return None
 

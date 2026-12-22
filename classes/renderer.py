@@ -16,7 +16,7 @@ from classes.display import (
 from classes.ecs import STAT_NAMES
 from classes.inventory_view import Category, INVENTORY_LIST_START
 from classes.item import Equipment, Item
-from classes.item_loader import is_artifact, spellbook_spells
+from classes.item_loader import is_artifact, skill_books, spellbook_spells
 from classes.message_log import log_window, plural
 from classes.morgue import seed_text
 from classes.save_manager import SaveInfo
@@ -25,6 +25,8 @@ from classes import effects, perk_menu, perks, skill_system
 from classes.spell_system import get_spell
 from classes.item_info import describe_item
 from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
+from classes.character_sheet import sheet_pages
+from classes.character_values import melee_damage_range
 from classes.map_view import targeted_enemy, targeting_path
 from classes.message_log import MORE_MARKER
 from classes.options import SPEED_MAX, SPEEDS, TOGGLES
@@ -126,6 +128,8 @@ class Renderer:
                 spell = get_spell(spellbook_spells.get(item.name, ''))
                 if spell is not None:
                     info.append(f"Teaches {spell.name} (level {spell.level}, {spell.mana_cost} mana)")
+            elif (skill_book := skill_books.get(item.name)) is not None:
+                info.append(f"{skill_book.skill} +{skill_book.points} ({skill_book.lowest}-{skill_book.highest})")
             elif getattr(item, 'effect_type', None) == 'restore_mana':
                 info.append(f"Mana {item.value}")
             else_effect: str = getattr(item, 'effect_type', '') or ''
@@ -146,7 +150,8 @@ class Renderer:
         as_display(stdscr).draw_map(self.game)
 
         # Status bar
-        health_line = f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {self.game.player.damage:.1f} | Defense: {self.game.player.defense:.1f}"
+        low, high = melee_damage_range(self.game.player, self.game.player.melee_weapon)
+        health_line = f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {low}-{high} | Defense: {self.game.player.defense:.1f}"
         stdscr.addstr(height - 6, 0, health_line[:width - 1])
         col = len(health_line)
         labels = self.status_labels()
@@ -281,73 +286,6 @@ class Renderer:
 
         stdscr.refresh()
 
-    def draw_character_screen(self, stdscr: Screen) -> None:
-        stdscr.clear()
-        height, width = stdscr.getmaxyx()
-
-        header = "Character Information (press escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
-
-        # Left column: Basic Info
-        left_column: list[str] = [
-            f"Name: {self.game.player.name.title()}",
-            f"Class: {self.game.player.player_class or 'None'}",
-            f"Level: {self.game.player.level}",
-            f"XP: {self.game.player.xp}/{self.game.player.xp_to_next_level}",
-            "",
-            f"Health: {self.game.player.health}/{self.game.player.max_health}",
-            f"Mana: {int(self.game.player.mana)}/{int(self.game.player.max_mana)}",
-            f"Psi: {self.game.player.psi}/{self.game.player.max_psi}",
-            "",
-            f"Base Damage: {self.game.player.base_damage}",
-            f"Base Defense: {self.game.player.base_defense}",
-            f"Total Damage: {self.game.player.damage:.1f}",
-            f"Total Defense: {self.game.player.defense:.1f}",
-            "",
-            f"Money: {self.game.player.money} gold",
-            f"Seed: {seed_text(self.game.seed)}",
-        ]
-
-        # Right column: ADOM-style stats
-        right_column: list[str] = [
-            f"Strength: {self.game.player.strength}",
-            f"Dexterity: {self.game.player.dexterity}",
-            f"Constitution: {self.game.player.constitution}",
-            f"Intelligence: {self.game.player.intelligence}",
-            f"Willpower: {self.game.player.willpower}",
-            f"Charisma: {self.game.player.charisma}",
-            "",
-            f"Appearance: {self.game.player.appearance}",
-            f"Perception: {self.game.player.perception}",
-            "",
-            f"Speed: {self.game.player.speed}",
-        ]
-
-        # Calculate column widths
-        left_width = max(len(line) for line in left_column)
-        right_width = max(len(line) for line in right_column)
-        total_width = left_width + right_width + 4  # 4 for padding
-
-        # Adjust if total width is greater than screen width
-        if total_width > width:
-            excess = total_width - width
-            left_width = max(20, left_width - excess // 2)
-            right_width = max(20, right_width - excess // 2)
-
-        # Draw left column
-        for i, line in enumerate(left_column, start=2):
-            if i >= height:
-                break
-            stdscr.addstr(i, 0, line[:left_width])
-
-        # Draw right column
-        for i, line in enumerate(right_column, start=2):
-            if i >= height:
-                break
-            stdscr.addstr(i, left_width + 2, line[:right_width])
-
-        stdscr.refresh()
-
     def draw_backpack(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
@@ -408,6 +346,7 @@ class Renderer:
         player = game.player
         charisma = player.get_stat('charisma')
         appearance = player.get_stat('appearance')
+        bargain = skill_system.bargain_factor(player)
         keeper = shop.kind.keeper
         lines: list[str] = []
         page_size = game.shop_page_size
@@ -415,7 +354,7 @@ class Renderer:
         if shop.kind.is_temple:
             header = f"{shop.name} ({keeper})  Gold: {player.money}"
             for i, service in enumerate(shop.kind.services[start:start + page_size]):
-                lines.append(f"{chr(97 + i)}) {service.name:<40} {shop.service_price(service, charisma, appearance):>6} gold")
+                lines.append(f"{chr(97 + i)}) {service.name:<40} {shop.service_price(service, charisma, appearance, bargain):>6} gold")
             return header, lines, "a-z: pay for a service   +/-: page   Esc: leave"
         if game.shop_selling:
             header = f"{shop.name} ({keeper}) - Sell  Gold: {player.money}"
@@ -437,7 +376,7 @@ class Renderer:
             label = f"{unit} {plural(name, unit)}" if unit > 1 else name
             if entry.count > unit:
                 label = f"{label} [{entry.count} left]"
-            lines.append(f"{chr(97 + i)}) {label:<40} {shop.price_of(entry, charisma, appearance):>6} gold")
+            lines.append(f"{chr(97 + i)}) {label:<40} {shop.price_of(entry, charisma, appearance, bargain):>6} gold")
         if not lines:
             lines.append("The shelves are bare.")
         return header, lines, "a-z: buy   Tab: sell   +/-: page   Esc: leave"
@@ -457,7 +396,7 @@ class Renderer:
         stdscr.refresh()
 
     def draw_town_menu(self, stdscr: Screen) -> None:
-        """The quest board or the bank (classes/town.py)."""
+        """The quest board, the bank or a trainer's lessons (classes/town.py)."""
         from classes.town import town_menu_lines
         stdscr.clear()
         height, width = stdscr.getmaxyx()
@@ -511,21 +450,32 @@ class Renderer:
             stdscr.addstr(i + 2, 0, line[:width - 1], screen_colour(stdscr, 4))
         stdscr.refresh()
 
+    def _skills_on_page(self) -> list[str]:
+        size = self.game.skills_page_size
+        start = self.game.skills_page * size
+        return skill_system.skill_names()[start:start + size]
+
     def skill_screen_lines(self) -> tuple[str, list[str]]:
-        """Header and one line per skill: key, name, value, title, bar to the next title, point cost, effect."""
+        """Header and one line per skill on this page: key, name, value, title, bar to the next title, point cost, effect."""
         p = self.game.player
-        header = (f"Skills: a letter spends points for +{skill_system.SETTINGS.purchase_step}, escape exits.  "
+        names = self._skills_on_page()
+        pages = (len(skill_system.skill_names()) - 1) // self.game.skills_page_size + 1
+        turn = f"+/- page ({self.game.skills_page + 1} of {pages}), " if pages > 1 else ""
+        header = (f"Skills: letters buy +{skill_system.SETTINGS.purchase_step}, {turn}escape exits.  "
                   f"Unspent points: {p.skills.points}")
         waiting = {skill for skill, _ in perks.pending(p)}
         if waiting:  # short enough for 80 columns
-            header = (f"Skills: a letter buys +{skill_system.SETTINGS.purchase_step}, {chr(perk_menu.CHOOSE_KEY)} picks "
-                      f"a perk, escape exits.  Unspent points: {p.skills.points}")
+            turn = f"+/- page {self.game.skills_page + 1} of {pages}, " if pages > 1 else ""
+            header = (f"Skills: letters buy +{skill_system.SETTINGS.purchase_step}, {chr(perk_menu.CHOOSE_KEY)} perk, "
+                      f"{turn}Esc exits. Unspent points: {p.skills.points}")
         lines: list[str] = []
-        for i, name in enumerate(skill_system.skill_names()[:26]):
+        for i, name in enumerate(names):
             maxed = skill_system.value(p, name) >= skill_system.SETTINGS.max_value
             cost = "-" if maxed else str(skill_system.point_cost(p, name))
             filled = int(8 * skill_system.title_progress(p, name))
-            lines.append(f"{chr(97 + i)}{chr(perk_menu.CHOOSE_KEY) if name in waiting else ')'} {name:<14} {skill_system.value(p, name):>4} {skill_system.title(p, name):<11} "
+            mark = chr(perk_menu.CHOOSE_KEY) if name in waiting else ')'
+            lines.append(f"{chr(97 + i)}{mark} {name:<14} {skill_system.value(p, name):>4} "
+                         f"{skill_system.title(p, name):<11} "
                          f"[{'#' * filled:-<8}] cost {cost:<2} {skill_system.effect_text(p, name):<24}")
         return header, lines
 
@@ -549,7 +499,7 @@ class Renderer:
         header, lines = self.skill_screen_lines()
         stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
         descriptions = skill_system.SKILL_CONFIG.skills
-        names = skill_system.skill_names()
+        names = self._skills_on_page()
         for i, line in enumerate(lines):
             if i + 2 >= height - 2:
                 break
@@ -601,68 +551,13 @@ class Renderer:
     def draw_character_stats_screen(self, stdscr: Screen) -> None:
         stdscr.clear()
         height, width = stdscr.getmaxyx()
-
-        header = "Character Stats (press escape to exit)"
-        stdscr.addstr(0, 0, header[:width-1], screen_colour(stdscr, 7))
-
-        # Attribute Scores
-        attributes: list[str] = [
-            f"Strength: {self.game.player.strength}",
-            f"Learning: {self.game.player.intelligence}",
-            f"Willpower: {self.game.player.willpower}",
-            f"Dexterity: {self.game.player.dexterity}",
-            f"Toughness: {self.game.player.constitution}",
-            f"Charisma: {self.game.player.charisma}",
-            f"Appearance: {self.game.player.appearance}",
-            f"Mana: {int(self.game.player.mana)}/{int(self.game.player.max_mana)}",
-            f"Perception: {self.game.player.perception}",
-        ]
-
-        # Miscellaneous Data
-        misc_data: list[str] = [
-            f"Name: {self.game.player.name.title()}",
-            f"Gender: {getattr(self.game.player, 'gender', 'Unknown').title()}",
-            f"Sex: {getattr(self.game.player, 'sex', 'Unknown')}",
-            f"Race: {getattr(self.game.player, 'race', 'Unknown')}",
-            f"Class: {self.game.player.player_class or 'None'}",
-            f"HP: {self.game.player.health}/{self.game.player.max_health}",
-            f"PP: {self.game.player.psi}/{self.game.player.max_psi}",
-            f"Speed: {self.game.player.speed}",
-            f"Money: {self.game.player.money} gold",
-            f"Seed: {seed_text(self.game.seed)}",
-        ]
-
-        # Equipment Data
-        equipment_lines: list[str] = [
-            f"{slot['name'].title()}: {self.game.item_name(slot['item']) if slot['item'] else 'Empty'}"
-            for slot in self.game.player.equipment.values()
-        ]
-
-        left_lines: list[str] = attributes + [""] + misc_data
-        left_width = width // 2 - 2
-
-        for i, line in enumerate(left_lines, start=2):
-            if i >= height:
-                break
-            stdscr.addstr(i, 0, line[:left_width])
-
-        right_start = 1
-        stdscr.addstr(right_start, width // 2, "Equipment:", screen_colour(stdscr, 7))
-        for i, line in enumerate(equipment_lines, start=right_start + 1):
-            if i >= height:
-                break
-            stdscr.addstr(i, width // 2, line[:width // 2 - 1])
-
-        quest_row = right_start + len(equipment_lines) + 2
-        if quest_row < height:
-            stdscr.addstr(quest_row, width // 2, "Quests:", screen_colour(stdscr, 7))
-            from classes.quests import active_quest_lines
-            lines = self.game.main_quest_lines() + active_quest_lines(self.game)
-            for i, line in enumerate(lines, start=quest_row + 1):
-                if i >= height:
-                    break
-                stdscr.addstr(i, width // 2, line[:width // 2 - 1])
-
+        pages = sheet_pages(self.game, height, width)
+        number = min(self.game.sheet_page, len(pages) - 1)
+        header = f"Character sheet {number + 1}/{len(pages)}: {pages[number].title}   +/-: page  Esc: close"
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
+        for row, line in enumerate(pages[number].lines, start=2):
+            colour = screen_colour(stdscr, 7 if line[:1].strip() else 4)
+            stdscr.addstr(row, 0, line[:width - 1], colour)
         stdscr.refresh()
 
     def draw_debug_menu(self, stdscr: Screen) -> None:
@@ -1024,27 +919,3 @@ class Renderer:
 
     def examine_display_lines(self, width: int) -> list[str]:
         return [part for line in self.examine_lines() for part in wrap(line, max(1, width - 1)) or ['']]
-
-    def draw_combat_stats_screen(self, stdscr: Screen) -> None:
-        stdscr.clear()
-        height, width = stdscr.getmaxyx()
-
-        dmg_lines: list[str] = ["Combat Stats (press escape to exit):", "", "Damage Breakdown:"]
-        for src, val in self.game.player.damage_breakdown():
-            dmg_lines.append(f"  {src}: {val:.1f}")
-        dmg_lines.append(f"  Total Damage: {self.game.player.damage:.1f}")
-
-        def_lines: list[str] = ["", "Defense Breakdown:"]
-        for src, val in self.game.player.defense_breakdown():
-            def_lines.append(f"  {src}: {val:.1f}")
-        def_lines.append(f"  Total Defense: {self.game.player.defense:.1f}")
-
-        lines: list[str] = dmg_lines + def_lines
-
-        for i, line in enumerate(lines):
-            if i >= height:
-                break
-            color = screen_colour(stdscr, 7) if i == 0 else screen_colour(stdscr, 4)
-            stdscr.addstr(i, 0, line[:width-1], color)
-
-        stdscr.refresh()

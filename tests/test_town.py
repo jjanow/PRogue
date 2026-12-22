@@ -56,7 +56,7 @@ class TestTownSetup(unittest.TestCase):
         game = _town_game()
         self.assertEqual(sum(row.count(BOARD_TILE) for row in game.map), 1)
         self.assertEqual(sum(row.count(BANK_TILE) for row in game.map), 1)
-        self.assertEqual(len(game.town.npcs), len(NPC_CONFIG.npcs))
+        self.assertEqual(sum(not npc.trainer for npc in game.town.npcs), len(NPC_CONFIG.npcs))
         for npc in game.town.npcs:
             self.assertEqual(game.map[npc.y][npc.x], '.')
             self.assertNotEqual((npc.x, npc.y), (game.player.x, game.player.y))

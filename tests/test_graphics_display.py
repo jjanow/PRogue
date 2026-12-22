@@ -78,9 +78,10 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.keys("1")
         self.text("Iria Ă")
         self.text("traveler")
-        self.keys("1", "1", "1", "p", pg.K_RIGHT, pg.K_RETURN)
+        self.keys("1", "1", "1", "b", "p", pg.K_RIGHT, pg.K_RETURN)
         picks = min(CLASS_CONFIG.free_skill_picks, len(free_pick_options(all_classes[0])))
         self.keys(*(chr(ord("a") + index) for index in range(picks)), pg.K_RETURN)
+        self.keys("a", "f", pg.K_RETURN)  # two traits
         self.keys("6")
         self.text("4242")
         self.keys(pg.K_RETURN)
@@ -93,6 +94,8 @@ class GraphicsDisplayTests(unittest.TestCase):
         first = json.loads(save.read_text(encoding="utf-8"))
         self.assertEqual(first["player"]["name"], "Iria Ă")
         self.assertEqual(first["seed"], 4242)
+        self.assertEqual((first["player"]["background"], first["player"]["traits"]),
+                         ("deserter", ["night_eyes", "bad_luck"]))
 
         from classes.graphics_display import GraphicalDisplay
         self.display = GraphicalDisplay(24, None)
@@ -116,9 +119,10 @@ class GraphicsDisplayTests(unittest.TestCase):
         self.keys("1")
         self.text("Modder")
         self.text("traveler")
-        self.keys("1", "1", "1", "p", pg.K_RIGHT, pg.K_RETURN)
+        self.keys("1", "1", "1", "b", "p", pg.K_RIGHT, pg.K_RETURN)
         picks = min(CLASS_CONFIG.free_skill_picks, len(free_pick_options(all_classes[0])))
         self.keys(*(chr(ord("a") + index) for index in range(picks)), pg.K_RETURN)
+        self.keys("a", "f", pg.K_RETURN)  # two traits
         self.keys("6")
         self.text("777")
         self.keys(pg.K_RETURN)

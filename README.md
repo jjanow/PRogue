@@ -157,7 +157,7 @@ The window tests need `pygame-ce` (installed with the game). They use SDL's dumm
 
 ### Balance check
 
-`python tools/simulate.py check` (about 15 seconds on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1, 5, 9, 14 and 19 for every class on 4 fixed seeds (100 slices) and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release. A pass means no large shift, not no change: reverting two balance fixes together (caves sight and unique depth) scored z 3.9 against a bar of 3, so one small tweak can pass; compare such a change with `slices` on the depths it touches.
+`python tools/simulate.py check` (about 15 seconds on 12 cores) drops a bot character, levelled and geared the way full bot runs arrive, onto depths 1, 5, 9, 14 and 19 for every class on 4 fixed seeds (100 slices) and lets it play two levels. The runs are reproducible, so it compares each slice with `tools/balance_baseline.json` on the same seed and fails (exit 1) only when the slices that now die or now survive lean one way more than a neutral change would make them. Run it after changing combat, monsters, items, spawns or balance data; when the change is meant to move balance, rerun with `--update-baseline` and commit the new baseline with it. `python tools/simulate.py slices` prints the same death table for any classes, depths and seeds; `runs` still plays whole games for a final look before a release. `python tools/simulate.py pace` (one to three minutes) shows how far each class's skills get over a full run, put together from short recorded floors. A pass means no large shift, not no change: reverting two balance fixes together (caves sight and unique depth) scored z 3.9 against a bar of 3, so one small tweak can pass; compare such a change with `slices` on the depths it touches.
 
 ---
 
@@ -179,6 +179,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | walk into `$` | Trade with a shopkeeper (opens the shop screen) |
 | walk into a townsperson (`t`, `p`) | Hear a rumour; walk into them again at once to trade places |
 | walk into `%` / `_` | Open the quest board / the shared Valley Bank |
+| walk into a trainer (in a town) | Take lessons from a skill trainer for gold |
 | `c` then a direction | Close a door |
 | `z` | Auto-explore the level |
 | `Ctrl+B` | The borg: the computer plays your character until you press a key (see below) |
@@ -196,8 +197,8 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `a` | Abilities: use an active perk (a letter; aim it if it needs a target), and read what your other perks do |
 | `i` | Inventory: press an item's letter to equip or use it |
 | `d` | Drop an item (rebindable like every key) |
-| `@` | Character sheet |
-| `Ctrl+W` | Combat stats (damage and defense breakdown) |
+| `@` | Character sheet: attributes, skills, combat, effects and deeds. `+`/`-`, Page Up/Down, the arrows or Tab turn the page |
+| `Ctrl+W` | Character sheet, open at the combat page |
 | `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt, e) walking speed (pause between steps when travelling or auto-exploring, default 5 ms), f) borg speed (pause between borg moves, default 40 ms), g) regenerate levels on entry (default off). Speed settings accept 0–1000 ms. Enter sets the value and Esc cancels. Options are saved in your per-user `options.json` |
 | `?` | In-game help (built from `data/keybindings.json`, so it shows your own keys) |
 | `Esc` | Save/load menu |
@@ -237,16 +238,44 @@ Before entering the dungeon, you create a character through a series of pre-game
 1. **Name and gender** — free-text input.
 2. **Race** — choose from six races, each with unique stat bonuses and penalties (see Races section).
 3. **Class** — choose from five classes (see Classes below); a class sets your starting kit, skills, skill aptitudes, spells, a small stat bonus and some gold.
-4. **Stat generation** — choose between:
+4. **Background** — what you were before: some skill points on top of the class's, an item and someone in town who knows you (see Backgrounds and Traits).
+5. **Stat generation** — choose between:
    - **Random roll** — each of the eight stats is rolled 1–20, then race and class bonuses are applied. You can reroll as many times as you want.
    - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Race and class bonuses are applied after you accept.
-5. **Free skill pick** — besides the class skills, pick one more skill (a letter toggles one, Enter accepts) at 100, from the skills your class does not start with. The quick-start character gets a random race, class and free pick.
-6. **World** — the last step of every new run, Quick Start included. Enter accepts the world you chose last time (at first a medium, temperate one), and a number changes a setting:
+6. **Free skill pick** — besides the class skills, pick one more skill (a letter toggles one, Enter accepts) at 100, from the skills your class does not start with. The quick-start character gets a random race, class, background and free pick, and no traits.
+7. **Traits** — up to two, or none; each has a benefit and a drawback.
+8. **World** — the last step of every new run, Quick Start included. Enter accepts the world you chose last time (at first a medium, temperate one), and a number changes a setting:
    - **Size** — small (140×40), medium (192×128), large (320×224), huge (512×384), or a custom size from 64×32 to 512×512. Larger worlds have more towns. Every preset has five dungeons.
    - **Sea level, temperature, rainfall and ruggedness** — five levels each.
    - **Seed** — a number or any text; blank means a random one, and it is not remembered for the next run. The same seed gives the same world only with the same size and climate. In persistent dungeons, the seed also fixes the layout at each depth, so you can share a run or reproduce a bug. With level regeneration enabled, layouts are drawn from the run's random sequence as you play. The seed is shown on the character sheet (`@`), the end screen and in the morgue file.
 
 Every character also starts with two Food Rations. Starting gear and consumables are identified. Starting equipment has a +0 numeric bonus and carries no curse. The Cleric's Holy Mace deals 1 extra magic damage per hit before resistance.
+
+### Backgrounds and Traits
+
+| Background | Skills | Item | Contact in town and their gift |
+|------------|--------|------|--------------------------------|
+| Farmhand | Survival +120, Blunt Weapons +80 | 3 Food Rations | Widow Marsh: a Health Potion |
+| Deserter | Shields +100, Polearms +100 | Crude Short Spear | Captain Hale of the watch: 80 gold |
+| Scribe | Item Lore +200 | 2 Identify scrolls | Brother Anselm: Detect Magic, Identify |
+| Smuggler | Stealth +100, Bartering +100 | Crude Hooded Cloak | Pell the tinker: 80 gold |
+| Temple Orphan | First Aid +120, Restoration +80 | Cure Light Wounds | Brother Anselm: Remove Curse, Health Potion |
+| Miner | Perception +100, Axes +100 | 2 Light scrolls | Old Tom the gatekeeper: Strength Elixir |
+| Hedge Witch | Conjuration +100, Survival +100 | 2 Kingsfoil, Mageleaf | Widow Marsh: Antidote, Mana Potion |
+| Minstrel | Bartering +120, Perception +80 | Crude Noble Cloak, Wine | Little Wren: Speed Potion |
+
+The contact is one of the townsfolk and walks about in every town. Walk into them to talk: the first time, they give you something. The character sheet names them until then.
+
+| Trait | Benefit | Drawback |
+|-------|---------|----------|
+| Night Eyes | See 2 tiles farther in corridors and dark rooms | -4 Appearance (worse prices), 25% more fire damage |
+| Glass Jaw | +2 defense | 20% more physical damage |
+| Iron Stomach | Half damage from poison | Food fills you 30% less |
+| Haunted | Sense creatures 4 tiles away, out of sight | 30% louder footsteps |
+| Quick Study | 25% more skill practice | 10% less XP from kills |
+| Bad Luck | 5 more skill points a level | -1 to hit, in melee and with missiles, and -1 defense |
+
+The character sheet (`@`) shows every number the game uses for you, with what each bonus comes from.
 
 ### Classes
 
@@ -254,11 +283,11 @@ Classes live in `data/classes.json`. An aptitude is that skill's cost multiplier
 
 | Class | Kit | Skills | Aptitudes | Spells | Bonus, gold |
 |-------|-----|--------|-----------|--------|-------------|
-| Warrior | Crude Arming Sword, Ring Mail, Buckler and Helm; 2 Health Potions | Swords 2, Shields 1, Axes 1 | Swords, Axes, Shields 0.7; Blunt Weapons, Polearms 0.8; magic schools 1.6 | — | +1 Str, +1 Con; 60 gold |
-| Ranger | Crude Hunting Bow and 40 Arrows, Short Sword, Padded Armor, Hooded Cloak; 2 Health Potions | Archery 2, Thrown Weapons 1, Stealth 1 | Archery 0.6, Thrown Weapons 0.7, First Aid 0.7, Stealth 0.8; magic schools 1.4 | — | +1 Dex, +1 Per; 55 gold |
-| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 2, Conjuration 1 | magic schools 0.6; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding 1.5 | Magic Missile, Blink, Mage Armour | +2 Int, +1 Wil; 50 gold |
-| Rogue | Two Crude Daggers (one in the off hand), Quilted Chestpiece, Hooded Cloak; Antidote, Health Potion | Stealth 2, Backstab 2, Lockpicking 2, Daggers 1, Dual Wielding 1 | Stealth, Backstab, Lockpicking, Daggers 0.6; Dual Wielding, Thrown Weapons 0.8; magic schools 1.3, Shields 1.4 | — | +2 Dex; 80 gold |
-| Cleric | Crude Holy Mace, Ring Mail, Round Shield; 2 Cure Light Wounds scrolls, 1 Minor Mana Potion | Restoration 2, Blunt Weapons 1, Shields 1 | Restoration 0.6, First Aid 0.6, Blunt Weapons 0.7, Shields 0.8; Swords, Axes, Daggers 1.3, Evocation 1.4 | Minor Healing | +2 Wil; 60 gold |
+| Warrior | Crude Arming Sword, Ring Mail, Buckler and Helm; 2 Health Potions | Swords 200, Shields 100, Axes 100, Heavy Armour 100 | Swords, Axes, Shields, Heavy Armour 0.7; Blunt Weapons, Polearms 0.8; Meditation 1.5, magic schools 1.6 | — | +1 Str, +1 Con; 60 gold |
+| Ranger | Crude Hunting Bow and 40 Arrows, Short Sword, Padded Armor, Hooded Cloak; 2 Health Potions | Archery 200, Thrown Weapons 100, Stealth 100, Tracking 100 | Archery 0.6, Thrown Weapons, First Aid 0.7, Tracking, Survival 0.6, Stealth, Light Armour 0.8; magic schools 1.4 | — | +1 Dex, +1 Per; 55 gold |
+| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 200, Conjuration 100, Meditation 100 | magic schools, Meditation 0.6; Item Lore 0.7; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding, Heavy Armour, Unarmed 1.5 | Magic Missile, Blink, Mage Armour | +2 Int, +1 Wil; 50 gold |
+| Rogue | Two Crude Daggers (one in the off hand), Quilted Chestpiece, Hooded Cloak; Antidote, Health Potion | Stealth 200, Backstab 200, Lockpicking 200, Daggers 100, Dual Wielding 100, Dodging 100 | Stealth, Backstab, Lockpicking, Daggers 0.6; Dodging 0.7; Dual Wielding, Thrown Weapons, Light Armour, Perception, Bartering 0.8; magic schools 1.3, Shields, Heavy Armour 1.4 | — | +2 Dex; 80 gold |
+| Cleric | Crude Holy Mace, Ring Mail, Round Shield; 2 Cure Light Wounds scrolls, 1 Minor Mana Potion | Restoration 200, Blunt Weapons 100, Shields 100 | Restoration 0.6, First Aid 0.6, Blunt Weapons 0.7, Shields, Heavy Armour, Meditation 0.8; Swords, Axes, Daggers 1.3, Evocation 1.4 | Minor Healing | +2 Wil; 60 gold |
 
 ### Character Stats
 
@@ -275,13 +304,13 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Appearance** | Shopkeepers favour good looks: each point above 10 takes 1% off shop prices and adds to what you are paid (at most 5% either way), on top of Charisma |
 | **Perception** | Sight outside lit rooms (3 tiles at 10, one more per 4 points, 2 to 5; from a room you see one tile less down a corridor), finding traps, and telling whether a monster is asleep: you can tell it is asleep within 6 tiles at Perception 10, one more per 2 points (at least 2); farther off, look says "too far to tell if it sleeps" for a sleeping or wandering monster, and a sleeper is not highlighted |
 
-The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, mana and location, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and every status effect on you ("Poisoned", "Stunned", "Str +3"). What doesn't fit goes on the line below the second one.
+The status bar at the bottom of the screen shows your current HP, the damage your melee hits do before armor, total defense, character level, XP, mana and location, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and every status effect on you ("Poisoned", "Stunned", "Str +3"). What doesn't fit goes on the line below the second one.
 
 ### Combat
 
 Combat is turn-based and uses a probabilistic hit system:
 
-1. **Hit chance** — the game computes an attack score (your total damage + weapon accuracy bonus + your weapon skill; a bow or other missile weapon does not count in melee, so without a melee weapon you fight bare-handed for 1–3 base damage, and shooting or throwing does not count your melee weapon's bonus; shooting adds the missile weapon's) and a defense score (target's total defense). The difference is fed into a logistic function to produce a hit probability, so a well-matched fight has roughly a 50% hit rate and a large advantage skews it sharply.
+1. **Hit chance** — the game computes an attack score (your total damage + weapon accuracy bonus + your weapon skill; a bow or other missile weapon does not count in melee, so without a melee weapon you fight bare-handed for 1–3 base damage (plus your Unarmed skill), and shooting or throwing does not count your melee weapon's bonus; shooting adds the missile weapon's) and a defense score (target's total defense). The difference is fed into a logistic function to produce a hit probability, so a well-matched fight has roughly a 50% hit rate and a large advantage skews it sharply.
 2. **Damage roll** — if the attack hits, raw damage is rolled from the weapon's min/max range, then strength and level bonuses are added, plus a ±2 random variance. Armor Class (AC) from equipped pieces is subtracted last; the minimum dealt is 1.
 3. **Defeat** — a defeated enemy drops XP, gold (added instantly), and may drop loot items on the ground (5% chance per loot entry, or a 5% chance of a random item if the monster has no predefined loot).
 
@@ -299,24 +328,47 @@ Every 10 turns the player passively regenerates 1 HP (sooner with First Aid and 
 
 ### Skills
 
-Every skill (`data/skills.json`) has a value from 0 to 1000, and any character can learn any of them. A skill rises a point at a time by practice: every use counts, and a point takes 0.35 × (value ÷ 100, rounded down, + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2; your class's aptitudes replace these). So the first 100 points take 35 uses at multiplier 1.0, the next 100 take 70, and so on. A message tells you at every 10 points and at each new title: Novice (0), Apprentice (200), Journeyman (400), Adept (600), Expert (800), Master (900) and Grandmaster (1000).
+Every skill (`data/skills.json`) has a value from 0 to 1000, and any character can learn any of them. A skill rises a point at a time by practice, and a point takes 0.4 × (value ÷ 100, rounded down, + 1) × the skill's cost multiplier (most are 1.0; daggers and First Aid 0.8, Dual Wielding and the magic schools 1.2; your class's aptitudes replace these). So the first 100 points take 40 well-matched uses at multiplier 1.0, the next 100 take 80, and so on. A message tells you at every 10 points and at each new title: Novice (0), Apprentice (200), Journeyman (400), Adept (600), Expert (800), Master (900) and Grandmaster (1000).
 
-Each level gained also gives 20 skill points. Buying 10 points of a skill costs ⌈(value ÷ 100, rounded down, + 1) × cost multiplier ÷ 2⌉ of them. The skill screen (`S`) shows each skill's value, title, a bar toward the next title, the price of 10 more points, and what the skill does for you now.
+**You learn from challenges.** Everything you attempt has a difficulty on the same scale of 0 to 1000: 100 + 30 per level for a monster (twice its challenge rating), 100 + 30 per dungeon level for a lock, a trap or a wound, and for a spell halfway between 100 + 80 per spell level and what you cast it at (for healing, the depth).
+
+- You learn most from things between your own value and 100 above it. Something easier teaches less, and nothing at all once it is 120 below your value. Something hopelessly hard (400 above) still teaches 15%.
+- Failing teaches half as much as succeeding.
+- The same monster, lock or trap teaches 7% less each time you practise on it. Summoned monsters (from traps and fountains) teach nothing.
+- A spell needs a purpose: healing a wound, hitting a monster, or a ward or blink with a monster in sight that has noticed you.
+
+Monsters near the bottom of the Crypt (difficulty about 700) carry a skill to about 800. The rest of the way to 1000 takes skill points, saved for that one skill.
+
+Each level gained also gives 20 skill points. Buying 10 points of a skill costs ⌈(value ÷ 100, rounded down, + 1) × cost multiplier × 2⌉ of them. The skill screen (`S`; `+` and `-` turn the page) shows each skill's value, title, a bar toward the next title, the price of 10 more points, and what the skill does for you now. 
+
+**Trainers and skill books.** Every town has two or more trainers (`M`), each teaching two or three skills; between them the towns of a world teach every skill, and which town has whom depends on the run's seed. Walk into a trainer and press a skill's letter to pay for a lesson: 20 points, up to a value of 400. A point costs 2.5 + 1.75 × (value ÷ 100, rounded down, + 1)² gold times the skill's cost multiplier for your class, adjusted like shop prices by Charisma, Appearance and Bartering. At multiplier 1 the first 100 points cost 425 gold, and 300 to 400 costs 3,050. A lesson takes no time.
+
+Skill books (*Treatise on Swords* and so on, one for each skill) lie on some dungeon levels from depth 4, and the Bookseller has one now and then. Reading one (`i`, then its letter) raises its skill by 50, trainers' limit or not, if you have 200 to 800 in it. Outside that range the book says so and stays in your pack. Each kind teaches a character once; sell what you can't use.
 
 Effects grow with every point; the table gives them per 100 points.
 
 | Skill | Effect per 100 points | Practised by |
 |-------|-----------------|--------------|
-| **Stealth** | Footsteps 7% quieter (down to 30% of the noise at 1000) | Each step with a sleeping monster in view within 6 tiles that stays asleep |
-| **Backstab** | +25% melee damage against a sleeping or wandering (unaware) monster | Hitting an unaware monster |
-| **Daggers**, **Swords**, **Axes**, **Blunt Weapons**, **Polearms** | +1 accuracy and +0.25 damage with a weapon of that kind (each weapon names its skill) | Melee hits with such a weapon |
-| **Archery** | +1 accuracy and +0.3 damage with bows, crossbows and slings | Hits with a missile weapon |
-| **Thrown Weapons** | +1 accuracy and +0.3 damage on anything thrown (javelins and throwing axes also use it in melee) | Hits with a thrown item |
-| **Dual Wielding** | From 100 a light weapon (weight 3 or less) can go in the empty shield slot while you wield a light weapon; it swings after your main attack each turn at −6 accuracy (0.5 less per 100) for 40% damage (+4% per 100) | Off-hand hits |
-| **Shields** | +0.5 defense while a shield is worn | Each melee attack that misses you while you wear a shield |
+| **Stealth** | Footsteps 7% quieter (down to 30% of the noise at 1000) | Each step with a sleeping monster in view within 6 tiles (less if it wakes) |
+| **Backstab** | +25% melee damage against a sleeping or wandering (unaware) monster | Attacking an unaware monster |
+| **Daggers**, **Swords**, **Axes**, **Blunt Weapons**, **Polearms** | +1 accuracy and +0.25 damage with a weapon of that kind (each weapon names its skill) | Attacks with such a weapon |
+| **Archery** | +1 accuracy and +0.3 damage with bows, crossbows and slings | Shots with a missile weapon |
+| **Thrown Weapons** | +1 accuracy and +0.3 damage on anything thrown (javelins and throwing axes also use it in melee) | Throwing at a monster |
+| **Dual Wielding** | From 100 a light weapon (weight 3 or less) can go in the empty shield slot while you wield a light weapon; it swings after your main attack each turn at −6 accuracy (0.5 less per 100) for 40% damage (+4% per 100) | Off-hand attacks |
+| **Shields** | +0.5 defense while a shield is worn | Each melee attack on you while you wear a shield, mostly those that miss |
 | **Lockpicking** | +2 Dexterity when disarming traps; picks locked doors | Disarm attempts, lock attempts (more for a lock opened) |
-| **Conjuration**, **Evocation**, **Restoration** | Lowers the chance to fail when studying that school's books by 4 percentage points. Adds 1.5 power to Evocation spells and 0.5 to Conjuration or Restoration spells, rounded down in total | Casting a spell of that school |
+| **Conjuration**, **Evocation**, **Restoration** | Lowers the chance to fail when studying that school's books by 4 percentage points. Adds 1.5 power to Evocation spells and 0.5 to Conjuration or Restoration spells, rounded down in total | Casting a spell of that school to some purpose |
 | **First Aid** | Natural healing every 10 turns, minus 0.6 per 100 points (rounded to whole turns), at least every 4 | Each point healed naturally |
+| **Unarmed** | +1 accuracy and +1 damage with bare hands | Attacks without a melee weapon |
+| **Light Armour** | +0.25 defense in body armor of weight 12 or less | Each melee attack on you while you wear it |
+| **Heavy Armour** | 0.25 more damage absorbed from each hit (rounded down in total) in body armor heavier than 12 | Each melee attack on you while you wear it |
+| **Dodging** | +0.25 defense, unless you wear heavy body armor | Each melee attack on you, out of heavy body armor |
+| **Perception** | +2 Perception when looking for traps, and a 10% chance to hear what arrives out of sight and from where | Finding a trap (half as much when you walk into it), and monsters that arrive |
+| **Meditation** | +0.02 mana per turn (three times that while resting) | Recovering mana, less and less on the same level |
+| **Bartering** | 2% off prices, and that much more for what you sell | Every deal, less and less over the same goods |
+| **Item Lore** | You know an unknown item on picking it up or putting it on if its worth is within your skill: 100 + 12 × √gold (a 25-gold potion takes 160, a 1,000-gold ring 480) | Handling unknown items |
+| **Tracking** | Monsters out of sight within 2 tiles are drawn dimly on the map, and look (`x`) names them | The first sight of each monster, more if you had tracked it |
+| **Survival** | 5% less hunger on the overworld, a 0.3% chance per step in the wild to find Wild Berries (you carry two at most this way), and 5% fewer wandering monsters while you rest | Resting (20 turns or more) to the end in the wild or a dungeon, overworld travel, foraging |
 
 **Perks.** At 250, 500, 700 and 1000 in a skill you choose one of two perks, for good. A message tells you when a choice opens; it waits on the skill screen (`S`, then `*`) as long as you like and never interrupts you. A letter marks a perk and Enter takes it. So far Swords, Shields, Archery, Stealth, Evocation and First Aid have perks. Some always work; others are abilities you use with `a`, which cost a turn or some mana and need a while before you can use them again. An older character gets the choices for every milestone it has already passed.
 
@@ -348,7 +400,7 @@ Perks marked * are abilities. The menus describe each one; they live in `data/pe
 
 Traps are hidden until you find them, and only found traps are shown on the map (a magenta `^`), described by look (`x`) or avoided by auto-explore and walking to the stairs.
 
-- **Finding traps.** Every turn you have a small chance to notice each hidden trap you can see within 3 tiles; Perception raises it and distance lowers it. Searching (`s`, takes a turn) gives a much better chance for every trap within 2 tiles. A trap you step on is found the hard way.
+- **Finding traps.** Every turn you have a small chance to notice each hidden trap you can see within 3 tiles; Perception (the stat and the skill) raises it and distance lowers it. Searching (`s`, takes a turn) gives a much better chance for every trap within 2 tiles. A trap you step on is found the hard way.
 - **Trap kinds.** A *dart trap* deals a little damage and poisons you. A *trap door* (from level 2) drops you to the next level (on the deepest level it is only a shallow pit). A *teleport trap* (from level 3) moves you somewhere else on the level. An *alarm trap* wakes every monster on the level and sets them hunting you. A *summoning trap* (from level 4) calls up to 3 hunting monsters behind nearby cover. Triggered traps stay armed.
 - **Known traps.** Walking into a trap you know of asks you to move again before you step on it. Auto-explore and walking to the stairs route around known traps and stop when a trap is found or goes off.
 - **Disarming (`D`).** Works on a found trap under or next to you and takes a turn. The chance rises with Dexterity against the trap's difficulty (darts are easiest, summoning traps hardest); a failed attempt sets the trap off half the time. Traps, their difficulty and the detection and disarm tuning are in `data/traps.json`.
@@ -394,7 +446,7 @@ Gold buys things. Millhaven has a **General Store** (food, drink, ammo, healing 
 
 - **Bookseller.** Every town has a market stall selling scrolls and spellbooks. It restocks five Scrolls of Recall per visit at a base price of 10 gold each. Find the Bookseller in the local `J` travel menu.
 - **Stock** is restocked every time you come back to town. The usual value cap is 150 gold + 40 per level of the deepest floor reached. Shop equipment is uncursed with a +0 numeric bonus. Named enchanted bases come with their usual effects, which count toward their price. Potions and scrolls you have not identified are still sold under their appearance.
-- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma and, a little, your Appearance.
+- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma, your Bartering skill and, a little, your Appearance.
 - **Selling** pays half an item's value, a quarter for anything not fully identified (an unknown kind, or equipment whose enchantment or curse you don't know yet). You can never sell an item for as much as the shop charges for it. Artifacts can't be sold. What you sell joins the shop's stock until it restocks.
 - **The temple** heals you fully, cures poison, and lifts the curse from everything you wear; it charges nothing if there is nothing to heal, cure or uncurse.
 - **Dungeon shops** are rare: a level's shop room has a 35% chance of a keeper ("You hear the clink of coins"), stocked for that depth at a 50% markup. The shop keeps its stock when you leave and come back.
@@ -406,6 +458,7 @@ Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 - **Townsfolk** (`t`, `p`, cyan) wander towns. Walk into one to hear a rumour about a unique monster, a trap, a room feature, or a shop. Talking takes no time. Walk into the same person again straight away to trade places. Names, topics and rumour lines are in `data/npcs.json`.
 - **The quest board** (`%`, in the market square). Walk into it to see your quests and the notices. A letter `a`-`z` takes a notice, `A`-`Z` gives up one of your quests, `Esc` leaves. You can hold 2 quests at once; the notices change every time you come back to town. Quests are **slay** (kill a named unique; it is sure to appear on the first new level you enter at or below the quest's depth) or **fetch** (bring an item back from a given depth; it lies somewhere on that level, and if you have already been there it is put on the level you left). Walking into the board with a finished quest pays its reward: gold, and for some quests a known +1 or +2 piece of equipment. Your quests and their status are also on the character screen (`@`). Rewards and quest items are in `data/quests.json`.
 - **The bank** (`_`) shares deposits across towns. Choose a letter to withdraw that stack, or press Tab to switch to deposits. Press `$` to move all your gold in the direction shown, `+` or `-` to change pages, or Esc to leave. Banking takes no time.
+- **Trainers** (`M` in the terminal; in the window they look like other townsfolk) stand in the streets and teach skills for gold: see Trainers and skill books under Skills. Each town has its own; `J` in a town lists them and walks you there, and Look (`x`) names them.
 
 ### Map Generation
 
@@ -594,7 +647,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` folder of your per-user folder. Saves record the full game state: player stats, class, skills (values, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skills, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown. Saves record the run's data packs and their versions (version 2.22); older saves load as base-game runs, and a save whose pack is missing or incompatible is refused with the pack named and left unchanged. Pack scripts' state is saved too (version 2.23). Version 2.24 saves which dungeons you have conquered; older saves load with every side dungeon conquered, so the Crypt is not sealed for runs begun before the seal. Version 2.25 adds the generated world's terrain; older saves keep their valley. Version 2.26 saves skill values from 0 to 1000; in older saves each skill rank becomes 100 points plus the share of the next rank already practised, and unspent skill points are multiplied by 10. Version 2.27 stores all status effects in one list; poison, boosts, burns and chills in older saves carry over with the turns they had left.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` folder of your per-user folder. Saves record the full game state: player stats, class, skills (values, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skills, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown. Saves record the run's data packs and their versions (version 2.22); older saves load as base-game runs, and a save whose pack is missing or incompatible is refused with the pack named and left unchanged. Pack scripts' state is saved too (version 2.23). Version 2.24 saves which dungeons you have conquered; older saves load with every side dungeon conquered, so the Crypt is not sealed for runs begun before the seal. Version 2.25 adds the generated world's terrain; older saves keep their valley. Version 2.26 saves skill values from 0 to 1000; in older saves each skill rank becomes 100 points plus the share of the next rank already practised, and unspent skill points are multiplied by 10. Version 2.30 saves your background and traits; characters in older saves have none. Version 2.29 saves each town's trainers and the skill books you have learned from; older saves get trainers when they load. Version 2.27 stores all status effects in one list; poison, boosts, burns and chills in older saves carry over with the turns they had left.
 
 Saves are written to a temporary file first and then swapped in, so a crash or power cut while saving leaves the old save intact. If the game crashes, it saves your run to `saves/crash_save.json` in your per-user folder (your own slots are not touched), writes the error to `saves/crash-<date>-<time>.log`, and prints where both went. Load the crash save from the main menu with `2` then `c`; saving it to a slot removes it, and it is deleted if you die playing it. To throw it away, use **3) Manage Save Games**, `d`, then `c`.
 
@@ -653,7 +706,7 @@ PRogue/
 ├── saves/                 # Save game JSON files (save_1.json … save_10.json, crash_save.json and crash logs)
 ├── tiles/default/         # The bundled tileset: tileset.json and the 40 px and 24 px atlases
 ├── tools/tiles/           # Tile generation, review renders and the atlas build (development only)
-├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, perks, duels, levels, shops, altar, skills, spells
+├── tools/simulate.py      # Balance harness: borg runs per class, depth slices, the quick `check`, `perks`, the `pace` of skills, `gold` earned against training prices, duels, levels, shops, altar, skills, spells
 ├── tools/balance_baseline.json # The `check` baseline: every slice's outcome on the fixed seeds
 ├── tests/                 # Unit tests, one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
@@ -664,7 +717,7 @@ PRogue/
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_effects.py  test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
-│       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py  test_town.py  test_quests.py
+│       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py  test_backgrounds.py  test_character_sheet.py  test_town.py  test_quests.py
 │       test_dungeon_themes.py  test_ecology.py  test_data_packs.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
@@ -703,6 +756,11 @@ PRogue/
 │   ├── scripting.py       # Pack scripts: gameplay API version 1, effects, hooks, pack state, errors
 │   ├── shop.py            # Shops: data/shops.json, prices (Charisma, Appearance), stock by depth, buying, selling, temple
 │   ├── town.py            # Town life: townsfolk and rumours (data/npcs.json), the bank, the board and bank screens
+│   ├── backgrounds.py     # Backgrounds, traits and the contact in town (data/backgrounds.json, data/traits.json)
+│   ├── bonuses.py         # What adds to a number: (source, amount) pairs, trait modifiers, providers
+│   ├── character_values.py # Combat and movement numbers as lists of sources
+│   ├── character_sheet.py # The @ sheet's pages, made from those lists
+│   ├── training.py        # Skill trainers (data/trainers.json) and skill books: who teaches where, prices, placement
 │   ├── quests.py          # The quest board: slay and fetch quests (data/quests.json), completion, rewards
 │   ├── stat_effects.py    # Perception, Intelligence and Willpower rules: corridor sight, telling sleepers, item hints, drain resistance
 │   ├── perks.py           # Perks at skill milestones: modifiers, events, active abilities
@@ -727,6 +785,9 @@ PRogue/
     ├── quests.json         # Quest board: notices, active limit, rewards, fetch quest items
     ├── features.json       # Room features: altar, fountain, forge and herb bush tables, uses and costs
     ├── skills.json         # Skills, their cost multipliers and every skill and lock tuning number
+    ├── backgrounds.json    # Backgrounds: skills, items, contact in town
+    ├── traits.json         # Traits: what each changes, for better and worse
+    ├── trainers.json       # Skill trainers: name, letter and the skills each teaches
     ├── game.json           # Run settings (final_depth)
     ├── dungeon_themes.json # Themes (layout, monster archetypes, room mix, wall colour), depth bands, special levels
     ├── status.json         # Hunger states and rates, poison defaults
@@ -788,6 +849,8 @@ Because all game data lives in JSON files under `data/`, new content can be adde
 - **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields). A weapon or missile weapon also names its `skill` (a skill from `data/skills.json`, e.g. `"Swords"`, `"Archery"`).
 - **New skill**: add an entry to `skills` in `data/skills.json` with `name`, `cost_multiplier` and `description` (a magic skill also names its spell `school`). A skill does something only once code reads its value; weapon skills need nothing more than weapons naming them.
 - **New perk**: add a record to `data/perks.json` (an example of every kind is in the file; `docs/modding.md` explains the parts).
+- **New background**: add an entry to `data/backgrounds.json` with `id`, `name`, `description`, `skills` (points added to the class's), `items` (names as in a class kit) and a `contact`: `npc` (a name in `data/npcs.json`), `greeting`, and `items` or `gold`. **New trait**: add to `data/traits.json` an `id`, `name`, `description` and `modifiers`; the keys are `MODIFIERS` in `classes/bonuses.py`, plus `resist_<damage type>`.
+- **New trainer**: add an entry to `data/trainers.json` with `id`, `name`, `skills` (skill names) and an optional one-letter `char`. Every trainer is dealt to some town. Prices are `settings.training` in `data/skills.json`. **New skill book**: a consumable with `"effect": "teach_skill"`, `skill`, `value` (points), `from` and `up_to` (the values it can teach), `min_depth` and `"material_type": "book"`; how often books turn up is `skill_books` in `data/game.json`.
 - **New status effect**: add a record to `data/effects.json` with an `id` and any of: `label` (status bar), default `turns` and `magnitude`, `stacking` (`max`: the longer turns and the greater magnitude, each on its own; `replace`; `add`: magnitudes add up), `resist` (the resistance that stops it when 1.0; defaults to its `damage` type, else its `id`), `damage` (a damage type, `magnitude` HP a turn) or `heals`, `stat` (the stat its `magnitude` is added to), `stats` (fixed changes), `speed_factor`, `prevents` (`act`, `move`, `melee`, `shoot`, `cast`, `harm` (aimed spells), `see`), `behavior` (`flee`, `serve`, `stumble`), `control` (loss of control: shorter on bosses, then a few steadfast turns), `blocks_control`, `invisible`, `ends_when_hurt`, `clears_when_away` and `text` (`start`, `tick`, `end` and the same with `_other` for monsters, plus `refuse`; `{name}` and `{amount}` are filled in). Spells use it with `"effect": "status", "status": "<id>"` (their `duration` and `power` set turns and magnitude), monsters through `on_hit`. An unknown key or rule stops the game at load.
 - **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).

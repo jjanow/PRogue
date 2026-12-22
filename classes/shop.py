@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
+from classes import skill_system
 from classes.item import Equipment, Item
 from classes.item_loader import (
     all_ammo,
@@ -226,25 +227,27 @@ def item_value(item: Item, count: int = 1, pricing: Pricing = SHOP_CONFIG.pricin
 
 
 def buy_price(value: float, charisma: float, markup: float = 1.0,
-              pricing: Pricing = SHOP_CONFIG.pricing, appearance: float | None = None) -> int:
-    """Gold the player pays for goods worth ``value`` (at least 1)."""
-    factor = price_factor(charisma, appearance, pricing)
+              pricing: Pricing = SHOP_CONFIG.pricing, appearance: float | None = None,
+              bargain: float = 1.0) -> int:
+    """Gold the player pays for goods worth ``value`` (at least 1); ``bargain`` is the Bartering factor."""
+    factor = price_factor(charisma, appearance, pricing) * bargain
     return max(1, math.ceil(value * pricing.buy_markup * markup * factor - 1e-9))
 
 
 def sell_price(value: float, charisma: float, identified: bool,
-               pricing: Pricing = SHOP_CONFIG.pricing, appearance: float | None = None) -> int:
+               pricing: Pricing = SHOP_CONFIG.pricing, appearance: float | None = None,
+               bargain: float = 1.0) -> int:
     """Gold the player gets for goods worth ``value``: a fraction of it, less when unidentified.
 
-    Charisma and Appearance help here too, but the result never exceeds what the shop would
+    Charisma, Appearance and Bartering help here too, but the result never exceeds what the shop would
     charge for the same goods, so buying and selling back can't make money.
     """
-    factor = price_factor(charisma, appearance, pricing)
+    factor = price_factor(charisma, appearance, pricing) * bargain
     fraction = pricing.sell_fraction * (1.0 if identified else pricing.unidentified_sell_factor)
     price = math.floor(value * fraction * (2.0 - factor))
     if value <= 0:
         return 0
-    return max(0, min(price, buy_price(value, charisma, 1.0, pricing, appearance) - 1))
+    return max(0, min(price, buy_price(value, charisma, 1.0, pricing, appearance, bargain) - 1))
 
 
 def stock_value_cap(depth: int, config: ShopConfig = SHOP_CONFIG) -> float:
@@ -382,13 +385,15 @@ class Shop:
             return min(entry.count, SHOP_CONFIG.ammo_bundle)
         return 1
 
-    def price_of(self, entry: StockEntry, charisma: float, appearance: float | None = None) -> int:
+    def price_of(self, entry: StockEntry, charisma: float, appearance: float | None = None,
+                 bargain: float = 1.0) -> int:
         """Price of one purchase of ``entry``."""
         return buy_price(item_value(entry.item, self.unit_count(entry)), charisma, self.markup,
-                         appearance=appearance)
+                         appearance=appearance, bargain=bargain)
 
-    def service_price(self, service: Service, charisma: float, appearance: float | None = None) -> int:
-        return buy_price(service.price, charisma, self.markup, appearance=appearance)
+    def service_price(self, service: Service, charisma: float, appearance: float | None = None,
+                      bargain: float = 1.0) -> int:
+        return buy_price(service.price, charisma, self.markup, appearance=appearance, bargain=bargain)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -454,12 +459,18 @@ def _appearance(player: Entity) -> float:
     return player.get_stat('appearance')
 
 
+def _haggle(player: Entity, goods: str, price: int) -> str:
+    """Practice in Bartering for a deal over ``goods``: the message to add to the shop's, if any."""
+    return ''.join(f" {line}" for line in skill_system.practice(
+        player, skill_system.BARTERING, 'bargain', skill_system.worth_difficulty(price), goods))
+
+
 def buy(shop: Shop, index: int, player: Entity) -> str:
     """The player buys one purchase of stock entry ``index`` (a bundle of ammo, else one item)."""
     if not 0 <= index < len(shop.stock):
         return "There is nothing like that for sale."
     entry = shop.stock[index]
-    price = shop.price_of(entry, _charisma(player), _appearance(player))
+    price = shop.price_of(entry, _charisma(player), _appearance(player), skill_system.bargain_factor(player))
     name = player.item_name(entry.item)
     if player.money < price:
         return f"You can't afford the {name} ({price} gold; you have {player.money})."
@@ -476,13 +487,14 @@ def buy(shop: Shop, index: int, player: Entity) -> str:
     player.money -= price
     player.add_item(bought, count)
     what = f"{count} {name}" if count > 1 else f"the {name}"
-    return f"You buy {what} for {price} gold."
+    return f"You buy {what} for {price} gold." + _haggle(player, bought.name, price)
 
 
 def sell_offer(item: Item, count: int, player: Entity) -> int:
     """What a shopkeeper pays for ``count`` of ``item`` (full rate only once it is fully identified)."""
     identified = player.identification is None or player.identification.is_fully_known(item)
-    return sell_price(item_value(item, count), _charisma(player), identified, appearance=_appearance(player))
+    return sell_price(item_value(item, count), _charisma(player), identified, appearance=_appearance(player),
+                      bargain=skill_system.bargain_factor(player))
 
 
 def sell(shop: Shop, item: Item, player: Entity) -> str:
@@ -510,7 +522,7 @@ def sell(shop: Shop, item: Item, player: Entity) -> str:
     add_to_stock(shop.stock, goods, count)
     player.money += price
     what = f"{count} {name}" if count > 1 else f"the {name}"
-    return f"You sell {what} for {price} gold."
+    return f"You sell {what} for {price} gold." + _haggle(player, item.name, price)
 
 
 def buy_service(shop: Shop, index: int, player: Entity) -> str:
@@ -519,7 +531,7 @@ def buy_service(shop: Shop, index: int, player: Entity) -> str:
     if not 0 <= index < len(services):
         return "There is no such service."
     service = services[index]
-    price = shop.service_price(service, _charisma(player), _appearance(player))
+    price = shop.service_price(service, _charisma(player), _appearance(player), skill_system.bargain_factor(player))
     worn = [slot['item'] for slot in player.equipment.values() if slot['item'] is not None]
     if service.effect == 'heal' and player.health >= player.max_health:
         return "You are not hurt."

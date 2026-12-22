@@ -1,9 +1,10 @@
 {
   "settings": {
     "max_value": 1000,
-    "progress_per_rank": 35,
+    "progress_per_rank": 40,
     "points_per_level": 20,
     "purchase_step": 10,
+    "point_cost_per_rank": 2,
     "starting_value": 100,
     "titles": [
       {"value": 0, "name": "Novice"},
@@ -17,16 +18,30 @@
     "gains": {
       "weapon_hit": 1,
       "offhand_hit": 1,
-      "backstab_hit": 3,
+      "backstab_hit": 12,
       "ranged_hit": 1,
       "thrown_hit": 1,
-      "sneak_step": 0.5,
+      "sneak_step": 3,
       "spell_cast": 1,
-      "disarm_attempt": 1,
-      "lock_attempt": 1,
-      "lock_opened": 3,
-      "shield_block": 0.3,
-      "first_aid_heal": 0.2
+      "spell_ward": 3,
+      "spell_heal": 3,
+      "disarm_attempt": 12,
+      "lock_attempt": 4,
+      "lock_opened": 8,
+      "shield_block": 0.28,
+      "shield_hit": 0.1,
+      "first_aid_heal": 0.4,
+      "armoured_attack": 0.3,
+      "dodge": 0.3,
+      "trap_found": 5,
+      "ambush_heard": 3,
+      "mana_recovered": 1.5,
+      "bargain": 6,
+      "item_handled": 5,
+      "creature_met": 1.4,
+      "travel_step": 0.1,
+      "forage": 5,
+      "camp": 10
     },
     "stealth_noise_per_rank": 0.07,
     "stealth_min_noise_factor": 0.3,
@@ -51,6 +66,34 @@
     "regen_interval": 10,
     "first_aid_interval_per_rank": 0.6,
     "first_aid_min_interval": 4,
+    "unarmed_accuracy_per_rank": 1.0,
+    "unarmed_damage_per_rank": 1.0,
+    "light_armour_max_weight": 12,
+    "light_armour_defense_per_rank": 0.25,
+    "heavy_armour_absorb_per_rank": 0.25,
+    "dodge_defense_per_rank": 0.25,
+    "perception_per_rank": 2,
+    "ambush_hearing_per_rank": 0.1,
+    "meditation_mana_per_rank": 0.02,
+    "bargain_per_rank": 0.02,
+    "worth_difficulty": 12,
+    "tracking_radius_per_rank": 2,
+    "survival_hunger_per_rank": 0.05,
+    "survival_forage_per_rank": 0.003,
+    "survival_camp_per_rank": 0.05,
+    "challenge": {
+      "base": 100,
+      "per_level": 30,
+      "spell_base": 100,
+      "spell_per_level": 80,
+      "easy": 120,
+      "hard": 100,
+      "hopeless": 400,
+      "hopeless_share": 0.15,
+      "failure": 0.5,
+      "repeat": 0.93
+    },
+    "training": {"max_value": 400, "lesson": 20, "point_base": 2.5, "point_growth": 1.75, "per_town": 2},
     "locks": {
       "chance": 0.6,
       "max_entries": 2,
@@ -151,6 +194,56 @@
       "name": "First Aid",
       "cost_multiplier": 0.8,
       "description": "Natural healing comes faster."
+    },
+    {
+      "name": "Unarmed",
+      "cost_multiplier": 1.0,
+      "description": "Accuracy and damage with bare hands, when no melee weapon is wielded."
+    },
+    {
+      "name": "Light Armour",
+      "cost_multiplier": 1.0,
+      "description": "More defense in light body armour (weight 12 or less)."
+    },
+    {
+      "name": "Heavy Armour",
+      "cost_multiplier": 1.0,
+      "description": "Heavy body armour (over weight 12) takes more off each hit."
+    },
+    {
+      "name": "Dodging",
+      "cost_multiplier": 1.0,
+      "description": "More defense, unless you wear heavy body armour."
+    },
+    {
+      "name": "Perception",
+      "cost_multiplier": 1.0,
+      "description": "Find traps more often, and hear where monsters arrive out of sight."
+    },
+    {
+      "name": "Meditation",
+      "cost_multiplier": 1.0,
+      "description": "Mana recovers faster."
+    },
+    {
+      "name": "Bartering",
+      "cost_multiplier": 1.0,
+      "description": "Pay less in shops and get more for what you sell."
+    },
+    {
+      "name": "Item Lore",
+      "cost_multiplier": 1.0,
+      "description": "Know what an unknown item is by picking it up or putting it on."
+    },
+    {
+      "name": "Tracking",
+      "cost_multiplier": 1.0,
+      "description": "Know of creatures nearby that you can't see, and what they are."
+    },
+    {
+      "name": "Survival",
+      "cost_multiplier": 1.0,
+      "description": "Travel on less food, forage in the wild, and rest with fewer visitors."
     }
   ]
 }

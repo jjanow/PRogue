@@ -48,9 +48,11 @@ _THEME_FILE_KEYS = frozenset({'themes', 'bands', 'special_levels'})
 # Record category -> the ID namespace it shares; items share one name space across files.
 NAMESPACES = {
     'monster': 'monster', 'consumable': 'item', 'gear': 'item', 'artifact': 'item',
-    'material': 'material', 'spell': 'spell', 'effect': 'effect', 'perk': 'perk', 'theme': 'theme', 'special_level': 'special level',
+    'material': 'material', 'spell': 'spell', 'effect': 'effect', 'perk': 'perk', 'theme': 'theme',
+    'special_level': 'special level', 'trainer': 'trainer', 'background': 'background', 'trait': 'trait',
 }
-CATEGORIES = ('monster', 'consumable', 'gear', 'artifact', 'material', 'spell', 'effect', 'perk')
+CATEGORIES = ('monster', 'consumable', 'gear', 'artifact', 'material', 'spell', 'effect', 'perk', 'trainer',
+              'background', 'trait')
 _NOT_ITEMS = frozenset({'appearances.json', 'affixes.json'})
 
 
@@ -316,7 +318,8 @@ def _category_of(rel: str) -> str | None:
             return None
         return {'consumables.json': 'consumable', 'artifacts.json': 'artifact'}.get(parts[1], 'gear')
     return {'materials/materials.json': 'material', 'spells.json': 'spell',
-            'effects.json': 'effect', 'perks.json': 'perk'}.get(rel)
+            'effects.json': 'effect', 'perks.json': 'perk', 'trainers.json': 'trainer', 'backgrounds.json': 'background',
+            'traits.json': 'trait'}.get(rel)
 
 
 def _layer_files(root: Path, pack: str) -> tuple[list[tuple[str, str]], list[Diagnostic]]:
@@ -405,7 +408,7 @@ class _Merger:
             if not isinstance(data, list):
                 self.notes.append(Diagnostic('error', f"{pack}: {rel} must hold a JSON list of records", pack))
                 continue
-            key_field = 'id' if category in ('spell', 'effect', 'perk') else 'name'
+            key_field = 'id' if category in ('spell', 'effect', 'perk', 'trainer', 'background', 'trait') else 'name'
             entries: list[Any] = data  # type: ignore[assignment]
             for i, entry in enumerate(entries):
                 source = Source(pack, rel, i)
@@ -500,8 +503,8 @@ _INTEGERS = {
 def _field_problems(record: Record) -> list[str]:
     data = record.data
     problems: list[str] = []
-    if record.category in ('effect', 'perk'):
-        return problems  # their parsers check every field
+    if record.category in ('effect', 'perk', 'background', 'trait'):
+        return problems  # these parsers check their own fields (an effect's ``damage`` is a type)
     if record.category == 'material' and 'power' not in data:
         problems.append("power must be a number")
     for name in _NUMBERS.get(record.category, ()):
@@ -538,16 +541,20 @@ def _unknown_affixes(data: dict[str, Any], known: Mapping[str, object]) -> list[
 def _validate(merger: _Merger) -> list[Diagnostic]:
     """Check every merged record by building it with the game's own loaders, then check the
     references between records. Errors name the record's pack, file and position."""
+    from classes.backgrounds import parse_background, parse_trait
     from classes.effects import parse_effect
     from classes.equipment_affixes import AFFIXES
     from classes.item import Equipment
     from classes.item_loader import (
-        CONSUMABLE_EFFECTS, Material, artifacts_from_records, build_consumable, build_gear, materials_from_records,
+        CONSUMABLE_EFFECTS, SKILL_BOOK_EFFECT, Material, artifacts_from_records, build_consumable, build_gear,
+        build_skill_book, materials_from_records,
     )
     from classes.monster_loader import monster_from_record
     from classes.perks import perks_from_records
     from classes.skill_system import skill_names
     from classes.spell_system import parse_spell
+    from classes.town import NPC_CONFIG
+    from classes.training import parse_trainer
 
     errors: list[Diagnostic] = []
     items = _names(merger, 'consumable', 'gear', 'artifact')
@@ -576,6 +583,23 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
         build(record, parse_effect)
     for record in merger.records['perk']:
         build(record, lambda d: perks_from_records([d], statuses))
+    for record in merger.records['trainer']:
+        build(record, parse_trainer)
+    for record in merger.records['trait']:
+        build(record, parse_trait)
+    townsfolk = {npc.name for npc in NPC_CONFIG.npcs}
+    kit = _names(merger, 'consumable', 'gear')
+    kit |= {f"{material} {name}" for material in materials for name in gear}
+    for record in merger.records['background']:
+        background = build(record, parse_background)
+        if background is None:
+            continue
+        contact = background.contact
+        if contact is not None and contact.npc not in townsfolk:
+            fail(record, f"unknown townsperson {contact.npc!r}")
+        for entry in (*background.items, *(contact.items if contact is not None else ())):
+            if entry.name not in kit:
+                fail(record, f"unknown item {entry.name!r}")
     for record in merger.records['monster']:
         data = record.data
         owner = str(record.source)
@@ -599,6 +623,10 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
             fail(record, f"unknown effect {record.data['effect']!r} (no built-in or script effect has that name)")
         else:
             build(record, build_consumable)
+        if record.data.get('effect') == SKILL_BOOK_EFFECT:
+            build(record, build_skill_book)
+            if record.data.get('skill') not in skills:
+                fail(record, f"teaches unknown skill {record.data.get('skill')!r}")
         spell_id = record.data.get('spell')
         if spell_id is not None and spell_id not in spells:
             fail(record, f"teaches unknown spell {spell_id!r}")
@@ -713,7 +741,9 @@ def build_content(packs: Sequence[PackManifest], base_dir: Path = BASE_DATA_DIR)
 def apply_content(content: Content) -> None:
     """Install ``content`` as the game's data, replacing the loaded lists in place. Everything is
     built before anything is replaced, so an error leaves the current content in use."""
-    from classes import dungeon_themes, effects, item_loader, monster_loader, perks, scripting, spell_system
+    from classes import (
+        backgrounds, dungeon_themes, effects, item_loader, monster_loader, perks, scripting, spell_system, training,
+    )
 
     def data(category: str) -> list[dict[str, Any]]:
         return [r.data for r in content.records[category]]
@@ -721,11 +751,16 @@ def apply_content(content: Content) -> None:
     statuses = effects.effects_from_records(data('effect'))
     new_perks = perks.perks_from_records(data('perk'), set(statuses))
     spells = spell_system.spells_from_records(data('spell'), tuple(content.scripts.spell_effects))
+    trainers = training.trainers_from_records(data('trainer'))
+    origins = backgrounds.backgrounds_from_records(data('background'))
+    traits = backgrounds.traits_from_records(data('trait'))
     monsters = monster_loader.monsters_from_records([(str(r.source), r.data) for r in content.records['monster']])
     themes = dungeon_themes.parse_theme_config(content.themes)
     item_loader.install_items(data('consumable'), data('gear'), data('material'), data('artifact'))
     effects.install_effects(statuses)
     perks.install_perks(new_perks)
+    training.install_trainers(trainers)
+    backgrounds.install(origins, traits)
     spell_system.install_spells(spells)
     monster_loader.install_monsters(monsters)
     dungeon_themes.install_theme_config(themes)

@@ -212,11 +212,6 @@ class TestLauncherIsNotAMeleeWeapon:
         # 3 (fist) + 5 (strength) + 0.5 (level) = 8
         assert defender.health == 500 - 8
 
-    def test_damage_breakdown_ignores_launcher(self) -> None:
-        e = make_entity()
-        e.equipment['b']['item'] = make_launcher()
-        assert not any('Longbow' in label for label, _ in e.damage_breakdown())
-
     def test_ranged_attack_score_uses_launcher_bonus_not_sword(self) -> None:
         shooter = make_entity()
         shooter.equipment['a']['item'] = make_weapon(stat_boost=40)
@@ -224,13 +219,13 @@ class TestLauncherIsNotAMeleeWeapon:
         target.dexterity = 0
         target.constitution = 0
         msgs: list[str] = []
-        # diff = base_attack(5.5) + damage_bonus 6 - defense(0.5); a sword bonus of 40 would push it near 1.
+        # diff = base_attack(5.5) + the launcher's bonus 6 - defense(0.5); a sword bonus of 40 would push it near 1.
         expected_diff = shooter.base_attack + 6 - target.defense
         from classes.ranged import range_factor
         expected = range_factor(2) / (1 + math.exp(-expected_diff / 5))
         with patch('classes.combat_system.random.random', return_value=expected - 1e-6):
-            hit, _ = CombatSystem.ranged_attack(shooter, target, {'min': 1, 'max': 1}, 2, msgs, 'arrow', 0, 6)
+            hit, _ = CombatSystem.ranged_attack(shooter, target, {'min': 1, 'max': 1}, 2, msgs, 'arrow', make_launcher(6))
         assert hit
         with patch('classes.combat_system.random.random', return_value=expected + 1e-6):
-            hit, _ = CombatSystem.ranged_attack(shooter, target, {'min': 1, 'max': 1}, 2, msgs, 'arrow', 0, 6)
+            hit, _ = CombatSystem.ranged_attack(shooter, target, {'min': 1, 'max': 1}, 2, msgs, 'arrow', make_launcher(6))
         assert not hit

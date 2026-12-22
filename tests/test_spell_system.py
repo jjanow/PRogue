@@ -316,7 +316,6 @@ def test_ward_raises_defense_for_its_duration() -> None:
     cast(caster, ward, (5, 3), _grid(), [caster], messages, player=caster, rng=_FixedRng(0.0))
     assert caster.ward_defense == 4
     assert caster.defense == round(base + 4, 1)
-    assert ("Ward", 4.0) in caster.defense_breakdown()
     assert "+4 defense for 3 turns" in messages[-1]
     status = StatusSystem()
     for _ in range(3):

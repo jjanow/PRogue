@@ -27,7 +27,7 @@ os.environ.setdefault("ESCDELAY", "25")
 # resolve here, in a checkout and in an installed copy alike.
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
-from classes import data_packs, mods_menu, paths
+from classes import backgrounds, bonuses, data_packs, mods_menu, paths
 from classes import rng as random
 
 from classes.display import CLOSE_WINDOW, NO_KEY, TEXT_INPUT_BASE, Display, Screen, TerminalDisplay, as_display
@@ -160,15 +160,18 @@ def point_buy(
             return stats
 
 
-def choose_free_skills(display: Display, cls: CharacterClass) -> list[str]:
+def choose_free_skills(display: Display, cls: CharacterClass, background_id: str = '') -> list[str]:
     """Pick extra skills with letter keys from the ones the class does not start with."""
     names = free_pick_options(cls)
     picks = min(CLASS_CONFIG.free_skill_picks, len(names))
     chosen: list[str] = []
+    background = backgrounds.BACKGROUNDS.get(background_id)
     while picks > 0:
         class_skills = ", ".join(f"{name} {value}" for name, value in cls.skill_values.items())
         lines = [
             f"{cls.name} skills: {class_skills}",
+            *([f"{background.name}: " + ', '.join(f"{name} +{value}" for name, value in background.skills.items())]
+              if background is not None else []),
             f"Choose {picks} more at {SKILL_SETTINGS.starting_value}. Letters toggle, Enter accepts.",
             f"Chosen: {len(chosen)}/{picks}",
         ]
@@ -179,16 +182,64 @@ def choose_free_skills(display: Display, cls: CharacterClass) -> list[str]:
         key = menu_key(display, lines)
         if key in ENTER_KEYS and len(chosen) == picks:
             break
-        if ord('A') <= key <= ord('Z'):
-            key += ord('a') - ord('A')
-        index = key - ord('a')
-        if 0 <= index < len(names):
+        index = letter_index(key, len(names))
+        if index is not None:
             name = names[index]
             if name in chosen:
                 chosen.remove(name)
             elif len(chosen) < picks:
                 chosen.append(name)
     return chosen
+
+
+def letter_index(key: int, count: int) -> int | None:
+    """Which of ``count`` lettered lines ``key`` picks, in either case."""
+    if ord('A') <= key <= ord('Z'):
+        key += ord('a') - ord('A')
+    index = key - ord('a')
+    return index if 0 <= index < count else None
+
+
+def _indented(display: Display, text: str, indent: int) -> list[str]:
+    return wrap(text, max(20, display.getmaxyx()[1] - 1), initial_indent=' ' * indent, subsequent_indent=' ' * (indent + 2))
+
+
+def choose_background(display: Display) -> str:
+    """The ID of the background picked by letter: what each starts with and whom it knows in town."""
+    options = list(backgrounds.BACKGROUNDS.values())
+    lines = ["Choose Background"]
+    for idx, background in enumerate(options):
+        knows = f". Knows {background.contact.npc}" if background.contact is not None else ""
+        lines += [f"  {chr(97 + idx)}) {background.name:<14} {background.description}",
+                  *_indented(display, f"{background.summary()}{knows}", 5)]
+    while True:
+        index = letter_index(menu_key(display, lines), len(options))
+        if index is not None:
+            return options[index].id
+
+
+def choose_traits(display: Display) -> list[str]:
+    """The IDs of up to ``MAX_TRAITS`` traits; none is fine."""
+    options = list(backgrounds.TRAITS.values())
+    chosen: list[str] = []
+    while True:
+        lines = [f"Choose up to {backgrounds.MAX_TRAITS} traits, or none. Letters toggle, Enter accepts.",
+                 f"Chosen: {len(chosen)}/{backgrounds.MAX_TRAITS}"]
+        for idx, trait in enumerate(options):
+            good, bad = bonuses.describe_all(trait.modifiers)
+            lines += [f"  {chr(97 + idx)}) [{'*' if trait.id in chosen else ' '}] {trait.name:<13} {trait.description}",
+                      *_indented(display, '; but '.join(part for part in (good, bad) if part), 9)]
+        key = menu_key(display, lines)
+        if key in ENTER_KEYS:
+            return chosen
+        index = letter_index(key, len(options))
+        if index is None:
+            continue
+        trait_id = options[index].id
+        if trait_id in chosen:
+            chosen.remove(trait_id)
+        elif len(chosen) < backgrounds.MAX_TRAITS:
+            chosen.append(trait_id)
 
 
 def combined_bonuses(race: Race, cls: CharacterClass) -> dict[str, int]:
@@ -207,35 +258,39 @@ def character_creation(display: Display) -> dict[str, Any]:
     sex = sexes[choose_option(display, "Choose Sex", sexes)]
     race = all_races[choose_option(display, "Choose Race", [race.name for race in all_races])]
     cls = all_classes[choose_option(display, "Choose Class", [f"{c.name:<8} {c.description}" for c in all_classes])]
-    bonuses = combined_bonuses(race, cls)
+    background = choose_background(display)
+    stat_bonuses = combined_bonuses(race, cls)
 
     methods = ["Choose stat generation", "", "  r) Random roll", "  p) Point buy"]
     while (method := menu_key(display, methods)) not in map(ord, "rRpP"):
         pass
 
     if method in (ord('p'), ord('P')):
-        base_stats = point_buy(display, dict.fromkeys(STAT_NAMES, 10), bonuses)
+        base_stats = point_buy(display, dict.fromkeys(STAT_NAMES, 10), stat_bonuses)
     else:
         while True:
             base_stats = {attr: random.randint(1, 20) for attr in STAT_NAMES}
             lines = ["Rolled stats (base + race and class bonus = total)"]
             for attr, base in base_stats.items():
-                bonus = bonuses.get(attr, 0)
+                bonus = stat_bonuses.get(attr, 0)
                 total = max(1, base + bonus)
                 lines.append(f"  {attr.title():<12}: {base:2d} {bonus:+2d} = {total:2d}")
             lines.append("Press r to reroll or another key to accept")
             if menu_key(display, lines) not in (ord('r'), ord('R')):
                 break
 
-    skills = choose_free_skills(display, cls)
+    skills = choose_free_skills(display, cls, background)
+    traits = choose_traits(display)
     return {
         "name": name,
         "gender": gender,
         "sex": sex,
         "race": race.name,
         "class": cls.name,
-        "stats": {attr: max(1, base + bonuses.get(attr, 0)) for attr, base in base_stats.items()},
+        "stats": {attr: max(1, base + stat_bonuses.get(attr, 0)) for attr, base in base_stats.items()},
         "skills": skills,
+        "background": background,
+        "traits": traits,
     }
 
 
@@ -334,8 +389,6 @@ def _draw_screen(stdscr: Screen, game: Game) -> None:
         game.renderer.draw_message_log(stdscr)
     elif game.character_stats_mode:
         game.renderer.draw_character_stats_screen(stdscr)
-    elif game.combat_stats_mode:
-        game.renderer.draw_combat_stats_screen(stdscr)
     elif game.examined_item is not None:
         game.renderer.draw_examine(stdscr)
     elif game.inventory_mode or game.drop_mode:
@@ -558,6 +611,11 @@ def main(display: Display, char_data: dict[str, Any]) -> bool:
     else:
         apply_starting_magic(game.player, race_spells)
         apply_starting_skills(game.player, free_picks)
+    backgrounds.apply_background(game.player, str(char_data.get("background", "")))
+    backgrounds.apply_traits(game.player, [str(t) for t in char_data.get("traits", [])])
+    contact = backgrounds.waiting_contact(game.player)
+    if contact is not None:
+        game.messages.append(f"You know someone in town: {contact.npc}.")
 
     return _run_main_loop(display, game)
 
@@ -599,7 +657,7 @@ def generate_random_character() -> dict[str, Any]:
         for attr in STAT_NAMES
     }, cls)
 
-    return {
+    character: dict[str, Any] = {
         "name": name,
         "gender": gender,
         "sex": sex,
@@ -608,6 +666,9 @@ def generate_random_character() -> dict[str, Any]:
         "stats": stats,
         "skills": random_free_picks(cls),
     }
+    # No traits: each has a drawback, which is the player's to choose.
+    character["background"] = backgrounds.quick_background(str(character))
+    return character
 
 def _save_choice(display: Display, manager: SaveManager, *, delete: bool = False) -> tuple[int, SaveInfo] | None:
     lines = ["Delete Save Game" if delete else "Load Game", ""]

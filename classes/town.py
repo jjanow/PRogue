@@ -5,7 +5,8 @@ log (classes/quests.py). NPCs are not monsters: they live here, not in ``Game.en
 nothing can attack them. Walking into one talks (a rumour from ``data/npcs.json``, no turn);
 walking into the same one again right away swaps places. The quest board (``BOARD_TILE``) and
 the bank counter (``BANK_TILE``) are impassable tiles placed by ``quest_board``/``bank`` spawn
-tags in town maps. Walking into one opens its menu (``TownMenu``).
+tags in town maps. Walking into one opens its menu (``TownMenu``). A trainer (``classes/training.py``)
+is an NPC with a ``trainer`` ID: it stands still, is walked around, and opens a menu of lessons.
 """
 from __future__ import annotations
 
@@ -15,15 +16,17 @@ from classes import rng as random
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
+from textwrap import wrap
 from typing import TYPE_CHECKING, Any, Optional
 
 from curses import KEY_NPAGE, KEY_PPAGE
 
-from classes import quests
+from classes import backgrounds, quests, skill_system, training
 from classes.quests import QuestLog
 from classes.item import Equipment, Item
 from classes.shop import SHOP_CONFIG
 from classes.static_map_loader import StaticMapLoader
+from classes.targeting import chebyshev
 from classes.traps import TRAP_CONFIG
 
 if TYPE_CHECKING:
@@ -95,14 +98,16 @@ class Npc:
     x: int
     y: int
     topics: tuple[str, ...] = ('general',)
+    trainer: str = ''  # its ID in ``training.TRAINERS``, '' for ordinary townsfolk
 
     def to_dict(self) -> dict[str, Any]:
-        return {'name': self.name, 'char': self.char, 'x': self.x, 'y': self.y, 'topics': list(self.topics)}
+        return {'name': self.name, 'char': self.char, 'x': self.x, 'y': self.y, 'topics': list(self.topics),
+                'trainer': self.trainer}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Npc:
         return cls(str(data['name']), str(data.get('char', 't')), int(data['x']), int(data['y']),
-                   tuple(str(t) for t in data.get('topics', ['general'])))
+                   tuple(str(t) for t in data.get('topics', ['general'])), str(data.get('trainer', '')))
 
 
 def _items_to_list(items: Counter[Item]) -> list[dict[str, Any]]:
@@ -122,6 +127,10 @@ def _no_npcs() -> list[Npc]:
     return []
 
 
+def _no_trainers() -> dict[str, list[str]]:
+    return {}
+
+
 def _no_items() -> Counter[Item]:
     return Counter()
 
@@ -135,6 +144,8 @@ class TownState:
     quests: QuestLog = field(default_factory=QuestLog)
     # The NPC just talked to: (x, y, turn). Walking into it again on the same turn swaps places.
     talked: Optional[tuple[int, int, int]] = None
+    # Town ID -> the IDs of its trainers (``training.deal``).
+    trainers: dict[str, list[str]] = field(default_factory=_no_trainers)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -142,6 +153,7 @@ class TownState:
             'bank_gold': self.bank_gold,
             'bank_items': _items_to_list(self.bank_items),
             'quests': self.quests.to_dict(),
+            'trainers': {town: list(ids) for town, ids in self.trainers.items()},
         }
 
     @classmethod
@@ -151,6 +163,7 @@ class TownState:
             int(data.get('bank_gold', 0)),
             _items_from_list(data.get('bank_items', [])),
             QuestLog.from_dict(data.get('quests', {})),
+            trainers={str(town): [str(t) for t in ids] for town, ids in data.get('trainers', {}).items()},
         )
 
 
@@ -162,10 +175,11 @@ class TownVisit:
 
 @dataclass
 class TownMenu:
-    """The open quest board (``kind`` 'board') or bank ('bank') screen."""
+    """The open quest board (``kind`` 'board'), bank ('bank') or trainer ('trainer') screen."""
     kind: str
     depositing: bool = False
     page: int = 0
+    trainer: str = ''
 
 
 # ----------------------------------------------------------------------
@@ -202,10 +216,50 @@ def place_npcs(game: Game, rng: Optional[random.Random] = None, config: NpcConfi
         game.town.npcs.append(Npc(kind.name, kind.char, x, y, kind.topics))
 
 
+def trainer_spots(game: Game) -> set[tuple[int, int]]:
+    """Where trainers stand in the town the player is in; walking routes go round them."""
+    return {(n.x, n.y) for n in game.town.npcs if n.trainer} if game.in_town else set()
+
+
+def _trainer_tiles(game: Game) -> list[tuple[int, int]]:
+    """Street tiles for trainers, best first, in an order that depends only on the run and the town:
+    open on all sides (so nobody is walled in) before the rest, away from the gate and stairs."""
+    keep_clear = [game.town_gate] if game.town_gate is not None else []
+    if game.stairs_x is not None and game.stairs_y is not None:
+        keep_clear.append((game.stairs_x, game.stairs_y))
+    tiles = [(x, y) for y, row in enumerate(game.map) for x, ch in enumerate(row)
+             if ch == '.' and all(max(abs(x - cx), abs(y - cy)) > 2 for cx, cy in keep_clear)]
+    training.stream(game, f'trainers:{game.town_id}').shuffle(tiles)
+    streets = set(tiles)
+    return sorted(tiles, key=lambda t: any((t[0] + dx, t[1] + dy) not in streets for dx, dy in _DIRECTIONS))
+
+
+def place_trainers(game: Game) -> None:
+    """Put this town's trainers in the street, a few steps apart. Townsfolk in the way step aside, so
+    they are scattered as they would be without trainers. Only the player standing on a trainer's tile
+    (Recall, an older save) moves that trainer, until the next visit."""
+    folk = game.town.npcs = [n for n in game.town.npcs if not n.trainer]
+    tiles = [t for t in _trainer_tiles(game) if t != (game.player.x, game.player.y)]
+    for trainer_id in training.deal(game).get(game.town_id, []):
+        spot = next((t for t in tiles if all(chebyshev(t, other) > 3 for other in trainer_spots(game))), None)
+        if spot is None:
+            break
+        trainer = training.TRAINERS[trainer_id]
+        for npc in folk:
+            if (npc.x, npc.y) == spot:
+                aside = [t for t in tiles if t != spot and _free_for_npc(game, *t)]
+                if aside:
+                    npc.x, npc.y = min(aside, key=lambda t: chebyshev(t, (npc.x, npc.y)))
+        game.town.npcs.append(Npc(trainer.name, trainer.char, *spot, trainer=trainer.id))
+    game.invalidate_flow_field()
+
+
 def wander_npcs(game: Game, rng: Optional[random.Random] = None, config: NpcConfig = NPC_CONFIG) -> None:
     """Each NPC may take one random step onto free floor (once per player turn in town)."""
     r = rng or random
     for npc in game.town.npcs:
+        if npc.trainer:
+            continue
         if r.random() >= config.wander_chance:
             continue
         dx, dy = r.choice(_DIRECTIONS)
@@ -244,7 +298,12 @@ def make_rumour(game: Game, topics: tuple[str, ...], rng: Optional[random.Random
 
 
 def bump_npc(game: Game, npc: Npc, rng: Optional[random.Random] = None) -> None:
-    """Walking into an NPC: talk (no turn), or swap places if it was just talked to."""
+    """Walking into an NPC: talk (no turn), or swap places if it was just talked to. A trainer opens
+    the lessons."""
+    if npc.trainer in training.TRAINERS:
+        game.messages.append(f"{npc.name} looks you over. \"Gold first, then sweat.\"")
+        game.town_menu = TownMenu('trainer', trainer=npc.trainer)
+        return
     if game.town.talked == (npc.x, npc.y, game.turn_count):
         game.town.talked = None
         px, py = game.player.x, game.player.y
@@ -255,7 +314,9 @@ def bump_npc(game: Game, npc: Npc, rng: Optional[random.Random] = None) -> None:
         game.process_turn()
         return
     game.town.talked = (npc.x, npc.y, game.turn_count)
-    game.messages.append(f"{npc.name} says: \"{make_rumour(game, npc.topics, rng)}\"")
+    # The contact from the player's background has a gift instead of a rumour, once.
+    game.messages.extend(backgrounds.meet_contact(game.player, npc.name)
+                         or [f"{npc.name} says: \"{make_rumour(game, npc.topics, rng)}\""])
 
 
 # ----------------------------------------------------------------------
@@ -263,13 +324,15 @@ def bump_npc(game: Game, npc: Npc, rng: Optional[random.Random] = None) -> None:
 # ----------------------------------------------------------------------
 
 def setup_town(game: Game, spawns: dict[str, tuple[int, int]], rng: Optional[random.Random] = None) -> None:
-    """On every arrival in town: stamp the board and bank, scatter the NPCs, post new notices."""
+    """On every arrival in town: stamp the board and bank, scatter the NPCs, place the trainers, post
+    new notices."""
     for tag, tile in (('quest_board', BOARD_TILE), ('bank', BANK_TILE)):
         if tag in spawns:
             x, y = spawns[tag]
             game.map[y][x] = tile
     game.town.talked = None
     place_npcs(game, rng)
+    place_trainers(game)
     quests.refresh_offers(game, rng)
 
 
@@ -348,6 +411,11 @@ def handle_town_menu_key(game: Game, key: int) -> None:
         elif ord('A') <= key <= ord('Z'):
             game.messages.append(quests.abandon(game, key - ord('A')))
         return
+    if menu.kind == 'trainer':
+        skills = training.TRAINERS[menu.trainer].skills
+        if 0 <= key - ord('a') < len(skills):
+            game.messages.append(training.train(game.player, skills[key - ord('a')]))
+        return
     if key == _TAB:
         menu.depositing = not menu.depositing
         menu.page = 0
@@ -396,6 +464,18 @@ def town_menu_lines(game: Game) -> tuple[str, list[str], str]:
         if not log.offers:
             lines.append("  The board is bare; come back after your next trip below.")
         return header, lines, "a-z: take a notice   A-Z: give up a quest   Esc: leave"
+    if menu.kind == 'trainer':
+        trainer, player = training.TRAINERS[menu.trainer], game.player
+        header = f"{trainer.name}   Carried: {player.money} gold"
+        lines = []
+        for i, skill in enumerate(trainer.skills):
+            points, price = training.lesson_points(player, skill), training.lesson_price(player, skill)
+            offer = f"+{points} for {price} gold" if points else "nothing left to teach"
+            lines.append(f"{chr(ord('a') + i)}) {skill} {skill_system.value(player, skill)}: {offer}")
+            lines += [f"     {line}" for line in wrap(skill_system.SKILL_CONFIG.skills[skill].description, 74)]
+        lines += ["", f"Trainers teach up to {skill_system.SETTINGS.training.max_value}. "
+                      "Practice and skill books go further."]
+        return header, lines, "a-z: pay for a lesson   Esc: leave"
     mode = "Deposit" if menu.depositing else "Withdraw"
     header = f"Valley Bank - {mode}   Carried: {game.player.money} gold   Banked: {game.town.bank_gold} gold"
     start = menu.page * game.shop_page_size

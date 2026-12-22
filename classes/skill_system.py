@@ -8,10 +8,15 @@ player) gains practice; monsters have 0 everywhere, which makes every hook neutr
 ``RANK_POINTS`` (100) points are one rank, the unit of every ``*_per_rank`` setting: ``rank``
 gives ``value / 100`` as a fraction, so every point counts. One point takes ``progress_per_rank
 / 100 * (value // 100 + 1) * cost_multiplier`` practice, and ``purchase_step`` (10) points cost
-``ceil((value // 100 + 1) * cost_multiplier / 2)`` skill points. The multiplier is the entity's
+``ceil((value // 100 + 1) * cost_multiplier * point_cost_per_rank)`` skill points. The multiplier is the entity's
 own aptitude when it has one (``SkillsComponent.aptitudes``), otherwise the skill's
 ``cost_multiplier``. Every hook returns the plain (pre-skill) value at 0 and draws no random
 number.
+
+Practice is an attempt at something of a ``difficulty`` from 0 to 1000 (``creature_difficulty``,
+``depth_difficulty``, ``spell_difficulty``). What an event teaches (``settings.gains``) is
+multiplied by ``challenge_factor`` (most near the entity's own value, nothing when far too easy),
+by ``failure`` when it failed, and by ``repeat`` for every earlier lesson from the same source.
 """
 from __future__ import annotations
 
@@ -19,13 +24,14 @@ import json
 import math
 import os
 from dataclasses import dataclass, field, fields
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Iterable, Optional
 
+from classes.bonuses import Source, at_least, extra_sources, share_sources, total
 from classes.stat_effects import constitution_regen_cut
 
 if TYPE_CHECKING:
     from classes.entity import Entity
-    from classes.item import Equipment
+    from classes.item import Equipment, Item
 
 _SKILLS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'skills.json')
 
@@ -38,8 +44,23 @@ THROWN = "Thrown Weapons"
 DUAL_WIELDING = "Dual Wielding"
 SHIELDS = "Shields"
 FIRST_AID = "First Aid"
-REQUIRED_SKILLS = frozenset({STEALTH, BACKSTAB, LOCKPICKING, ARCHERY, THROWN, DUAL_WIELDING, SHIELDS, FIRST_AID})
+UNARMED = "Unarmed"
+LIGHT_ARMOUR = "Light Armour"
+HEAVY_ARMOUR = "Heavy Armour"
+DODGING = "Dodging"
+PERCEPTION = "Perception"
+MEDITATION = "Meditation"
+BARTERING = "Bartering"
+ITEM_LORE = "Item Lore"
+TRACKING = "Tracking"
+SURVIVAL = "Survival"
+REQUIRED_SKILLS = frozenset({
+    STEALTH, BACKSTAB, LOCKPICKING, ARCHERY, THROWN, DUAL_WIELDING, SHIELDS, FIRST_AID, UNARMED, LIGHT_ARMOUR,
+    HEAVY_ARMOUR, DODGING, PERCEPTION, MEDITATION, BARTERING, ITEM_LORE, TRACKING, SURVIVAL,
+})
 
+# The least of the usual footstep noise anyone makes.
+WHISPER = 0.05
 # Points of a skill in one rank, the unit of the ``*_per_rank`` settings.
 RANK_POINTS = 100
 # A gain is reported whenever it passes a multiple of this.
@@ -50,7 +71,9 @@ _POINT_EPSILON = 1e-9
 # Practice events and what earns them (the amounts are ``settings.gains``).
 GAIN_EVENTS = frozenset({
     'weapon_hit', 'offhand_hit', 'backstab_hit', 'ranged_hit', 'thrown_hit', 'sneak_step',
-    'spell_cast', 'disarm_attempt', 'lock_attempt', 'lock_opened', 'shield_block', 'first_aid_heal',
+    'spell_cast', 'spell_ward', 'spell_heal', 'disarm_attempt', 'lock_attempt', 'lock_opened', 'shield_block', 'shield_hit',
+    'first_aid_heal', 'armoured_attack', 'dodge', 'trap_found', 'ambush_heard', 'mana_recovered', 'bargain',
+    'item_handled', 'creature_met', 'travel_step', 'forage', 'camp',
 })
 
 # AI states in which a monster is unaware of the player (Backstab applies).
@@ -83,6 +106,31 @@ class LockSettings:
     bash_noise: float = 12.0
 
 
+@dataclass(frozen=True)
+class ChallengeSettings:
+    """How much an attempt teaches by its difficulty (see ``challenge_factor``)."""
+    base: float = 100.0
+    per_level: float = 30.0
+    spell_base: float = 100.0
+    spell_per_level: float = 80.0
+    easy: float = 120.0
+    hard: float = 100.0
+    hopeless: float = 400.0
+    hopeless_share: float = 0.15
+    failure: float = 0.5
+    repeat: float = 0.93
+
+
+@dataclass(frozen=True)
+class TrainingSettings:
+    """What trainers teach and charge (``classes/training.py``)."""
+    max_value: int = 400
+    lesson: int = 20
+    point_base: float = 2.5
+    point_growth: float = 1.75
+    per_town: int = 2
+
+
 def _default_gains() -> dict[str, float]:
     return {event: 1.0 for event in GAIN_EVENTS}
 
@@ -97,9 +145,10 @@ class SkillTitle:
 @dataclass(frozen=True)
 class SkillSettings:
     max_value: int = 1000
-    progress_per_rank: float = 12.0
+    progress_per_rank: float = 40.0
     points_per_level: int = 20
     purchase_step: int = 10
+    point_cost_per_rank: float = 2.0
     starting_value: int = 100
     titles: tuple[SkillTitle, ...] = (SkillTitle(0, "Novice"),)
     gains: dict[str, float] = field(default_factory=_default_gains)
@@ -126,7 +175,24 @@ class SkillSettings:
     regen_interval: int = 10
     first_aid_interval_per_rank: float = 0.6
     first_aid_min_interval: int = 4
+    unarmed_accuracy_per_rank: float = 1.0
+    unarmed_damage_per_rank: float = 1.0
+    light_armour_max_weight: int = 12
+    light_armour_defense_per_rank: float = 0.25
+    heavy_armour_absorb_per_rank: float = 0.25
+    dodge_defense_per_rank: float = 0.25
+    perception_per_rank: float = 2.0
+    ambush_hearing_per_rank: float = 0.1
+    meditation_mana_per_rank: float = 0.02
+    bargain_per_rank: float = 0.02
+    worth_difficulty: float = 12.0
+    tracking_radius_per_rank: float = 2.0
+    survival_hunger_per_rank: float = 0.05
+    survival_forage_per_rank: float = 0.003
+    survival_camp_per_rank: float = 0.05
     locks: LockSettings = field(default_factory=LockSettings)
+    challenge: ChallengeSettings = field(default_factory=ChallengeSettings)
+    training: TrainingSettings = field(default_factory=TrainingSettings)
 
 
 @dataclass(frozen=True)
@@ -161,6 +227,19 @@ def _build_settings(raw: dict[str, Any]) -> SkillSettings:
                 str(k): (int(v) if k == 'max_entries' else float(v)) for k, v in dict(value).items()
             }
             kwargs['locks'] = LockSettings(**lock_kwargs)
+        elif f.name == 'challenge':
+            challenge_unknown = set(value) - {cf.name for cf in fields(ChallengeSettings)}
+            if challenge_unknown:
+                raise ValueError(f"skills.json: unknown challenge settings {sorted(challenge_unknown)}")
+            kwargs['challenge'] = ChallengeSettings(**{str(k): float(v) for k, v in dict(value).items()})
+        elif f.name == 'training':
+            training_unknown = set(value) - {tf.name for tf in fields(TrainingSettings)}
+            if training_unknown:
+                raise ValueError(f"skills.json: unknown training settings {sorted(training_unknown)}")
+            training_kwargs: dict[str, Any] = {
+                str(k): (float(v) if str(k).startswith('point_') else int(v)) for k, v in dict(value).items()
+            }
+            kwargs['training'] = TrainingSettings(**training_kwargs)
         elif f.name == 'titles':
             titles = tuple(sorted((SkillTitle(int(t['value']), str(t['name'])) for t in value),
                                   key=lambda t: t.value))
@@ -168,7 +247,7 @@ def _build_settings(raw: dict[str, Any]) -> SkillSettings:
                 raise ValueError("skills.json: titles must start at value 0")
             kwargs['titles'] = titles
         elif f.name in ('max_value', 'points_per_level', 'purchase_step', 'starting_value', 'sneak_radius',
-                        'offhand_max_weight', 'regen_interval', 'first_aid_min_interval'):
+                        'offhand_max_weight', 'light_armour_max_weight', 'regen_interval', 'first_aid_min_interval'):
             kwargs[f.name] = int(value)
         else:
             kwargs[f.name] = float(value)
@@ -274,15 +353,94 @@ def _rise_message(name: str, before: int, after: int) -> list[str]:
     return []
 
 
-def practice(entity: Entity, name: Optional[str], event: str) -> list[str]:
-    """Add ``settings.gains[event]`` practice to ``name``; returns the message to show, if any.
+def depth_difficulty(depth: int) -> float:
+    """The difficulty of a lock, trap or wound at ``depth``: that of the creatures found there."""
+    rules = SETTINGS.challenge
+    return rules.base + rules.per_level * max(0, depth)
 
+
+def creature_difficulty(creature: Entity) -> float:
+    """The difficulty of fighting ``creature``, by its level (twice its challenge rating)."""
+    return depth_difficulty(creature.level)
+
+
+def worth_difficulty(gold: float) -> float:
+    """The difficulty of judging or haggling over goods worth ``gold``."""
+    return SETTINGS.challenge.base + SETTINGS.worth_difficulty * math.sqrt(max(0.0, gold))
+
+
+def spell_difficulty(spell_level: int, against: float) -> float:
+    """The difficulty of a cast: halfway between the spell's own and what it is cast ``against``
+    (a creature's difficulty, or the depth's for healing)."""
+    rules = SETTINGS.challenge
+    return (rules.spell_base + rules.spell_per_level * spell_level + against) / 2
+
+
+def challenge_factor(points: float, difficulty: float) -> float:
+    """How much of its practice an attempt gives at skill value ``points``.
+
+    1 from the value up to ``hard`` above it. Below, it falls to 0 at ``easy`` under the value;
+    above, to ``hopeless_share`` at ``hopeless`` over it.
+    """
+    rules = SETTINGS.challenge
+    gap = difficulty - points
+    if gap < 0:
+        return max(0.0, 1.0 + gap / rules.easy)
+    if gap <= rules.hard:
+        return 1.0
+    over = min(1.0, (gap - rules.hard) / (rules.hopeless - rules.hard))
+    return 1.0 - over * (1.0 - rules.hopeless_share)
+
+
+def place(dungeon: str, depth: int, x: int, y: int) -> str:
+    """The ``source`` of a lesson from a lock or trap: its spot."""
+    return f"{whole_level(dungeon, depth)}:{x},{y}"
+
+
+def whole_level(dungeon: str, depth: int) -> str:
+    """The ``source`` of a lesson that comes from a whole level (resting there)."""
+    return f"{dungeon}:{depth}"
+
+
+def best_teacher(creatures: Iterable[Entity]) -> Entity:
+    """The creature of several that an attempt on all of them counts for: the toughest that teaches."""
+    return max(creatures, key=lambda c: (c.skills.teaches, c.level))
+
+
+def _repeat_factor(entity: Entity, name: str, source: Entity | str | None) -> float:
+    """What earlier lessons from ``source`` leave of this one, which is counted."""
+    if source is None:
+        return 1.0
+    if isinstance(source, str):
+        lessons, key = entity.skills.lessons, f"{name}@{source}"
+    elif source.skills.teaches:
+        lessons, key = source.skills.lessons, name
+    else:
+        return 0.0
+    earlier = lessons.get(key, 0)
+    lessons[key] = earlier + 1
+    return SETTINGS.challenge.repeat ** earlier
+
+
+def practice(entity: Entity, name: Optional[str], event: str, difficulty: Optional[float] = None,
+             source: Entity | str | None = None, success: bool = True) -> list[str]:
+    """An attempt with ``name`` at something of ``difficulty`` (``None``: as hard as suits the
+    entity): adds its practice and returns the message to show, if any.
+
+    ``source`` is the creature or ``place`` it was tried on, which teaches less each time.
     Nothing happens for an entity that does not learn, an unknown skill or a maxed one.
     """
     if name is None or not entity.skills.learns or name not in SKILL_CONFIG.skills:
         return []
     before = value(entity, name)
-    progress = entity.skills.progress.get(name, 0.0) + SETTINGS.gains.get(event, 0.0)
+    gain = SETTINGS.gains.get(event, 0.0) * total(share_sources(entity, 'practice'))
+    if difficulty is not None:
+        gain *= challenge_factor(before, difficulty)
+    if not success:
+        gain *= SETTINGS.challenge.failure
+    if gain <= 0:
+        return []
+    progress = entity.skills.progress.get(name, 0.0) + gain * _repeat_factor(entity, name, source)
     while (points := value(entity, name)) < SETTINGS.max_value:
         # All of this rank's points at once, so rounding can't build up point by point.
         needed = progress_needed(entity, name)
@@ -298,9 +456,22 @@ def practice(entity: Entity, name: Optional[str], event: str) -> list[str]:
     return _rise_message(name, before, value(entity, name))
 
 
+def raise_value(entity: Entity, name: str, points: int) -> int:
+    """Raise ``name`` by up to ``points`` without practice (a lesson, a book); returns the points
+    gained. Practice toward the next point is kept, except at the maximum."""
+    before = value(entity, name)
+    after = max(before, min(SETTINGS.max_value, before + points))
+    entity.skills.values[name] = after
+    if after >= SETTINGS.max_value:
+        entity.skills.progress[name] = 0.0
+    return after - before
+
+
 def point_cost(entity: Entity, name: str) -> int:
-    """Skill points to buy ``purchase_step`` more of ``name``: ``ceil(next rank * multiplier / 2)``, at least 1."""
-    return max(1, math.ceil(_next_rank(entity, name) * cost_multiplier(entity, name) / 2))
+    """Skill points to buy ``purchase_step`` more of ``name``: ``ceil(next rank * multiplier *
+    point_cost_per_rank)``, at least 1."""
+    price = _next_rank(entity, name) * cost_multiplier(entity, name) * SETTINGS.point_cost_per_rank
+    return max(1, math.ceil(price - _POINT_EPSILON))
 
 
 def spend_points(entity: Entity, name: str) -> tuple[bool, str]:
@@ -328,7 +499,12 @@ def spend_points(entity: Entity, name: str) -> tuple[bool, str]:
 def grant_level_points(entity: Entity) -> None:
     """A level gained: ``points_per_level`` skill points for an entity that learns."""
     if entity.skills.learns:
-        entity.skills.points += SETTINGS.points_per_level
+        entity.skills.points += int(total(level_point_sources(entity)))
+
+
+def level_point_sources(entity: Entity) -> list[Source]:
+    """The skill points a new level brings."""
+    return [("Base", SETTINGS.points_per_level), *extra_sources(entity, 'level_points')]
 
 
 def apply_starting_skills(entity: Entity, names: list[str]) -> None:
@@ -350,6 +526,8 @@ def skills_to_dict(entity: Entity) -> dict[str, Any]:
         'points': s.points,
         'aptitudes': dict(s.aptitudes),
         'learns': s.learns,
+        'lessons': dict(s.lessons),
+        'books_read': sorted(s.books_read),
     }
 
 
@@ -362,6 +540,8 @@ def skills_from_dict(entity: Entity, data: dict[str, Any]) -> None:
     s.points = int(data.get('points', 0))
     s.aptitudes = {str(k): float(v) for k, v in dict(data.get('aptitudes', {})).items() if k in known}
     s.learns = bool(data.get('learns', True))
+    s.lessons = {str(k): int(v) for k, v in dict(data.get('lessons', {})).items()}
+    s.books_read = {str(name) for name in data.get('books_read', [])}
 
 
 # ----------------------------------------------------------------------
@@ -370,8 +550,15 @@ def skills_from_dict(entity: Entity, data: dict[str, Any]) -> None:
 
 def footstep_noise(entity: Entity, base: float) -> float:
     """Footstep noise after Stealth: ``base`` × (1 − 0.07 × rank), never below 30 % of it."""
-    factor = max(SETTINGS.stealth_min_noise_factor, 1.0 - SETTINGS.stealth_noise_per_rank * rank(entity, STEALTH))
-    return base * factor
+    return base * total(noise_sources(entity))
+
+
+def noise_sources(entity: Entity) -> list[Source]:
+    """The share of the usual footstep noise the entity makes. Skill alone stops at
+    ``stealth_min_noise_factor``; traits and perks can go on to a whisper."""
+    skilled = at_least(SETTINGS.stealth_min_noise_factor, [
+        ("Base", 1.0), (STEALTH, -SETTINGS.stealth_noise_per_rank * rank(entity, STEALTH))])
+    return at_least(WHISPER, [*skilled, *extra_sources(entity, 'noise')])
 
 
 def is_unaware(target: Entity) -> bool:
@@ -387,13 +574,16 @@ def backstab_multiplier(attacker: Entity, target: Entity) -> float:
 
 
 def weapon_skill(weapon: Optional[Equipment]) -> Optional[str]:
-    """The skill a weapon trains (``None`` unarmed)."""
-    return weapon.skill if weapon is not None else None
+    """The skill a weapon trains; Unarmed without one."""
+    return weapon.skill if weapon is not None else UNARMED
 
 
 def weapon_bonuses(entity: Entity, weapon: Optional[Equipment]) -> tuple[float, float]:
-    """(accuracy, damage) from the wielded weapon's skill: +1.0 and +0.25 per rank."""
+    """(accuracy, damage) from the wielded weapon's skill: +1.0 and +0.25 per rank; bare hands
+    get +1.0 damage per rank from Unarmed."""
     r = rank(entity, weapon_skill(weapon))
+    if weapon is None:
+        return SETTINGS.unarmed_accuracy_per_rank * r, SETTINGS.unarmed_damage_per_rank * r
     return SETTINGS.weapon_accuracy_per_rank * r, SETTINGS.weapon_damage_per_rank * r
 
 
@@ -434,6 +624,109 @@ def shield_defense(entity: Entity) -> float:
     return SETTINGS.shield_defense_per_rank * rank(entity, SHIELDS)
 
 
+def armour_skill(entity: Entity) -> Optional[str]:
+    """Light or Heavy Armour by the weight of the body armour worn; ``None`` without any."""
+    worn = next((slot['item'] for slot in entity.equipment.values() if slot['name'] == 'armor'), None)
+    if worn is None:
+        return None
+    return LIGHT_ARMOUR if worn.weight <= SETTINGS.light_armour_max_weight else HEAVY_ARMOUR
+
+
+def light_armour_defense(entity: Entity) -> float:
+    """Defense from Light Armour: 0.25 per rank while light body armour is worn."""
+    if value(entity, LIGHT_ARMOUR) == 0 or armour_skill(entity) != LIGHT_ARMOUR:
+        return 0.0
+    return SETTINGS.light_armour_defense_per_rank * rank(entity, LIGHT_ARMOUR)
+
+
+def heavy_armour_absorption(entity: Entity) -> int:
+    """Damage taken off each hit by Heavy Armour: 0.25 per rank, rounded down, while heavy body armour is worn."""
+    if value(entity, HEAVY_ARMOUR) == 0 or armour_skill(entity) != HEAVY_ARMOUR:
+        return 0
+    return int(SETTINGS.heavy_armour_absorb_per_rank * rank(entity, HEAVY_ARMOUR))
+
+
+def dodge_defense(entity: Entity) -> float:
+    """Defense from Dodging: 0.25 per rank, none in heavy body armour."""
+    if value(entity, DODGING) == 0 or armour_skill(entity) == HEAVY_ARMOUR:
+        return 0.0
+    return SETTINGS.dodge_defense_per_rank * rank(entity, DODGING)
+
+
+def practice_defending(defender: Entity, attacker: Entity, hit: bool) -> list[str]:
+    """A melee attack on ``defender`` trains the shield and body armour worn, and Dodging out of heavy
+    armour; an attack that misses is a success."""
+    if not defender.skills.learns:
+        return []
+    against = creature_difficulty(attacker)
+    messages: list[str] = []
+    if defender.worn_shield is not None:
+        messages += practice(defender, SHIELDS, 'shield_hit' if hit else 'shield_block', against, attacker)
+    worn = armour_skill(defender)
+    messages += practice(defender, worn, 'armoured_attack', against, attacker, not hit)
+    if worn != HEAVY_ARMOUR:
+        messages += practice(defender, DODGING, 'dodge', against, attacker, not hit)
+    return messages
+
+
+def perception_bonus(entity: Entity) -> float:
+    """Points of the Perception stat the skill adds when looking for traps: 2 per rank."""
+    return SETTINGS.perception_per_rank * rank(entity, PERCEPTION)
+
+
+def ambush_hearing(entity: Entity) -> float:
+    """Chance to hear where a monster arrives out of sight: 0.1 per rank of Perception."""
+    return SETTINGS.ambush_hearing_per_rank * rank(entity, PERCEPTION)
+
+
+def meditation_mana(entity: Entity) -> float:
+    """Mana recovered per turn on top of Willpower's: 0.02 per rank of Meditation."""
+    return SETTINGS.meditation_mana_per_rank * rank(entity, MEDITATION)
+
+
+def bargain_factor(entity: Entity) -> float:
+    """Multiplier on what the entity pays: 1 minus 0.02 per rank of Bartering."""
+    return 1.0 - SETTINGS.bargain_per_rank * rank(entity, BARTERING)
+
+
+def full_worth(item: Item) -> float:
+    """What an item is really worth, with everything about it known: base, enchantment and affixes."""
+    affixes = getattr(item, 'affixes', ())
+    return item.gold_value * (1 + 0.25 * abs(getattr(item, 'enchantment', 0))) + sum(a.value for a in affixes)
+
+
+def recognises(entity: Entity, item: Item) -> bool:
+    """Item Lore high enough to know ``item`` by handling it."""
+    return value(entity, ITEM_LORE) >= worth_difficulty(full_worth(item))
+
+
+def tracking_radius(entity: Entity) -> int:
+    """How far off the player knows of creatures out of sight: 2 tiles per rank of Tracking."""
+    return int(SETTINGS.tracking_radius_per_rank * rank(entity, TRACKING))
+
+
+def sensing_sources(entity: Entity) -> list[Source]:
+    """How far off the player senses creatures out of sight: ``tracking_radius`` and what traits add.
+    Only ``tracking_radius`` counts for practice, so a gift doesn't train the skill."""
+    return [(TRACKING, tracking_radius(entity)), *extra_sources(entity, 'sensing')]
+
+
+def spares_hunger(entity: Entity, turn: int) -> bool:
+    """Survival: whether a travel step on ``turn`` costs no hunger (5 % of steps per rank, spread evenly)."""
+    share = int(100 * SETTINGS.survival_hunger_per_rank * rank(entity, SURVIVAL))
+    return turn * share % 100 < share
+
+
+def forage_chance(entity: Entity) -> float:
+    """Survival: chance to find something to eat on a travel step, 0.003 per rank."""
+    return SETTINGS.survival_forage_per_rank * rank(entity, SURVIVAL)
+
+
+def camp_safety(entity: Entity) -> float:
+    """Survival: multiplier on the chance that a wandering monster comes while resting."""
+    return max(0.0, 1.0 - SETTINGS.survival_camp_per_rank * rank(entity, SURVIVAL))
+
+
 def is_one_handed(item: Equipment) -> bool:
     """A melee weapon light enough to wield in the off hand (weight ≤ ``offhand_max_weight``)."""
     return item.slot == 'weapon' and item.launches is None and item.weight <= SETTINGS.offhand_max_weight
@@ -457,9 +750,15 @@ def offhand_modifiers(entity: Entity) -> tuple[float, float]:
 def regen_interval(entity: Entity) -> int:
     """Turns per point of natural healing: 10, minus round(0.6 × First Aid rank), minus the
     Constitution cut (``stat_effects.constitution_regen_cut``), at least 4."""
-    cut = int(round(SETTINGS.first_aid_interval_per_rank * rank(entity, FIRST_AID)))
-    cut += constitution_regen_cut(entity.get_stat('constitution'))
-    return max(SETTINGS.first_aid_min_interval, SETTINGS.regen_interval - cut)
+    return int(total(regen_sources(entity)))
+
+
+def regen_sources(entity: Entity) -> list[Source]:
+    return at_least(SETTINGS.first_aid_min_interval, [
+        ("Base", SETTINGS.regen_interval),
+        (FIRST_AID, -int(round(SETTINGS.first_aid_interval_per_rank * rank(entity, FIRST_AID)))),
+        ("Constitution", -constitution_regen_cut(entity.get_stat('constitution'))),
+        *extra_sources(entity, 'healing_interval')])
 
 
 def lockpick_chance(entity: Entity, depth: int, locks: LockSettings = SETTINGS.locks) -> float:
@@ -499,6 +798,28 @@ def effect_text(entity: Entity, name: str) -> str:
         return f"defense +{SETTINGS.shield_defense_per_rank * r:.2f}"
     if name == FIRST_AID:
         return f"heal every {regen_interval(entity)} turns"
+    if name == LIGHT_ARMOUR:
+        return f"defense +{SETTINGS.light_armour_defense_per_rank * r:.2f}"
+    if name == HEAVY_ARMOUR:
+        return f"absorbs {int(SETTINGS.heavy_armour_absorb_per_rank * r)} more"
+    if name == DODGING:
+        return f"defense +{SETTINGS.dodge_defense_per_rank * r:.2f}"
+    if name == PERCEPTION:
+        return f"traps +{perception_bonus(entity):.1f}, hear {100 * ambush_hearing(entity):.0f}%"
+    if name == MEDITATION:
+        return f"mana +{meditation_mana(entity):.2f} a turn"
+    if name == BARTERING:
+        return f"prices -{100 * (1 - bargain_factor(entity)):.0f}%"
+    if name == ITEM_LORE:
+        worth = max(0.0, value(entity, name) - SETTINGS.challenge.base) / SETTINGS.worth_difficulty
+        return f"knows up to {worth * worth:.0f} gold"
+    if name == TRACKING:
+        return f"senses {tracking_radius(entity)} tiles away"
+    if name == SURVIVAL:
+        return (f"hunger -{100 * SETTINGS.survival_hunger_per_rank * r:.0f}%, "
+                f"camp -{100 * (1 - camp_safety(entity)):.0f}%")
+    if name == UNARMED:
+        return f"hit +{SETTINGS.unarmed_accuracy_per_rank * r:.2f}, dmg +{SETTINGS.unarmed_damage_per_rank * r:.2f}"
     school = SKILL_CONFIG.skills[name].school
     if school is not None:
         return f"power +{spell_power_bonus(entity, school)}, fail -{100 * learn_fail_reduction(entity, school):.0f}%"

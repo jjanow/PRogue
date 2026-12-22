@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 from classes import rng as random
+from classes.bonuses import Source, total
 from classes.ecs import ActiveEffect, BoostEffect
 
 if TYPE_CHECKING:
@@ -200,7 +201,7 @@ def apply(target: Entity, effect_id: str, turns: Optional[int] = None, magnitude
     effect = EFFECTS[effect_id]
     turns = effect.turns if turns is None else int(turns)
     magnitude = effect.magnitude if magnitude is None else magnitude
-    resistance = target.abilities.resistances.get(effect.resist, 0.0) if effect.resist else 0.0
+    resistance = target.resistance(effect.resist) if effect.resist else 0.0
     if resistance >= 1.0:
         return False
     active = target.status_comp.effects
@@ -289,14 +290,24 @@ def stumble(entity: Entity) -> Optional[tuple[int, int]]:
 
 def stat_bonus(entity: Entity, stat: str) -> float:
     """What the active effects add to ``stat``."""
-    bonus: float = 0
+    return total(stat_sources(entity, stat))
+
+
+def stat_sources(entity: Entity, stat: str) -> list[Source]:
+    """What each active effect adds to ``stat``."""
+    sources: list[Source] = []
     for active in entity.status_comp.effects.values():
         effect = EFFECTS[active.id]
         if effect.stat == stat:
-            bonus += active.magnitude
+            sources.append((effect_name(effect), active.magnitude))
         if stat in effect.stats:
-            bonus += effect.stats[stat]
-    return bonus
+            sources.append((effect_name(effect), effect.stats[stat]))
+    return sources
+
+
+def effect_name(effect: EffectType) -> str:
+    """The effect's label without its number ("Str boost" for a ``Str {amount}`` one)."""
+    return effect.label.replace('{amount}', 'boost')
 
 
 def speed_factor(entity: Entity) -> float:
@@ -312,8 +323,7 @@ def monster_energy(monster: Entity) -> float:
 
 def monster_time_scale(player: Entity) -> float:
     """How much monsters do while the player takes one turn: less when hasted, more when slowed."""
-    haste, factor = stat_bonus(player, 'speed'), speed_factor(player)
-    scale = player.speed / (player.speed + haste) if haste else 1.0
+    scale, factor = player.speed / max(1, player.get_stat('speed')), speed_factor(player)
     return scale if factor == 1.0 else scale / factor
 
 

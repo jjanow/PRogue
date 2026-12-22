@@ -3,9 +3,11 @@
 ``data/perks.json`` holds the perks (packs add or replace them in their own ``perks.json``). A slot
 (a skill and a milestone) with no perk in the data offers nothing. A choice is pending while the
 value is at the milestone and no perk of that slot is chosen; that is worked out from the values,
-so nothing about it is saved. A perk is any mix of three parts, all data:
+so nothing about it is saved. A perk is any mix of four parts, all data:
 
-- ``modifiers`` change a number (``MODIFIERS``) wherever the game works it out: ``modify``.
+- ``bonuses`` add to the character's own numbers (the keys of ``bonuses.MODIFIERS``, as traits do), so
+  combat and the character sheet both count them: ``perk_sources``, one of ``bonuses.PROVIDERS``.
+- ``modifiers`` change a number (``MODIFIERS``) where a situation or a target decides: ``modify``.
 - ``triggers`` do something (``ACTIONS``) when a named event happens (``EVENTS``).
 - ``active`` is used from the abilities menu: a cost, a target, and what it does.
 
@@ -33,6 +35,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from classes import effects
 from classes import rng as random
+from classes.bonuses import PROVIDERS, Source, modifier as bonus_kind
 from classes.ecs import ACTION_COST
 from classes.skill_system import SKILL_CONFIG, skill_names, value
 from classes.targeting import chebyshev, enemy_seen
@@ -64,7 +67,6 @@ MODIFIERS: dict[str, str] = {
     'spell_power': 'power of your spells',
     'spell_cost': 'mana your spells cost (never below 1)',
     'spell_range': 'range of your aimed spells',
-    'noise': 'noise of your footsteps',
     'notice': 'how many tiles away an idle monster can notice you',
     'natural_healing': 'health each natural healing gives',
     'healing': 'health any potion, spell or perk gives you',
@@ -135,6 +137,10 @@ CONDITIONS: dict[str, Condition] = {
 }
 
 
+# Conditions a bonus may have: they look at the character alone, at any time.
+LASTING = frozenset({'wields', 'shield', 'self_below', 'self_has'})
+
+
 def matches(when: dict[str, Any], owner: Entity, moment: Moment) -> bool:
     return all(CONDITIONS[key].test(owner, moment, wanted) for key, wanted in when.items())
 
@@ -148,6 +154,12 @@ class Modifier:
     name: str
     add: float
     factor: float
+    when: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Bonus:
+    add: dict[str, float]
     when: dict[str, Any]
 
 
@@ -180,6 +192,7 @@ class Perk:
     description: str
     text: str
     cooldown: int
+    bonuses: tuple[Bonus, ...]
     modifiers: tuple[Modifier, ...]
     triggers: tuple[Trigger, ...]
     active: Optional[Active]
@@ -248,13 +261,23 @@ def parse_perk(data: dict[str, Any]) -> Perk:
     """One perk from its JSON record; ``ValueError`` for anything unknown or missing."""
     perk_id = str(data['id'])
     where = f"Perk {perk_id!r}"
-    _check_keys(where, data, ('id', 'name', 'skill', 'milestone', 'description', 'text', 'cooldown', 'modifiers',
-                              'triggers', 'active'))
+    _check_keys(where, data, ('id', 'name', 'skill', 'milestone', 'description', 'text', 'cooldown', 'bonuses',
+                              'modifiers', 'triggers', 'active'))
     skill, milestone = str(data['skill']), int(data['milestone'])
     if skill not in SKILL_CONFIG.skills:
         raise ValueError(f"{where}: unknown skill {skill!r}")
     if milestone not in MILESTONES:
         raise ValueError(f"{where}: milestone must be one of {list(MILESTONES)}")
+    bonuses: list[Bonus] = []
+    for raw in data.get('bonuses', []):
+        _check_keys(where, raw, ('add', 'when'))
+        when = _parse_when(where, raw.get('when', {}))
+        if set(when) - LASTING:
+            raise ValueError(f"{where}: a bonus may only depend on {sorted(LASTING)}")
+        for key, amount in raw['add'].items():
+            if not _is_number(amount) or bonus_kind(key).whole and not bonus_kind(key).share and amount != int(amount):
+                raise ValueError(f"{where}: {key} needs a {'whole ' if bonus_kind(key).whole else ''}number")
+        bonuses.append(Bonus(dict(raw['add']), when))
     modifiers: list[Modifier] = []
     for raw in data.get('modifiers', []):
         _check_keys(where, raw, ('modify', 'add', 'factor', 'when'))
@@ -294,10 +317,10 @@ def parse_perk(data: dict[str, Any]) -> Perk:
         moves_to_tile = any(action['do'] == 'blink' for action in active.do)
         if moves_to_tile != (target == 'tile'):
             raise ValueError(f"{where}: a 'tile' target and the 'blink' action go together")
-    if not (modifiers or triggers or active):
-        raise ValueError(f"{where}: needs modifiers, triggers or active")
+    if not (bonuses or modifiers or triggers or active):
+        raise ValueError(f"{where}: needs bonuses, modifiers, triggers or active")
     return Perk(perk_id, str(data['name']), skill, milestone, str(data['description']), str(data.get('text', '')),
-                cooldown, tuple(modifiers), tuple(triggers), active)
+                cooldown, tuple(bonuses), tuple(modifiers), tuple(triggers), active)
 
 
 def status_ids(perk: Perk) -> set[str]:
@@ -307,7 +330,7 @@ def status_ids(perk: Perk) -> set[str]:
         if 'status' in action:
             found.add(str(action['status']))
         found.update(str(e) for e in action.get('effects', []))
-    whens = [m.when for m in perk.modifiers] + [t.when for t in perk.triggers]
+    whens = [b.when for b in perk.bonuses] + [m.when for m in perk.modifiers] + [t.when for t in perk.triggers]
     if perk.active is not None:
         whens.append(perk.active.when)
     found.update(str(when['self_has']) for when in whens if 'self_has' in when)
@@ -403,6 +426,17 @@ def perks_from_dict(entity: Entity, data: dict[str, Any]) -> None:
 # ----------------------------------------------------------------------
 # Modifiers
 # ----------------------------------------------------------------------
+
+def perk_sources(entity: Entity, key: str) -> list[Source]:
+    """What the entity's perks add to one of its numbers (a ``bonuses.PROVIDERS`` function)."""
+    if not entity.perks.chosen:
+        return []
+    return [(perk.name, bonus.add[key]) for perk in owned(entity) for bonus in perk.bonuses
+            if key in bonus.add and matches(bonus.when, entity, Moment())]
+
+
+PROVIDERS.append(perk_sources)
+
 
 def contributions(entity: Entity, name: str, moment: Moment) -> list[tuple[Perk, Modifier]]:
     """The perks that change ``name`` now, and how."""

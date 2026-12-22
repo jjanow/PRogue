@@ -409,7 +409,7 @@ def test_new_terrain_survives_a_save_and_older_saves_load() -> None:
     path = manager.slot_path(1)
     data = json.loads(path.read_text(encoding='utf-8'))
     assert data['version'] == SAVE_VERSION
-    for version in ('2.26', '2.25', '2.24'):
+    for version in ('2.27', '2.26', '2.25', '2.24'):
         path.write_text(json.dumps({**data, 'version': version}), encoding='utf-8')
         loaded = Game.create_minimal(24, 80, None)
         manager.load_game(loaded, 1)

@@ -53,6 +53,9 @@ my-pack/
 ├── spells.json
 ├── effects.json               # status effects, as in data/effects.json
 ├── perks.json                 # perks, as in data/perks.json
+├── trainers.json              # skill trainers, as in data/trainers.json
+├── backgrounds.json           # character backgrounds, as in data/backgrounds.json
+├── traits.json                # character traits, as in data/traits.json
 ├── dungeon_themes.json        # spawn tables
 └── scripts/*.py               # optional; listed in pack.json
 ```
@@ -85,12 +88,36 @@ A spell applies one with `"effect": "status", "status": "<id>"`, a monster's hit
 
 `perks.json` holds the perks skills offer at 250, 500, 700 and 1000. A record has an `id`, `name`, `skill`, `milestone`, `description` and at least one of:
 
-- `modifiers`: numbers it changes, as `{"modify": "damage", "factor": 1.2, "when": {"skill": "Axes"}}`;
+- `bonuses`: what it adds to your own numbers, with the keys of traits (below), as `{"add": {"defense": 1.5}, "when": {"shield": true}}`; the character sheet lists them;
+- `modifiers`: numbers it changes in a given situation, as `{"modify": "damage", "factor": 1.2, "when": {"skill": "Axes"}}`;
 - `triggers`: what happens on an event, as `{"on": "hit", "chance": 0.25, "when": {"attack": "melee"}, "do": [{"do": "status", "status": "bleed", "turns": 4, "magnitude": 2}]}`;
 - `active`: a use from the abilities menu, as `{"target": "foe", "range": 1, "mana": 0, "energy": 100, "do": [{"do": "attack", "count": 2}]}` with a `cooldown` in turns on the record.
 
 The base file shows every kind in use, the tables at the top of `classes/perks.py` list them all, and the Mods screen names a word it doesn't know. A pack may add perks to any skill, a third to a milestone included. Choices are permanent; if a save's perk is no longer in the data, that choice opens again.
 
+`trainers.json` holds skill trainers: an `id`, a `name`, `skills` (names of the game's skills) and an
+optional one-letter `char`. Every trainer stands in some town of the run. A skill book is a record in
+`items/consumables.json` with `"effect": "teach_skill"`, `skill`, `value` (the points it gives), `up_to` and
+optionally `from` (it teaches a reader with a value from `from` to `up_to`, once per character); its
+`name` is its ID, and `min_depth` is where it starts to turn up.
+
+`backgrounds.json` holds what a new character was before: an `id`, a `name`, a `description`, `skills` (points
+added to the class's), `items` (consumables, or equipment as `"<Material> <Name>"`; an entry is a name or
+`{"name", "count"}`) and an optional `contact`: `npc` (the name of one of the game's townsfolk), a `greeting`,
+and the `items` and `gold` they give once.
+
+`traits.json` holds traits: an `id`, a `name`, a `description` and `modifiers`, an object of numbers. The game
+writes the benefits and drawbacks from them. The keys:
+
+- added to a number: `strength`, `dexterity`, `constitution`, `intelligence`, `willpower`, `charisma`,
+  `appearance`, `perception`, `speed`, `attack` (to hit in melee), `damage` (melee), `ranged_attack`,
+  `ranged_damage`, `defense`, `armor` (damage absorbed), `dark_sight` and `sensing` (tiles), `trap_sense`,
+  `healing_interval` (turns for each HP healed, so less is better), `mana` (a turn), `level_points` (skill points
+  a level);
+- shares, where 0.25 is 25 % more: `noise` (footsteps), `practice`, `kill_xp`, `food`, and
+  `resist_<damage type>` (1 is immune, below 0 takes more).
+
+A save keeps the IDs, so don't rename them.
 `dungeon_themes.json` in a pack may hold:
 
 - `themes`: themes to add or replace, by ID;
@@ -129,7 +156,6 @@ def burn(ctx):
         if not creature.is_player:
             ctx.damage(creature, ctx.randint(3, 6), 'fire')
     ctx.state['read'] = ctx.state.get('read', 0) + 1
-
 
 def register(api):
     api.item_effect('cinder_burst', burn, description="Burns monsters within {value} steps.")

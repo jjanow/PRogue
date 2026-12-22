@@ -24,15 +24,15 @@ from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 from classes.perks import perks_from_dict, perks_to_dict
 from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
-from classes import data_packs, effects, paths, rng
+from classes import backgrounds, data_packs, effects, paths, rng
 from classes.data_packs import PackRef
-from classes.town import TownState, TownVisit, add_town_life
+from classes.town import TownState, TownVisit, add_town_life, place_trainers
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.29'
+SAVE_VERSION = '2.31'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -89,9 +89,15 @@ GEOGRAPHY_SAVE_VERSION = '2.25'
 SKILL_VALUES_SAVE_VERSION = '2.26'
 # The first version that stores status effects as one list (chunk 62).
 EFFECTS_SAVE_VERSION = '2.27'
+# What each creature, lock and trap has already taught, and whether a creature teaches (2.27 is chunk 62's).
+LESSONS_SAVE_VERSION = '2.28'
+# Trainers in towns, and the skill books learned from.
+TRAINING_SAVE_VERSION = '2.29'
+# Background, traits and whether the contact was met.
+BACKGROUND_SAVE_VERSION = '2.30'
 # The first version that stores perks (chunk 59). An older character has none, so its skills past a
 # milestone have their choices pending.
-PERKS_SAVE_VERSION = '2.29'
+PERKS_SAVE_VERSION = '2.31'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -247,6 +253,23 @@ def migrate_skill_values(save_data: dict[str, Any]) -> None:
         progress[name] = max(0.0, done - points * per_point)
     skills['values'], skills['progress'] = values, progress
     skills['points'] = 10 * int(skills.get('points', 0))
+
+
+def migrate_lessons(save_data: dict[str, Any]) -> None:
+    """A save from before ``LESSONS_SAVE_VERSION`` counted no lessons: every creature, lock and
+    trap is new to the player, and every creature teaches (``_deserialize_enemies`` fills that in)."""
+    if _version_tuple(str(save_data.get('version', '1.0'))) >= _version_tuple(LESSONS_SAVE_VERSION):
+        return
+    save_data['player']['skills'].setdefault('lessons', {})
+
+
+def _restore_background(player: Entity, data: dict[str, Any]) -> None:
+    """Background and traits; a save from before ``BACKGROUND_SAVE_VERSION`` has none. Unknown IDs are dropped."""
+    info = player.char_info
+    background = str(data.get('background', ''))
+    info.background = background if background in backgrounds.BACKGROUNDS else ''
+    info.traits = [str(t) for t in data.get('traits', []) if t in backgrounds.TRAITS]
+    info.contact_met = bool(data.get('contact_met', False))
 
 
 def migrate_class(save_data: dict[str, Any]) -> None:
@@ -637,6 +660,9 @@ class SaveManager:
                 'sex': game.player.sex,
                 'race': game.player.race,
                 'player_class': game.player.player_class,
+                'background': game.player.char_info.background,
+                'traits': list(game.player.char_info.traits),
+                'contact_met': game.player.char_info.contact_met,
                 'inventory': self._serialize_inventory(game.player.inventory),
                 'equipment': self._serialize_equipment(game.player.equipment),
                 'status': _status_to_dict(game.player.status_comp),
@@ -719,8 +745,9 @@ class SaveManager:
         # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
-        # conquered dungeons (< 2.24), skill values (< 2.26), status effects (< 2.27) and perks
-        # (< 2.29). The terrain added in 2.25 needs no migration.
+        # conquered dungeons (< 2.24), skill values (< 2.26), status effects (< 2.27), trainers
+        # (< 2.29, placed below in a save made in town; elsewhere on the next visit) and perks (< 2.31). The
+        # terrain added in 2.25 needs no migration, nor does a missing background (< 2.30).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -746,6 +773,7 @@ class SaveManager:
         migrate_mod_state(save_data)
         migrate_conquest(save_data, game.world)
         migrate_skill_values(save_data)
+        migrate_lessons(save_data)
         migrate_perks(save_data)
 
         player_data: dict[str, Any] = save_data['player']
@@ -789,6 +817,7 @@ class SaveManager:
         game.player.sex = player_data['sex']
         game.player.race = player_data['race']
         game.player.player_class = str(player_data['player_class'])
+        _restore_background(game.player, player_data)
 
         game.player.inventory = self._deserialize_inventory(player_data['inventory'])
         game.player.equipment = self._deserialize_equipment(player_data['equipment'])
@@ -889,6 +918,8 @@ class SaveManager:
         if not hasattr(game, 'map_generator') or game.map_generator is None:
             game.map_generator = MapGenerator(game.screen_height, game.screen_width)
 
+        raw_seed: Any = save_data['seed']
+        game.seed = int(raw_seed) if raw_seed is not None else None
         if rebuild_town:
             game.restore_legacy_town()
         elif save_data['shops'] is None and game.in_town:
@@ -898,11 +929,11 @@ class SaveManager:
                 add_town_life(game)
             else:
                 refresh_offers(game)
+        if game.in_town and _version_tuple(version) < _version_tuple(TRAINING_SAVE_VERSION):
+            place_trainers(game)
         if game.in_town and _version_tuple(version) < _version_tuple(RECALL_SAVE_VERSION):
             game.add_town_bookshop()
         game.update_fov()
-        raw_seed: Any = save_data['seed']
-        game.seed = int(raw_seed) if raw_seed is not None else None
         # Last, after everything above that may draw: a reloaded game continues the same stream.
         raw_state: list[Any] | None = save_data['rng_state']
         if raw_state is not None:
@@ -1106,6 +1137,8 @@ class SaveManager:
                 'guaranteed_loot': list(enemy.guaranteed_loot),
                 'loot': self._serialize_items(enemy.loot),
                 'abilities': abilities_to_dict(enemy.abilities),
+                'lessons': dict(enemy.skills.lessons),
+                'teaches': enemy.skills.teaches,
                 'inventory': self._serialize_inventory(enemy.inventory),
                 'equipment': self._serialize_equipment(enemy.equipment),
                 'status': _status_to_dict(enemy.status_comp),
@@ -1135,7 +1168,7 @@ class SaveManager:
                 enemy_data['base_defense'],
             )
             skip = {'x', 'y', 'char', 'name', 'max_health', 'base_damage', 'base_defense', 'inventory',
-                    'equipment', 'ai_state', 'abilities', 'loot', 'status', 'energy'}
+                    'equipment', 'ai_state', 'abilities', 'loot', 'status', 'energy', 'lessons', 'teaches'}
             for key, value in enemy_data.items():
                 if key not in skip:
                     setattr(enemy, key, value)
@@ -1144,6 +1177,8 @@ class SaveManager:
             enemy.abilities = abilities_from_dict(enemy_data.get('abilities', {}), owner=enemy.name)
             enemy.loot = self._deserialize_items(enemy_data.get('loot', []))
             enemy.energy_comp.energy = float(enemy_data.get('energy', 0))
+            enemy.skills.lessons = {str(k): int(v) for k, v in dict(enemy_data.get('lessons', {})).items()}
+            enemy.skills.teaches = bool(enemy_data.get('teaches', True))
             _restore_status(enemy.status_comp, enemy_data.get('status', {}))
             ai_raw = enemy_data.get('ai_state')
             if ai_raw:

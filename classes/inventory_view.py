@@ -16,7 +16,7 @@ class Category(Enum):
     POTIONS = "Potions"
     SCROLLS = "Scrolls"
     FOOD = "Food & herbs"
-    BOOKS = "Spellbooks"
+    BOOKS = "Books"
     OTHER = "Other"
 
 

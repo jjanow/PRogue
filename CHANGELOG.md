@@ -6,14 +6,28 @@ development phases it arrived in.
 ## Unreleased
 
 ### Your character
+- **Backgrounds and traits.** A new character picks one of eight backgrounds (starting skills, an
+  item, and someone in town who knows you) and up to two traits, each with a drawback. Quick
+  Start picks a background for you and still needs no extra key.
+- **A full character sheet** (`@`): pages for attributes, combat, skills, effects and deeds,
+  showing where every bonus comes from.
 - **Skills now run from 0 to 1000** and rise a point at a time, with titles from Novice to
   Grandmaster. Learning keeps its old pace, but every point counts instead of every hundred.
-  A level gives 20 skill points, and a purchase adds 10 to a skill. The skill screen (`S`)
+  A level gives 20 skill points, and a purchase adds 10 to a skill, at a higher price than
+  before, so practice matters most. The skill screen (`S`)
   shows each value, its title and what it does now. Older saves are converted.
 - **Perks.** At 250, 500, 700 and 1000 in Swords, Shields, Archery, Stealth, Evocation or First
   Aid you choose one of two perks for good: on the skill screen (`S`) press `*`. Some always work,
   others are abilities you use with the new `a` key. Characters from older saves can choose at once
   for every milestone they have passed. Other skills get theirs later.
+- **You learn from challenges.** An attempt teaches most when it is about as hard as you are
+  skilled, nothing when it is far too easy, and failure teaches too. The same monster, lock
+  or trap teaches less each time.
+- **Ten new skills**: Unarmed, Light Armour, Heavy Armour, Dodging, Perception, Meditation,
+  Bartering, Item Lore, Tracking and Survival. `+` and `-` turn the skill screen's pages.
+- **Trainers** in the towns teach skills for gold, up to 400; walk into one to see what they
+  teach. Each town has different ones. **Treatises**, found from depth 4 on and sometimes at
+  the Bookseller, raise a skill further, once each.
 - **The status bar shows every effect on you**, good and bad. Behind it is one new set of rules
   for effects such as stun, fear, sleep and slow, shared by you and the monsters. Bosses shrug
   off loss of control faster, and neither you nor a boss can be held forever. No monster or

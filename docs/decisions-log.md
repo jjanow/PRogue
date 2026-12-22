@@ -4,6 +4,31 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 53 (2026-12-22), chunks 57-62
+
+Built two at a time in worktrees (user). Choices made while building (not the user's words; open to change):
+
+- **57:** a purchase is priced by the hundred it starts from (995 to 1000 costs full price). Picking locks and dual wielding
+  need 100; the trap disarm bonus counts every point. A class naming a skill in both `skills` and `skill_values` is an error.
+  What a rank cost before 2.26 is fixed in the migration, so later tuning can't change old saves.
+- **62:** effects live in `data/effects.json`, not `status.json`, so packs can add them. The speed boost is `haste` and the ward
+  `shielded`, so neither exists twice. Chill slows the player too (nothing shipped can chill the player). Bosses lose control for half the turns;
+  bosses and the player are then `steadfast` for 5 turns. Damage ends sleep and charm; a charmed player may still cast on themselves.
+- **58:** skill points cost four times what chunk 57 planned (2 per hundred instead of 0.5, `point_cost_per_rank`), so practice, not
+  levelling, decides most of a character. Learning stops 120 below your value; failure teaches half; each repeat on one creature, lock or trap
+  teaches 7% less. A spell counts halfway between its own level and its target. Starting skills at 100: Warrior Heavy Armour, Ranger Tracking,
+  Mage Meditation, Rogue Dodging, Cleric none. The borg buys no Perception, Bartering, Item Lore, Tracking or Survival.
+- **61 part 1:** nine trainers, dealt over the run's towns once (at least two a town, every one somewhere, saved), up to 400. A point costs
+  2.5 + 1.75 x rank squared, times aptitude and the shop price factors: a class skill to 400 is about all the gold earned by depth 3, half
+  by 5, a quarter to a third by 7. Books give +50 once per kind, for values 200-800, and roll on their own stream (40% a level from depth 4).
+  Gold is still plentiful deep down (the borg leaves town at depth 10 with two thirds of its income): for chunk 90.
+- **60:** quick start gets a random background (from its own stream) and no traits, because a drawback should be chosen. The contact is an existing
+  townsperson with one gift. Numbers come from one place: `character_values` lists sources, combat uses their sum, the sheet shows the list.
+  `Ctrl+W` opens the sheet's combat page (the old combat screen is gone). The player's resistances now also count for traps and poison.
+- **Save versions follow the merge order**, not the chunk order, so no migration is skipped by a save from in between.
+- **Bars the backlog left open:** 58's pace is measured by a probe of short samples over all depths, not by full runs. 59: no single perk moves
+  deaths in a depth slice by more than 10 percentage points. 61: training costs at most about half the gold a character earns by that depth.
+
 ## Session 52 (2026-12-22), chunks 57-91 planned: the full game
 
 - **Asked for by the user:** character development with skills from 0 to 1000, a main quest, many side quests, crafting,

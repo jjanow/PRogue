@@ -39,39 +39,6 @@ endings and every named side quest are in [story.md](story.md).
 
 ### Part A: character development
 
-### Chunk 57 - Skills from 0 to 1000
-
-- **Goal:** every skill is a value from 0 to 1000 and rises a point at a time. Learning keeps its present pace.
-- **Files:** `data/skills.json`, `classes/skill_system.py`, `classes/ecs.py`, `classes/class_loader.py`, `data/classes.json`,
-  `classes/renderer.py` (skill screen), `classes/borg.py`, `classes/save_manager.py`, `tools/simulate.py`.
-- **Design:**
-  - One old rank is 100 points. Effects read `value / 100` as a fraction, so every `*_per_rank` number keeps its meaning and
-    every point counts. Between old ranks this is up to one rank stronger than before, so expect a small upward balance shift.
-    Integer hooks (`regen_interval`, `spell_power_bonus`) still round; `can_dual_wield` needs 100.
-  - Practice for one point is a hundredth of the old rank's cost: `progress_per_rank / 100 * (value // 100 + 1) * aptitude`.
-  - Training points: 20 a level instead of 2. A purchase adds 10 to a skill for the old price of a rank, so 100 points of
-    skill cost what a rank did, on the new scale.
-  - No cap on the total. Time and aptitude are the limit, so any character may learn anything.
-  - Titles by value: Novice 0, Apprentice 200, Journeyman 400, Adept 600, Expert 800, Master 900, Grandmaster 1000.
-  - A message at every 10 points and at each title, not at every point. The screen shows value, title, bar and effect.
-- **Saves and packs:** a migration turns rank `r` with its progress into `100 * r` plus the earned fraction, and multiplies
-  unspent points by 10. A pack class that still gives ranks (1-10) is read as ranks; new data uses `skill_values`.
-- **Done when:** at each multiple of 100 every hook gives exactly the old rank's effect, and so does the cost of getting
-  there; a real 2.25 save loads, keeping its partial progress; the balance shift is explained and baselined.
-
-### Chunk 58 - Learn from challenges, and new skills
-
-- **Needs:** 57.
-- **Goal:** what you attempt decides what you learn, as in Ultima Online, and more of play trains something.
-- **Design:** each attempt has a difficulty from 0 to 1000 (monster CR, lock depth, spell level). Gain is best near your own
-  value, falls to nothing when the task is far too easy, and is small when it is hopeless. Failure teaches too.
-  New skills, each with an effect in code: Unarmed, Light Armour, Heavy Armour, Dodging, Perception (secret doors, traps,
-  ambushes), Meditation (mana), Bartering (prices), Item Lore (identify by handling), Tracking (shows nearby creatures by
-  kind), Survival (travel hunger, foraging, camp safety). Crafting, taming and psionic skills come with their chunks.
-- **Guard against grinding:** the same target or the same lock teaches less each time; summoned creatures teach nothing.
-- **Done when:** a simulated full run reaches the Crypt's bottom with its main skills at about 600-800 and second ones at
-  300-500 (today: rank 6 for most, 10 for Evocation), 1000 takes devotion to one skill or the Rift (chunk 89), and hitting a trivial monster 500 times raises nothing.
-
 ### Chunk 59 - Perks at skill milestones
 
 - **Needs:** 57.
@@ -83,17 +50,6 @@ endings and every named side quest are in [story.md](story.md).
 - **Done when:** every skill has all four milestones with working effects, choices and cooldowns survive a save, and no
   single perk moves a depth slice by more than an agreed bound in the simulator.
 
-### Chunk 60 - Backgrounds, traits and a full character sheet
-
-- **Needs:** 57.
-- **Goal:** two characters of one class start and play differently.
-- **Design:** character creation adds a background (Farmhand, Deserter, Scribe, Smuggler, Temple Orphan, Miner, Hedge Witch,
-  Minstrel: starting skills, an item, a contact in town) and up to two traits with a drawback each (Night Eyes, Glass Jaw,
-  Iron Stomach, Haunted, Quick Study, Bad Luck). Data in `data/backgrounds.json` and `data/traits.json`.
-  The `@` screen gets pages: attributes, skills, perks, effects and where each bonus comes from, deeds.
-- **Done when:** quick start still takes no extra key, old saves load with "no background", and every number on the sheet
-  matches the value combat uses (tested from one source, not recomputed).
-
 ### Chunk 61 - Trainers and masteries
 
 - **Needs:** 58, 59.
@@ -104,16 +60,6 @@ endings and every named side quest are in [story.md](story.md).
 - **Done when:** training prices keep gold scarce in the simulator, and each mastery has three working abilities.
 
 ### Part B: groundwork for magic
-
-### Chunk 62 - One system for status effects
-
-- **Goal:** spells, psionics, perks and monsters share timed effects instead of special cases.
-- **Files:** `classes/systems/`, `classes/ecs.py`, `data/status.json`, `classes/spell_system.py`, `classes/save_manager.py`.
-- **Design:** data-driven effects with duration, stacking rule, resistance, tick and end message: stun, sleep, fear, charm,
-  confuse, slow, haste, root, bleed, burn, chill, blind, silence, invisible, regenerate, shielded. Poison and stat boosts move
-  onto it. Bosses resist loss of control and gain brief immunity after it, so no chain of stuns is a win.
-- **Done when:** old poison and boosts behave exactly as before, each effect works on both the player and monsters, and the
-  sidebar shows what is active.
 
 ### Chunk 63 - Allies, pets and mounts
 

@@ -40,6 +40,10 @@
     "per_depth_min": 5,
     "per_depth_max": 15
   },
+  "skill_books": {
+    "level_chance": 0.4,
+    "shop_chance": 0.5
+  },
   "dark_rooms": {
     "from_depth": 5,
     "chance_per_depth": 0.12
