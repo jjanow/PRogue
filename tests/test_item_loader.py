@@ -48,8 +48,8 @@ def test_effect_changes_a_gauge(
 ])
 def test_boost_effect_boosts_its_own_stat(player: Entity, stat: str) -> None:
     create_effect(f'boost_{stat}', 5, 10)(player)
-    assert list(player.status_comp.boosts) == [stat]
-    boost = player.status_comp.boosts[stat]
+    assert list(player.temporary_boosts) == [stat]
+    boost = player.temporary_boosts[stat]
     assert (boost['value'], boost['duration']) == (5, 10)
 
 
@@ -67,7 +67,7 @@ def test_cure_poison_effect(player: Entity) -> None:
 
 def test_light_effect_uses_its_default_bonus_and_duration(player: Entity) -> None:
     create_effect('light', None, None)(player)
-    boost = player.status_comp.boosts['light']
+    boost = player.temporary_boosts['light']
     assert (boost['value'], boost['duration']) == (LIGHT_SIGHT_BONUS, LIGHT_DURATION)
 
 

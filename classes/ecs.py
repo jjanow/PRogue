@@ -39,7 +39,7 @@ def _empty_names() -> list[str]:
     return []
 
 
-def _empty_boosts() -> dict[str, BoostEffect]:
+def _no_effects() -> dict[str, ActiveEffect]:
     return {}
 
 
@@ -156,16 +156,33 @@ class LootComponent:
 
 
 @dataclass
+class ActiveEffect:
+    """A status effect on an entity (rules in ``classes/effects.py``). ``fresh``: it began this
+    turn and does not lose a turn yet."""
+    id: str
+    turns: int
+    magnitude: float = 0
+    source: str = ''
+    fresh: bool = False
+
+
+@dataclass
 class StatusEffectsComponent:
-    boosts: dict[str, BoostEffect] = field(default_factory=_empty_boosts)
-    poisoned: bool = False
-    poison_turns: int = 0
-    poison_damage: float = 0.0
-    burn_turns: int = 0
-    burn_damage: float = 0.0
-    freeze_turns: int = 0
+    """Active effects by effect ID, in the order they began, and hunger."""
+    effects: dict[str, ActiveEffect] = field(default_factory=_no_effects)
     hunger: int = 0
     hunger_ticks: int = 0
+    # Effects that damage ended, until the next tick logs it. Not saved.
+    broken: list[str] = field(default_factory=_empty_names, compare=False, repr=False)
+
+    def turns(self, effect_id: str) -> int:
+        """Turns left of an effect, 0 without it."""
+        active = self.effects.get(effect_id)
+        return active.turns if active is not None else 0
+
+    def magnitude(self, effect_id: str) -> float:
+        active = self.effects.get(effect_id)
+        return active.magnitude if active is not None else 0
 
 
 def _empty_values() -> dict[str, int]:
@@ -207,15 +224,15 @@ class AIStateComponent:
 
 # Monster ability flags understood by the systems (see AbilitiesComponent.flags).
 # ``opens_doors``: opens closed doors (others treat them as walls); ``uses_items``: picks up
-# healing potions and armour, drinks and wears them. ``ARCHETYPE_FLAGS`` gives the defaults.
-MONSTER_FLAGS = frozenset({'regenerates', 'pack', 'invisible', 'never_sleeps', 'opens_doors', 'uses_items'})
+# healing potions and armour, drinks and wears them; ``boss``: resists loss of control as uniques do. ``ARCHETYPE_FLAGS`` gives the defaults.
+MONSTER_FLAGS = frozenset({'regenerates', 'pack', 'invisible', 'never_sleeps', 'opens_doors', 'uses_items', 'boss'})
 # Flags every monster of an archetype gets on top of its own (monster_loader adds them).
 ARCHETYPE_FLAGS: dict[str, frozenset[str]] = {
     'humanoid': frozenset({'opens_doors', 'uses_items'}),
     'undead': frozenset({'opens_doors'}),
 }
 # On-hit effect kinds understood by AISystem (see OnHitEffect.kind).
-ON_HIT_KINDS = frozenset({'poison', 'drain', 'steal_gold'})
+ON_HIT_KINDS = frozenset({'poison', 'drain', 'steal_gold', 'status'})
 # Stats a 'drain' on-hit effect may lower.
 DRAINABLE_STATS = frozenset(STAT_NAMES)
 
@@ -248,12 +265,14 @@ class OnHitEffect:
     ``poison``: ``amount`` damage per turn for ``duration`` turns.
     ``drain``: lowers ``stat`` permanently by ``amount`` (never below 1).
     ``steal_gold``: takes up to ``amount`` gold, then the thief flees.
+    ``status``: the effect ``status`` (``data/effects.json``) of magnitude ``amount`` for ``duration`` turns.
     """
     kind: str
     amount: float = 1.0
     duration: int = 0
     stat: str = ""
     chance: float = 1.0
+    status: str = ""
 
 
 @dataclass
@@ -301,7 +320,10 @@ def abilities_from_dict(data: dict[str, Any], owner: str = "monster") -> Abiliti
             duration=int(raw.get('duration', 0)),
             stat=str(raw.get('stat', '')),
             chance=float(raw.get('chance', 1.0)),
+            status=str(raw.get('status', '')),
         )
+        if (kind == 'status') != bool(effect.status):
+            raise ValueError(f"{owner}: a 'status' on_hit effect, and only that, needs a 'status' effect ID")
         if kind == 'drain' and effect.stat not in DRAINABLE_STATS:
             raise ValueError(f"{owner}: a 'drain' on_hit effect needs a 'stat' from {sorted(DRAINABLE_STATS)}")
         abilities.on_hit.append(effect)
@@ -331,7 +353,8 @@ def abilities_to_dict(abilities: AbilitiesComponent) -> dict[str, Any]:
         data['spells'] = list(abilities.spells)
     if abilities.on_hit:
         data['on_hit'] = [
-            {'effect': e.kind, 'amount': e.amount, 'duration': e.duration, 'stat': e.stat, 'chance': e.chance}
+            {'effect': e.kind, 'amount': e.amount, 'duration': e.duration, 'stat': e.stat, 'chance': e.chance,
+             **({'status': e.status} if e.status else {})}
             for e in abilities.on_hit
         ]
     if abilities.flee_below_hp:

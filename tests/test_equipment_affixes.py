@@ -148,13 +148,13 @@ class TestGearInGame(TestCase):
 
                 for affix in restored.affixes:
                     if affix.effect == 'poison':
-                        self.assertEqual(target.status_comp.poison_damage, affix.power)
-                        self.assertEqual(target.status_comp.poison_turns, affix.turns)
+                        self.assertEqual(target.status_comp.magnitude('poison'), affix.power)
+                        self.assertEqual(target.status_comp.turns('poison'), affix.turns)
                     elif affix.effect == 'burn':
-                        self.assertEqual(target.status_comp.burn_damage, affix.power)
-                        self.assertEqual(target.status_comp.burn_turns, affix.turns)
+                        self.assertEqual(target.status_comp.magnitude('burn'), affix.power)
+                        self.assertEqual(target.status_comp.turns('burn'), affix.turns)
                     elif affix.effect == 'freeze':
-                        self.assertEqual(target.status_comp.freeze_turns, affix.turns)
+                        self.assertEqual(target.status_comp.turns('chill'), affix.turns)
                         self.assertEqual(target.health, target.max_health - affix.power)
                     elif affix.effect == 'arcane':
                         self.assertEqual(target.health, target.max_health - affix.power)
@@ -191,8 +191,8 @@ class TestGearInGame(TestCase):
         self.player.equipment['e']['item'] = dagger
         with patch('classes.rng.random', return_value=0.0):
             self.game.combat_system.combat(self.player, target, self.game.messages, offhand=True)
-        self.assertEqual(target.status_comp.poison_turns, 3)
-        self.assertEqual(target.status_comp.burn_turns, 0)
+        self.assertEqual(target.status_comp.turns('poison'), 3)
+        self.assertEqual(target.status_comp.turns('burn'), 0)
 
     def test_rime_launcher_and_thrown_ember_weapon(self) -> None:
         target = Entity(8, 4, 'o', 'Target', 200, 0, 0)
@@ -206,10 +206,10 @@ class TestGearInGame(TestCase):
         with patch('classes.rng.random', return_value=0.0):
             self.game._fire_at(8, 4)  # pyright: ignore[reportPrivateUsage]
             self.assertEqual(target.energy_comp.energy, ACTION_COST // 2)
-            self.assertEqual(target.status_comp.freeze_turns, 1)
+            self.assertEqual(target.status_comp.turns('chill'), 1)
             self.game._throw_at(dagger, target.x, target.y)  # pyright: ignore[reportPrivateUsage]
-        self.assertEqual(target.status_comp.burn_turns, 2)
-        self.assertEqual(target.status_comp.freeze_turns, 0)
+        self.assertEqual(target.status_comp.turns('burn'), 2)
+        self.assertEqual(target.status_comp.turns('chill'), 0)
 
     def test_burning_target_dies_through_turn_system(self) -> None:
         target = Entity(8, 4, 'o', 'Target', 2, 0, 0)
@@ -252,8 +252,8 @@ class TestGearInGame(TestCase):
         self.assertEqual(loaded.placed_artifacts, game.placed_artifacts)
         saved_target = loaded.enemies[0]
         self.assertEqual(saved_target.loot[0].to_dict(), dagger.to_dict())
-        self.assertEqual(saved_target.status_comp.burn_turns, 3)
-        self.assertEqual(saved_target.status_comp.poison_turns, 3)
+        self.assertEqual(saved_target.status_comp.turns('burn'), 3)
+        self.assertEqual(saved_target.status_comp.turns('poison'), 3)
         self.assertEqual(loaded.items[0].to_dict(), game.items[0].to_dict())
 
     def test_old_equipment_and_artifact_migrate(self) -> None:

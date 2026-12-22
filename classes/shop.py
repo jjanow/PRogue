@@ -535,7 +535,7 @@ def buy_service(shop: Shop, index: int, player: Entity) -> str:
     worn = [slot['item'] for slot in player.equipment.values() if slot['item'] is not None]
     if service.effect == 'heal' and player.health >= player.max_health:
         return "You are not hurt."
-    if service.effect == 'cure_poison' and not player.status_comp.poisoned:
+    if service.effect == 'cure_poison' and not player.poisoned:
         return "You are not poisoned."
     if service.effect == 'remove_curse' and not any(item.cursed for item in worn):
         for item in worn:

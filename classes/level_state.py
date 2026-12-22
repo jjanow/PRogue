@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from classes import effects
+
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.features import FeatureState
@@ -61,29 +63,14 @@ def return_spawn_rolls(elapsed: int, interval: int) -> int:
 def settle_enemies(enemies: list[Entity], elapsed: int) -> None:
     """Advance the monsters of a level the player left ``elapsed`` turns ago.
 
-    Poison runs its course (never killing: the player gets no credit off-level), monsters
+    Status effects run their course (never killing: the player gets no credit off-level), monsters
     heal 1 HP per RETURN_HEAL_TURNS_PER_HP turns (``regenerates`` ones fully), and anything
     that was hunting or fleeing has lost track of the player and goes back to idle.
     """
     if elapsed <= 0:
         return
     for enemy in enemies:
-        status = enemy.status_comp
-        if status.poisoned:
-            ticks = min(status.poison_turns, elapsed)
-            dmg = enemy.resisted('poison', status.poison_damage) * ticks
-            enemy.health = max(1, enemy.health - dmg)
-            status.poisoned = False
-            status.poison_turns = 0
-            status.poison_damage = 0.0
-        if status.burn_turns:
-            ticks = min(status.burn_turns, elapsed)
-            enemy.health = max(1, enemy.health - enemy.resisted('fire', status.burn_damage) * ticks)
-            status.burn_turns -= ticks
-            if status.burn_turns == 0:
-                status.burn_damage = 0.0
-        status.freeze_turns = max(0, status.freeze_turns - elapsed)
-        enemy.update_temporary_boosts(elapsed)
+        effects.elapse(enemy, elapsed)
         if enemy.has_flag('regenerates'):
             enemy.health = enemy.max_health
         else:

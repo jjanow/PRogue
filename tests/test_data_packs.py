@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import pRoguelike
-from classes import data_packs, dungeon_themes, item_loader, monster_loader, spell_system
+from classes import data_packs, effects, dungeon_themes, item_loader, monster_loader, spell_system
 from classes.data_packs import Diagnostic, MissingPacksError, PackError, PackRef
 from classes.game import Game
 from classes.mods_menu import handle_mods_key, listed_ids, mods_lines
@@ -509,3 +509,23 @@ def test_main_menu_notes_pack_problems(tmp_path: Path) -> None:
     data_packs.save_settings(['gone'])
     assert pRoguelike.pack_notes() == [
         f"Mods: warning: enabled pack 'gone' is not installed in {_mods(tmp_path)}"]
+
+
+def test_a_pack_adds_effects_that_its_monsters_and_spells_use(tmp_path: Path) -> None:
+    dread = {'id': 'dread', 'label': 'Dread', 'control': True, 'prevents': ['cast']}
+    spell = {'id': 'hush', 'name': 'Hush', 'mana_cost': 1, 'range': 5, 'targeting': 'bolt', 'effect': 'status'}
+    hit = {'effect': 'status', 'status': 'dread', 'duration': 3}
+    make_pack(tmp_path, 'dread', 'dread', {
+        'effects.json': [dread], 'spells.json': [{**spell, 'status': 'dread'}],
+        'monsters/m.json': [{**goblin(1), 'on_hit': [hit]}]})
+    make_pack(tmp_path, 'broken', 'broken', {
+        'effects.json': [{'id': 'odd', 'prevents': ['breathe']}], 'spells.json': [{**spell, 'status': 'nope'}],
+        'monsters/m.json': [{**goblin(1), 'on_hit': [{**hit, 'status': 'gone'}]}]})
+    installed, _ = data_packs.discover_packs()
+    content = data_packs.activate([installed['dread'], installed['broken']])
+    assert [p.id for p in content.packs] == ['dread']
+    report = '\n'.join(content.report())
+    assert "'nope'" in report and "'gone'" in report and 'prevents' in report
+    assert effects.EFFECTS['dread'].control and spell_system.SPELLS['hush'].status == 'dread'
+    data_packs.activate_base()
+    assert 'dread' not in effects.EFFECTS and 'poison' in effects.EFFECTS

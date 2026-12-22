@@ -10,6 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from classes import effects
 from classes.message_log import with_article
 from classes.overworld import (
     BADLANDS_TILE, BRIDGE_TILE, DEEP_WATER_TILE, DUNGEON_TILE, FOREST_TILE, HILL_TILE, ICE_TILE, JUNGLE_TILE,
@@ -86,6 +87,8 @@ _AI_STATE_TEXT: dict[str, str] = {
 def shows_asleep(enemy: Entity, viewer: Entity) -> bool:
     """True if ``viewer`` can tell that ``enemy`` is asleep: it is, and lies within the
     viewer's Perception-based ``sleep_notice_range``."""
+    if enemy.has_effect(effects.SLEEP):
+        return True
     if enemy.ai_state.state != "asleep":
         return False
     distance = max(abs(enemy.x - viewer.x), abs(enemy.y - viewer.y))
@@ -111,7 +114,7 @@ def enemy_seen(enemy: Entity, visible: Sequence[Sequence[bool]], origin: tuple[i
         return False
     if not (0 <= enemy.y < len(visible) and 0 <= enemy.x < len(visible[enemy.y]) and visible[enemy.y][enemy.x]):
         return False
-    return not enemy.has_flag('invisible') or chebyshev(origin, (enemy.x, enemy.y)) <= 1
+    return not effects.is_invisible(enemy) or chebyshev(origin, (enemy.x, enemy.y)) <= 1
 
 
 def compass(dx: int, dy: int) -> str:
@@ -281,7 +284,8 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
         origin = (game.player.x, game.player.y)
         for enemy in game.enemies:
             if (enemy.x, enemy.y) == (x, y) and enemy_seen(enemy, game.visible, origin):
-                state = enemy_state_text(enemy, game.player)
+                state = ', '.join([enemy_state_text(enemy, game.player),
+                                   *(label.lower() for label in effects.labels(enemy))])
                 hurt = health_description(enemy.health, enemy.max_health)
                 lines.append(f"You see {enemy.name} ({state}, {hurt}).")
                 break

@@ -215,8 +215,7 @@ class TestTrapEffects:
         dart = trap_type('dart')
         assert minimal_game.player.health == 47
         status = minimal_game.player.status_comp
-        assert status.poisoned
-        assert status.poison_turns == dart.poison_turns
+        assert status.turns('poison') == dart.poison_turns
 
     def test_pit_drops_a_level(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)

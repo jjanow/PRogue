@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+from classes import effects
 from classes import rng as random
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from classes.ecs import ActiveEffect
     from classes.entity import Entity
 
 _STATUS_PATH = Path(__file__).parent.parent.parent / "data" / "status.json"
@@ -108,12 +110,21 @@ def hunger_stat_penalty(hunger: int, stat: str, config: StatusConfig = STATUS_CO
 @dataclass
 class StatusTickResult:
     damage: float = 0.0
-    cause: str = ""  # "" | "poison" | "starvation" (the last source to deal damage)
+    cause: str = ""  # "" | "starvation" | an effect's damage type (the last source to deal damage)
     old_state: str = ""
     new_state: str = ""
     hunger_worsened: bool = False
     new_state_penalized: bool = False
     fainted: bool = False
+
+    def add(self, later: StatusTickResult) -> None:
+        """Fold in the result of a later turn that passed in the same action."""
+        self.damage += later.damage
+        self.cause = later.cause or self.cause
+        self.new_state = later.new_state or self.new_state
+        self.hunger_worsened = self.hunger_worsened or later.hunger_worsened
+        self.new_state_penalized = later.new_state_penalized
+        self.fainted = self.fainted or later.fainted
 
     @property
     def interrupts_rest(self) -> bool:
@@ -133,16 +144,29 @@ class StatusSystem:
 
     def update(self, entity: Entity, messages: list[str]) -> StatusTickResult:
         result = StatusTickResult()
-        messages.extend(entity.update_temporary_boosts())
+        effects.tick_timed(entity, messages, True)
         self._tick_hunger(entity, messages, result)
-        self._tick_poison(entity, messages, result)
-        if entity.health > 0:
-            damage = self._tick_burn(entity, messages, seen=True)
-            if damage:
-                result.damage += damage
-                result.cause = 'fire'
-        entity.status_comp.freeze_turns = max(0, entity.status_comp.freeze_turns - 1)
+        damage, cause = effects.tick_periodic(entity, messages, True, self._player_amount)
+        if damage:
+            result.damage += damage
+            result.cause = cause
         return result
+
+    def _magnitude(self, active: ActiveEffect) -> float:
+        if active.magnitude > 0:
+            return active.magnitude
+        return self.config.poison_default_damage if active.id == effects.POISON else 1.0
+
+    def _player_amount(self, entity: Entity, active: ActiveEffect) -> float:
+        """Poison without resistance hurts the player by its exact, unrounded strength."""
+        if active.id == effects.POISON and not entity.abilities.resistances.get('poison'):
+            return self._magnitude(active)
+        return self._amount(entity, active)
+
+    def _amount(self, entity: Entity, active: ActiveEffect) -> float:
+        damage_type = effects.EFFECTS[active.id].damage
+        raw = self._magnitude(active)
+        return entity.resisted(damage_type, raw) if damage_type else raw
 
     def _tick_hunger(self, entity: Entity, messages: list[str], result: StatusTickResult) -> None:
         status = entity.status_comp
@@ -172,55 +196,16 @@ class StatusSystem:
             result.fainted = True
             messages.append("You faint from hunger!")
 
-    def _tick_poison(self, entity: Entity, messages: list[str], result: StatusTickResult) -> None:
-        status = entity.status_comp
-        if not status.poisoned:
-            return
-        raw = status.poison_damage if status.poison_damage > 0 else self.config.poison_default_damage
-        dmg = entity.resisted('poison', raw) if entity.abilities.resistances.get('poison') else raw
-        entity.health = max(0.0, entity.health - dmg)
-        result.damage += dmg
-        result.cause = "poison"
-        messages.append(f"The poison burns in your veins. (-{dmg:g} HP)")
-        status.poison_turns -= 1
-        if status.poison_turns <= 0:
-            status.poisoned = False
-            status.poison_turns = 0
-            status.poison_damage = 0.0
-            if entity.health > 0:
-                messages.append("The poison wears off.")
-
-    def _tick_burn(self, entity: Entity, messages: list[str], seen: bool) -> int:
-        status = entity.status_comp
-        if status.burn_turns <= 0:
-            return 0
-        damage = entity.resisted('fire', status.burn_damage)
-        entity.health = max(0, entity.health - damage)
-        status.burn_turns -= 1
-        if status.burn_turns == 0:
-            status.burn_damage = 0
-        if seen and damage:
-            messages.append(f'{entity.name} burns. (-{damage} HP)')
-        return damage
-
     def update_monster(self, monster: Entity, messages: list[str], seen: bool) -> None:
-        """One turn of a monster's statuses: poison (after resistance) and the ``regenerates`` flag.
+        """A monster's periodic effects (after resistance) and the ``regenerates`` flag, before it acts.
 
         Messages are only logged when the player can see the monster (``seen``).
         """
-        status = monster.status_comp
-        if status.poisoned:
-            raw = status.poison_damage if status.poison_damage > 0 else self.config.poison_default_damage
-            dmg = monster.resisted('poison', raw)
-            monster.health = max(0.0, monster.health - dmg)
-            if seen and dmg > 0:
-                messages.append(f"{monster.name} suffers from poison. (-{dmg:g} HP)")
-            status.poison_turns -= 1
-            if status.poison_turns <= 0:
-                status.poisoned = False
-                status.poison_turns = 0
-                status.poison_damage = 0.0
-        if monster.health > 0:
-            self._tick_burn(monster, messages, seen)
+        effects.tick_periodic(monster, messages if seen else [], False, self._amount)
         if monster.has_flag('regenerates') and 0 < monster.health < monster.max_health:
             monster.health = min(monster.max_health, monster.health + REGEN_PER_TURN * monster.max_health + 1)
+
+    def end_monster_turn(self, monster: Entity, messages: list[str], seen: bool) -> None:
+        """A monster's other effects lose a turn, after everyone has acted."""
+        if monster.status_comp.effects or monster.status_comp.broken:
+            effects.tick_timed(monster, messages if seen else [], False)

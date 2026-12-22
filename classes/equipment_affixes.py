@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from classes import effects
+
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.item import Equipment
@@ -58,7 +60,6 @@ AFFIXES = load_affixes()
 
 def apply_weapon_affixes(weapon: Equipment, target: Entity, messages: list[str]) -> None:
     """Apply the source weapon's on-hit effects to a surviving target."""
-    status = target.status_comp
     for affix in weapon.affixes:
         if target.health <= 0:
             break
@@ -66,13 +67,12 @@ def apply_weapon_affixes(weapon: Equipment, target: Entity, messages: list[str])
             target.apply_poison(affix.power, affix.turns)
             messages.append(f'{target.name} is poisoned!')
         elif affix.effect == 'burn' and target.resisted('fire', affix.power):
-            status.burn_damage = max(status.burn_damage, affix.power)
-            status.burn_turns = max(status.burn_turns, affix.turns)
+            effects.apply(target, effects.BURN, affix.turns, affix.power)
             messages.append(f'{target.name} catches fire!')
         elif affix.effect == 'freeze':
             damage = target.resisted('cold', affix.power)
             if damage:
-                status.freeze_turns = max(status.freeze_turns, affix.turns)
+                effects.apply(target, effects.CHILL, affix.turns)
                 target.health = max(0, target.health - damage)
                 messages.append(f'{target.name} freezes for {damage} cold damage!')
         elif affix.effect == 'arcane':

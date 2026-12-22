@@ -1,6 +1,6 @@
 # Data packs
 
-A data pack adds or replaces monsters, items, materials, spells and dungeon spawn tables without
+A data pack adds or replaces monsters, items, materials, spells, status effects and dungeon spawn tables without
 touching PRogue's own files. A pack can also carry Python scripts that define new item and spell
 effects (see "Scripts" below). The terminal and the graphical window use the same packs.
 
@@ -22,7 +22,7 @@ The repository includes two example packs: `examples/packs/ashen-wilds/` (data o
 The base game loads first. Then each enabled pack loads in the order shown on the Mods screen.
 
 - A record whose ID matches an earlier record replaces it whole and keeps its place in the list.
-  The ID is `name` for monsters, items and materials, `id` for spells, and the theme ID for
+  The ID is `name` for monsters, items and materials, `id` for spells and status effects, and the theme ID for
   dungeon themes. Item names share one namespace across all `items/` files, and an override
   must stay the same kind of item: consumable, equipment or artifact.
 - A record with a new ID is added after the existing ones.
@@ -35,7 +35,7 @@ The base game loads first. Then each enabled pack loads in the order shown on th
   other packs still load.
 
 References are checked after every pack is merged. A monster's `items`, `guaranteed_loot`
-and `spells` must exist, as must a spellbook's `spell`, an artifact's `base_item`,
+and `spells` must exist, as must the `status` of a spell or an `on_hit` entry, a spellbook's `spell`, an artifact's `base_item`,
 `material_type` and `affixes`, an equipment `skill` and `affixes`, and every theme that a band
 or special level names. Each potion and scroll kind needs its own unidentified appearance,
 which allows 30 potions and 20 scrolls.
@@ -51,6 +51,7 @@ my-pack/
 ├── items/<any other>.json     # equipment and ammunition, as in data/items/
 ├── materials/materials.json
 ├── spells.json
+├── effects.json               # status effects, as in data/effects.json
 ├── dungeon_themes.json        # spawn tables
 └── scripts/*.py               # optional; listed in pack.json
 ```
@@ -74,6 +75,12 @@ the report warns about them.
 `id` is lower-case letters, digits, `.`, `_` and `-`, and must never change. `version` is
 `MAJOR.MINOR.PATCH`. A pack with scripts also sets `"api": 1` (the gameplay API version it was
 written for) and `"scripts": ["scripts/main.py"]` (`.py` files inside the pack, run in that order).
+
+`effects.json` holds status effects. A record has an `id` and any of: `label` (status bar), default `turns` and `magnitude`, `stacking` (`max`: the longer turns and the greater magnitude, each on its own; `replace`; `add`: magnitudes add up), `resist` (the resistance that stops it when 1.0; defaults to its `damage` type, else its `id`), `damage` (a damage type, `magnitude` HP a turn) or `heals`, `stat` (the stat its `magnitude` is added to), `stats` (fixed changes), `speed_factor`, `prevents` (`act`, `move`, `melee`, `shoot`, `cast`, `harm` (aimed spells), `see`), `behavior` (`flee`, `serve`, `stumble`), `control` (loss of control: shorter on bosses, then a few steadfast turns), `blocks_control`, `invisible`, `ends_when_hurt`, `clears_when_away` and `text` (`start`, `tick`, `end` and the same with `_other` for monsters, plus `refuse`; `{name}` and `{amount}` are filled in).
+A spell applies one with `"effect": "status", "status": "<id>"`, a monster's hit with
+`{"effect": "status", "status": "<id>", "amount": 2, "duration": 4}` in `on_hit`. A monster with the
+`boss` flag resists loss of control as the named monsters do. The game itself uses the base IDs
+(`poison`, `burn`, `chill`, `steadfast`, `haste` and so on), so replace those with care.
 
 `dungeon_themes.json` in a pack may hold:
 
@@ -153,6 +160,8 @@ The callback's `ctx`:
 | `ctx.heal(c, n)`, `ctx.restore_mana(c, n)`, `ctx.cure_poison(c)`, `ctx.satiate(n)` | Recovery. `heal` returns the health gained. |
 | `ctx.poison(c, damage, turns)` | Poison a creature unless it resists; returns whether it took. |
 | `ctx.boost(c, stat, amount, turns)` | A temporary boost to `strength`, `dexterity`, `constitution`, `intelligence`, `speed`, `charisma`, `defense` or `light`. |
+| `ctx.apply_effect(c, id, turns=None, magnitude=None)` | Put a status effect on a creature, with its message; returns whether it took. Omitted values come from the effect's record. |
+| `ctx.has_effect(c, id)`, `ctx.remove_effect(c, id)` | Whether a status effect is active; end one now (no message). |
 
 A creature `c` has `name`, `x`, `y`, `health`, `max_health`, `mana`, `alive` and `is_player`.
 It is read-only, so change creatures through the `ctx` actions.

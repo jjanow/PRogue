@@ -17,7 +17,7 @@ from classes.identification import Identification, kind_of, true_name
 from classes.inventory_view import InventoryRows, InventoryView
 from classes.item import SEAL_SHARD_MATERIAL, Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
-from classes import data_packs, scripting
+from classes import data_packs, effects, scripting
 from classes.data_packs import PackRef
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
@@ -491,7 +491,7 @@ class Game:
     def ball_blast_warning(self, spell: Spell, aim: tuple[int, int]) -> str | None:
         """The question to ask when a harmful ball spell aimed at ``aim`` would burst over
         the caster (the same burst ``cast`` resolves), else None."""
-        if spell.targeting != 'ball' or spell.effect not in ('damage', 'poison'):
+        if spell.targeting != 'ball' or spell.effect not in ('damage', 'poison', 'status'):
             return None
         _center, hits = ball_hits(self.map, (self.player.x, self.player.y), aim,
                                   [self.player, *self.enemies], spell.range, spell.radius,
@@ -958,6 +958,8 @@ class Game:
         return None
 
     def start_fire(self) -> None:
+        if self._refused('shoot'):
+            return
         launcher = self.missile_weapon()
         if launcher is None or launcher.launches is None:
             self.messages.append("You have no missile weapon equipped.")
@@ -976,6 +978,8 @@ class Game:
         )
 
     def _fire_at(self, x: int, y: int) -> None:
+        if self._refused('shoot'):
+            return
         launcher = self.missile_weapon()
         stack = self.quiver()
         if launcher is None or stack is None:
@@ -983,6 +987,7 @@ class Game:
         if (x, y) == (self.player.x, self.player.y):
             self.messages.append("You can't shoot yourself.")
             return
+        x, y = self._confused_aim(x, y)
         ammo, _ = stack
         self.player.remove_item(ammo)
         damage = dict(ammo.ammo_damage or {'min': 1, 'max': 2})
@@ -992,6 +997,8 @@ class Game:
         self._launch(ammo, (x, y), max(1, launcher.range), damage, fired=True, weapon=launcher)
 
     def start_throw(self) -> None:
+        if self._refused('shoot'):
+            return
         if not self.player.inventory:
             self.messages.append("You have nothing to throw.")
             return
@@ -1030,6 +1037,9 @@ class Game:
         if (x, y) == (self.player.x, self.player.y):
             self.messages.append("You keep hold of it.")
             return
+        if self._refused('shoot'):
+            return
+        x, y = self._confused_aim(x, y)
         if not self.player.remove_item(item):
             return
         if isinstance(item, Equipment) and isinstance(item.damage, dict) and item.slot == 'weapon':
@@ -1076,13 +1086,13 @@ class Game:
                 if item.effect is not None:
                     # The effect's own message speaks to the player ("You feel..."), so
                     # describe what visibly happened to the monster instead.
-                    health_before, poisoned_before = target.health, target.status_comp.poisoned
+                    health_before, poisoned_before = target.health, target.poisoned
                     item.effect(target)
                     if target.health > health_before:
                         self.messages.append(f"{target.name} looks healthier.")
                     elif target.health < health_before:
                         self.messages.append(f"{target.name} is hurt.")
-                    if target.status_comp.poisoned and not poisoned_before:
+                    if target.poisoned and not poisoned_before:
                         self.messages.append(f"{target.name} is poisoned!")
                 defeated = target.health <= 0
                 if defeated:
@@ -1123,6 +1133,8 @@ class Game:
     # ------------------------------------------------------------------
     def start_cast(self) -> None:
         """Open the spell menu (the cast command)."""
+        if self._refused('cast'):
+            return
         if not self.player.known_spells:
             self.messages.append("You don't know any spells. Read a spellbook to learn one.")
             return
@@ -1210,7 +1222,11 @@ class Game:
     def cast_spell(self, spell: Spell, aim: tuple[int, int]) -> None:
         """The player casts ``spell`` at ``aim``; kills are credited, then a turn passes."""
         from classes.systems.ai_system import COMBAT_NOISE
+        if self._refused('cast') or spell.targeting != 'self' and self._refused('harm'):
+            return
         challenge = self._cast_challenge(spell)
+        if spell.targeting != 'self' and self.player.mana >= spell.mana_cost:
+            aim = self._confused_aim(*aim)
         result = resolve_cast(
             self.player, spell, aim, self.map, [self.player, *self.enemies], self.messages, player=self.player,
             game=self,
@@ -1255,6 +1271,9 @@ class Game:
             return False
         if self.confirm_prompt is not None:
             self.handle_confirm_key(key)
+            return False
+        if self.on_map_screen() and effects.blocker(self.player, 'act') is not None:
+            self.process_turn()  # it struck outside a turn (an item's script): no free action
             return False
         if self.targeting_mode or self.message_log_mode or self.shop_mode:
             self.input_handler.handle_input(key)
@@ -1379,6 +1398,7 @@ class Game:
             self._generate_random_level()
 
     def _load_town_map(self) -> None:
+        effects.remove(self.player, effects.ROOT)  # it held the player to a spot left behind
         loader = StaticMapLoader()
         self.map, self.rooms, spawns, meta = loader.load(
             self.world.locations[self.town_id].map_path or _TOWN_MAP_PATH)
@@ -1500,6 +1520,7 @@ class Game:
     def _load_overworld(self, position: tuple[int, int] | None = None) -> None:
         self.in_town = False
         self.in_overworld = True
+        effects.remove(self.player, effects.ROOT)  # it held the player to a spot left behind
         self.dungeon_level = 0
         self.map = [list(row) for row in self.world.tiles]
         self.rooms = list(self.world.rooms)
@@ -2335,6 +2356,14 @@ class Game:
         if self.in_overworld:
             for enemy in self._drop_lost_pursuers():
                 self.messages.append(f"The {enemy.name} gives up the chase.")
+        result = self._pass_turn()
+        # Stunned or asleep, the player loses turns until it ends (``classes/effects.py`` makes
+        # sure it does: no second one can follow at once).
+        while not self.game_over and self.player.health > 0 and effects.blocker(self.player, 'act') is not None:
+            result.add(self._pass_turn())
+        return result
+
+    def _pass_turn(self) -> StatusTickResult:
         result = self.turn_system.process(self)  # type: ignore[arg-type]
         trap_system.passive_detect(self)
         self._note_creatures()
@@ -2391,6 +2420,26 @@ class Game:
             p.add_item(berries)
             self.messages.append(f"You find {self.item_name(berries)} on the way.")
             self.messages.extend(skill_system.practice(p, skill_system.SURVIVAL, 'forage', challenge))
+
+    def _refused(self, action: str) -> bool:
+        """True, with the reason logged, if a status effect keeps the player from ``action``."""
+        effect = effects.blocker(self.player, action)
+        if effect is None:
+            return False
+        self.messages.append(effect.text.get('refuse', f"You can't: you are {effect.label.lower()}."))
+        return True
+
+    def _confused_aim(self, x: int, y: int) -> tuple[int, int]:
+        """Where a shot, throw or spell at (x, y) really goes: a confused player may aim anywhere."""
+        stumble = effects.stumble(self.player)
+        if stumble is None:
+            return x, y
+        self.messages.append("You are too confused to aim.")
+        reach = max(abs(x - self.player.x), abs(y - self.player.y))
+        px, py = self.player.x, self.player.y
+        while reach > 1 and not (0 <= px + stumble[0] * reach < self.width and 0 <= py + stumble[1] * reach < self.height):
+            reach -= 1
+        return px + stumble[0] * reach, py + stumble[1] * reach
 
     def search_for_traps(self) -> None:
         """The search command: a better chance to find nearby hidden traps; takes a turn."""
@@ -2532,6 +2581,9 @@ class Game:
         self.character_screen_mode = True
 
     def use_stairs(self, direction: str) -> None:
+        if self._refused('move'):
+            self.process_turn()
+            return
         if self.in_overworld:
             if direction == 'down' and (site := self.world.at((self.player.x, self.player.y))) is not None:
                 self._enter_location(site)
@@ -3015,6 +3067,7 @@ class Game:
 
         Arriving ``via`` 'down' puts the player on the level's ``<``, 'up' on its ``>``.
         """
+        effects.remove(self.player, effects.ROOT)  # it held the player to a spot left behind
         self.max_depth = max(self.max_depth, self.dungeon_level)
         self.enemies = []
         self.items = []
@@ -3330,14 +3383,15 @@ class Game:
             corridor_radius = max(corridor_radius, open_sight)
         limited_sight = player_room is None or player_room in self.dark_rooms
         doorway_reach = doorway_sight(perception)
-        light = self.player.status_comp.boosts.get('light')
-        if light:
-            corridor_radius += int(light['value'])
-            doorway_reach += int(light['value'])
+        light = int(effects.stat_bonus(self.player, 'light'))
+        corridor_radius += light
+        doorway_reach += light
         if radius is None:
             radius = corridor_radius if limited_sight else max(self.width, self.height)
         elif limited_sight:
             radius = min(radius, corridor_radius)
+        if effects.blocker(self.player, 'see') is not None:
+            radius = min(radius, 1)
 
         # The visible set depends only on these inputs, so the last one is reused when nothing
         # changed (resting, fighting in place): same result, a fraction of the cost.
@@ -3596,6 +3650,26 @@ class Game:
         self.messages.append(self.player.identify_item(item))
 
     def player_move_or_attack(self, dx: int, dy: int) -> None:
+        stumble = effects.stumble(self.player)
+        if stumble is not None:
+            self._stumble(*stumble)
+            return
+        self._step_or_attack(dx, dy)
+
+    def _stumble(self, dx: int, dy: int) -> None:
+        """A confused step in a random direction. It walks into anything there, found traps
+        included, and always takes a turn."""
+        self.messages.append("You stumble.")
+        x, y, turn = self.player.x + dx, self.player.y + dy, self.turn_count
+        in_way = (not (0 <= x < self.width and 0 <= y < self.height) or (x, y) in self.shops
+                  or town_life.npc_at(self, x, y) is not None or not self.is_valid_move(x, y))
+        if not in_way:
+            self.trap_step_confirm = (x, y)
+            self._step_or_attack(dx, dy)
+        if self.turn_count == turn and not self.game_over:
+            self.process_turn()
+
+    def _step_or_attack(self, dx: int, dy: int) -> None:
         new_x, new_y = self.player.x + dx, self.player.y + dy
         if not (0 <= new_x < self.width and 0 <= new_y < self.height):
             return
@@ -3603,6 +3677,8 @@ class Game:
 
         if enemy_at_position:
             from classes.systems.ai_system import COMBAT_NOISE
+            if self._refused('melee'):
+                return
             self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE)
             self.combat(self.player, enemy_at_position)
         elif (npc := town_life.npc_at(self, new_x, new_y)) is not None:
@@ -3625,6 +3701,9 @@ class Game:
             self.process_turn()
         elif self.is_valid_move(new_x, new_y):
             from classes.systems.ai_system import FOOTSTEP_NOISE
+            if self._refused('move'):
+                self.process_turn()
+                return
             known = known_trap_at(self.traps, new_x, new_y)
             if known is not None and self.trap_step_confirm != (new_x, new_y):
                 self.trap_step_confirm = (new_x, new_y)

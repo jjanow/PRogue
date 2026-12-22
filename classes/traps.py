@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+from classes import effects
 from classes import rng as random
 from collections import deque
 from collections.abc import Iterable, Sequence
@@ -424,6 +425,7 @@ def _teleport(game: Game) -> None:
         game.messages.append("The air shimmers, but nothing happens.")
         return
     game.player.x, game.player.y = pos
+    effects.remove(game.player, effects.ROOT)
     game.messages.append("The world twists around you!")
     game.invalidate_flow_field()
     game.update_fov()

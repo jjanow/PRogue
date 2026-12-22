@@ -10,6 +10,10 @@ development phases it arrived in.
   Grandmaster. Learning keeps its old pace, but every point counts instead of every hundred.
   A level gives 20 skill points, and a purchase adds 10 to a skill. The skill screen (`S`)
   shows each value, its title and what it does now. Older saves are converted.
+- **The status bar shows every effect on you**, good and bad. Behind it is one new set of rules
+  for effects such as stun, fear, sleep and slow, shared by you and the monsters. Bosses shrug
+  off loss of control faster, and neither you nor a boss can be held forever. No monster or
+  spell in the base game uses the new effects yet; data packs can.
 
 ### Controls
 - **Hold a movement key to keep walking**, in the terminal and in the window. Each key repeat

@@ -3,6 +3,7 @@ import copy
 from collections import Counter
 from fractions import Fraction
 from typing import Any, Optional
+from classes import effects
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.identification import ENCHANT_REVEAL_TURNS, Identification, kind_of
@@ -105,6 +106,10 @@ class Entity:
         """True if this entity's abilities carry ``flag`` (e.g. "pack", "invisible")."""
         return flag in self.abilities.flags
 
+    def has_effect(self, effect_id: str) -> bool:
+        """True while the status effect ``effect_id`` (``data/effects.json``) is active."""
+        return effect_id in self.status_comp.effects
+
     def resisted(self, damage_type: str, amount: float) -> int:
         """``amount`` of ``damage_type`` damage after resistance (0 when immune, at least 1 otherwise)."""
         resist = self.abilities.resistances.get(damage_type, 0.0)
@@ -140,7 +145,11 @@ class Entity:
     @property
     def health(self) -> float: return self.health_comp.health
     @health.setter
-    def health(self, v: float) -> None: self.health_comp.health = v
+    def health(self, v: float) -> None:
+        hurt = v < self.health_comp.health
+        self.health_comp.health = v
+        if hurt and self.status_comp.effects:
+            effects.note_hurt(self)
 
     @property
     def max_health(self) -> float: return self.health_comp.max_health
@@ -328,16 +337,16 @@ class Entity:
     def guaranteed_loot(self, v: list[str]) -> None: self.loot_comp.guaranteed_loot = v
 
     @property
-    def temporary_boosts(self) -> dict[str, BoostEffect]: return self.status_comp.boosts
-    @temporary_boosts.setter
-    def temporary_boosts(self, v: dict[str, BoostEffect]) -> None: self.status_comp.boosts = v
+    def temporary_boosts(self) -> dict[str, BoostEffect]:
+        """The active stat boosts by stat (a copy; change them through ``classes.effects``)."""
+        return effects.boosts(self)
 
     @property
-    def poisoned(self) -> bool: return self.status_comp.poisoned
+    def poisoned(self) -> bool: return self.has_effect(effects.POISON)
     @poisoned.setter
     def poisoned(self, v: bool) -> None:
         if v:
-            if not self.status_comp.poisoned:
+            if not self.poisoned:
                 self.apply_poison(STATUS_CONFIG.poison_default_damage, STATUS_CONFIG.poison_default_duration)
         else:
             self.cure_poison()
@@ -423,8 +432,7 @@ class Entity:
     @property
     def ward_defense(self) -> float:
         """Defense from a ward spell (a temporary ``defense`` boost), 0 without one."""
-        ward = self.status_comp.boosts.get('defense')
-        return float(ward['value']) if ward else 0.0
+        return float(effects.stat_bonus(self, 'defense'))
 
     @property
     def armor(self) -> int:
@@ -759,43 +767,23 @@ class Entity:
             self.apply_temporary_boost('dexterity', item.value or 0, item.duration or 0)
 
     def apply_temporary_boost(self, stat: str, value: Any, duration: Any) -> str:
-        self.status_comp.boosts[stat] = {'value': value, 'duration': duration}
+        effects.apply(self, effects.boost_id(stat), duration, value)
         return f"Your {stat.capitalize()} increases by {value} for {duration} turns."
-
-    def update_temporary_boosts(self, elapsed: int = 1) -> list[str]:
-        messages: list[str] = []
-        for stat, boost in list(self.status_comp.boosts.items()):
-            boost['duration'] -= elapsed
-            if boost['duration'] <= 0:
-                del self.status_comp.boosts[stat]
-                messages.append(f"Your {stat.capitalize()} boost wears off.")
-        return messages
 
     def get_stat(self, stat: str) -> float:
         base_value: float = getattr(self, stat)
-        if stat == 'dexterity' and self.status_comp.freeze_turns:
-            base_value -= 4
-        boosts = self.status_comp.boosts
-        if stat in boosts:
-            base_value += boosts[stat]['value']
+        if self.status_comp.effects:
+            base_value += effects.stat_bonus(self, stat)
         return base_value - hunger_stat_penalty(self.status_comp.hunger, stat)
 
     def apply_poison(self, damage: float, duration: int) -> str:
         """Poison for ``duration`` turns at ``damage`` HP per turn; stronger/longer values win when stacking."""
-        if self.resisted('poison', damage) == 0:
+        if not effects.apply(self, effects.POISON, int(duration), float(damage)):
             return "You resist the poison."
-        status = self.status_comp
-        status.poisoned = True
-        status.poison_damage = max(status.poison_damage, float(damage))
-        status.poison_turns = max(status.poison_turns, int(duration))
         return "You have been poisoned!"
 
     def cure_poison(self) -> str:
-        status = self.status_comp
-        if status.poisoned:
-            status.poisoned = False
-            status.poison_turns = 0
-            status.poison_damage = 0.0
+        if effects.remove(self, effects.POISON):
             return "You feel the poison leave your body."
         return "You are not poisoned."
 

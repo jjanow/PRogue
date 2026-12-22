@@ -84,7 +84,7 @@ class TestItemSerialization:
         player = Entity(5, 5, '@', 'Hero', 100, 0, 0)
         assert restored.effect is not None
         restored.effect(player)
-        assert player.status_comp.boosts['strength']['duration'] == 30
+        assert player.temporary_boosts['strength']['duration'] == 30
 
 
 class TestEquipmentSlotBonuses:

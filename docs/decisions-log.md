@@ -4,6 +4,19 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 53 (2026-12-22), chunks 57-62
+
+Built two at a time in worktrees (user). Choices made while building (not the user's words; open to change):
+
+- **57:** a purchase is priced by the hundred it starts from (995 to 1000 costs full price). Picking locks and dual wielding
+  need 100; the trap disarm bonus counts every point. A class naming a skill in both `skills` and `skill_values` is an error.
+  What a rank cost before 2.26 is fixed in the migration, so later tuning can't change old saves.
+- **62:** effects live in `data/effects.json`, not `status.json`, so packs can add them. The speed boost is `haste` and the ward
+  `shielded`, so neither exists twice. Chill slows the player too (nothing shipped can chill the player). Bosses lose control for half the turns;
+  bosses and the player are then `steadfast` for 5 turns. Damage ends sleep and charm; a charmed player may still cast on themselves.
+- **Bars the backlog left open:** 58's pace is measured by a probe of short samples over all depths, not by full runs. 59: no single perk moves
+  deaths in a depth slice by more than 10 percentage points. 61: training costs at most about half the gold a character earns by that depth.
+
 ## Session 52 (2026-12-22), chunks 57-91 planned: the full game
 
 - **Asked for by the user:** character development with skills from 0 to 1000, a main quest, many side quests, crafting,

@@ -270,7 +270,7 @@ def test_on_hit_poison_applies_when_the_hit_lands(minimal_game: Game) -> None:
     with patch.object(minimal_game.combat_system, 'combat', side_effect=_hit_for(3)):
         AISystem().run_action(spider, minimal_game)  # type: ignore[arg-type]
     status = minimal_game.player.status_comp
-    assert status.poisoned and status.poison_damage == 2 and status.poison_turns == 5
+    assert status.magnitude('poison') == 2 and status.turns('poison') == 5
     assert "The spider's attack poisons you!" in minimal_game.messages
 
 
@@ -280,7 +280,7 @@ def test_on_hit_does_nothing_on_a_miss(minimal_game: Game) -> None:
     minimal_game.enemies = [spider]
     with patch.object(minimal_game.combat_system, 'combat', return_value=False):
         AISystem().run_action(spider, minimal_game)  # type: ignore[arg-type]
-    assert not minimal_game.player.status_comp.poisoned
+    assert not minimal_game.player.poisoned
 
 
 def test_on_hit_chance_can_fail(minimal_game: Game) -> None:
@@ -290,7 +290,7 @@ def test_on_hit_chance_can_fail(minimal_game: Game) -> None:
     with patch.object(minimal_game.combat_system, 'combat', side_effect=_hit_for(3)), \
          patch('classes.rng.random', return_value=0.5):
         AISystem().run_action(spider, minimal_game)  # type: ignore[arg-type]
-    assert not minimal_game.player.status_comp.poisoned
+    assert not minimal_game.player.poisoned
 
 
 def test_on_hit_drain_lowers_a_stat(minimal_game: Game) -> None:

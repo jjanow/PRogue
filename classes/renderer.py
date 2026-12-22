@@ -21,7 +21,7 @@ from classes.message_log import log_window, plural
 from classes.morgue import seed_text
 from classes.save_manager import SaveInfo
 from classes.shop import sell_offer
-from classes import skill_system
+from classes import effects, skill_system
 from classes.spell_system import get_spell
 from classes.item_info import describe_item
 from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
@@ -149,10 +149,9 @@ class Renderer:
         health_line = f"Health: {self.game.player.health}/{self.game.player.max_health} | Damage: {self.game.player.damage:.1f} | Defense: {self.game.player.defense:.1f}"
         stdscr.addstr(height - 6, 0, health_line[:width - 1])
         col = len(health_line)
-        for label in self.status_labels():
-            text = f" | {label}"
-            if col + len(text) >= width:
-                break
+        labels = self.status_labels()
+        while labels and col + len(labels[0]) + 3 < width:
+            text = f" | {labels.pop(0)}"
             stdscr.addstr(height - 6, col, text, screen_colour(stdscr, 4))
             col += len(text)
         location = self.game.location_name
@@ -163,11 +162,12 @@ class Renderer:
                       f"Mana: {int(p.mana)}/{int(p.max_mana)} | Location: {location}")
         stdscr.addstr(height - 5, 0, level_line[:width - 1])
 
-        if self.game.borg is not None:
-            stdscr.addstr(height - 4, 0, "The borg is playing (any key takes back control)"[:width - 1],
-                          screen_colour(stdscr, 6))
-        elif self.game.rest_mode:
-            stdscr.addstr(height - 4, 0, "Resting..."[:width - 1], screen_colour(stdscr, 6))
+        mode = ("The borg is playing (any key takes back control)" if self.game.borg is not None
+                else "Resting..." if self.game.rest_mode else "")
+        stdscr.addstr(height - 4, 0, mode[:width - 1], screen_colour(stdscr, 6))
+        if labels:  # the conditions the first line had no room for
+            text = (" | " if mode else "") + " | ".join(labels)
+            stdscr.addstr(height - 4, len(mode), text[:max(0, width - 1 - len(mode))], screen_colour(stdscr, 4))
 
         colours = self.message_line_colours(stdscr)
         for i, message in enumerate(self.message_lines()):
@@ -232,18 +232,7 @@ class Renderer:
         state = self.game.player.hunger_state_name
         if state != "Normal":
             labels.append(state)
-        if self.game.player.poisoned:
-            labels.append("Poisoned")
-        status = self.game.player.status_comp
-        if status.burn_turns:
-            labels.append("Burning")
-        if status.freeze_turns:
-            labels.append("Chilled")
-        if 'speed' in status.boosts:
-            labels.append("Hasted")
-        if 'light' in status.boosts:
-            labels.append("Lit")
-        return labels
+        return labels + effects.labels(self.game.player)
 
     def inventory_header(self) -> str:
         if self.game.drop_mode:

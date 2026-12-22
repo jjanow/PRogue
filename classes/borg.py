@@ -17,6 +17,7 @@ from math import exp
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
 from classes import features, skill_system
+from classes.effects import behaves, blocker
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, spellbook_spells
@@ -240,8 +241,11 @@ class Borg:
 
     def _spells(self, effects: Sequence[str]) -> list[Spell]:
         p = self.player
+        if blocker(p, 'cast') is not None:
+            return []
         return [s for sid in p.known_spells if (s := SPELLS.get(sid)) is not None
-                and s.effect in effects and s.mana_cost <= p.mana]
+                and s.effect in effects and s.mana_cost <= p.mana
+                and (s.targeting == 'self' or blocker(p, 'harm') is None)]
 
     def _restorative(self, effect: str, missing: float) -> Item | None:
         """Use the smallest dose that fills the deficit, or the strongest available."""
@@ -359,7 +363,7 @@ class Borg:
         return True
 
     def cure_if_poisoned(self) -> bool:
-        if not self.player.status_comp.poisoned:
+        if not self.player.poisoned:
             return False
         cure = self._find(lambda i: i.effect_type == 'cure_poison')
         if cure is None:
@@ -376,7 +380,7 @@ class Borg:
         if g.in_town or g.in_overworld:
             visit = g.last_dungeon_visit
             if (visit is None or visit[1] <= g.world.locations[visit[0]].first_depth
-                    or self.dungeon_finished(visit[0]) or self.avoiding(visit[0]) or threatened or g.player_has_quest_artifact() or p.status_comp.poisoned
+                    or self.dungeon_finished(visit[0]) or self.avoiding(visit[0]) or threatened or g.player_has_quest_artifact() or p.poisoned
                     or p.hunger_state_name in FAMISHED_STATES or p.health < p.max_health * 0.7):
                 return False
         elif threatened and p.health < p.max_health * 0.25 and not g.player_has_quest_artifact():
@@ -472,7 +476,10 @@ class Borg:
             self.result.kills += max(0, before - len(g.enemies))
             return
         if dist == 1:
-            g.player_move_or_attack(target.x - p.x, target.y - p.y)
+            if blocker(p, 'melee') is not None:
+                self._back_off(enemies)
+            else:
+                g.player_move_or_attack(target.x - p.x, target.y - p.y)
         elif self._try_ranged(target, dist):
             pass
         else:
@@ -486,6 +493,20 @@ class Borg:
             else:
                 g.process_turn()
         self.result.kills += max(0, before - len(g.enemies))
+
+    def _back_off(self, enemies: list[Entity]) -> None:
+        """Unable to strike (afraid, charmed): step where the nearest foe is farthest, or wait."""
+        g, p = self.game, self.player
+        taken = {(e.x, e.y) for e in g.enemies}
+        spots = [(p.x + dx, p.y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        spots = [s for s in spots if s == (p.x, p.y) or (
+            0 <= s[0] < g.width and 0 <= s[1] < g.height and g.map[s[1]][s[0]] == '.' and s not in taken
+            and known_trap_at(g.traps, *s) is None)]
+        x, y = max(spots, key=lambda s: (min(chebyshev(*s, e.x, e.y) for e in enemies), s == (p.x, p.y)))
+        if (x, y) == (p.x, p.y):
+            g.process_turn()
+        else:
+            g.player_move_or_attack(x - p.x, y - p.y)
 
     def _try_spell(self, enemies: list[Entity]) -> bool:
         """Choose a safe shot by expected damage, finishing blows, and mana cost."""
@@ -523,14 +544,14 @@ class Borg:
     def _spell_value(self, spell: Spell, power: float, enemy: Entity) -> float:
         """Discount delayed damage and count only the extra poison a cast would apply."""
         if spell.effect == 'poison':
-            status = enemy.status_comp
+            turns = enemy.status_comp.turns('poison')
             damage = enemy.resisted('poison', power) if power > 0 else 0
-            current = enemy.resisted('poison', status.poison_damage) if status.poisoned else 0
-            if current and status.poison_turns >= spell.duration / 2 and damage <= current + 1:
+            current = enemy.resisted('poison', enemy.status_comp.magnitude('poison')) if enemy.poisoned else 0
+            if current and turns >= spell.duration / 2 and damage <= current + 1:
                 return 0
             # Keep the full projected poison separate so already doomed foes have no priority.
-            remaining = enemy.health - current * status.poison_turns
-            overlap = min(spell.duration, status.poison_turns)
+            remaining = enemy.health - current * turns
+            overlap = min(spell.duration, turns)
             extra = max(0, damage - current) * overlap + damage * (spell.duration - overlap)
             return max(0, min(remaining, extra)) * 0.7
         damage = enemy.resisted(spell.damage_type, power) if power > 0 else 0
@@ -538,6 +559,8 @@ class Borg:
 
     def _try_ranged(self, target: Entity, dist: int) -> bool:
         g, p = self.game, self.player
+        if blocker(p, 'shoot') is not None:
+            return False
         origin, aim = (p.x, p.y), (target.x, target.y)
         blocking = blocking_tiles(g.in_overworld)
         launcher = g.missile_weapon()
@@ -850,7 +873,7 @@ class Borg:
         bargain = skill_system.bargain_factor(p)
         if shop.kind.is_temple:
             needs = {
-                'cure_poison': p.status_comp.poisoned,
+                'cure_poison': p.poisoned,
                 'heal': p.health < p.max_health * 0.5,
                 'remove_curse': any(i.curse_known and i.cursed for i in p.get_equipped_items().values()),
             }
@@ -1194,6 +1217,9 @@ class Borg:
             self.fight(enemies)
             return None
         if self.eat_if_hungry() or self.cure_if_poisoned() or self.heal_if_low(0.3):
+            return None
+        if blocker(self.player, 'move') is not None or behaves(self.player, 'stumble'):
+            g.process_turn()  # rooted or confused with nobody about: let it pass before walking on
             return None
         if g.in_town:
             self._food_trip = False
