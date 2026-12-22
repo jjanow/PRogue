@@ -474,7 +474,7 @@ def test_confusion_spoils_a_lunge(game: Game) -> None:
 
 def test_both_hands_need_two_weapons_and_a_feint_opens_one_blow(game: Game) -> None:
     give(game, 'cross_cut', 'feint')
-    game.player.skills.values['Backstab'] = 700
+    game.player.skills.values['Backstab'] = 100
     foe = add_monster(game, 6, 5)
     assert not perks.use(game, PERKS['cross_cut'], (6, 5)) and 'a melee weapon in each hand' in texts(game)
     wield_both(game)
