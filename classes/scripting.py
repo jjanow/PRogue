@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
+from classes import effects
 from classes import rng as random
 
 if TYPE_CHECKING:
@@ -368,6 +369,28 @@ class ScriptContext:
 
     def cure_poison(self, creature: Creature) -> None:
         self._entity(creature).cure_poison()
+
+    def apply_effect(self, creature: Creature, effect_id: str, turns: Optional[int] = None,
+                     magnitude: Optional[float] = None) -> bool:
+        """Put a status effect (``effects.json`` ID) on ``creature`` and log it; returns whether it
+        took. Omitted values come from the effect's record."""
+        self._known_effect(effect_id)
+        return effects.inflict(self._entity(creature), effect_id, self._messages,
+                               None if turns is None else max(1, int(turns)), magnitude, source=self.pack)
+
+    def has_effect(self, creature: Creature, effect_id: str) -> bool:
+        self._known_effect(effect_id)
+        return self._entity(creature).has_effect(effect_id)
+
+    def remove_effect(self, creature: Creature, effect_id: str) -> bool:
+        """End a status effect now, without a message; returns whether it was active."""
+        self._known_effect(effect_id)
+        return effects.remove(self._entity(creature), effect_id)
+
+    @staticmethod
+    def _known_effect(effect_id: str) -> None:
+        if effect_id not in effects.EFFECTS:
+            raise ValueError(f"unknown status effect {effect_id!r}")
 
     def boost(self, creature: Creature, stat: str, amount: int, turns: int) -> None:
         if stat not in BOOST_STATS:

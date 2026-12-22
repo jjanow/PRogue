@@ -33,8 +33,8 @@ class TestStatusSystem:
         entity.apply_temporary_boost('charisma', 2, 1)
         messages: list[str] = []
         StatusSystem().update(entity, messages)
-        assert entity.status_comp.boosts['strength']['duration'] == 4
-        assert 'charisma' not in entity.status_comp.boosts
+        assert entity.temporary_boosts['strength']['duration'] == 4
+        assert 'charisma' not in entity.temporary_boosts
         assert any('Charisma' in m for m in messages) and not any('Strength' in m for m in messages)
 
 

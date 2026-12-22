@@ -326,7 +326,7 @@ class TestTempleServices(unittest.TestCase):
         self.assertIn("not poisoned", buy_service(self.temple, self.services['cure_poison'], self.player))
         self.player.apply_poison(2, 10)
         buy_service(self.temple, self.services['cure_poison'], self.player)
-        self.assertFalse(self.player.status_comp.poisoned)
+        self.assertFalse(self.player.poisoned)
         self.assertEqual(self.player.money, 500 - self._price('cure_poison'))
 
     def test_remove_curse(self) -> None:

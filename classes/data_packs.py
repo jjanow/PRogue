@@ -2,11 +2,12 @@
 
 A pack is a folder in ``<per-user folder>/mods/`` with a ``pack.json`` manifest (``format``, ``id``,
 ``version``, ``name``) and data files laid out like ``data/``: ``monsters/*.json``,
-``items/*.json``, ``materials/materials.json``, ``spells.json`` and ``dungeon_themes.json``.
+``items/*.json``, ``materials/materials.json``, ``spells.json``, ``effects.json`` and
+``dungeon_themes.json``.
 ``mods.json`` in the per-user folder lists the enabled pack IDs in load order.
 
 Precedence: the base game loads first, then each enabled pack in load order. A record whose ID
-(``name``; ``id`` for spells; the theme ID for dungeon themes) matches an earlier one replaces it
+(``name``; ``id`` for spells and effects; the theme ID for dungeon themes) matches an earlier one replaces it
 whole, keeping its place in the list; a new ID is added after the existing records. The last
 pack in load order wins, and a record two packs both define is reported as a conflict.
 References (monster loot and spells, spellbooks, artifact bases, theme bands) are checked
@@ -47,9 +48,9 @@ _THEME_FILE_KEYS = frozenset({'themes', 'bands', 'special_levels'})
 # Record category -> the ID namespace it shares; items share one name space across files.
 NAMESPACES = {
     'monster': 'monster', 'consumable': 'item', 'gear': 'item', 'artifact': 'item',
-    'material': 'material', 'spell': 'spell', 'theme': 'theme', 'special_level': 'special level',
+    'material': 'material', 'spell': 'spell', 'effect': 'effect', 'theme': 'theme', 'special_level': 'special level',
 }
-CATEGORIES = ('monster', 'consumable', 'gear', 'artifact', 'material', 'spell')
+CATEGORIES = ('monster', 'consumable', 'gear', 'artifact', 'material', 'spell', 'effect')
 _NOT_ITEMS = frozenset({'appearances.json', 'affixes.json'})
 
 
@@ -314,7 +315,8 @@ def _category_of(rel: str) -> str | None:
         if parts[1] in _NOT_ITEMS:
             return None
         return {'consumables.json': 'consumable', 'artifacts.json': 'artifact'}.get(parts[1], 'gear')
-    return {'materials/materials.json': 'material', 'spells.json': 'spell'}.get(rel)
+    return {'materials/materials.json': 'material', 'spells.json': 'spell',
+            'effects.json': 'effect'}.get(rel)
 
 
 def _layer_files(root: Path, pack: str) -> tuple[list[tuple[str, str]], list[Diagnostic]]:
@@ -403,7 +405,7 @@ class _Merger:
             if not isinstance(data, list):
                 self.notes.append(Diagnostic('error', f"{pack}: {rel} must hold a JSON list of records", pack))
                 continue
-            key_field = 'id' if category == 'spell' else 'name'
+            key_field = 'id' if category in ('spell', 'effect') else 'name'
             entries: list[Any] = data  # type: ignore[assignment]
             for i, entry in enumerate(entries):
                 source = Source(pack, rel, i)
@@ -498,6 +500,8 @@ _INTEGERS = {
 def _field_problems(record: Record) -> list[str]:
     data = record.data
     problems: list[str] = []
+    if record.category == 'effect':
+        return problems  # ``parse_effect`` checks its own fields (``damage`` is a type there)
     if record.category == 'material' and 'power' not in data:
         problems.append("power must be a number")
     for name in _NUMBERS.get(record.category, ()):
@@ -534,6 +538,7 @@ def _unknown_affixes(data: dict[str, Any], known: Mapping[str, object]) -> list[
 def _validate(merger: _Merger) -> list[Diagnostic]:
     """Check every merged record by building it with the game's own loaders, then check the
     references between records. Errors name the record's pack, file and position."""
+    from classes.effects import parse_effect
     from classes.equipment_affixes import AFFIXES
     from classes.item import Equipment
     from classes.item_loader import (
@@ -549,6 +554,7 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
     materials = _names(merger, 'material')
     spells = _names(merger, 'spell')
     skills = set(skill_names())
+    statuses = _names(merger, 'effect')
 
     def fail(record: Record, message: str) -> None:
         errors.append(Diagnostic('error', f"{record.describe()}: {message}", record.source.pack))
@@ -565,10 +571,16 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
             fail(record, f"{type(error).__name__}: {error}")
             return None
 
+    for record in merger.records['effect']:
+        build(record, parse_effect)
     for record in merger.records['monster']:
         data = record.data
         owner = str(record.source)
         build(record, lambda d: monster_from_record(d, owner))
+        for on_hit in data.get('on_hit', []):
+            hit = _as_object(on_hit)
+            if hit is not None and hit.get('status') and hit['status'] not in statuses:
+                fail(record, f"unknown status effect {hit['status']!r}")
         for name in [*data.get('items', []), *data.get('guaranteed_loot', [])]:
             if name not in items:
                 fail(record, f"unknown item {name!r}")
@@ -620,6 +632,8 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
             build(record, lambda d: artifacts_from_records([d], equipment=built_gear, materials=built_materials))
     for record in merger.records['spell']:
         build(record, lambda d: parse_spell(d, spell_effects))
+        if record.data.get('status') and record.data['status'] not in statuses:
+            fail(record, f"unknown status effect {record.data['status']!r}")
     errors.extend(_check_appearances(merger))
     errors.extend(_check_themes(merger))
     return errors
@@ -696,15 +710,17 @@ def build_content(packs: Sequence[PackManifest], base_dir: Path = BASE_DATA_DIR)
 def apply_content(content: Content) -> None:
     """Install ``content`` as the game's data, replacing the loaded lists in place. Everything is
     built before anything is replaced, so an error leaves the current content in use."""
-    from classes import dungeon_themes, item_loader, monster_loader, scripting, spell_system
+    from classes import dungeon_themes, effects, item_loader, monster_loader, scripting, spell_system
 
     def data(category: str) -> list[dict[str, Any]]:
         return [r.data for r in content.records[category]]
 
+    statuses = effects.effects_from_records(data('effect'))
     spells = spell_system.spells_from_records(data('spell'), tuple(content.scripts.spell_effects))
     monsters = monster_loader.monsters_from_records([(str(r.source), r.data) for r in content.records['monster']])
     themes = dungeon_themes.parse_theme_config(content.themes)
     item_loader.install_items(data('consumable'), data('gear'), data('material'), data('artifact'))
+    effects.install_effects(statuses)
     spell_system.install_spells(spells)
     monster_loader.install_monsters(monsters)
     dungeon_themes.install_theme_config(themes)

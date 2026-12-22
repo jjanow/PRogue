@@ -4,6 +4,7 @@ from __future__ import annotations
 from unittest import TestCase
 from unittest.mock import MagicMock, call, patch
 
+from classes import effects
 from classes.entity import Entity
 from classes.identification import Identification
 from classes.item import Equipment, Item
@@ -188,8 +189,8 @@ class TestMagicConsumables(TestCase):
                     before = player.get_stat(stat)
                     self.use_inventory(item)
                     self.assertEqual(player.get_stat(stat), before + value)
-                    self.assertEqual(player.status_comp.boosts[stat]['duration'], item.duration)
-                    player.update_temporary_boosts(item.duration or 0)
+                    self.assertEqual(player.temporary_boosts[stat]['duration'], item.duration)
+                    effects.elapse(player, item.duration or 0)
                     self.assertEqual(player.get_stat(stat), before)
                 self.assertTrue(self.game.identification.is_kind_known(item))
                 self.assertIn(effect_text(item), describe_item(player, item))
@@ -244,7 +245,7 @@ class TestMagicConsumables(TestCase):
                     game.process_turn()
                 self.assertEqual(act.call_args_list.count(call(fast, game)), actions_over_six_turns)
                 self.assertEqual(act.call_args_list.count(call(slow, game)), actions_over_six_turns // 2)
-                game.player.update_temporary_boosts(potion.duration or 0)
+                effects.elapse(game.player, potion.duration or 0)
                 game.process_turn()
                 self.assertEqual(act.call_args_list.count(call(fast, game)), actions_over_six_turns + 1)
 
@@ -278,4 +279,4 @@ class TestMagicConsumables(TestCase):
                 game.handle_input(10)
                 self.assertNotIn(vial, game.player.inventory)
                 self.assertEqual(target.health, target.max_health - damage)
-                self.assertEqual(target.status_comp.poison_turns, 3 if damage else 0)
+                self.assertEqual(target.status_comp.turns('poison'), 3 if damage else 0)

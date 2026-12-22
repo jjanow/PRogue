@@ -4,13 +4,14 @@ import base64
 import time
 import zlib
 from collections import Counter
+from dataclasses import asdict
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 from classes.atomic_io import write_json_atomic
-from classes.ecs import StatusEffectsComponent, abilities_from_dict, abilities_to_dict
+from classes.ecs import ActiveEffect, StatusEffectsComponent, abilities_from_dict, abilities_to_dict
 from classes.features import feature_states_from_list, feature_states_to_list
 from classes.game_config import GAME_CONFIG
 from classes.identification import Identification
@@ -22,7 +23,7 @@ from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
-from classes import data_packs, paths, rng
+from classes import data_packs, effects, paths, rng
 from classes.data_packs import PackRef
 from classes.town import TownState, TownVisit, add_town_life
 
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.25'
+SAVE_VERSION = '2.27'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -83,6 +84,8 @@ CONQUEST_SAVE_VERSION = '2.24'
 # the climate biomes). An older snapshot has only the valley's glyphs, which kept their meaning,
 # so it loads as it is.
 GEOGRAPHY_SAVE_VERSION = '2.25'
+# The first version that stores status effects as one list (chunk 62).
+EFFECTS_SAVE_VERSION = '2.27'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -374,6 +377,39 @@ def migrate_conquest(save_data: dict[str, Any], world: Overworld) -> None:
             if site.kind == 'dungeon' and site.id != world.primary_dungeon)
 
 
+def _effects_from_fields(status: dict[str, Any]) -> list[dict[str, Any]]:
+    """The effect list of a status record from before ``EFFECTS_SAVE_VERSION``."""
+    found: list[dict[str, Any]] = [
+        {'id': effects.boost_id(stat), 'turns': boost['duration'], 'magnitude': boost['value']}
+        for stat, boost in status.get('boosts', {}).items()
+    ]
+    if status.get('poisoned'):
+        found.append({'id': effects.POISON, 'turns': status.get('poison_turns', 0),
+                      'magnitude': float(status.get('poison_damage', 0.0))})
+    if status.get('burn_turns', 0) > 0:
+        found.append({'id': effects.BURN, 'turns': status['burn_turns'],
+                      'magnitude': float(status.get('burn_damage', 0.0))})
+    if status.get('freeze_turns', 0) > 0:
+        found.append({'id': effects.CHILL, 'turns': status['freeze_turns'], 'magnitude': 1.0})
+    return found
+
+
+def migrate_effects(save_data: dict[str, Any]) -> None:
+    """A save from before ``EFFECTS_SAVE_VERSION`` keeps boosts, poison, burn and freeze in fields
+    of their own: the player's, and those of the monsters on the current level, on the levels
+    kept while the player is away and on the overworld, become effects."""
+    if _version_tuple(str(save_data.get('version', '1.0'))) >= _version_tuple(EFFECTS_SAVE_VERSION):
+        return
+    state: dict[str, Any] = save_data.get('game_state', {})
+    creatures: list[dict[str, Any]] = [save_data.get('player', {}), *state.get('enemies', []),
+                                       *(state.get('overworld_enemies') or [])]
+    for level in save_data.get('level_cache') or []:
+        creatures += level.get('enemies', [])
+    for creature in creatures:
+        if creature.get('status'):
+            creature['status']['effects'] = _effects_from_fields(creature['status'])
+
+
 def save_packs(save_data: dict[str, Any]) -> list[PackRef]:
     """The packs a save was made with, in load order (none for older saves)."""
     migrate_packs(save_data)
@@ -382,24 +418,20 @@ def save_packs(save_data: dict[str, Any]) -> list[PackRef]:
 
 def _status_to_dict(status: StatusEffectsComponent) -> dict[str, Any]:
     return {
-        'boosts': status.boosts,
+        'effects': [asdict(active) for active in status.effects.values()],
         'hunger': status.hunger, 'hunger_ticks': status.hunger_ticks,
-        'poisoned': status.poisoned, 'poison_turns': status.poison_turns,
-        'poison_damage': status.poison_damage, 'burn_turns': status.burn_turns,
-        'burn_damage': status.burn_damage, 'freeze_turns': status.freeze_turns,
     }
 
 
 def _restore_status(status: StatusEffectsComponent, data: dict[str, Any]) -> None:
-    status.boosts = data.get('boosts', {})
+    # An effect a pack no longer has is dropped.
+    status.effects = {
+        str(raw['id']): ActiveEffect(str(raw['id']), int(raw['turns']), raw.get('magnitude', 0),
+                                     str(raw.get('source', '')), bool(raw.get('fresh', False)))
+        for raw in data.get('effects', []) if raw['id'] in effects.EFFECTS
+    }
     status.hunger = int(data.get('hunger', 0))
     status.hunger_ticks = int(data.get('hunger_ticks', 0))
-    status.poisoned = bool(data.get('poisoned', False))
-    status.poison_turns = int(data.get('poison_turns', 0))
-    status.poison_damage = float(data.get('poison_damage', 0.0))
-    status.burn_turns = int(data.get('burn_turns', 0))
-    status.burn_damage = float(data.get('burn_damage', 0.0))
-    status.freeze_turns = int(data.get('freeze_turns', 0))
 
 
 class SaveManager:
@@ -639,6 +671,7 @@ class SaveManager:
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
         # and conquered dungeons (< 2.24). The terrain added in 2.25 needs no migration.
+        # Then status effects (< 2.27).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -653,6 +686,7 @@ class SaveManager:
         migrate_seed(save_data)
         migrate_xp(save_data)
         migrate_dark_rooms(save_data)
+        migrate_effects(save_data)
         # Older saves belong to the authored valley, even when loaded from a generated run.
         game.world = (load_overworld() if _version_tuple(version) < _version_tuple(WORLD_SNAPSHOT_SAVE_VERSION)
                       else Overworld.from_dict(save_data['world']))

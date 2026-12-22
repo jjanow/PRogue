@@ -105,11 +105,9 @@ class TestSettleEnemies:
 
     def test_poison_runs_out_without_killing(self) -> None:
         enemy = _enemy(health=5, max_health=20)
-        enemy.status_comp.poisoned = True
-        enemy.status_comp.poison_turns = 10
-        enemy.status_comp.poison_damage = 3
+        enemy.apply_poison(3, 10)
         settle_enemies([enemy], 10)
-        assert enemy.status_comp.poisoned is False
+        assert enemy.poisoned is False
         assert enemy.health == 1 + 10 // RETURN_HEAL_TURNS_PER_HP
 
     def test_no_elapsed_time_changes_nothing(self) -> None:

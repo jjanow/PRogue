@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from classes import effects
 from classes import rng as random
 from typing import TYPE_CHECKING, Protocol
 
@@ -49,13 +50,9 @@ class TurnSystem:
         game.enemies = [e for e in game.enemies if e.health > 0]
 
         # Give every enemy their speed-based energy for this tick.
-        haste = game.player.status_comp.boosts.get('speed')
-        player_speed = game.player.speed
-        time_scale = player_speed / (player_speed + haste['value']) if haste else 1.0
+        time_scale = effects.monster_time_scale(game.player)
         for enemy in game.enemies:
-            speed = enemy.get_stat('speed')
-            energy = (speed + 1) // 2 if enemy.status_comp.freeze_turns else speed
-            enemy.energy_comp.energy += energy * time_scale
+            enemy.energy_comp.energy += effects.monster_energy(enemy) * time_scale
 
         # Each enemy acts as many times as their accumulated energy allows.
         for enemy in game.enemies[:]:
@@ -68,6 +65,11 @@ class TurnSystem:
                     return False
         return True
 
+    @staticmethod
+    def _seen(enemy: Entity, game: _GameLike) -> bool:
+        return (0 <= enemy.y < len(game.visible) and 0 <= enemy.x < len(game.visible[enemy.y])
+                and game.visible[enemy.y][enemy.x])
+
     def _tick_monster_statuses(self, game: _GameLike) -> None:
         """Poison, regeneration and mana for every monster; poisoned-to-death monsters die."""
         for enemy in game.enemies[:]:
@@ -75,11 +77,7 @@ class TurnSystem:
                 continue
             if enemy.abilities.spells:
                 regenerate_mana(enemy)
-            seen = (
-                0 <= enemy.y < len(game.visible) and 0 <= enemy.x < len(game.visible[enemy.y])
-                and game.visible[enemy.y][enemy.x]
-            )
-            self.status_system.update_monster(enemy, game.messages, seen)
+            self.status_system.update_monster(enemy, game.messages, self._seen(enemy, game))
             regenerate_from_gear(enemy)
             if enemy.health <= 0:
                 game.enemy_died(enemy)
@@ -131,7 +129,6 @@ class TurnSystem:
         if game.player.health > 0:
             regenerate_from_gear(game.player)
         for enemy in game.enemies:
-            enemy.status_comp.freeze_turns = max(0, enemy.status_comp.freeze_turns - 1)
-            enemy.update_temporary_boosts()
+            self.status_system.end_monster_turn(enemy, game.messages, self._seen(enemy, game))
         game.update_fov()
         return result

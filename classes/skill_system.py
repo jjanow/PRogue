@@ -306,7 +306,7 @@ def footstep_noise(entity: Entity, base: float) -> float:
 
 def is_unaware(target: Entity) -> bool:
     """A monster that is asleep or idle has not noticed the attacker."""
-    return target.ai_state.state in UNAWARE_STATES
+    return target.ai_state.state in UNAWARE_STATES or target.has_effect('sleep')
 
 
 def backstab_multiplier(attacker: Entity, target: Entity) -> float:

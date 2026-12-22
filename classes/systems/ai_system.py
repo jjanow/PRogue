@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from classes import effects
 from classes import rng as random
 from collections import deque
 from typing import TYPE_CHECKING, Protocol
@@ -76,6 +77,7 @@ class _GameLike(Protocol):
     def emit_noise(self, x: int, y: int, level: float) -> None: ...
     def item_name(self, item: Item) -> str: ...
     def drop_carried(self, enemy: Entity) -> None: ...
+    def enemy_died(self, enemy: Entity) -> None: ...
 
 
 class AISystem:
@@ -84,6 +86,9 @@ class AISystem:
 
         if state == "asleep":
             self._check_wake(enemy, game)
+            return
+
+        if enemy.status_comp.effects and self._controlled(enemy, game):
             return
 
         if self._try_quaff(enemy, game):
@@ -105,6 +110,9 @@ class AISystem:
             return
 
         if state == "alert":
+            if not self._can_perceive_player(enemy, game):
+                self._wander(enemy, game)
+                return
             if enemy.has_flag('pack') and self._can_see_player(enemy, game):
                 self._alert_pack(enemy, game)  # the pack shares what one of them sees
             if self._should_flee(enemy):
@@ -124,7 +132,68 @@ class AISystem:
                         game.map[next_pos[1]][next_pos[0]] = '/'
                         game.invalidate_flow_field()
                     else:
-                        enemy.x, enemy.y = next_pos
+                        self._move(enemy, next_pos)
+
+    # ------------------------------------------------------------------
+    # Status effects (``classes/effects.py``)
+    # ------------------------------------------------------------------
+
+    def _controlled(self, enemy: Entity, game: _GameLike) -> bool:
+        """True if an effect decided this action: stunned or asleep it is lost, a confused monster
+        may stumble, a charmed one serves the player, a frightened one runs and never fights."""
+        if effects.blocker(enemy, 'act') is not None:
+            return True
+        stumble = effects.stumble(enemy)
+        if stumble is not None:
+            self._step_if_free(enemy, game, enemy.x + stumble[0], enemy.y + stumble[1])
+            return True
+        if effects.behaves(enemy, 'serve'):
+            self._serve(enemy, game)
+            return True
+        if effects.behaves(enemy, 'flee'):
+            step = self._flee_step(enemy, game)
+            if step is not None:
+                self._move(enemy, step)
+            return True
+        return False
+
+    def _serve(self, enemy: Entity, game: _GameLike) -> None:
+        """A charmed monster attacks the nearest other monster it sees, else keeps to the player.
+        The player gets the credit for what it kills."""
+        foes = [
+            e for e in game.enemies
+            if e is not enemy and e.health > 0 and not effects.behaves(e, 'serve')
+            and game.distance(enemy, e) <= enemy.perception and game.has_line_of_sight(enemy.x, enemy.y, e.x, e.y)
+        ]
+        foe = min(foes, key=lambda e: game.distance(enemy, e), default=None)
+        if foe is None:
+            if game.distance(enemy, game.player) > 2:
+                self._step_towards(enemy, game, game.player.x, game.player.y)
+        elif game.distance(enemy, foe) > 1:
+            self._step_towards(enemy, game, foe.x, foe.y)
+        else:
+            defeated = game.combat_system.combat(enemy, foe, game.messages)
+            game.emit_noise(enemy.x, enemy.y, COMBAT_NOISE)
+            if defeated:
+                game.enemy_died(foe)
+
+    @staticmethod
+    def _move(enemy: Entity, spot: tuple[int, int]) -> None:
+        """Every step a monster takes goes through here: a rooted one stays where it is."""
+        if effects.blocker(enemy, 'move') is None:
+            enemy.x, enemy.y = spot
+
+    def _step_if_free(self, enemy: Entity, game: _GameLike, x: int, y: int) -> None:
+        occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
+        if self._free(x, y, game, occupied):
+            self._move(enemy, (x, y))
+
+    @staticmethod
+    def _can_perceive_player(enemy: Entity, game: _GameLike) -> bool:
+        """False when the monster is blind or the player invisible, unless they are side by side."""
+        if effects.blocker(enemy, 'see') is None and not effects.is_invisible(game.player):
+            return True
+        return game.distance(enemy, game.player) <= 1
 
     # ------------------------------------------------------------------
     # Attacks
@@ -159,6 +228,9 @@ class AISystem:
                 if lowered < current:
                     setattr(player.stats, effect.stat, lowered)
                     game.messages.append(f"You feel your {effect.stat} drain away!")
+            elif effect.kind == 'status':
+                effects.inflict(player, effect.status, game.messages, effect.duration or None, effect.amount,
+                                source=enemy.name)
             elif effect.kind == 'steal_gold':
                 stolen = min(player.money, random.randint(1, max(1, int(effect.amount))))
                 if stolen > 0:
@@ -215,7 +287,8 @@ class AISystem:
             if spell is None or spell.mana_cost > enemy.mana:
                 continue
             if spell.targeting == 'self':
-                if spell.effect == 'heal' and self._health_fraction(enemy) < MONSTER_HEAL_BELOW:
+                if (spell.effect == 'heal' and self._health_fraction(enemy) < MONSTER_HEAL_BELOW
+                        or spell.effect == 'status' and not enemy.has_effect(spell.status)):
                     usable.append(spell)
                 continue
             if dist > spell.range or not game.has_line_of_sight(enemy.x, enemy.y, player.x, player.y):
@@ -236,7 +309,7 @@ class AISystem:
     def _try_cast(self, enemy: Entity, game: _GameLike) -> bool:
         """Cast one of the monster's spells (same rules as the player's); True if it did."""
         from classes.spell_system import cast
-        if not enemy.abilities.spells:
+        if not enemy.abilities.spells or effects.blocker(enemy, 'cast') is not None:
             return False
         usable = self.usable_spells(enemy, game)
         if not usable or random.random() >= MONSTER_CAST_CHANCE:
@@ -316,7 +389,7 @@ class AISystem:
         occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
         for sx, sy in ((dx, dy), (dx, 0), (0, dy)):
             if (sx, sy) != (0, 0) and self._free(enemy.x + sx, enemy.y + sy, game, occupied):
-                enemy.x, enemy.y = enemy.x + sx, enemy.y + sy
+                self._move(enemy, (enemy.x + sx, enemy.y + sy))
                 return True
         return False
 
@@ -328,7 +401,7 @@ class AISystem:
         """A fleeing monster on a stair leaves the level for good; one with a stair nearby
         (nearer to it than to the player) heads there. True if that took its action. A monster
         with a guaranteed drop (a quest artifact) never leaves."""
-        if enemy.guaranteed_loot:
+        if enemy.guaranteed_loot or effects.blocker(enemy, 'move') is not None:
             return False
         tile = game.map[enemy.y][enemy.x]
         if tile in _STAIRS:
@@ -340,7 +413,7 @@ class AISystem:
         step = self._stair_step(enemy, game)
         if step is None:
             return False
-        enemy.x, enemy.y = step
+        self._move(enemy, step)
         return True
 
     def _stair_step(self, enemy: Entity, game: _GameLike) -> tuple[int, int] | None:
@@ -406,7 +479,7 @@ class AISystem:
             return
         step = self._flee_step(enemy, game)
         if step is not None:
-            enemy.x, enemy.y = step
+            self._move(enemy, step)
         elif game.distance(enemy, game.player) <= 1:
             self._melee(enemy, game)  # cornered
 
@@ -481,11 +554,13 @@ class AISystem:
         occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
         for sx, sy in ((dx, dy), (dx, 0), (0, dy)):
             if (sx, sy) != (0, 0) and self._free(enemy.x + sx, enemy.y + sy, game, occupied):
-                enemy.x, enemy.y = enemy.x + sx, enemy.y + sy
+                self._move(enemy, (enemy.x + sx, enemy.y + sy))
                 return True
         return False
 
     def _can_see_player(self, enemy: Entity, game: _GameLike) -> bool:
+        if not self._can_perceive_player(enemy, game):
+            return False
         dist = game.distance(enemy, game.player)
         return (dist <= enemy.perception and
                 game.has_line_of_sight(enemy.x, enemy.y, game.player.x, game.player.y))
@@ -543,6 +618,6 @@ class AISystem:
         nx, ny = enemy.x + dx, enemy.y + dy
         occupied = {(e.x, e.y) for e in game.enemies if e is not enemy}
         if self._free(nx, ny, game, occupied):
-            enemy.x, enemy.y = nx, ny
+            self._move(enemy, (nx, ny))
         else:
             enemy.ai_state.wander_turns_left = 0

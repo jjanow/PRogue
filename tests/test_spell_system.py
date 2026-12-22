@@ -293,8 +293,8 @@ def test_self_heal_and_poison_ball() -> None:
     victim = _creature(6, 3)
     cloud = _spell(targeting='ball', effect='poison', radius=1, power_min=2, power_max=2, duration=4)
     cast(caster, cloud, (6, 3), _grid(), [caster, victim], [], rng=_FixedRng(0.0))
-    assert victim.status_comp.poisoned and victim.status_comp.poison_turns == 4
-    assert not caster.status_comp.poisoned
+    assert victim.poisoned and victim.status_comp.turns('poison') == 4
+    assert not caster.poisoned
 
 
 def test_blink_moves_the_caster_to_a_free_tile() -> None:
@@ -371,11 +371,11 @@ class TestSpellbooksInPlay(TestCase):
                     self.assertEqual(player.health, 10 + expected_power)
                 elif spell.effect == 'ward':
                     self.assertEqual(player.ward_defense, expected_power)
-                    self.assertEqual(player.status_comp.boosts['defense']['duration'], spell.duration - 1)
+                    self.assertEqual(player.temporary_boosts['defense']['duration'], spell.duration - 1)
                 elif spell.effect == 'teleport':
                     self.assertNotEqual((player.x, player.y), origin)
                 elif spell.effect == 'poison':
-                    self.assertEqual(target.status_comp.poison_turns, spell.duration - 1)
+                    self.assertEqual(target.status_comp.turns('poison'), spell.duration - 1)
                     self.assertEqual(target.health, target.max_health - round(expected_power / 2))
                     self.assertFalse(second.poisoned)
                 else:

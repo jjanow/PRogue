@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+from classes import effects
 from classes import rng as random
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
 SPELLS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'spells.json')
 
 TARGETING_KINDS = ('self', 'bolt', 'ball', 'beam')
-EFFECT_KINDS = ('damage', 'heal', 'poison', 'teleport', 'ward')
+EFFECT_KINDS = ('damage', 'heal', 'poison', 'teleport', 'ward', 'status')
 
 # The temporary boost a ward spell sets (read by ``Entity.defense``).
 WARD_BOOST = 'defense'
@@ -62,6 +63,8 @@ class Spell:
     damage_type: str = 'magic'
     duration: int = 0
     description: str = ''
+    # The status effect a ``status`` spell puts on its targets (``data/effects.json``).
+    status: str = ''
 
 
 def _parse_spell(data: dict[str, Any], scripted: Collection[str] = ()) -> Spell:
@@ -71,6 +74,8 @@ def _parse_spell(data: dict[str, Any], scripted: Collection[str] = ()) -> Spell:
         raise ValueError(f"Spell '{data.get('id')}': unknown targeting '{targeting}'")
     if effect not in EFFECT_KINDS and effect not in scripted:
         raise ValueError(f"Spell '{data.get('id')}': unknown effect '{effect}'")
+    if (effect == 'status') != bool(data.get('status')):
+        raise ValueError(f"Spell '{data.get('id')}': a 'status' spell, and only that, needs a 'status' effect ID")
     power: dict[str, Any] = data.get('power', {})
     return Spell(
         id=str(data['id']),
@@ -88,6 +93,7 @@ def _parse_spell(data: dict[str, Any], scripted: Collection[str] = ()) -> Spell:
         damage_type=str(data.get('damage_type', 'magic')),
         duration=int(data.get('duration', 0)),
         description=str(data.get('description', '')),
+        status=str(data.get('status', '')),
     )
 
 
@@ -304,6 +310,7 @@ def _teleport(
     if not spots:
         return False
     caster.x, caster.y = rng.choice(spots)
+    effects.remove(caster, effects.ROOT)
     return True
 
 
@@ -342,6 +349,8 @@ def _apply(
             # Keep the raw potency; each poison tick applies the target's resistance.
             target.apply_poison(power, max(1, spell.duration))
             messages.append("You are poisoned!" if you else f"{target.name} is poisoned!")
+    elif spell.effect == 'status':
+        effects.inflict(target, spell.status, messages, spell.duration or None, power or None, source=caster.name)
     elif spell.effect == 'ward':
         target.apply_temporary_boost(WARD_BOOST, power, max(1, spell.duration))
         if you:

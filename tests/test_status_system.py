@@ -259,15 +259,15 @@ class TestPoison(unittest.TestCase):
         e = make_entity()
         e.apply_poison(1, 10)
         e.apply_poison(3, 2)
-        self.assertEqual(e.status_comp.poison_damage, 3)
-        self.assertEqual(e.status_comp.poison_turns, 10)
+        self.assertEqual(e.status_comp.magnitude('poison'), 3)
+        self.assertEqual(e.status_comp.turns('poison'), 10)
 
     def test_poisoned_setter_uses_default_strength(self) -> None:
         e = make_entity()
         e.poisoned = True
         self.assertTrue(e.poisoned)
-        self.assertEqual(e.status_comp.poison_turns, STATUS_CONFIG.poison_default_duration)
-        self.assertEqual(e.status_comp.poison_damage, STATUS_CONFIG.poison_default_damage)
+        self.assertEqual(e.status_comp.turns('poison'), STATUS_CONFIG.poison_default_duration)
+        self.assertEqual(e.status_comp.magnitude('poison'), STATUS_CONFIG.poison_default_damage)
 
     def test_antidote_clears_poison(self) -> None:
         e = make_entity()
@@ -276,14 +276,14 @@ class TestPoison(unittest.TestCase):
         e.apply_poison(2, 8)
         e.use_item(antidote)
         self.assertFalse(e.poisoned)
-        self.assertEqual(e.status_comp.poison_turns, 0)
-        self.assertEqual(e.status_comp.poison_damage, 0)
+        self.assertEqual(e.status_comp.turns('poison'), 0)
+        self.assertEqual(e.status_comp.magnitude('poison'), 0)
 
     def test_inflict_poison_effect(self) -> None:
         e = make_entity()
         create_effect('inflict_poison', 2, 6)(e)
         self.assertTrue(e.poisoned)
-        self.assertEqual(e.status_comp.poison_turns, 6)
+        self.assertEqual(e.status_comp.turns('poison'), 6)
 
 
 # ---------------------------------------------------------------------------
@@ -430,8 +430,8 @@ class TestStatusSaveLoad(unittest.TestCase):
         game.save_manager.save_game(game, 1)
         loaded = make_game()
         game.save_manager.load_game(loaded, 1)
-        self.assertEqual(loaded.player.status_comp.boosts, player.status_comp.boosts)
-        self.assertEqual(loaded.enemies[0].status_comp.boosts, monster.status_comp.boosts)
+        self.assertEqual(loaded.player.temporary_boosts, player.temporary_boosts)
+        self.assertEqual(loaded.enemies[0].temporary_boosts, monster.temporary_boosts)
         self.assertEqual(loaded.enemies[0].energy_comp.energy, monster.energy_comp.energy)
         for _ in range(2):
             loaded.process_turn()
@@ -452,9 +452,9 @@ class TestStatusSaveLoad(unittest.TestCase):
             ls = loaded.player.status_comp
             self.assertEqual(ls.hunger, 321)
             self.assertEqual(ls.hunger_ticks, 4)
-            self.assertTrue(ls.poisoned)
-            self.assertEqual(ls.poison_turns, 7)
-            self.assertEqual(ls.poison_damage, 2.5)
+            self.assertTrue(loaded.player.poisoned)
+            self.assertEqual(ls.turns('poison'), 7)
+            self.assertEqual(ls.magnitude('poison'), 2.5)
 
     def test_old_save_without_status_loads_defaults(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -472,7 +472,7 @@ class TestStatusSaveLoad(unittest.TestCase):
             sm.load_game(loaded, 1)
             self.assertEqual(loaded.player.hunger, 0)
             self.assertFalse(loaded.player.poisoned)
-            self.assertEqual(loaded.player.status_comp.poison_turns, 0)
+            self.assertEqual(loaded.player.status_comp.turns('poison'), 0)
 
 
 if __name__ == '__main__':
