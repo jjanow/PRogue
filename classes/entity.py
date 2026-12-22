@@ -434,7 +434,7 @@ class Entity:
         ring = item.slot == 'ring' and slot['name'].startswith('ring')
         if item.slot == slot['name'] or offhand or ring:
             old_item: Optional[Equipment] = slot['item']
-            if old_item is not None and old_item.cursed:
+            if old_item is not None and self._welded(old_item):
                 return self._stuck_message(old_item)
             slot['item'] = item
             if old_item:
@@ -443,6 +443,10 @@ class Entity:
                 self.remove_item(item)
             return self._put_on(item, f"Equipped {{name}} in {slot['name']} slot")
         return f"Cannot equip {self.item_name(item)} in {slot['name']} slot"
+
+    def _welded(self, item: Equipment) -> bool:
+        """True if ``item`` can't be taken off once worn: it is cursed, and no perk loosens curses."""
+        return item.cursed and perks.modify(self, 'curse_hold', 1) > 0
 
     def _stuck_message(self, item: Equipment) -> str:
         item.curse_known = True
@@ -456,7 +460,7 @@ class Entity:
         message = template.format(name=self.item_name(item))
         if item.cursed and not item.curse_known:
             item.curse_known = True
-            message += " It welds itself to you: it is cursed!"
+            message += " It welds itself to you: it is cursed!" if self._welded(item) else " It is cursed!"
         return message
 
     def tick_worn_equipment(self) -> list[str]:
@@ -589,7 +593,7 @@ class Entity:
         slots = self._slots_for(item)
         if not slots:
             return f"No suitable slot found for {self.item_name(item)}."
-        free = [slot for slot in slots if slot['item'] is None or not slot['item'].cursed]
+        free = [slot for slot in slots if slot['item'] is None or not self._welded(slot['item'])]
         if not free:
             stuck: Equipment = slots[0]['item']  # type: ignore[assignment]
             return self._stuck_message(stuck)
@@ -602,7 +606,7 @@ class Entity:
 
     def unequip_item(self, slot_key: str) -> str:
         slot = self.equipment.get(slot_key)
-        if slot and slot['item'] and slot['item'].cursed:
+        if slot and slot['item'] and self._welded(slot['item']):
             return self._stuck_message(slot['item'])
         if slot and slot['item']:
             self.add_item(slot['item'])

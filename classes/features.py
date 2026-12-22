@@ -402,7 +402,7 @@ def apply_outcome(game: Game, outcome: Outcome, rng: Optional[random.Random] = N
         game.gain_gold(amount)
         result = f"(+{amount} gold)"
     elif effect == 'lose_gold':
-        amount = min(player.money, r.randint(max(1, int(outcome.value) // 2), max(1, int(outcome.value))))
+        amount = min(max(0, player.money), r.randint(max(1, int(outcome.value) // 2), max(1, int(outcome.value))))
         player.money -= amount
         result = f"(-{amount} gold)" if amount else ''
     elif effect == 'enchant_worn':

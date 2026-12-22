@@ -346,7 +346,7 @@ class Renderer:
         player = game.player
         charisma = player.get_stat('charisma')
         appearance = player.get_stat('appearance')
-        bargain = skill_system.bargain_factor(player)
+        bargain = perks.bargain(player)
         keeper = shop.kind.keeper
         lines: list[str] = []
         page_size = game.shop_page_size

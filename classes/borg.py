@@ -23,7 +23,7 @@ from classes.item import Equipment, Item
 from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, skill_books, spellbook_spells
 from classes.monster_loader import all_monsters
 from classes.ranged import range_factor, trace_flight
-from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer, sell_price
+from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer
 from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits, learn_fail_chance
 from classes.targeting import blocking_tiles, enemy_seen
 from classes.traps import known_trap_at, safe_path
@@ -474,8 +474,19 @@ class Borg:
             if active.target != 'self' and aim is None:
                 continue
             if perks.use(g, perk, aim):
+                self._trade_on_the_spot()
                 return True
         return False
+
+    def _trade_on_the_spot(self) -> None:
+        """Buy what is useful from a trader a perk called, and send them off."""
+        shop = self.game.active_shop
+        for _ in range(sum(entry.count for entry in shop.stock) if shop is not None else 0):
+            purchase = self._shop_purchase(shop) if shop is not None else None
+            if shop is None or purchase is None:
+                break
+            self.game.messages.append(buy(shop, purchase[2], self.player))
+        self.game.close_shop()
 
     def _refuge(self, perk: perks.Perk, reach: int, enemies: list[Entity]) -> tuple[int, int] | None:
         """The tile an aimed perk can reach that is farthest from the nearest foe."""
@@ -933,7 +944,7 @@ class Borg:
         """Return the priority, price and index of an affordable purchase the borg can use."""
         p = self.player
         charisma, appearance = p.get_stat('charisma'), p.get_stat('appearance')
-        bargain = skill_system.bargain_factor(p)
+        bargain = perks.bargain(p)
         if shop.kind.is_temple:
             needs = {
                 'cure_poison': p.poisoned,
@@ -1048,11 +1059,10 @@ class Borg:
             drink = self._find(lambda item: item.effect_type == 'boost_charisma')
             if drink is not None:
                 charisma, appearance = p.get_stat('charisma'), p.get_stat('appearance')
-                bargain = skill_system.bargain_factor(p)
+                bargain = perks.bargain(p)
                 boosted = charisma + (drink.value or 0)
                 if isinstance(trade, Equipment):
-                    worthwhile = (sell_price(item_value(trade), boosted, True, appearance=appearance, bargain=bargain)
-                                  > sell_offer(trade, 1, p))
+                    worthwhile = sell_offer(trade, 1, p, boosted) > sell_offer(trade, 1, p)
                 elif shop.kind.is_temple:
                     service = shop.kind.services[trade]
                     worthwhile = (shop.service_price(service, boosted, appearance, bargain)
@@ -1428,7 +1438,7 @@ class Borg:
         scroll = next((item for item in all_consumables if item.effect_type == 'recall'), None)
         return scroll is not None and p.money >= buy_price(
             item_value(scroll), p.get_stat('charisma'), appearance=p.get_stat('appearance'),
-            bargain=skill_system.bargain_factor(p),
+            bargain=perks.bargain(p),
         )
 
     def leave_town(self) -> Optional[str]:

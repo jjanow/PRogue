@@ -20,9 +20,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional, Sequence
 
 from classes import rng as random
-from classes import skill_system
+from classes import perks, skill_system
 from classes.item_loader import all_consumables, consumable_min_depths, skill_books
-from classes.shop import BOOKSHOP_ID, add_to_stock, buy_price, clone_item
+from classes.shop import BOOKSHOP_ID, add_to_stock, buy_price, clone_item, purse
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -126,7 +126,7 @@ def lesson_price(entity: Entity, name: str) -> int:
     worth = sum(rules.point_base + rules.point_growth * (point // skill_system.RANK_POINTS + 1) ** 2
                 for point in range(start, start + lesson_points(entity, name)))
     return buy_price(worth * skill_system.cost_multiplier(entity, name), entity.get_stat('charisma'),
-                     appearance=entity.get_stat('appearance'), bargain=skill_system.bargain_factor(entity))
+                     appearance=entity.get_stat('appearance'), bargain=perks.bargain(entity))
 
 
 def train(entity: Entity, name: str) -> str:
@@ -137,7 +137,7 @@ def train(entity: Entity, name: str) -> str:
     if points <= 0:
         return f"Your {name} is past what a trainer can teach. Practice and books may take you further."
     price = lesson_price(entity, name)
-    if entity.money < price:
+    if purse(entity) < price:
         return f"You can't afford a lesson in {name} ({price} gold; you have {entity.money})."
     entity.money -= price
     skill_system.raise_value(entity, name, points)

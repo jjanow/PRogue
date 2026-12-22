@@ -120,7 +120,8 @@ class TurnSystem:
         if (game.allow_enemy_spawning and respawn.chance > 0
                 and game.turn_count - game.last_spawn_turn >= respawn.interval):
             game.last_spawn_turn = game.turn_count
-            if random.random() < respawn.chance * (camp_safety(game.player) if game.rest_mode else 1.0):
+            if random.random() < respawn.chance * (
+                    perks.modify(game.player, 'camp', camp_safety(game.player)) if game.rest_mode else 1.0):
                 game.spawn_from_stairs()
 
         for item in game.items:

@@ -609,6 +609,7 @@ class Game:
             return
         if is_gold(item):
             amount = int(item.value or item.gold_value or 0) * max(1, item.quantity)
+            amount = round(perks.modify(self.player, 'gold_found', amount))
             self.player.money += amount
             self.messages.append(f"You pick up {amount} gold.")
             return
@@ -623,6 +624,8 @@ class Game:
 
     def _handle_unknown(self, item: Item) -> None:
         """Item Lore: handling an unidentified item trains it, and identifies one within the player's skill."""
+        if isinstance(item, Equipment) and perks.modify(self.player, 'curse_hold', 1) <= 0:
+            item.curse_known = True
         if self.identification.is_fully_known(item):
             return
         known = skill_system.recognises(self.player, item)
@@ -632,6 +635,17 @@ class Game:
         self.messages.extend(skill_system.practice(
             self.player, skill_system.ITEM_LORE, 'item_handled', skill_system.worth_difficulty(skill_system.full_worth(item)),
             item.name, known))
+
+    def _appraise(self) -> None:
+        """A perk's ``appraise``: know the items in view that Item Lore could tell by touch."""
+        reach = perks.modify(self.player, 'appraise', 0)
+        if reach <= 0:
+            return
+        here = (self.player.x, self.player.y)
+        for item in self.items:
+            if (item.x is not None and item.y is not None and not is_gold(item) and self.visible[item.y][item.x]
+                    and chebyshev(here, (item.x, item.y)) <= reach and skill_system.recognises(self.player, item)):
+                self._handle_unknown(item)
 
     @property
     def identification(self) -> Identification:
@@ -2028,7 +2042,8 @@ class Game:
 
     def _spawn_shop(self, room: tuple[int, int, int, int]) -> None:
         """A rare dungeon shop: with ``dungeon_shop.chance`` a keeper of a random kind in the room."""
-        if not SHOP_CONFIG.dungeon_kinds or random.random() >= SHOP_CONFIG.dungeon_chance:
+        if not SHOP_CONFIG.dungeon_kinds or random.random() >= perks.modify(
+                self.player, 'dungeon_shop', SHOP_CONFIG.dungeon_chance):
             return
         spot = shopkeeper_spot(room, self.map)
         if spot is None or spot == (self.player.x, self.player.y):
@@ -2036,7 +2051,9 @@ class Game:
         x, y = spot
         self.map[y][x] = SHOPKEEPER_TILE
         kind_id = random.choice(SHOP_CONFIG.dungeon_kinds)
-        self.shops[spot] = make_shop(kind_id, x, y, self.dungeon_level, SHOP_CONFIG.dungeon_markup)
+        self.shops[spot] = make_shop(
+            kind_id, x, y, self.dungeon_level,
+            perks.modify(self.player, 'dungeon_markup', SHOP_CONFIG.dungeon_markup), customer=self.player)
         self.messages.append("You hear the clink of coins somewhere on this level.")
 
     def _setup_town_shops(self, spawns: dict[str, tuple[int, int]]) -> None:
@@ -2051,7 +2068,7 @@ class Game:
                 continue
             if (x, y) != (self.player.x, self.player.y):
                 self.map[y][x] = SHOPKEEPER_TILE
-                self.shops[(x, y)] = make_shop(kind_id, x, y, depth)
+                self.shops[(x, y)] = make_shop(kind_id, x, y, depth, customer=self.player)
         training.stock_books(self)
 
     def add_town_shops(self) -> None:
@@ -2434,6 +2451,7 @@ class Game:
             perks.announce(self.player, self.messages, first_key(self.input_handler.kb.skills))
         trap_system.passive_detect(self)
         self._note_creatures()
+        self._appraise()
         if self.in_town:
             town_life.wander_npcs(self)
         return result
@@ -2463,9 +2481,10 @@ class Game:
 
     def _hear_arrival(self, enemy: Entity) -> None:
         """Perception: maybe hear where a monster that arrives out of sight is."""
-        chance = skill_system.ambush_hearing(self.player)
+        chance = perks.modify(self.player, 'hearing', skill_system.ambush_hearing(self.player))
         heard = chance > 0 and random.random() < chance
         if heard:
+            perks.emit(self.player, 'heard')
             where = compass(enemy.x - self.player.x, enemy.y - self.player.y)
             self.messages.append(f"You hear {with_article(enemy.name)} to the {where}.")
         self.messages.extend(skill_system.practice(
@@ -2478,7 +2497,7 @@ class Game:
             p.status_comp.hunger_ticks -= 1
         challenge = skill_system.depth_difficulty(TRAVEL_DEPTH)
         self.messages.extend(skill_system.practice(p, skill_system.SURVIVAL, 'travel_step', challenge))
-        chance = skill_system.forage_chance(p)
+        chance = perks.modify(p, 'forage', skill_system.forage_chance(p))
         wild = self.world.encounter_chances.get(self.map[p.y][p.x], 0) > 0
         if not wild or chance <= 0 or sum(n for i, n in p.inventory.items() if i.name == FORAGE_ITEM) >= 2:
             return
@@ -2947,6 +2966,8 @@ class Game:
                     self.messages.append("You wake feeling fully rested.")
                     if self.turn_count - began >= CAMP_TURNS:
                         self._practise_camping(True)
+                        perks.emit(p, 'rested')
+                        perks.settle(self)
                     need_draw = True
                     break
 
@@ -3152,6 +3173,8 @@ class Game:
         message = get_theme(self.level_theme).message
         if message:
             self.messages.append(message)
+        perks.emit(self.player, 'arrive')
+        perks.settle(self)
 
     def _generate_seeded_level(self, arrive_on_down_stair: bool = False) -> None:
         """Generate a new dungeon level from the run seed and the depth alone, so a shared seed
@@ -3571,8 +3594,18 @@ class Game:
                 killed = scripting.notify(self, 'item_used', user=self.player, item_name=item.name,
                                           effect=item.effect_type or '')
                 self._script_kills(killed, f"the {item.name}")
+                self._after_use(item)
         else:
             self.messages.append(f"You don't have {self.item_name(item)}")
+
+    def _after_use(self, item: Item) -> None:
+        """What perks make of a consumable just used up."""
+        if item.effect_type == 'satiate':
+            perks.emit(self.player, 'ate')
+        chance = perks.modify(self.player, 'spare_item', 0) if item.material_type in ('potion', 'scroll') else 0
+        if chance > 0 and random.random() < chance:
+            self.player.add_item(item)
+            self.messages.append(f"There is enough left of the {self.item_name(item)} to use it again.")
 
     def _script_kills(self, killed: list[Entity], cause: str) -> None:
         """Credit monsters a pack script killed to the player, and end the run if it killed them."""
@@ -3617,7 +3650,7 @@ class Game:
             self._script_kills(ctx.killed, f"the {item.name}")
             return
         if item.effect_type == 'detect_magic':
-            effect_result = self._detect_magic(int(item.value or DETECT_MAGIC_RADIUS))
+            effect_result = self.detect_magic(int(item.value or DETECT_MAGIC_RADIUS))
         else:
             effect_result = item.effect(self.player) if item.effect is not None else ""
         self.player.remove_item(item)
@@ -3650,7 +3683,7 @@ class Game:
             self.messages.append(f"You recall to {nearest.name}.")
             self.return_to_town(nearest.id)
 
-    def _detect_magic(self, radius: int) -> str:
+    def detect_magic(self, radius: int) -> str:
         """Reveal tiles containing magical items, even through walls or unexplored terrain."""
         origin = (self.player.x, self.player.y)
         found = 0

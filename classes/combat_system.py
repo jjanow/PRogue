@@ -160,7 +160,9 @@ class CombatSystem:
         if player.level > previous_level:
             messages.append(f"You reach level {player.level}!")
 
-        gold: int = getattr(enemy, 'gold_reward', 0)
+        from classes import perks
+        gold = round(perks.modify(player, 'gold_found', getattr(enemy, 'gold_reward', 0)))
+        loot_chance = perks.modify(player, 'loot', 0.05)
         if gold:
             player.money += gold
             messages.append(f"You collect {gold} gold.")
@@ -168,7 +170,7 @@ class CombatSystem:
         drops: list[Item | Equipment] = []
         loot: list[Item | Equipment] = getattr(enemy, 'loot', [])
         for item in loot:
-            if random.random() < 0.05:
+            if random.random() < loot_chance:
                 item.x, item.y = enemy.x, enemy.y
                 drops.append(item)
 
@@ -181,7 +183,7 @@ class CombatSystem:
                 drops.append(artifact)
 
         # Fallback random drop if no predefined loot
-        if not drops and random.random() < 0.05:
+        if not drops and random.random() < loot_chance:
             loot_item = self.create_random_item(depth)
             loot_item.x, loot_item.y = enemy.x, enemy.y
             drops.append(loot_item)
