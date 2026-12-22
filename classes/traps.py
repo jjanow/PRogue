@@ -394,7 +394,7 @@ def _hurt(game: Game, ttype: TrapType, text: str) -> bool:
     if ttype.damage_max <= 0:
         game.messages.append(text)
         return True
-    dmg = random.randint(ttype.damage_min, ttype.damage_max)
+    dmg = game.player.resisted('physical', random.randint(ttype.damage_min, ttype.damage_max))
     game.player.health -= dmg
     game.messages.append(f"{text} (-{dmg} HP)")
     if game.player.health <= 0:

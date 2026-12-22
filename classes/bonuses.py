@@ -87,8 +87,8 @@ def extra_sources(entity: Entity, key: str) -> list[Source]:
 
 
 def share_sources(entity: Entity, key: str) -> list[Source]:
-    """A plain multiplier (1 unless a provider changes it)."""
-    return [("Base", 1.0), *extra_sources(entity, key)]
+    """A plain multiplier: 1 unless a provider changes it, never below 0."""
+    return at_least(0.0, [("Base", 1.0), *extra_sources(entity, key)])
 
 
 def total(sources: Sequence[Source]) -> float:

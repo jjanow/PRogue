@@ -158,18 +158,41 @@ def resistance_sources(entity: Entity, damage_type: str) -> list[Source]:
     return sources + extra_sources(entity, RESIST + damage_type)
 
 
+def damage_types(entity: Entity) -> list[str]:
+    """Every kind of damage there is: weapons', the effects' and spells', and what ``entity`` resists itself."""
+    from classes.spell_system import SPELLS
+    kinds = {'physical', *entity.abilities.resistances}
+    kinds.update(kind for effect in effects.EFFECTS.values() for kind in (effect.damage, effect.resist))
+    kinds.update(spell.damage_type for spell in SPELLS.values())
+    return sorted(kinds - {''})
+
+
 # ----------------------------------------------------------------------
 # Getting around
 # ----------------------------------------------------------------------
 
 def dark_sight_sources(entity: Entity) -> list[Source]:
-    """How far the player sees outside lit rooms, light spells aside (a doorway shows one tile less)."""
+    """How far the player sees into the dark by eye alone (a doorway shows one tile less)."""
     return [("Perception", corridor_sight_radius(entity.get_stat('perception'))), *extra_sources(entity, 'dark_sight')]
 
 
 def light_sources(entity: Entity) -> list[Source]:
-    """Tiles of sight that light spells add to ``dark_sight_sources``."""
+    """Tiles of sight that light spells add."""
     return effects.stat_sources(entity, 'light')
+
+
+def sight_sources(entity: Entity, open_sight: int = 0) -> list[Source]:
+    """How far the player sees outside lit rooms. ``open_sight`` is the least anyone sees on open ground
+    (caves, the overworld); a blind player sees one tile."""
+    sources = dark_sight_sources(entity)
+    in_the_open = open_sight - total(sources)
+    if in_the_open > 0:
+        sources.append(("Open ground", in_the_open))
+    sources += light_sources(entity)
+    lost = total(sources) - 1
+    if lost > 0 and effects.blocker(entity, 'see') is not None:
+        sources.append(("Blind", -lost))
+    return sources
 
 
 def trap_sense_sources(entity: Entity) -> list[Source]:

@@ -16,11 +16,10 @@ from classes.character_sheet import COMBAT_PAGE, Entry, attribute_entries, comba
 from classes.class_loader import all_classes, apply_class
 from classes.combat_system import CombatSystem
 from classes.entity import Entity
+from classes.equipment_affixes import gear_recovery
 from classes.game import Game
 from classes.item_loader import all_equipment, all_materials, forge_equipment
-from classes.spell_system import regenerate_mana
 from classes.traps import _trap_sense  # pyright: ignore[reportPrivateUsage]
-from classes.character_values import mana_bonus_sources
 
 CHARACTERS = range(24)
 
@@ -79,7 +78,7 @@ def _dummy() -> Entity:
 def test_every_total_is_the_sum_of_its_sources(varied_game: Game) -> None:
     p = varied_game.player
     groups = dict(combat_entries(varied_game))
-    entries = attribute_entries(p) + other_entries(p) + [e for group in groups.values() for e in group]
+    entries = attribute_entries(p) + other_entries(varied_game) + [e for group in groups.values() for e in group]
     for entry in entries:
         if entry.sources:
             assert entry.value == approx(total(entry.sources), abs=0.051 if entry.label == 'Defense' else 1e-9), entry.label
@@ -179,16 +178,26 @@ def test_defending_numbers_are_the_ones_an_attack_meets(varied_game: Game) -> No
             assert 10000 - p.health == round((raw - shown['Damage absorbed'].value) * (1 - resist))
 
 
+def test_resistances_are_the_ones_damage_meets(varied_game: Game) -> None:
+    p = varied_game.player
+    p.abilities.resistances = {'cold': 0.5}
+    shown = {label: entry.value for label, entry in _by_label(dict(combat_entries(varied_game))['Defending']).items()}
+    for kind in ('physical', 'fire', 'poison', 'cold', 'magic'):
+        assert p.resisted(kind, 100) == round(100 * (1 - shown.get(f'{kind.capitalize()} resist', 0)))
+    assert 'Cold resist' in shown
+
+
 def test_other_numbers_are_the_ones_the_game_uses(varied_game: Game) -> None:
     p = varied_game.player
-    shown = {label: entry.value for label, entry in _by_label(other_entries(p)).items()}
+    shown = {label: entry.value for label, entry in _by_label(other_entries(varied_game)).items()}
     assert shown['Turns per HP healed'] == skill_system.regen_interval(p)
     assert shown['Footstep noise'] == approx(skill_system.footstep_noise(p, 1))
     assert shown['Finds traps'] == _trap_sense(p)
     p.skills.learns = True
     p.mana, p.max_mana = 0, 1000
-    regenerate_mana(p, bonus=total(mana_bonus_sources(p)))
-    assert shown['Mana a turn'] == approx(p.mana)
+    varied_game.enemies = []
+    varied_game.process_turn()
+    assert shown['Mana a turn'] + gear_recovery(p)[1] == approx(p.mana, abs=1e-3)
     points = p.skills.points
     skill_system.grant_level_points(p)
     assert p.skills.points - points == shown['Skill points a level']
@@ -213,9 +222,13 @@ def test_dark_sight_and_sensing_reach_as_far_as_shown(varied_game: Game) -> None
     game.visible = [[False] * 40 for _ in range(10)]
     game.explored = [[False] * 40 for _ in range(10)]
     p.x, p.y = 1, 4
-    shown = _by_label(other_entries(p))
-    game.update_fov()
-    assert max(x for x in range(40) if game.visible[4][x]) == 1 + shown['Sight in the dark'].value
+    for theme, blind in (('halls', False), ('caves', False), ('caves', True)):
+        game.level_theme = theme
+        if blind:
+            effects.apply(p, 'blind', 5)
+        shown = _by_label(other_entries(game))
+        game.update_fov()
+        assert max(x for x in range(40) if game.visible[4][x]) == 1 + shown['Sight in the dark'].value
     reach = int(shown['Senses creatures'].value)
     game.visible = [[False] * 40 for _ in range(10)]
     game.enemies = [Entity(x, 4, 'r', 'rat', 5, 0, 0) for x in range(1, 40)]
@@ -228,7 +241,7 @@ def test_pages_fit_and_hold_every_number(varied_game: Game) -> None:
     assert list(dict.fromkeys(page.title for page in pages)) == [title for title, _ in character_sheet.PAGES]
     assert all(len(page.lines) <= 22 and all(len(line) < 80 for line in page.lines) for page in pages)
     text = '\n'.join(line for page in pages for line in page.lines)
-    for entry in attribute_entries(p) + other_entries(p) + [e for _, g in combat_entries(varied_game) for e in g]:
+    for entry in attribute_entries(p) + other_entries(varied_game) + [e for _, g in combat_entries(varied_game) for e in g]:
         assert any(line.startswith(f"  {entry.label} ") and f" {entry.text}" in line for line in text.split('\n')), entry
     for trait in backgrounds.traits_of(p):
         assert trait.name in text
@@ -236,13 +249,15 @@ def test_pages_fit_and_hold_every_number(varied_game: Game) -> None:
 
 def test_a_new_provider_reaches_the_game_and_the_sheet(minimal_game: Game) -> None:
     def stance(entity: Entity, key: str) -> Iterable[bonuses.Source]:
-        return [('Oak Stance', 3)] if key == 'defense' else ()
+        return [('Oak Stance', {'defense': 3, 'resist_magic': 0.25}[key])] if key in ('defense', 'resist_magic') else ()
 
     p = minimal_game.player
     before = p.defense
     with patch.object(bonuses, 'PROVIDERS', [*bonuses.PROVIDERS, stance]):
         assert p.defense == approx(before + 3)
-        assert any('Oak Stance +3' in line for page in sheet_pages(minimal_game, 24, 80) for line in page.lines)
+        assert p.resisted('magic', 100) == 75
+        text = '\n'.join(line for page in sheet_pages(minimal_game, 24, 80) for line in page.lines)
+        assert 'Oak Stance +3' in text and 'Oak Stance +25%' in text
 
 
 def test_keys_turn_pages_and_close(minimal_game: Game) -> None:

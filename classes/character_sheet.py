@@ -108,17 +108,16 @@ def combat_entries(game: Game) -> list[tuple[str, list[Entry]]]:
     defending = [
         Entry("Defense", player.defense, _number(player.defense), values.defense_sources(player)),
         Entry("Damage absorbed", player.armor, _number(player.armor), values.armor_sources(player))]
-    keys = {f'{bonuses.RESIST}{kind}' for kind in player.abilities.resistances}
-    keys |= {key for trait in backgrounds.traits_of(player) for key in trait.modifiers if key.startswith(bonuses.RESIST)}
-    for key in sorted(keys):
-        kind = key[len(bonuses.RESIST):]
-        defending.append(_share_entry(f"{kind.capitalize()} resist", values.resistance_sources(player, kind)))
+    for kind in values.damage_types(player):
+        if sources := values.resistance_sources(player, kind):
+            defending.append(_share_entry(f"{kind.capitalize()} resist", sources))
     groups.append(("Defending", defending))
     return groups
 
 
-def other_entries(player: Entity) -> list[Entry]:
+def other_entries(game: Game) -> list[Entry]:
     """Recovery, senses and learning."""
+    player = game.player
     healing = skill_system.regen_sources(player)
     willpower = player.get_stat('willpower')
     hp, mana = gear_recovery(player)
@@ -129,7 +128,7 @@ def other_entries(player: Entity) -> list[Entry]:
     if hp or mana:
         entries.append(Entry("Gear recovery", hp, f"{hp:g} HP", note=f"and {mana:g} mana a turn"))
     entries += [
-        _entry("Sight in the dark", [*values.dark_sight_sources(player), *values.light_sources(player)]),
+        _entry("Sight in the dark", values.sight_sources(player, game.open_sight)),
         _entry("Senses creatures", skill_system.sensing_sources(player), "tiles off, out of sight"),
         _entry("Finds traps", values.trap_sense_sources(player)),
         Entry("Sees sleepers", sleep_notice_range(player.get_stat('perception')),
@@ -239,7 +238,7 @@ def _effects_page(game: Game, width: int) -> list[str]:
         good, bad = bonuses.describe_all(trait.modifiers)
         lines += [f"{trait.name}", *_wrapped(trait.description, width),
                   *_wrapped('; '.join(part for part in (good, bad) if part), width)]
-    return [*lines, "Recovery, senses and learning", *_all_lines(p, other_entries(p), width)]
+    return [*lines, "Recovery, senses and learning", *_all_lines(p, other_entries(game), width)]
 
 
 def _deeds_page(game: Game, width: int) -> list[str]:

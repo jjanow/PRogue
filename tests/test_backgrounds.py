@@ -91,6 +91,18 @@ def test_iron_stomach_halves_poison_and_food() -> None:
     assert lost == [1, 0.5] and eaten == [100, 70]
 
 
+def test_shares_never_go_below_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def curse(entity: Entity, key: str) -> list[bonuses.Source]:
+        return [('Curse', -3)] if key in ('food', 'kill_xp', 'practice') else []
+
+    monkeypatch.setattr(bonuses, 'PROVIDERS', [curse])
+    player = _player()
+    player.hunger = 200
+    player.satiate(100)
+    assert player.hunger == 200 and player.gain_xp(100, source_level=1) == 0
+    assert sk.practice(player, 'Swords', 'weapon_hit') == []
+
+
 def test_glass_jaw_and_night_eyes_take_more_damage() -> None:
     assert _player('glass_jaw').resisted('physical', 10) == 12
     assert _player('night_eyes').resisted('fire', 8) == 10

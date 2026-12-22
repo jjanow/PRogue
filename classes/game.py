@@ -64,7 +64,7 @@ from classes.borg import Borg
 from classes import backgrounds
 from classes.bonuses import total
 from classes.character_sheet import COMBAT_PAGE, sheet_pages
-from classes.character_values import dark_sight_sources, light_sources, shot_dice
+from classes.character_values import dark_sight_sources, light_sources, shot_dice, sight_sources
 from classes.stat_effects import effect_hint, senses_kind
 from classes import skill_system
 from classes.locks import place_locks
@@ -3368,23 +3368,25 @@ class Game:
             prev_x, prev_y = x, y
         return True
 
+    @property
+    def open_sight(self) -> int:
+        """The least the player sees on open ground here (the overworld, caves); 0 where walls close in."""
+        if self.in_overworld:
+            return self.world.sight_radius
+        return 0 if self.in_town else get_theme(self.level_theme).sight_radius
+
     def update_fov(self, radius: int | None = None) -> None:
         """Update which tiles are visible using line of sight and mark them as explored."""
         px, py = self.player.x, self.player.y
         player_room = self.get_room(px, py)
         perception = self.player.get_stat('perception')
-        corridor_radius = int(total(dark_sight_sources(self.player)))
-        open_sight = (self.world.sight_radius if self.in_overworld else
-                      0 if self.in_town else get_theme(self.level_theme).sight_radius)
-        doorway_reach = corridor_radius - 1
+        open_sight = self.open_sight
+        corridor_radius = int(total(sight_sources(self.player, open_sight)))
+        doorway_reach = int(total(dark_sight_sources(self.player)) - 1 + total(light_sources(self.player)))
         if open_sight:
             # An open layout (caves): plain line of sight to this radius, chambers or not.
             player_room = None
-            corridor_radius = max(corridor_radius, open_sight)
         limited_sight = player_room is None or player_room in self.dark_rooms
-        light = int(total(light_sources(self.player)))
-        corridor_radius += light
-        doorway_reach += light
         if radius is None:
             radius = corridor_radius if limited_sight else max(self.width, self.height)
         elif limited_sight:
