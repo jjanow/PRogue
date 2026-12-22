@@ -76,6 +76,7 @@ class TestLoadGame:
             p.strength, p.dexterity = 18, 14
             p.max_health, p.health = 150.0, 87.0
             g.dungeon_level, g.turn_count = 7, 314
+            g.explored[0][19] = True  # a far corner, out of sight
 
         def state(g: Game) -> dict[str, Any]:
             p = g.player
@@ -83,7 +84,7 @@ class TestLoadGame:
                 'name': p.name, 'level': p.level, 'money': p.money, 'strength': p.strength,
                 'dexterity': p.dexterity, 'max_health': p.max_health, 'health': p.health,
                 'position': (p.x, p.y), 'dungeon_level': g.dungeon_level, 'turn_count': g.turn_count,
-                'map': g.map, 'rooms': g.rooms,
+                'map': g.map, 'rooms': g.rooms, 'corner_explored': g.explored[0][19],
             }
 
         saved, loaded = self._save_and_load(tmp_path, mock_stdscr, mutate)

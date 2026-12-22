@@ -173,6 +173,15 @@ class TestEnchantmentGeneration(unittest.TestCase):
         self.assertIn(a, player.inventory)
         self.assertNotIn(b, player.inventory)
 
+    def test_equipment_dict_round_trip(self) -> None:
+        sword = forged('weapon', enchantment=-3, cursed=True)
+        sword.worn_turns = 7
+        restored = Equipment.from_dict(sword.to_dict())
+        self.assertEqual(
+            (restored.enchantment, restored.cursed, restored.enchant_known, restored.curse_known, restored.worn_turns),
+            (-3, True, False, False, 7),
+        )
+
     def test_old_equipment_dict_loads_known(self) -> None:
         data = forged('weapon').to_dict()
         for key in ('enchantment', 'cursed', 'enchant_known', 'curse_known', 'worn_turns'):
