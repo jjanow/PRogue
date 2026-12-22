@@ -512,8 +512,8 @@ def sell_offer(item: Item, count: int, player: Entity, charisma: float | None = 
     sober = _charisma(player) - player.status_comp.magnitude(effects.boost_id('charisma'))
     pricing = SHOP_CONFIG.pricing
     if player.identification is not None and not player.identification.is_fully_known(item):
-        pricing = replace(pricing, unidentified_sell_factor=perks.modify(
-            player, 'unknown_sale', pricing.unidentified_sell_factor))
+        pricing = replace(pricing, unidentified_sell_factor=min(1.0, perks.modify(
+            player, 'unknown_sale', pricing.unidentified_sell_factor)))
         identified = False
     else:
         identified = True

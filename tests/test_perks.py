@@ -27,6 +27,7 @@ from classes.save_manager import PERKS_SAVE_VERSION, SaveManager
 from classes.spell_system import SPELLS
 from classes.systems.ai_system import AISystem
 from classes.traps import Trap
+from tests.perk_field import creature, field_scene, supply
 
 SURE = 0.0  # a roll of 0 makes every chance and every attack succeed
 NEVER = 0.999
@@ -162,7 +163,7 @@ def test_an_id_twice_is_an_error() -> None:
 
 def test_a_choice_opens_at_the_milestone_once_and_is_permanent(game: Game) -> None:
     p = game.player
-    p.skills.values.update({'Swords': 249, 'Tracking': 1000})  # no such perks in the data: nothing to offer
+    p.skills.values['Swords'] = 249
     game.process_turn()
     assert perks.pending(p) == [] and 'choose a perk' not in texts(game)
     p.skills.values['Swords'] = 500
@@ -590,7 +591,7 @@ def pick_lock(g: Game) -> None:
 def hits_in_fifty(g: Game, skill: str, foe: Entity) -> int:
     """Attacks that hit a well-guarded foe when the hit roll takes every value from 0 to 0.98."""
     foe.max_health = foe.health = 10_000
-    foe.base_defense = 10 if skill in ('Dual Wielding', 'Backstab') else 25
+    foe.base_defense = 10 if skill in ('Dual Wielding', 'Backstab', 'Perception') else 25
     hits = 0
     for roll in range(50):
         before = foe.health
@@ -625,6 +626,9 @@ def step_up(g: Game) -> Entity:
 def scene(g: Game, perk: Perk) -> dict[str, Any]:
     """Play the situation the perk is for; returns everything it could have changed."""
     p = g.player
+    afield = field_scene(g, perk)
+    if afield is not None:
+        return afield
     state = {k: v for part in (*perk.bonuses, *perk.modifiers, *perk.triggers) for k, v in part.when.items()}
     names = {m.name for m in perk.modifiers} | {key for b in perk.bonuses for key in b.add}
     events = {t.on for t in perk.triggers}
@@ -642,7 +646,10 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
     if perk.active is not None:
         kinds = {a['do'] for a in perk.active.do}
         front = (8, 5) if kinds & {'dash', 'push'} else (6, 5)
-        foes = [add_monster(g, *front), add_monster(g, 4, 5), add_monster(g, 5, 9)]
+        foes = [creature(g, 'goblin', *front) if 'pierce' in names else add_monster(g, *front),
+                add_monster(g, 4, 5), add_monster(g, 5, 9)]
+        p.add_item(supply('Health Potion'))
+        p.money = 1000
         if state['around']:
             foes.append(add_monster(g, front[0], front[1] + 1))
         if 'banish' in kinds:
@@ -662,6 +669,17 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
             aim = (9, 9) if perk.active.target == 'tile' else front
             with patch('classes.rng.random', return_value=SURE):
                 assert perks.use(g, PERKS[perk.id], aim), texts(g)
+        if perk.modifiers and not perk.triggers and perk.active.borg != 'cast':  # what it changes afterwards
+            with patch('classes.rng.random', return_value=SURE):
+                g.combat_system.combat(p, foes[0], g.messages)
+                foes[0].base_damage = 30
+                AISystem().run_action(foes[0], g)  # type: ignore[arg-type]
+            if 'accuracy' in names:
+                hits = hits_in_fifty(g, perk.skill, foes[0])
+            if 'notice' in names:
+                foes.append(add_monster(g, 16, 5))
+                foes[-1].ai_state.state = 'idle'
+                AISystem().run_action(foes[-1], g)  # type: ignore[arg-type]
         if perk.active.borg == 'cast':
             foes.append(player_attacks(g, perk.skill, {}))
         if perk.triggers and perk.active.borg == 'guard':  # what the stance does later
@@ -706,6 +724,10 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
     elif 'closes' in events:
         with patch('classes.rng.random', return_value=SURE):
             foes = [step_up(g)]
+            if names:  # what the step brought on
+                foes[0].base_damage = 30
+                g.combat_system.combat(p, foes[0], g.messages)
+                AISystem().run_action(foes[0], g)  # type: ignore[arg-type]
     elif 'catch' in names:
         with patch('classes.rng.random', return_value=SURE):
             g.throw_weapon(9, 5)
@@ -723,7 +745,7 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
                     AISystem().run_action(foes[-1], g)  # type: ignore[arg-type]
         with patch('classes.rng.random', return_value=SURE):
             perks.settle(g)
-            if 'hurt' in events and 'taken' in names:  # what the first wound brought on
+            if events & {'hurt', 'struck'} and 'taken' in names:  # what the first wound brought on
                 foes.append(hit_from(g, 'melee'))
             if 'damage' in names:
                 g.combat_system.combat(p, foes[0], g.messages)
@@ -779,6 +801,7 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
         'foes': [(f.health, f.ai_state.state, f.x, f.y, sorted(f.status_comp.effects)) for f in foes],
         'spells': [perks.tuned_spell(p, SPELLS[spell]) for spell in ('fire_bolt', 'poison_cloud')],
         'trap': trap,
+        'pack': (sum(p.inventory.values()), p.money),
     }
 
 

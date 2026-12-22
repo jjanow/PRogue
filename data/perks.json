@@ -556,7 +556,7 @@
    "modifiers": [{"modify": "buying", "factor": 0.92}]},
   {"id": "good_salesman", "name": "Good Salesman", "skill": "Bartering", "milestone": 250,
    "description": "Shops pay you 15% more, and the full price for goods you can't name; never more than they would charge you.",
-   "modifiers": [{"modify": "selling", "factor": 1.15}, {"modify": "unknown_sale", "add": 1}]},
+   "modifiers": [{"modify": "selling", "factor": 1.15}, {"modify": "unknown_sale", "add": 0.5}]},
   {"id": "back_room", "name": "Back Room", "skill": "Bartering", "milestone": 500,
    "description": "Shopkeepers show you what they keep in the back: 4 more goods in every shop, and goods worth up to 50% more than usual.",
    "modifiers": [{"modify": "stock", "add": 4}, {"modify": "stock_worth", "factor": 1.5}]},
