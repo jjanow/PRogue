@@ -937,6 +937,8 @@ def test_the_borg_takes_the_first_perk_without_a_random_number(game: Game) -> No
     ('lunge', [(8, 5)], 500), ('parry', [(6, 5)], 500), ('whirling_blade', [(6, 5), (4, 5)], 500),
     ('arrow_storm', [(12, 5), (12, 8)], 500), ('unbroken', [(6, 5)], 200), ('vanish', [(6, 5)], 100),
     ('shadowstep', [(6, 5)], 100), ('field_surgery', [], 200), ('overload', [(12, 5)], 500),
+    ('size_up', [(8, 5)], 500), ('quarry', [(8, 5)], 500), ('awaken_arms', [(6, 5)], 500),
+    ('cover_your_tracks', [(6, 5)], 100),
     ('hook', [(8, 5)], 500), ('wide_sweep', [(7, 5), (4, 5)], 500), ('steel_rain', [(8, 5), (8, 7)], 500),
 ])
 def test_the_borg_uses_its_active_perks(game: Game, perk_id: str, foes: list[tuple[int, int]], health: int) -> None:
