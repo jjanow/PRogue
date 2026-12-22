@@ -21,85 +21,193 @@
    "assets": [
     {
      "key": "dungeon_floor",
-     "kind": "terrain",
+     "kind": "blocks",
      "ids": [
       "dungeon.floor"
      ],
      "prompt": "An edge-to-edge seamless square game texture of dark charcoal slate flagstones for a medieval dungeon, directly overhead, low contrast, the entire frame is flat floor, tiny muted cracks, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
      "seed": 4101,
-     "ramp": [
-      "#1b2028",
-      "#414752"
+     "accepted": true,
+     "block": [
+      10,
+      10
      ],
-     "accepted": true
+     "codes": "kgg",
+     "joint": "k"
     },
     {
      "key": "dungeon_wall",
-     "kind": "terrain",
+     "kind": "blocks",
      "ids": [
       "dungeon.wall"
      ],
      "prompt": "An edge-to-edge square seamless top-down dungeon wall texture, chunky cool blue-gray stone blocks, flat stone masonry graphic, balanced dark outlines, cooler and visibly lighter than black dungeon floor, no objects, no border, simple few colors suited to a 24-pixel video game tile.",
      "seed": 4102,
-     "ramp": [
-      "#293b4a",
-      "#65879b"
+     "accepted": true,
+     "block": [
+      10,
+      5
      ],
+     "codes": "gGs",
+     "joint": "k",
+     "bevel": true
+    },
+    {
+     "key": "dungeon_wall_caves",
+     "ids": [
+      "dungeon.wall.caves"
+     ],
+     "kind": "motif",
+     "master": "world_hill",
+     "seed": 8101,
+     "base": "r",
+     "size": [
+      8,
+      6
+     ],
+     "outline": "k",
+     "spacing": 6.5,
+     "crossing": true,
+     "specks": "RRR",
+     "ramp": "RRmmM",
+     "accepted": true
+    },
+    {
+     "key": "dungeon_wall_crypts",
+     "ids": [
+      "dungeon.wall.crypts"
+     ],
+     "kind": "blocks",
+     "master": "dungeon_wall",
+     "block": [
+      10,
+      5
+     ],
+     "bevel": true,
+     "codes": "Gsw",
+     "joint": "g",
+     "accepted": true
+    },
+    {
+     "key": "dungeon_wall_forges",
+     "ids": [
+      "dungeon.wall.forges"
+     ],
+     "kind": "blocks",
+     "master": "dungeon_wall",
+     "block": [
+      10,
+      5
+     ],
+     "bevel": true,
+     "codes": "rxR",
+     "joint": "k",
+     "accepted": true
+    },
+    {
+     "key": "dungeon_wall_abyss",
+     "ids": [
+      "dungeon.wall.abyss"
+     ],
+     "kind": "blocks",
+     "master": "dungeon_wall",
+     "block": [
+      10,
+      5
+     ],
+     "bevel": true,
+     "codes": "nuc",
+     "joint": "k",
+     "accepted": true
+    },
+    {
+     "key": "dungeon_wall_maze",
+     "ids": [
+      "dungeon.wall.maze"
+     ],
+     "kind": "blocks",
+     "master": "dungeon_wall",
+     "block": [
+      10,
+      5
+     ],
+     "bevel": true,
+     "codes": "fFh",
+     "joint": "k",
+     "accepted": true
+    },
+    {
+     "key": "dungeon_wall_vault",
+     "ids": [
+      "dungeon.wall.vault"
+     ],
+     "kind": "blocks",
+     "master": "dungeon_wall",
+     "block": [
+      10,
+      5
+     ],
+     "bevel": true,
+     "codes": "tTC",
+     "joint": "k",
      "accepted": true
     },
     {
      "key": "door_closed",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.door.closed",
       "dungeon.door",
       "town.door.closed",
       "town.door"
      ],
-     "prompt": "Single closed medieval dungeon door sprite, head-on at a slightly high angle, warm burnt orange oak planks, thick charcoal iron frame and tiny gold latch, big simple shapes for a 24 pixel game tile. Isolated centered full object on pure white, no floor, no shadow, no text.",
-     "seed": 4103,
-     "accepted": true
+     "prompt": "Single tall closed brown wooden door with a rounded arched top and vertical planks, small yellow round knob on the right, set in a light grey stone arch, flat front view, tall, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7403,
+     "accepted": true,
+     "bleed": true
     },
     {
      "key": "door_open",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.door.open",
       "town.door.open"
      ],
-     "prompt": "Single open medieval doorway sprite, head-on at a slightly high angle, a thick charcoal iron door frame with the warm burnt orange oak door swung fully open against one side, dark empty passage in the middle, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4301,
-     "accepted": true
+     "prompt": "Single tall empty light grey stone archway with a rounded arched top and a solid black opening, a thin strip of brown wooden door swung open at the left edge, flat front view, tall, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7424,
+     "accepted": true,
+     "bleed": true
     },
     {
      "key": "door_locked",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.door.locked",
       "town.door.locked"
      ],
-     "prompt": "Single closed medieval dungeon door sprite, head-on at a slightly high angle, warm burnt orange oak planks crossed by heavy charcoal iron bands, a big bright brass padlock in the middle, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4312,
-     "accepted": true
+     "prompt": "Single tall closed dark brown wooden door with a rounded arched top, a huge bright yellow padlock in the middle, two crossed iron chains, set in a light grey stone arch, flat front view, tall, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7412,
+     "accepted": true,
+     "bleed": true
     },
     {
      "key": "stair_down",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.stair.down"
      ],
-     "prompt": "Single tiny game sprite of a square stone stairwell opening in the floor with gray steps descending into deep black darkness, seen from directly overhead, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4323,
+     "prompt": "Single stone staircase descending to the right into a black hole, five grey steps in side view going down from upper left to lower right, black behind the steps, square light grey stone frame around it, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7333,
      "accepted": true
     },
     {
      "key": "stair_up",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.stair.up"
      ],
-     "prompt": "Single tiny game sprite of a short flight of pale gray stone stairs rising upward toward the viewer, three-quarter overhead view, lit light steps, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4332,
+     "prompt": "Single wide straight flight of five light grey stone steps going up away from the viewer, each step a bright top and dark grey riser, front view, square, symmetrical, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7042,
      "accepted": true
     }
    ]
@@ -108,95 +216,34 @@
    "name": "Actors",
    "assets": [
     {
-     "key": "player",
-     "kind": "sprite",
-     "ids": [
-      "player"
-     ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a brave human adventurer in a teal hooded cloak with a bright cream face and small iron sword, short compact silhouette, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including boots, isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4104,
-     "accepted": true
-    },
-    {
      "key": "townsfolk",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "npc"
      ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a friendly medieval villager in a plain brown tunic and green apron with a straw hat, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4401,
-     "accepted": true
-    },
-    {
-     "key": "giant_rat",
-     "kind": "sprite",
-     "ids": [
-      "monster.giant_rat"
-     ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a giant copper-brown rat crawling left, long pink tail curled close to its body, pale tan ears and snout, strong charcoal outline, squat broad silhouette, few colors, readable at 24 pixels. Entire creature isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4105,
-     "height": 0.85,
-     "accepted": true
-    },
-    {
-     "key": "skeleton",
-     "kind": "sprite",
-     "ids": [
-      "monster.skeleton"
-     ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a menacing upright ivory skeleton with dark eye sockets and a small rusty shield, strong dark outline, compact skull and body, big simple pixel shapes readable at 24 pixels. Entire creature including feet, centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4106,
-     "accepted": true
-    },
-    {
-     "key": "humanoid",
-     "kind": "sprite",
-     "ids": [
-      "monster.family.humanoid"
-     ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a snarling green-skinned goblin raider in a ragged red tunic holding a crude rusty dagger, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4412,
+     "prompt": "Single tiny iconic villager figure facing front, bright green tunic, brown trousers, yellow straw hat, empty hands, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7052,
      "accepted": true
     },
     {
      "key": "undead",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
-      "monster.family.undead"
+      "monster.family.undead",
+      "world.monster.family.undead"
      ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a shambling rotting zombie with pale sickly light green skin, a bright bone-white face and torn tan rags and outstretched arms, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4424,
-     "accepted": true
-    },
-    {
-     "key": "beast",
-     "kind": "sprite",
-     "ids": [
-      "monster.family.animal"
-     ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a snarling gray wolf facing left, bared white fangs, bushy tail, squat four-legged silhouette, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4432,
-     "height": 0.85,
-     "accepted": true
-    },
-    {
-     "key": "monster",
-     "kind": "sprite",
-     "ids": [
-      "monster"
-     ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a hunched purple horned shadow fiend with glowing yellow eyes and long claws, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4441,
+     "prompt": "Single tiny iconic green-grey zombie figure facing front, arms stretched forward, ragged blue trousers, hollow black eyes, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7063,
      "accepted": true
     },
     {
      "key": "hollow_king",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "monster.malgareth_the_hollow_king"
      ],
-     "prompt": "Single tiny game sprite, three-quarter overhead view of a towering undead lich king in a tattered crimson robe, bone-white skull face with glowing cyan eyes, a jagged gold crown and a dark staff, imposing silhouette, strong dark outline, big simple pixel shapes, readable at 24 pixels. Entire body including feet, isolated centered on pure white, no floor, no shadow, no text.",
-     "seed": 4453,
+     "prompt": "Single tiny iconic skeleton king figure facing front, tall golden crown, white skull face with red eyes, long dark red robe, big black sword, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7073,
      "accepted": true
     }
    ]
@@ -206,86 +253,94 @@
    "assets": [
     {
      "key": "potion",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.potion",
       "item.drink"
      ],
      "prompt": "Single tiny item sprite of a bright magenta potion in a round purple glass bottle with a short neck and yellow cork, three-quarter overhead view, bright ivory glint, strong charcoal outline, compact bold shapes readable at 16 pixels. Entire bottle centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 4107,
-     "width": 0.55,
-     "accepted": true
+     "accepted": true,
+     "width": 0.65,
+     "height": 0.65,
+     "colours": "xXWPmM"
     },
     {
      "key": "scroll",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.scroll"
      ],
-     "prompt": "Single tiny item sprite of a rolled cream parchment scroll tied with a red ribbon, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4502,
-     "width": 0.7,
+     "prompt": "Single unrolled cream parchment scroll with rolled ends at top and bottom and three brown lines of writing, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7083,
+     "width": 0.75,
+     "height": 0.75,
      "accepted": true
     },
     {
      "key": "book",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.book"
      ],
      "prompt": "Single tiny item sprite of a closed thick spellbook with a deep blue leather cover and a gold rune on the front, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 4512,
-     "width": 0.7,
-     "accepted": true
+     "accepted": true,
+     "width": 0.75,
+     "height": 0.75
     },
     {
      "key": "food",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.food"
      ],
      "prompt": "Single tiny item sprite of a round golden-brown loaf of bread with a wedge of yellow cheese, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 4521,
-     "width": 0.7,
-     "accepted": true
+     "accepted": true,
+     "width": 0.75,
+     "height": 0.75
     },
     {
      "key": "gold",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.gold"
      ],
      "prompt": "Single tiny item sprite of a small pile of shiny gold coins, three-quarter overhead view, bright yellow and warm orange, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 4533,
-     "width": 0.7,
-     "accepted": true
+     "accepted": true,
+     "width": 0.75,
+     "height": 0.75
     },
     {
      "key": "ammo",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.ammo"
      ],
-     "prompt": "Single tiny item sprite of a small bundle of three wooden arrows with gray iron tips and white feather fletching lying diagonally, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4541,
+     "prompt": "Two long thin wooden arrows crossed in an X shape, light grey steel arrowheads at the top, white feather fletching at the bottom, flat view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7302,
      "width": 0.75,
+     "height": 0.75,
      "accepted": true
     },
     {
      "key": "weapon",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.weapon",
       "item.missile_weapon"
      ],
-     "prompt": "Single tiny item sprite of a steel short sword with a brown leather grip and a brass crossguard lying diagonally, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4551,
-     "width": 0.75,
+     "prompt": "Single short broad steel sword lying diagonally, bright white blade, yellow crossguard, brown grip, flat side view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7101,
+     "width": 0.8,
+     "height": 0.8,
      "accepted": true
     },
     {
      "key": "armour",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.armor",
       "item.helmet",
@@ -296,48 +351,52 @@
       "item.gauntlets",
       "item.girdle"
      ],
-     "prompt": "Single tiny item sprite of a steel chainmail shirt with short sleeves and a brown leather collar laid flat, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4563,
-     "width": 0.75,
+     "prompt": "Single steel breastplate body armour, light grey metal with a bright white highlight, short sleeves, brown belt, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7112,
+     "width": 0.8,
+     "height": 0.8,
      "accepted": true
     },
     {
      "key": "jewellery",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.ring",
       "item.amulet"
      ],
-     "prompt": "Single tiny item sprite of a gold ring set with a large glittering red ruby, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4573,
-     "width": 0.55,
+     "prompt": "Single thick gold ring with one big red square gem on top, front view, big hole in the middle, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7122,
+     "width": 0.65,
+     "height": 0.65,
      "accepted": true
     },
     {
      "key": "artifact",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "item.artifact"
      ],
-     "prompt": "Single tiny item sprite of a glowing ornate golden relic amulet with a large radiant cyan gem and a bright magical aura, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4582,
-     "width": 0.7,
+     "prompt": "Single golden royal crown with three points and big red and blue gems, front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7131,
+     "width": 0.75,
+     "height": 0.75,
      "accepted": true
     },
     {
      "key": "trap",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "trap.found"
      ],
-     "prompt": "Single tiny game sprite of a rusty iron spiked pressure plate trap set into the floor with sharp steel spikes, seen from above, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4593,
-     "width": 0.8,
+     "prompt": "Single round pit trap, a black circular hole with a ring of eight tall sharp white steel spikes standing up in it, grey rim, seen from above, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7311,
+     "width": 0.85,
+     "height": 0.85,
      "accepted": true
     },
     {
      "key": "altar",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.altar"
      ],
@@ -347,7 +406,7 @@
     },
     {
      "key": "fountain",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.fountain"
      ],
@@ -357,17 +416,18 @@
     },
     {
      "key": "forge",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.forge"
      ],
-     "prompt": "Single tiny game sprite of a blacksmith forge, a dark iron anvil beside a stone hearth with glowing orange coals, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4622,
-     "accepted": true
+     "prompt": "Single large black iron blacksmith anvil with a pointed horn, on a brown wooden block, a small orange glowing hot bar lying on top, flat side view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7324,
+     "accepted": true,
+     "colours": "gGsqYRm"
     },
     {
      "key": "herb_bush",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "dungeon.herb_bush"
      ],
@@ -382,83 +442,78 @@
    "assets": [
     {
      "key": "town_floor",
-     "kind": "terrain",
+     "kind": "blocks",
      "ids": [
       "town.floor"
      ],
      "prompt": "An edge-to-edge seamless square game texture of worn warm gray cobblestone town street, directly overhead, the entire frame is flat cobbles, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
      "seed": 4701,
-     "ramp": [
-      "#2e2a26",
-      "#6b6257"
+     "accepted": true,
+     "block": [
+      5,
+      5
      ],
-     "accepted": true
+     "codes": "gGG",
+     "joint": "g"
     },
     {
      "key": "town_indoor_floor",
-     "kind": "terrain",
+     "kind": "blocks",
      "ids": [
       "town.indoor_floor"
      ],
      "prompt": "An edge-to-edge seamless square game texture of brown wooden floorboards running horizontally, directly overhead, the entire frame is flat floor planks, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
      "seed": 4712,
-     "ramp": [
-      "#2f2117",
-      "#7a5636"
+     "accepted": true,
+     "block": [
+      20,
+      5
      ],
-     "accepted": true
+     "codes": "RmM",
+     "joint": "r"
     },
     {
      "key": "town_wall",
-     "kind": "terrain",
+     "kind": "blocks",
      "ids": [
       "town.wall"
      ],
      "prompt": "An edge-to-edge seamless square game texture of a sturdy sandstone brick building wall, large tan bricks with dark mortar, directly overhead, the entire frame is flat brick masonry, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
      "seed": 4721,
-     "ramp": [
-      "#3f352c",
-      "#a08d74"
+     "accepted": true,
+     "block": [
+      10,
+      5
      ],
-     "accepted": true
+     "codes": "Gsw",
+     "joint": "k",
+     "bevel": true
     },
     {
      "key": "counter",
-     "kind": "terrain",
+     "kind": "counter",
      "ids": [
       "town.counter"
      ],
      "prompt": "An edge-to-edge seamless square game texture of a polished light oak shop counter top, wide horizontal boards, directly overhead, the entire frame is flat smooth wood, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
      "seed": 4731,
-     "ramp": [
-      "#4a3220",
-      "#b08452"
-     ],
-     "accepted": true
+     "accepted": true,
+     "codes": "mMp",
+     "joint": "r"
     },
     {
      "key": "gate",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.gate"
      ],
-     "prompt": "Single tiny game sprite of a tall wooden town gate with an arched stone frame and open iron-banded doors, head-on at a slightly high angle, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4743,
-     "accepted": true
-    },
-    {
-     "key": "dungeon_entrance",
-     "kind": "sprite",
-     "ids": [
-      "town.dungeon_entrance"
-     ],
-     "prompt": "Single tiny game sprite of a dark cave entrance in a pile of gray boulders with black darkness inside, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4752,
+     "prompt": "Single wide grey stone town gate arch with battlements and a raised black iron portcullis above an open black passage, flat front view, square, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7161,
      "accepted": true
     },
     {
      "key": "shopkeeper",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.shopkeeper",
       "dungeon.shopkeeper"
@@ -469,63 +524,42 @@
     },
     {
      "key": "quest_board",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.quest_board"
      ],
-     "prompt": "Single tiny game sprite of a wooden notice board on two posts covered with pinned cream paper notices, head-on at a slightly high angle, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4772,
+     "prompt": "Single brown wooden notice board on two posts with four white paper notes pinned on it, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7183,
      "accepted": true
     },
     {
      "key": "bank",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.bank"
      ],
      "prompt": "Single tiny game sprite of a heavy iron-bound wooden treasure chest with a gold lock, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 4782,
-     "width": 0.8,
-     "accepted": true
+     "accepted": true,
+     "width": 0.9,
+     "height": 0.9
     },
     {
      "key": "bridge",
-     "kind": "terrain",
+     "kind": "blocks",
      "ids": [
       "town.bridge"
      ],
      "prompt": "An edge-to-edge seamless square game texture of weathered wooden bridge planks running vertically with dark gaps, directly overhead, the entire frame is flat planks, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
      "seed": 4822,
-     "ramp": [
-      "#3a2a1c",
-      "#9a7448"
+     "accepted": true,
+     "block": [
+      20,
+      4
      ],
-     "accepted": true
-    },
-    {
-     "key": "water",
-     "kind": "terrain",
-     "ids": [
-      "town.water"
-     ],
-     "prompt": "An edge-to-edge seamless square game texture of deep blue lake water with small light ripples, directly overhead, the entire frame is flat water, few flat colors, edges tile seamlessly. No border, no lighting gradient, no perspective, no objects.",
-     "seed": 4831,
-     "ramp": [
-      "#10263a",
-      "#3c78a0"
-     ],
-     "accepted": true
-    },
-    {
-     "key": "tree",
-     "kind": "sprite",
-     "ids": [
-      "town.tree",
-      "dungeon.tree"
-     ],
-     "prompt": "Single tiny game sprite of one round leafy green oak tree with a short brown trunk, three-quarter overhead view, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
-     "seed": 4891,
-     "accepted": true
+     "codes": "RmM",
+     "joint": "r",
+     "upright": true
     }
    ]
   },
@@ -534,7 +568,7 @@
    "assets": [
     {
      "key": "shop_sign_general_store",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.shopkeeper.general_store",
       "dungeon.shopkeeper.general_store"
@@ -545,29 +579,29 @@
     },
     {
      "key": "shop_sign_armorer",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.shopkeeper.armorer",
       "dungeon.shopkeeper.armorer"
      ],
-     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with a big steel knight helmet over a round blue shield on a dark red board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
-     "seed": 5114,
+     "prompt": "Single square hanging shop sign, brown wooden frame, a big light grey steel shield with a red cross on a plain dark blue board, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7192,
      "accepted": true
     },
     {
      "key": "shop_sign_weaponsmith",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.shopkeeper.weaponsmith",
       "dungeon.shopkeeper.weaponsmith"
      ],
-     "prompt": "Single tiny game sprite of a square hanging wooden shop sign on a short dark iron bracket, head-on, the board painted with two crossed steel swords with brass hilts on a dark brown board, filling most of the board, strong charcoal outline, compact bold shapes readable at 24 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text, no letters.",
-     "seed": 5121,
+     "prompt": "Single square hanging shop sign, brown wooden frame, one big upright white steel sword with a yellow hilt on a plain dark red board, flat front view, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
+     "seed": 7202,
      "accepted": true
     },
     {
      "key": "shop_sign_alchemist",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.shopkeeper.alchemist",
       "dungeon.shopkeeper.alchemist"
@@ -578,7 +612,7 @@
     },
     {
      "key": "shop_sign_magic_shop",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.shopkeeper.magic_shop",
       "dungeon.shopkeeper.magic_shop"
@@ -589,7 +623,7 @@
     },
     {
      "key": "shop_sign_bookshop",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.shopkeeper.bookshop",
       "dungeon.shopkeeper.bookshop"
@@ -600,7 +634,7 @@
     },
     {
      "key": "shop_sign_temple",
-     "kind": "sprite",
+     "kind": "icon",
      "ids": [
       "town.shopkeeper.temple",
       "dungeon.shopkeeper.temple"
@@ -679,7 +713,8 @@
      "key": "world_water",
      "kind": "motif",
      "ids": [
-      "world.water"
+      "world.water",
+      "town.water"
      ],
      "prompt": "Single small curling light blue wavelet, a wide low wave crest shape, drawn like a detail of a late-1980s 16-bit home computer RPG map tile, only three flat colours, no gradients, chunky pixels, extremely simple bold shape readable at 8 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6131,
@@ -934,7 +969,9 @@
      "key": "world_tree",
      "kind": "icon",
      "ids": [
-      "world.tree"
+      "world.tree",
+      "town.tree",
+      "dungeon.tree"
      ],
      "prompt": "Single round leafy green oak tree with a short brown trunk, lit from the upper left, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6281,
@@ -992,7 +1029,8 @@
      "key": "world_dungeon",
      "kind": "icon",
      "ids": [
-      "world.dungeon"
+      "world.dungeon",
+      "town.dungeon_entrance"
      ],
      "prompt": "Single dark arched dungeon doorway of grey stone set in a small rocky brown mound, black opening, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6331,
@@ -1058,7 +1096,8 @@
      "key": "world_player",
      "kind": "icon",
      "ids": [
-      "player.world"
+      "player.world",
+      "player"
      ],
      "prompt": "Single tiny iconic adventurer figure facing front, blue tunic, brown boots, short brown hair, holding a sword upright in one hand and a round shield in the other, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6391,
@@ -1068,7 +1107,8 @@
      "key": "world_giant_rat",
      "kind": "icon",
      "ids": [
-      "world.monster.giant_rat"
+      "world.monster.giant_rat",
+      "monster.giant_rat"
      ],
      "prompt": "Single fat brown giant rat in side view with a long curling pink tail, red eye and big ear, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6403,
@@ -1080,7 +1120,8 @@
      "key": "world_kobold",
      "kind": "icon",
      "ids": [
-      "world.monster.kobold"
+      "world.monster.kobold",
+      "monster.kobold"
      ],
      "prompt": "Single tiny iconic kobold figure facing front, small reddish-orange scaly dog-headed creature with pointed ears and horns holding a short spear, legs apart, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6411,
@@ -1091,7 +1132,8 @@
      "key": "world_wolf",
      "kind": "icon",
      "ids": [
-      "world.monster.wolf"
+      "world.monster.wolf",
+      "monster.wolf"
      ],
      "prompt": "Single grey wolf in side view standing on four legs with raised bushy tail and open jaws, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6422,
@@ -1103,7 +1145,8 @@
      "key": "world_animal",
      "kind": "icon",
      "ids": [
-      "world.monster.family.animal"
+      "world.monster.family.animal",
+      "monster.family.animal"
      ],
      "prompt": "Single brown wild boar beast in side view with white tusks, standing on four legs, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6431,
@@ -1115,7 +1158,8 @@
      "key": "world_humanoid",
      "kind": "icon",
      "ids": [
-      "world.monster.family.humanoid"
+      "world.monster.family.humanoid",
+      "monster.family.humanoid"
      ],
      "prompt": "Single tiny iconic green-skinned orc warrior figure facing front holding a raised axe, brown leather armour, legs apart, big head, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6442,
@@ -1125,7 +1169,8 @@
      "key": "world_undead",
      "kind": "icon",
      "ids": [
-      "world.monster.family.undead"
+      "world.monster.skeleton",
+      "monster.skeleton"
      ],
      "prompt": "Single tiny iconic white skeleton warrior figure facing front holding a sword, bones white with black gaps, legs apart, big skull, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6452,
@@ -1136,7 +1181,8 @@
      "key": "world_monster",
      "kind": "icon",
      "ids": [
-      "world.monster"
+      "world.monster",
+      "monster"
      ],
      "prompt": "Single tiny iconic purple horned demon figure facing front with two small spread wings and yellow eyes, legs apart, drawn like a map tile from a late-1980s 16-bit home computer RPG, very few flat saturated colours, no gradients, thick black outline, chunky pixels, simple bold shape readable at 16 pixels. Entire object centered isolated on pure white, no floor, no shadow, no text.",
      "seed": 6462,

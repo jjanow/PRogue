@@ -1,18 +1,13 @@
 """Turn generated artwork into PRogue tiles (development tool; needs Pillow).
 
-Terrain: the master is the centre 360x360 crop of the generated texture, box-filtered to 120x120. A tile is the
-master box-filtered to the tile size, stretched to full contrast, cut to eight grey levels, with opposite edges
-averaged so the tile repeats without a seam, then mapped onto the asset's dark-to-light colour ramp.
-
-Sprites: the master is the proper-pixel-art cut-out. A tile is the master cropped to its opaque pixels,
-box-filtered to fit the tile less a one-pixel margin (scaled by the asset's width and height factors), quantized
-to 18 colours with binary alpha and placed at the bottom centre.
-
-World map: every tile is drawn on a coarse grid of PALETTE codes, 20x20 cells shown at 2x for the 40 px size and
+Every tile, on the world map, in towns and in dungeons, is drawn on a coarse grid of PALETTE codes, 20x20 cells shown at 2x for the 40 px size and
 24x24 cells for the 24 px size. Icons and ground motifs are cut-outs reduced to that grid by a majority vote of
 palette colours. A ground tile scatters its motif over a flat colour; motifs that cross an edge wrap round and are
 the same in every variant, so any two variants join. Roads, rivers, bridges and shores are cut from masks whose
-outermost cells follow one fixed profile, so connecting tiles always meet.
+outermost cells follow one fixed profile, so connecting tiles always meet. Walls, paving and floorboards are courses of
+blocks drawn to repeat across the tile, flecked with the shades of a generated texture.
+
+A texture master is the centre 360x360 crop of the generated picture, box-filtered to 120x120.
 """
 # Pillow's stubs leave some resize and point overloads partly unknown.
 # pyright: reportUnknownMemberType=false
@@ -23,72 +18,24 @@ from collections import Counter
 from random import Random
 from typing import Any, Sequence
 
-from PIL import Image, ImageEnhance, ImageOps
+from PIL import Image, ImageEnhance
 
 from classes.world_tiles import CORNERS, SIDES, connections
 
-TERRAIN_CROP = 360
-TERRAIN_MASTER = 120
-GREY_LEVELS = 8
-SPRITE_COLOURS = 18
+TEXTURE_CROP = 360
+TEXTURE_MASTER = 120
 BINARY_ALPHA = [0] * 128 + [255] * 128
 
 
-def terrain_master(source: Image.Image) -> Image.Image:
+def texture_master(source: Image.Image) -> Image.Image:
     rgb = source.convert("RGB")
-    left = (rgb.width - TERRAIN_CROP) // 2
-    top = (rgb.height - TERRAIN_CROP) // 2
-    crop = rgb.crop((left, top, left + TERRAIN_CROP, top + TERRAIN_CROP))
-    return crop.resize((TERRAIN_MASTER, TERRAIN_MASTER), Image.Resampling.BOX)
+    left = (rgb.width - TEXTURE_CROP) // 2
+    top = (rgb.height - TEXTURE_CROP) // 2
+    crop = rgb.crop((left, top, left + TEXTURE_CROP, top + TEXTURE_CROP))
+    return crop.resize((TEXTURE_MASTER, TEXTURE_MASTER), Image.Resampling.BOX)
 
 
-def _hex(colour: str) -> tuple[int, int, int]:
-    value = colour.lstrip("#")
-    return int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16)
-
-
-def terrain_tile(master: Image.Image, size: int, ramp: tuple[str, str]) -> Image.Image:
-    grey = ImageOps.autocontrast(master.convert("RGB").resize((size, size), Image.Resampling.BOX).convert("L"),
-                                 cutoff=1)
-    pixels = grey.tobytes()
-    levels = [[round(pixels[y * size + x] * (GREY_LEVELS - 1) / 255) for x in range(size)] for y in range(size)]
-    values = [[float(level) for level in row] for row in levels]
-    for row in values:
-        row[0] = row[-1] = (row[0] + row[-1]) / 2
-    for x in range(size):
-        values[0][x] = values[-1][x] = (values[0][x] + values[-1][x]) / 2
-    dark, light = _hex(ramp[0]), _hex(ramp[1])
-    tile = Image.new("RGB", (size, size))
-    for y, row in enumerate(values):
-        for x, value in enumerate(row):
-            t = value / (GREY_LEVELS - 1)
-            tile.putpixel((x, y), tuple(round(d + (l - d) * t) for d, l in zip(dark, light)))
-    return tile.convert("RGBA")
-
-
-def sprite_tile(master: Image.Image, size: int, width: float = 1.0, height: float = 1.0) -> Image.Image:
-    rgba = master.convert("RGBA")
-    alpha = rgba.getchannel("A").point(BINARY_ALPHA)
-    box = alpha.getbbox()
-    if box is None:
-        raise ValueError("sprite master has no opaque pixels")
-    rgba = rgba.crop(box)
-    limit_w = max(1.0, (size - 2) * width)
-    limit_h = max(1.0, (size - 2) * height)
-    scale = min(limit_w / rgba.width, limit_h / rgba.height)
-    target = (max(1, round(rgba.width * scale)), max(1, round(rgba.height * scale)))
-    small = rgba.convert("RGBa").resize(target, Image.Resampling.BOX).convert("RGBA")
-    mask = small.getchannel("A").point(BINARY_ALPHA)
-    colours = small.convert("RGB").quantize(SPRITE_COLOURS, method=Image.Quantize.MEDIANCUT,
-                                            dither=Image.Dither.NONE).convert("RGB")
-    sprite = colours.convert("RGBA")
-    sprite.putalpha(mask)
-    tile = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    tile.paste(sprite, ((size - sprite.width) // 2, size - 1 - sprite.height))
-    return tile
-
-
-# The world map's one palette: 12-bit colours (each hex digit is a channel), named by a code letter.
+# The tileset's one palette: 12-bit colours (each hex digit is a channel), named by a code letter.
 PALETTE = {
     "k": "000", "g": "444", "G": "777", "s": "aaa", "w": "ddd", "W": "fff",
     "n": "005", "b": "008", "B": "22c", "c": "48f", "C": "9df",
@@ -99,7 +46,7 @@ PALETTE = {
     "x": "800", "X": "d22", "q": "f82", "u": "639",
 }
 COLOURS = {code: (int(rgb[0], 16) * 17, int(rgb[1], 16) * 17, int(rgb[2], 16) * 17) for code, rgb in PALETTE.items()}
-WORLD_GRIDS = {40: 20, 24: 24}
+GRIDS = {40: 20, 24: 24}
 CLEAR = "."
 Grid = list[list[str]]
 
@@ -274,6 +221,36 @@ def texture_grid(master: Image.Image, cells: int, codes: str) -> Grid:
              for x in range(cells)] for y in range(cells)]
 
 
+def blocks_grid(master: Image.Image, cells: int, asset: dict[str, Any]) -> Grid:
+    """Courses of ``block`` (width, height on the 20 grid) with ``joint`` lines, every second course shifted by half.
+
+    ``codes`` are the shade, face and light of a block: the texture's flecks use all three, and a ``bevel`` lights
+    the top of each block and shades its foot. ``upright`` turns the courses into columns."""
+    width, height = (side * cells // 20 for side in asset["block"])
+    codes, joint = asset["codes"], asset["joint"]
+    grid = texture_grid(master, cells, codes)
+    for y in range(cells):
+        course, row = divmod(y, height)
+        shift = width // 2 if course % 2 else 0
+        for x in range(cells):
+            if row == height - 1 or (x + shift) % width == width - 1:
+                grid[y][x] = joint
+            elif asset.get("bevel") and row in (0, height - 2):
+                grid[y][x] = codes[0 if row else 2]
+    return [list(column) for column in zip(*grid)] if asset.get("upright") else grid
+
+
+def counter_grid(master: Image.Image, cells: int, asset: dict[str, Any]) -> Grid:
+    """A counter top seen from the front: a lit back edge, a plain top and a dark front."""
+    codes, front = asset["codes"], cells // 5
+    grid = texture_grid(master, cells, codes)
+    grid[0] = [asset["joint"]] * cells
+    grid[1] = [codes[2]] * cells
+    for y in range(cells - front - 1, cells):
+        grid[y] = [asset["joint"] if y in (cells - front - 1, cells - 1) else codes[0]] * cells
+    return grid
+
+
 def profile(cells: int, width: int) -> tuple[int, int]:
     """First and last cell of a path where it crosses a tile edge: the same on all four sides."""
     first = (cells - width + 1) // 2
@@ -387,14 +364,18 @@ def shore_grid(cells: int, side: str) -> Grid:
     return turned if side == "w" else [row[::-1] for row in turned]
 
 
-def world_tiles(kind: str, masters: Sequence[Image.Image], asset: dict[str, Any], size: int) -> dict[str, Image.Image]:
-    """Every tile one world asset gives, by ID. ``masters`` starts with its own; a bridge adds road and river."""
-    cells, name = WORLD_GRIDS[size], asset["ids"][0]
+def make_tiles(kind: str, masters: Sequence[Image.Image], asset: dict[str, Any], size: int) -> dict[str, Image.Image]:
+    """Every tile one asset gives, by ID; IDs after its first share the plain tile. ``masters`` starts with its own; a bridge adds road and river."""
+    cells, name = GRIDS[size], asset["ids"][0]
     if kind == "icon":
         grids = {name: icon_grid(masters[0], cells, asset)}
     elif kind == "motif":
         grids = {name + suffix: ground_grid(masters[0], cells, asset, variant)
-                 for variant, suffix in enumerate(("", ".v1", ".v2"))}
+                 for variant, suffix in enumerate(("", ".v1", ".v2") if name.startswith("world.") else ("",))}
+    elif kind == "blocks":
+        grids = {name: blocks_grid(masters[0], cells, asset)}
+    elif kind == "counter":
+        grids = {name: counter_grid(masters[0], cells, asset)}
     elif name == "world.bridge":
         grids = {f"{name}.{way}": bridge_grid(masters[0], masters[1], masters[2], cells, way) for way in ("ew", "ns")}
         grids[name] = grids[f"{name}.ew"]
@@ -402,8 +383,9 @@ def world_tiles(kind: str, masters: Sequence[Image.Image], asset: dict[str, Any]
         draw = road_grid if name == "world.road" else river_grid
         grids = {name + ("." + sides if sides else ""): draw(masters[0], cells, sides)
                  for sides in ("", *connections())}
+    grids.update({tile_id: grids[name] for tile_id in asset["ids"][1:]})
     return {tile_id: grid_image(grid, size) for tile_id, grid in grids.items()}
 
 
 def shore_tiles(size: int) -> dict[str, Image.Image]:
-    return {f"world.shore.{side}": grid_image(shore_grid(WORLD_GRIDS[size], side), size) for side in (*SIDES, *CORNERS)}
+    return {f"world.shore.{side}": grid_image(shore_grid(GRIDS[size], side), size) for side in (*SIDES, *CORNERS)}

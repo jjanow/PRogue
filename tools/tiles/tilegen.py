@@ -27,7 +27,7 @@ from typing import Any, Sequence
 from PIL import Image
 
 from classes.world_tiles import CORNERS, GROUND, SIDES
-from tools.tiles.process import shore_tiles, sprite_tile, terrain_master, terrain_tile, world_tiles
+from tools.tiles.process import make_tiles, shore_tiles, texture_master
 
 ROOT = Path(__file__).resolve().parents[2]
 BRIEFS = Path(__file__).with_name("briefs.json")
@@ -35,11 +35,12 @@ MASTERS = Path(__file__).with_name("masters")
 TILESET_DIR = ROOT / "tiles" / "default"
 SIZES = (40, 24)
 ATLAS_COLUMNS = 8
-TEXTURES = ("terrain", "texture")  # kinds kept as a full frame; the others are cut out and pixelized
-WORLD_KINDS = ("motif", "texture", "icon")  # drawn on the world map's coarse grid; one asset can give many tiles
+TEXTURES = ("texture", "blocks", "counter")  # kinds kept as a full frame; the others are cut out and pixelized
 UNDERLAYS = {
     "dungeon": "dungeon.floor",
+    "dungeon.tree": "world.grass",
     "town": "town.floor",
+    "town.tree": "world.grass",
     "town.shopkeeper": "town.counter",
     "town.bank": "town.indoor_floor",
     "world": "world.grass",
@@ -66,24 +67,21 @@ def batch_assets(briefs: dict[str, Any], number: int) -> list[dict[str, Any]]:
     return briefs["batches"][number - 1]["assets"]
 
 
-def world_asset_tiles(asset: dict[str, Any], master: Image.Image, size: int) -> dict[str, Image.Image]:
+def master_path(asset: dict[str, Any]) -> Path:
+    """An asset's master: its own, or the one of the asset it names in ``master``."""
+    return MASTERS / f"{asset.get('master', asset['key'])}.png"
+
+
+def asset_tiles(asset: dict[str, Any], master: Image.Image, size: int) -> dict[str, Image.Image]:
     masters = [master]
     if asset["key"] == "world_bridge":
         masters += [Image.open(MASTERS / f"world_{name}.png") for name in ("road", "river")]
-    return world_tiles(asset["kind"], masters, asset, size)
-
-
-def make_tile(asset: dict[str, Any], master: Image.Image, size: int) -> Image.Image:
-    if asset["kind"] in WORLD_KINDS:
-        return world_asset_tiles(asset, master, size)[asset["ids"][0]]
-    if asset["kind"] == "terrain":
-        return terrain_tile(master, size, tuple(asset["ramp"]))
-    return sprite_tile(master, size, asset.get("width", 1.0), asset.get("height", 1.0))
+    return make_tiles(asset["kind"], masters, asset, size)
 
 
 def candidate_master(asset: dict[str, Any], folder: Path) -> Image.Image:
     if asset["kind"] in TEXTURES:
-        return terrain_master(Image.open(folder / "raw.png"))
+        return texture_master(Image.open(folder / "raw.png"))
     return Image.open(folder / "px.png").convert("RGBA")
 
 
@@ -91,7 +89,7 @@ def generate(briefs: dict[str, Any], args: argparse.Namespace) -> None:
     local_llm = Path(os.environ.get("LOCAL_LLM", Path.home() / "repos" / "local-llm"))
     only = set(args.only.split(",")) if args.only else None
     for asset in batch_assets(briefs, args.batch):
-        if only is not None and asset["key"] not in only:
+        if "master" in asset or (only is not None and asset["key"] not in only):
             continue
         for seed in range(asset["seed"], asset["seed"] + args.candidates):
             folder = args.work / asset["key"] / str(seed)
@@ -131,7 +129,7 @@ def sheet(briefs: dict[str, Any], args: argparse.Namespace) -> None:
         for col, folder in enumerate(seeds[asset["key"]]):
             master = candidate_master(asset, folder)
             for size, offset in ((40, 0), (24, 84)):
-                tile = make_tile(asset, master, size)
+                tile = asset_tiles(asset, master, size)[asset["ids"][0]]
                 back = Image.new("RGBA", tile.size, (*floor, 255))
                 back.alpha_composite(tile)
                 image.paste(back.resize((size * 2, size * 2), Image.Resampling.NEAREST),  # pyright: ignore[reportUnknownMemberType]
@@ -159,11 +157,9 @@ def atlas_cells(briefs: dict[str, Any], size: int) -> list[tuple[list[str], Imag
     for asset in assets(briefs):
         if not asset.get("accepted"):
             continue
-        master = Image.open(MASTERS / f"{asset['key']}.png")
-        if asset["kind"] in WORLD_KINDS:
-            cells += [([tile_id], tile) for tile_id, tile in world_asset_tiles(asset, master, size).items()]
-        else:
-            cells.append((asset["ids"], make_tile(asset, master, size)))
+        tiles = asset_tiles(asset, Image.open(master_path(asset)), size)
+        cells.append((asset["ids"], tiles[asset["ids"][0]]))
+        cells += [([tile_id], tile) for tile_id, tile in tiles.items() if tile_id not in asset["ids"]]
     return cells + [([tile_id], tile) for tile_id, tile in shore_tiles(size).items()]
 
 

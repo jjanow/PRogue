@@ -1,14 +1,13 @@
-"""Optional checks of the packaged tile images (Pillow for the rebuild, pygame-ce for pixels)."""
+"""Optional checks of the packaged tile images (needs Pillow)."""
 from __future__ import annotations
 
-import json
-import os
 import tempfile
 import unittest
 from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
+from classes.dungeon_themes import THEME_CONFIG
 from classes.tileset import load_tileset
 from classes.world_tiles import CORNERS, GROUND, RAISED, SIDES, connections, world_tile_ids
 
@@ -28,60 +27,73 @@ class TileBuildTests(unittest.TestCase):
                     self.assertEqual((Path(folder) / name).read_bytes(), (TILESET / name).read_bytes())
 
     def test_every_accepted_tile_records_its_generation(self) -> None:
-        from tools.tiles.tilegen import MASTERS, assets, load_briefs
+        from tools.tiles.tilegen import assets, load_briefs
 
         briefs = load_briefs()
         self.assertTrue({"host", "workflow", "revision", "models"} <= set(briefs["generator"]))
         for asset in assets(briefs):
             with self.subTest(asset=asset["key"]):
                 self.assertTrue(asset.get("accepted"))
-                self.assertTrue(asset["prompt"] and isinstance(asset["seed"], int))
-                self.assertTrue((MASTERS / f"{asset['key']}.png").is_file())
+                if "master" not in asset:  # otherwise it is recoloured from another asset's picture
+                    self.assertTrue(asset["prompt"] and isinstance(asset["seed"], int))
 
     def test_every_master_belongs_to_an_asset(self) -> None:
-        from tools.tiles.tilegen import MASTERS, assets, load_briefs
+        from tools.tiles.tilegen import MASTERS, assets, load_briefs, master_path
 
-        self.assertEqual({path.stem for path in MASTERS.glob("*.png")},
-                         {asset["key"] for asset in assets(load_briefs())})
+        self.assertEqual(set(MASTERS.glob("*.png")), {master_path(asset) for asset in assets(load_briefs())})
 
 
 @unittest.skipUnless(find_spec("PIL") is not None, "Pillow is a development tool")
-class WorldTileTests(unittest.TestCase):
-    """The packaged world tiles, read back as rows of RGBA cells on their coarse grid."""
+class TileStyleTests(unittest.TestCase):
+    """Every packaged tile, read back as rows of RGBA cells on the coarse grid."""
 
-    def setUp(self) -> None:
+    tiles: dict[int, dict[str, list[list[tuple[int, ...]]]]]
+
+    @classmethod
+    def setUpClass(cls) -> None:
         from PIL import Image
 
-        from tools.tiles.process import WORLD_GRIDS
+        from tools.tiles.process import GRIDS
 
-        self.tiles: dict[int, dict[str, list[list[tuple[int, ...]]]]] = {}
+        cls.tiles = {}
         for size, entries in load_tileset(TILESET / "tileset.json").items():
             atlas = Image.open(TILESET / f"tiles-{size}.png").convert("RGBA")
-            data, step = atlas.tobytes(), size // WORLD_GRIDS[size]
-            found = self.tiles[size] = {}
+            data, step = atlas.tobytes(), size // GRIDS[size]
+            found = cls.tiles[size] = {}
             for tile_id, entry in entries.items():
-                if tile_id != "player.world" and not tile_id.startswith("world."):
-                    continue
                 assert entry.cell is not None
                 left, top = entry.cell[0] * size, entry.cell[1] * size
                 pixels = [[tuple(data[((top + y) * atlas.width + left + x) * 4:][:4]) for x in range(size)]
                           for y in range(size)]
                 found[tile_id] = [row[::step] for row in pixels[::step]]
                 blown_up = [[found[tile_id][y // step][x // step] for x in range(size)] for y in range(size)]
-                self.assertEqual(pixels, blown_up, f"{tile_id} is off the {size} px tile's coarse grid")
+                if pixels != blown_up:
+                    raise AssertionError(f"{tile_id} is off the {size} px tile's coarse grid")
 
     @staticmethod
     def edge(tile: list[list[tuple[int, ...]]], side: str) -> list[tuple[int, ...]]:
         return {"n": tile[0], "s": tile[-1], "w": [row[0] for row in tile], "e": [row[-1] for row in tile]}[side]
 
-    def test_every_listed_tile_has_art_at_both_sizes(self) -> None:
-        figures = {"world.monster", *(f"world.monster.{name}" for name in (
-            "giant_rat", "kobold", "wolf", "family.animal", "family.humanoid", "family.undead"))}
+    def test_every_listed_world_tile_has_art_at_both_sizes(self) -> None:
         self.assertEqual(set(self.tiles), {40, 24})
         for tiles in self.tiles.values():
-            self.assertEqual(set(tiles), world_tile_ids() | figures)
+            self.assertLessEqual(world_tile_ids(), set(tiles))
 
-    def test_world_tiles_share_one_small_12_bit_palette(self) -> None:
+    def test_figures_look_the_same_on_the_overworld_and_below(self) -> None:
+        for tiles in self.tiles.values():
+            self.assertEqual(tiles["player"], tiles["player.world"])
+            for tile_id in tiles:
+                if tile_id.startswith("world.monster"):
+                    self.assertEqual(tiles[tile_id], tiles[tile_id.removeprefix("world.")], tile_id)
+
+    def test_every_theme_has_its_own_wall(self) -> None:
+        for tiles in self.tiles.values():
+            walls = [tiles["dungeon.wall"], *(tiles[f"dungeon.wall.{theme}"] for theme in THEME_CONFIG.themes
+                                              if theme != "halls")]
+            for index, wall in enumerate(walls):
+                self.assertNotIn(wall, walls[:index])
+
+    def test_tiles_share_one_small_12_bit_palette(self) -> None:
         from tools.tiles.process import COLOURS
 
         palette = set(COLOURS.values())
@@ -97,6 +109,8 @@ class WorldTileTests(unittest.TestCase):
 
     def test_ground_is_opaque_and_everything_else_is_not(self) -> None:
         ground = {f"world.{name}{variant}" for name in GROUND for variant in ("", ".v1", ".v2")}
+        ground |= {"town.floor", "town.indoor_floor", "town.wall", "town.counter", "town.bridge", "town.water"}
+        ground |= {"dungeon.floor", *(tile_id for tile_id in self.tiles[40] if tile_id.startswith("dungeon.wall"))}
         for size, tiles in self.tiles.items():
             for tile_id, tile in tiles.items():
                 with self.subTest(size=size, tile=tile_id):
@@ -146,51 +160,23 @@ class WorldTileTests(unittest.TestCase):
     def test_motifs_crossing_an_edge_are_whole_in_every_variant(self) -> None:
         from PIL import Image
 
-        from tools.tiles.process import CLEAR, COLOURS, WORLD_GRIDS, ground_layers
-        from tools.tiles.tilegen import MASTERS, assets, load_briefs
+        from tools.tiles.process import CLEAR, COLOURS, GRIDS, ground_layers
+        from tools.tiles.tilegen import assets, load_briefs, master_path
 
         crossing = [asset for asset in assets(load_briefs()) if asset.get("crossing")]
         self.assertTrue(crossing)
         for asset in crossing:
-            master = Image.open(MASTERS / f"{asset['key']}.png")
+            master = Image.open(master_path(asset))
             for size, tiles in self.tiles.items():
-                _, shared = ground_layers(master, WORLD_GRIDS[size], asset, 0)
+                _, shared = ground_layers(master, GRIDS[size], asset, 0)
                 expected = {(x, y): (*COLOURS[code], 255) for y, row in enumerate(shared)
                             for x, code in enumerate(row) if code != CLEAR}
-                edge = WORLD_GRIDS[size] - 1
+                edge = GRIDS[size] - 1
                 self.assertTrue({0, edge} <= {x for x, _ in expected} and {0, edge} <= {y for _, y in expected})
                 for variant in ("", ".v1", ".v2"):
-                    with self.subTest(size=size, tile=asset["ids"][0] + variant):
-                        tile = tiles[asset["ids"][0] + variant]
+                    tile_id = asset["ids"][0] + variant
+                    if variant and not tile_id.startswith("world."):
+                        continue
+                    with self.subTest(size=size, tile=tile_id):
+                        tile = tiles[tile_id]
                         self.assertEqual({(x, y): tile[y][x] for x, y in expected}, expected)
-
-
-@unittest.skipUnless(find_spec("pygame") is not None, "pygame-ce is optional")
-class TileTransparencyTests(unittest.TestCase):
-    def test_terrain_is_opaque_and_sprites_have_transparent_corners(self) -> None:
-        import pygame
-
-        with patch.dict(os.environ, {"SDL_VIDEODRIVER": "dummy"}):
-            pygame.display.init()
-            self.addCleanup(pygame.quit)
-            pygame.display.set_mode((8, 8))
-        # Read the briefs directly: tilegen imports Pillow, which only the tile pipeline needs.
-        briefs = json.loads((ROOT / "tools" / "tiles" / "briefs.json").read_text(encoding="utf-8"))
-        kinds = {tile_id: asset["kind"] for batch in briefs["batches"] for asset in batch["assets"]
-                 for tile_id in asset["ids"] if asset["kind"] in ("terrain", "sprite")}
-        for size, entries in load_tileset(TILESET / "tileset.json").items():
-            atlas = pygame.image.load(TILESET / f"tiles-{size}.png").convert_alpha()
-            for tile_id, entry in entries.items():
-                if tile_id not in kinds:
-                    continue  # a world map tile: WorldTileTests
-                assert entry.cell is not None
-                col, row = entry.cell
-                tile = atlas.subsurface((col * size, row * size, size, size))
-                opaque = pygame.mask.from_surface(tile, 254).count()
-                with self.subTest(size=size, tile=tile_id):
-                    if kinds[tile_id] == "terrain":
-                        self.assertEqual(opaque, size * size)
-                    else:
-                        self.assertGreater(opaque, size * size // 10)
-                        corners = ((0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1))
-                        self.assertEqual([tile.get_at(corner).a for corner in corners], [0, 0, 0, 0])

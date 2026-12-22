@@ -83,9 +83,11 @@ a replacement tileset adds) and **F3** toggles 2× zoom.
 Resize the window to change how much of the map you can see. Closing the window during a run brings up the
 quit confirmation. You can save with **Esc**, then **s**, and continue the same run in the terminal or window.
 
-The bundled tileset covers dungeon terrain and features, the towns and their services, the valley, the
+The bundled tileset draws the overworld, towns and dungeons in one style: chunky pixels and one palette of 32
+colours, in the manner of a late-1980s 16-bit home computer RPG. Each dungeon theme has its own walls. It covers
+dungeon terrain and features, the towns and their services, the overworld, the
 player and townsfolk, a hanging sign for each kind of shop, monster families (with their own art for Giant Rats,
-Skeletons and the Hollow King) and floor item categories. Anything without art, such as herbs, keeps its map glyph. The
+Kobolds, Wolves, Skeletons and the Hollow King) and floor item categories. Anything without art, such as herbs, keeps its map glyph. The
 [tileset notes](tiles/default/README.md) list the fallbacks and where the art came from.
 
 #### Replacement tiles
@@ -632,7 +634,7 @@ PRogue/
 ├── tools/balance_baseline.json # The `check` baseline: every slice's outcome on the fixed seeds
 ├── tests/                 # Unit tests, one file per module, e.g.
 │   ├── conftest.py            # Shared fixtures (minimal game, mock screen, temp morgue dir)
-│   ├── test_combat_system.py  test_ecs.py  test_end_run.py  test_entity.py
+│   ├── test_combat_system.py  test_end_run.py  test_entity.py
 │   ├── test_game.py  test_game_config.py  test_identification.py  test_item.py  test_item_loader.py
 │   ├── test_keybindings_loader.py  test_map_generator.py  test_map_view.py  test_message_log.py
 │   ├── test_level_state.py  test_monster_loader.py  test_morgue.py

@@ -17,8 +17,12 @@ development phases it arrived in.
   `PYTHON` to choose one; options such as `--data-dir` are passed on.
 
 ### Graphical window
-- **Each shop has its own sign** in the window: a sack for the General Store, a helmet and
-  shield for the Armorer, crossed swords for the Weaponsmith, a flask for the Alchemist, an
+- **One art style everywhere.** Towns, dungeons, items and monsters are redrawn to match the
+  overworld: chunky pixels in one palette of 32 colours. Each dungeon theme has its own walls
+  (brown rock in the caves, dark red brick in the forges, and so on), and you and the monsters
+  look the same above and below ground.
+- **Each shop has its own sign** in the window: a sack for the General Store, a
+  shield for the Armorer, a sword for the Weaponsmith, a flask for the Alchemist, an
   orb for the Magic Shop, a book for the Bookseller and a golden sun for the Temple, instead
   of the same merchant everywhere. Dungeon shops use the same signs.
 
