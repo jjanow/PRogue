@@ -579,6 +579,12 @@ def _skill_weapon(p: Entity, skill: str, depth: int) -> None:
     p.equip_item(pieces[0])
 
 
+def _skill_spells(p: Entity, skill: str) -> None:
+    """Someone devoted to a school of magic knows its spells, as far as mana and level allow."""
+    p.known_spells += [s.id for s in SPELLS.values() if skill_system.school_skill(s.school) == skill
+                       and s.id not in p.known_spells and s.mana_cost <= p.max_mana and s.level <= p.level]
+
+
 def perk_skill_value(depth: int) -> int:
     """A skill the character is devoted to when it reaches ``depth``: the slices' pace, without their cap."""
     return min(skill_system.SETTINGS.max_value, skill_system.RANK_POINTS * (2 + depth))
@@ -599,6 +605,7 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
         _slice_gear(game, depth, skill)
         if skill:
             p.skills.values[skill] = max(perk_skill_value(depth), p.skills.values.get(skill, 0))
+            _skill_spells(p, skill)
             if perk and not perks.choose(p, perk):
                 raise ValueError(f"{perk} is out of reach at depth {depth}")
         p.health = p.max_health

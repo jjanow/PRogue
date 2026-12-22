@@ -78,6 +78,7 @@ GAIN_EVENTS = frozenset({
 
 # AI states in which a monster is unaware of the player (Backstab applies).
 UNAWARE_STATES = frozenset({'asleep', 'idle'})
+UNAWARE_EFFECTS = ('sleep', 'off_guard')
 
 
 @dataclass(frozen=True)
@@ -562,8 +563,9 @@ def noise_sources(entity: Entity) -> list[Source]:
 
 
 def is_unaware(target: Entity) -> bool:
-    """A monster that is asleep or idle has not noticed the attacker."""
-    return target.ai_state.state in UNAWARE_STATES or target.has_effect('sleep')
+    """A monster that is asleep or idle has not noticed the attacker; one off guard doesn't see the blow coming."""
+    return target.ai_state.state in UNAWARE_STATES or any(
+        target.has_effect(effect) for effect in UNAWARE_EFFECTS)
 
 
 def backstab_multiplier(attacker: Entity, target: Entity) -> float:

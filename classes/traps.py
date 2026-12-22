@@ -346,10 +346,10 @@ def adjacent_known_traps(game: Game) -> list[Trap]:
 def attempt_disarm(game: Game, trap: Trap, config: TrapConfig = TRAP_CONFIG) -> bool:
     """Try to disarm ``trap``. Success removes it; failure may set it off
     (``fail_trigger_chance``). Returns True when it was disarmed."""
-    from classes import skill_system
+    from classes import perks, skill_system
     ttype = trap_type(trap.kind, config)
-    chance = disarm_chance(game.player.get_stat('dexterity'), ttype.difficulty,
-                           skill_system.disarm_rank(game.player), config=config.disarm)
+    chance = perks.tinkering(game.player, disarm_chance(
+        game.player.get_stat('dexterity'), ttype.difficulty, skill_system.disarm_rank(game.player), config=config.disarm))
     disarmed = random.random() < chance
     game.messages.extend(skill_system.practice(
         game.player, skill_system.LOCKPICKING, 'disarm_attempt', skill_system.depth_difficulty(game.dungeon_level),
@@ -359,17 +359,34 @@ def attempt_disarm(game: Game, trap: Trap, config: TrapConfig = TRAP_CONFIG) -> 
             game.traps.remove(trap)
         game.trap_events += 1
         game.messages.append(f"You disarm the {ttype.name}.")
+        perks.emit(game.player, 'disarm')
         return True
-    if random.random() < config.disarm.fail_trigger_chance:
+    if random.random() < perks.modify(game.player, 'sprung', config.disarm.fail_trigger_chance):
         game.messages.append(f"You fumble and set off the {ttype.name}!")
-        trigger_trap(game, trap, config)
+        _go_off(game, trap, config)
     else:
         game.messages.append(f"You fail to disarm the {ttype.name}.")
     return False
 
 
 def trigger_trap(game: Game, trap: Trap, config: TrapConfig = TRAP_CONFIG) -> None:
-    """Set off ``trap`` on the player. The trap becomes known first (it stays armed)."""
+    """The player stepped on ``trap``: it goes off, unless a perk (``sprung``) keeps it from that.
+    Either way it is known from now on (it stays armed)."""
+    from classes import perks
+    chance = perks.modify(game.player, 'sprung', 1)
+    if chance < 1 and random.random() >= chance:
+        name = trap_type(trap.kind, config).name
+        game.messages.append(f"The {name} clicks under your foot, but you are off it before it can go off.")
+        if trap.hidden:
+            _trap_lesson(game, trap, False)
+        trap.hidden = False
+        game.trap_events += 1
+        return
+    _go_off(game, trap, config)
+
+
+def _go_off(game: Game, trap: Trap, config: TrapConfig) -> None:
+    """What ``trap`` does to the player."""
     ttype = trap_type(trap.kind, config)
     if trap.hidden:
         game.messages.append(f"You trigger a hidden {ttype.name}!")

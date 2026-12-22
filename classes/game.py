@@ -2535,7 +2535,7 @@ class Game:
         """Try to disarm ``trap`` (Dex-based; failing may set it off); takes a turn."""
         trap_system.attempt_disarm(self, trap)
         if not self.game_over:
-            self.process_turn()
+            perks.tinkered(self)
 
     def check_collisions(self) -> None:
         for item in self.items[:]:
@@ -3751,10 +3751,9 @@ class Game:
         enemy_at_position = next((e for e in self.enemies if e.x == new_x and e.y == new_y), None)
 
         if enemy_at_position:
-            from classes.systems.ai_system import COMBAT_NOISE
             if self._refused('melee'):
                 return
-            self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE)
+            self.emit_noise(self.player.x, self.player.y, perks.strike_noise(self.player, enemy_at_position))
             self.combat(self.player, enemy_at_position)
         elif (npc := town_life.npc_at(self, new_x, new_y)) is not None:
             town_life.bump_npc(self, npc)
@@ -3857,20 +3856,24 @@ class Game:
         locks = skill_system.SETTINGS.locks
         p = self.player
         can_pick = skill_system.has_rank(p, skill_system.LOCKPICKING)
-        if can_pick and skill_system.lockpick_chance(p, self.dungeon_level) >= skill_system.bash_chance(p):
+        chance = perks.tinkering(p, skill_system.lockpick_chance(p, self.dungeon_level)) if can_pick else 0.0
+        if can_pick and chance >= skill_system.bash_chance(p):
             self.messages.append("The door is locked. You try to pick the lock...")
             challenge = (skill_system.depth_difficulty(self.dungeon_level),
                          skill_system.place(self.dungeon_id, self.dungeon_level, x, y))
-            opened = random.random() < skill_system.lockpick_chance(p, self.dungeon_level)
+            opened = random.random() < chance
             self.messages.extend(skill_system.practice(
                 p, skill_system.LOCKPICKING, 'lock_attempt', *challenge, opened))
             if opened:
                 self.messages.append("The lock clicks open.")
                 self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_opened', *challenge))
                 self._unlock_door(x, y)
+                perks.emit(p, 'unlock')
             else:
                 self.messages.append("You fail to pick the lock.")
                 self.emit_noise(x, y, locks.pick_fail_noise)
+            perks.tinkered(self)
+            return
         else:
             self.messages.append("The door is locked. You throw your weight against it...")
             self.emit_noise(x, y, locks.bash_noise)

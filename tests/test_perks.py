@@ -68,6 +68,13 @@ def wield(g: Game, name: str) -> None:
     g.player.equip_item(pack(g, name))
 
 
+def wield_both(g: Game) -> None:
+    """A dagger in each hand."""
+    g.player.skills.values['Dual Wielding'] = max(100, g.player.skills.values.get('Dual Wielding', 0))
+    wield(g, 'Dagger')
+    next(s for s in g.player.equipment.values() if s['name'] == 'shield')['item'] = pack(g, 'Dagger')
+
+
 def add_monster(g: Game, x: int, y: int, health: float = 200) -> Entity:
     m = Entity(x, y, 'g', 'goblin', health, 1, 0)
     m.speed, m.perception = 100, 20
@@ -103,7 +110,7 @@ def test_every_slot_offers_two_perks_and_every_engine_part_is_used() -> None:
     whens += [b.when for p in PERKS.values() for b in p.bonuses]
     whens += [p.active.when for p in PERKS.values() if p.active is not None]
     assert {m.name for p in PERKS.values() for m in p.modifiers} == set(MODIFIERS)
-    assert {t.on for p in PERKS.values() for t in p.triggers} == set(EVENTS) - {'struck'}  # see the test of it
+    assert {t.on for p in PERKS.values() for t in p.triggers} == set(EVENTS)
     assert {key for when in whens for key in when} == set(CONDITIONS)
     assert {a['do'] for p in PERKS.values() for a in p.actions()} == set(ACTIONS)
 
@@ -155,7 +162,7 @@ def test_an_id_twice_is_an_error() -> None:
 
 def test_a_choice_opens_at_the_milestone_once_and_is_permanent(game: Game) -> None:
     p = game.player
-    p.skills.values.update({'Swords': 249, 'Lockpicking': 1000})  # no such perks in the data: nothing to offer
+    p.skills.values.update({'Swords': 249, 'Tracking': 1000})  # no such perks in the data: nothing to offer
     game.process_turn()
     assert perks.pending(p) == [] and 'choose a perk' not in texts(game)
     p.skills.values['Swords'] = 500
@@ -465,6 +472,40 @@ def test_confusion_spoils_a_lunge(game: Game) -> None:
     assert foe.health == 200 and 'You stumble' in texts(game)
 
 
+def test_both_hands_need_two_weapons_and_a_feint_opens_one_blow(game: Game) -> None:
+    give(game, 'cross_cut', 'feint')
+    game.player.skills.values['Backstab'] = 1000
+    foe = add_monster(game, 6, 5)
+    assert not perks.use(game, PERKS['cross_cut'], (6, 5)) and 'a melee weapon in each hand' in texts(game)
+    wield_both(game)
+    turn = game.turn_count
+    with patch('classes.rng.random', return_value=SURE):
+        assert perks.use(game, PERKS['feint'], (6, 5)) and game.turn_count == turn
+        assert skill_system.is_unaware(foe) and foe.ai_state.state == 'alert'
+        assert perks.use(game, PERKS['cross_cut'], (6, 5))
+    assert texts(game).count('(sneak attack)') == 1 and 'with the off hand' in texts(game)
+    assert not skill_system.is_unaware(foe)
+
+
+def test_banish_sends_a_foe_far_off_but_not_a_boss(game: Game) -> None:
+    give(game, 'banish')
+    foe, boss = add_monster(game, 8, 5), add_monster(game, 5, 8)
+    boss.abilities.flags = {'boss'}
+    assert not perks.use(game, PERKS['banish'], (5, 8)) and "can't be sent away" in texts(game)
+    with patch.object(game, 'get_random_floor', side_effect=[(7, 7), (30, 9), None, (9, 9), (12, 3)]), \
+            patch.object(game, 'process_turn'):
+        assert perks.use(game, PERKS['banish'], (8, 5))
+    assert (foe.x, foe.y, foe.ai_state.state) == (30, 9, 'idle') and game.player.mana == 44
+
+
+def test_a_trap_that_does_not_go_off_is_found(game: Game) -> None:
+    give(game, 'soft_step')
+    game.traps = [Trap(6, 5, 'alarm')]
+    with patch('classes.rng.random', return_value=0.5):
+        game.player_move_or_attack(1, 0)
+    assert not game.traps[0].hidden and 'before it can go off' in texts(game) and 'shrill' not in texts(game)
+
+
 # ----------------------------------------------------------------------
 # Every perk does something
 # ----------------------------------------------------------------------
@@ -484,12 +525,12 @@ def hit_from(g: Game, attack: str) -> Entity:
 
 
 # A melee weapon for every weapon skill whose perks need one (the fixture has a sword in hand).
-ARMS = {'Daggers': 'Dagger', 'Axes': 'Battle Axe', 'Blunt Weapons': 'War Mace', 'Polearms': 'Halberd'}
+ARMS = {'Backstab': 'Dagger', 'Dual Wielding': 'Dagger', 'Daggers': 'Dagger', 'Axes': 'Battle Axe', 'Blunt Weapons': 'War Mace', 'Polearms': 'Halberd'}
 
 
 def player_attacks(g: Game, skill: str, state: dict[str, Any]) -> Entity:
     """One attack of the kind ``skill`` makes on a monster in the state the perk asks for."""
-    near = skill in ('Swords', 'Stealth', 'First Aid', *ARMS) or 'within' in state
+    near = skill in ('Swords', 'Stealth', 'First Aid', 'Lockpicking', *ARMS) or 'within' in state
     foe = add_monster(g, 6 if near else 11, 5, health=1 if state.get('killed') or state.get('kill') else 200)
     foe.max_health = 200
     plate = forge_equipment(next(t for t in all_equipment if t.slot == 'armor'), depth=1, enchant=False)
@@ -501,22 +542,45 @@ def player_attacks(g: Game, skill: str, state: dict[str, Any]) -> Entity:
         foe.ai_state.state = 'idle'
     if state.get('around'):
         add_monster(g, foe.x, foe.y + 1)
+    if state.get('crowd'):
+        add_monster(g, 4, 5)
+    if state.get('target_hindered'):
+        effects.apply(foe, 'slow')
     if skill == 'Archery':
         g.shoot(foe.x, foe.y)
     elif skill == 'Thrown Weapons':
         g.throw_weapon(foe.x, foe.y)
     elif skill == 'Evocation':
         g.cast_spell(perks.tuned_spell(g.player, SPELLS['fire_bolt']), (foe.x, foe.y))
+    elif skill == 'Conjuration':
+        g.cast_spell(perks.tuned_spell(g.player, SPELLS['poison_cloud']), (foe.x, foe.y))
     else:
-        if g.combat_system.combat(g.player, foe, g.messages):
-            g.credit_kill(foe)
+        for offhand in (False, True) if skill == 'Dual Wielding' else (False,):
+            if foe in g.enemies and g.combat_system.combat(g.player, foe, g.messages, offhand):
+                g.credit_kill(foe)
     return foe
+
+
+def work_at_trap(g: Game, roll: float) -> dict[str, Any]:
+    """Disarm a dart trap next to the player with every roll at ``roll``."""
+    g.traps = [Trap(5, 4, 'dart', hidden=False)]
+    with patch('classes.rng.random', return_value=roll):
+        g.disarm_trap(g.traps[0])
+    return {'traps': len(g.traps), 'turn': g.turn_count, 'gold': g.player.money,
+            'spare': g.player.status_comp.turns('spare_trap')}
+
+
+def pick_lock(g: Game) -> None:
+    g.map[5][6] = '+'
+    g.locked_doors = {(6, 5)}
+    with patch('classes.rng.random', return_value=SURE):
+        g.try_locked_door(6, 5)
 
 
 def hits_in_fifty(g: Game, skill: str, foe: Entity) -> int:
     """Attacks that hit a well-guarded foe when the hit roll takes every value from 0 to 0.98."""
     foe.max_health = foe.health = 10_000
-    foe.base_defense = 25
+    foe.base_defense = 10 if skill in ('Dual Wielding', 'Backstab') else 25
     hits = 0
     for roll in range(50):
         before = foe.health
@@ -524,7 +588,7 @@ def hits_in_fifty(g: Game, skill: str, foe: Entity) -> int:
             if skill == 'Archery':
                 g.shoot(foe.x, foe.y)
             else:
-                g.combat_system.combat(g.player, foe, g.messages)
+                g.combat_system.combat(g.player, foe, g.messages, offhand=skill == 'Dual Wielding')
         hits += foe.health < before
     return hits
 
@@ -556,8 +620,12 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
     events = {t.on for t in perk.triggers}
     state['kill'] = 'kill' in events
     state['around'] = any(a.get('to') == 'around' for a in perk.actions())
+    state['crowd'] = perk.active is None and any(a.get('to') in ('adjacent', 'sight') for a in perk.actions())
+    trap: dict[str, Any] = {}
     if 'self_below' in state:
         p.health = 100
+    if state.get('self_has') == 'shielded':
+        effects.apply(p, 'shielded', 40, 3)
     foes: list[Entity] = []
     hits = 0
     roll = SURE
@@ -565,6 +633,12 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
         kinds = {a['do'] for a in perk.active.do}
         front = (8, 5) if kinds & {'dash', 'push'} else (6, 5)
         foes = [add_monster(g, *front), add_monster(g, 4, 5), add_monster(g, 5, 9)]
+        if state['around']:
+            foes.append(add_monster(g, front[0], front[1] + 1))
+        if 'disarm' in events:
+            trap = work_at_trap(g, SURE)
+        if 'self_has' in perk.active.when:
+            effects.apply(p, perk.active.when['self_has'])
         p.health = 250
         if 'cure' in kinds and perk.active.borg != 'cast':
             for effect_id in ('root', 'poison', 'bleed'):
@@ -593,6 +667,30 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
                     player_attacks(g, perk.skill, state)
                     perks.settle(g)
                     foes = list(g.enemies)
+                    if 'taken' in names:
+                        hit_from(g, 'melee')
+    elif 'tinkering' in names or 'disarm' in events:
+        trap = work_at_trap(g, 0.97 if 'tinkering' in names else SURE)
+    elif 'sprung' in names:
+        g.traps = [Trap(6, 5, 'dart')]
+        with patch('classes.rng.random', return_value=0.5):
+            g.player_move_or_attack(1, 0)
+    elif 'unlock' in events:
+        pick_lock(g)
+        return {'items': len(g.items)}
+    elif 'strike_noise' in names:
+        add_monster(g, 6, 5).ai_state.state = 'idle'
+        g.player_move_or_attack(1, 0)
+    elif 'cast' in events and perk.skill != 'Evocation' or perk.skill == 'Restoration':  # a spell on yourself
+        p.health = min(p.health, 150)
+        for effect_id in ('root', 'poison', 'bleed'):
+            effects.apply(p, effect_id)
+        foes = [add_monster(g, 4, 5)]
+        spell = {'Restoration': 'healing', 'Conjuration': 'mage_armour'}[perk.skill]
+        g.cast_spell(SPELLS['blink' if state.get('spell') == 'teleport' else spell], (p.x, p.y))
+        if 'taken' in names:
+            with patch('classes.rng.random', return_value=SURE):
+                foes.append(hit_from(g, 'melee'))
     elif 'closes' in events:
         with patch('classes.rng.random', return_value=SURE):
             foes = [step_up(g)]
@@ -660,7 +758,8 @@ def scene(g: Game, perk: Perk) -> dict[str, Any]:
         'hits': hits,
         'me': (p.health, p.mana, p.x, p.y, p.defense, p.get_stat('speed'), {e.id: e.turns for e in p.status_comp.effects.values()}),
         'foes': [(f.health, f.ai_state.state, f.x, f.y, sorted(f.status_comp.effects)) for f in foes],
-        'reach': perks.tuned_spell(p, SPELLS['fire_bolt']),
+        'spells': [perks.tuned_spell(p, SPELLS[spell]) for spell in ('fire_bolt', 'poison_cloud')],
+        'trap': trap,
     }
 
 
@@ -676,6 +775,8 @@ def play_scene(game: Game, perk_id: str, tmp_path: Path, perk: Perk | None) -> d
         game.player.skills.values[PERKS[perk_id].skill] = 1000
         if shape.skill in ARMS:
             wield(game, ARMS[shape.skill])
+        if shape.skill == 'Dual Wielding':
+            wield_both(game)
         for _ in range(6 if shape.skill == 'Thrown Weapons' else 0):
             pack(game, 'Javelin')
         manager.save_game(game, 1)

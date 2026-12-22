@@ -398,8 +398,10 @@ def cast(
                 game.overworld_ground() if game is not None and game.in_overworld else None)
             if not _teleport(caster, spell, grid, creatures, r, ground):
                 messages.append("The spell fizzles: there is nowhere to go.")
-            elif caster is player:
-                messages.append("You blink to a new spot.")
+            else:
+                if caster is player:
+                    messages.append("You blink to a new spot.")
+                perks.emit(caster, 'cast', perks.Moment('spell', school_skill(spell.school) or '', spell=spell))
             _record_script_kills(result, _notify_cast(game, caster, spell, messages), messages, player)
             return result
         result.hits = [caster]

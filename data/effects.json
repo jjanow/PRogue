@@ -83,6 +83,12 @@
   {"id": "phalanx", "label": "Phalanx", "turns": 8, "stacking": "max",
    "text": {"start": "You set your feet and lower your point.", "end": "You raise your point again."}},
 
+  {"id": "storm_stance", "label": "Eye of the storm", "turns": 6, "stacking": "max", "text": {"start": "Your blades close a circle around you.", "end": "The circle of your blades opens."}},
+  {"id": "off_guard", "label": "Off guard", "turns": 2, "stacking": "max", "ends_when_hurt": true, "text": {"start_other": "{name} drops its guard!"}},
+  {"id": "death_mark", "label": "Marked", "turns": 10, "stacking": "max", "text": {"start_other": "{name} is marked for death!", "end_other": "The mark on {name} fades."}},
+  {"id": "spare_trap", "label": "Spare trap", "turns": 500, "stacking": "max", "text": {"start": "You keep the works of the trap.", "end": "The works of your spare trap fall apart."}},
+  {"id": "half_elsewhere", "label": "Half elsewhere", "turns": 4, "stacking": "max", "text": {"start": "You fade halfway out of the world.", "end": "You are all here again."}},
+  {"id": "sanctuary", "label": "Sanctuary", "turns": 4, "stacking": "max", "text": {"start": "A calm settles around you.", "end": "The calm around you passes."}},
   {"id": "boost_strength", "label": "Str {amount}", "stacking": "replace", "stat": "strength",
    "text": {"end": "Your Strength boost wears off."}},
   {"id": "boost_dexterity", "label": "Dex {amount}", "stacking": "replace", "stat": "dexterity",

@@ -34,7 +34,7 @@ class CombatSystem:
         swing = random.randint(-values.DAMAGE_SWING, values.DAMAGE_SWING)
         backstab = skills.backstab_multiplier(attacker, defender)
         unaware = skills.is_unaware(defender)
-        attack = perks.Moment('melee', skills.weapon_skill(weapon) or '', defender, unaware=unaware)
+        attack = perks.Moment('melee', skills.weapon_skill(weapon) or '', defender, unaware=unaware, offhand=offhand)
         facing = perks.Moment('melee', target=attacker)
         blow = values.blow(weapon_damage, total(values.damage_sources(attacker, weapon)), swing, backstab, offhand_share)
         raw_damage = max(1, int(perks.modify(attacker, 'damage', blow, attack)))
