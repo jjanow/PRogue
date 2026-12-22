@@ -1063,25 +1063,45 @@ class Game:
         )
 
     def _throw_at(self, item: Item, x: int, y: int) -> None:
-        from classes.ranged import THROW_RANGE
         if (x, y) == (self.player.x, self.player.y):
             self.messages.append("You keep hold of it.")
             return
         if self._refused('shoot'):
             return
+        if self._hurl(item, x, y):
+            self.process_turn()
+
+    def throwing_weapon(self) -> Equipment | None:
+        """The first weapon made for throwing in the pack (no artifact), for perks that throw."""
+        return next((item for item, _ in self.player.get_inventory_items()
+                     if isinstance(item, Equipment) and item.slot == 'weapon'
+                     and item.skill == skill_system.THROWN and not is_artifact(item)), None)
+
+    def throw_weapon(self, x: int, y: int) -> bool:
+        """Throw ``throwing_weapon`` at (x, y) without a turn passing; False without one."""
+        weapon = self.throwing_weapon()
+        return weapon is not None and self._hurl(weapon, x, y)
+
+    @staticmethod
+    def throw_reach(item: Item) -> int:
+        """How many tiles ``item`` flies when thrown."""
+        from classes.ranged import THROW_RANGE
+        return max(2, THROW_RANGE - item.weight // 3)
+
+    def _hurl(self, item: Item, x: int, y: int) -> bool:
+        """One throw without a turn passing; False if ``item`` is not in the pack."""
         x, y = self._confused_aim(x, y)
         if not self.player.remove_item(item):
-            return
+            return False
         if isinstance(item, Equipment) and isinstance(item.damage, dict) and item.slot == 'weapon':
             damage = dict(item.damage)
         elif item.ammo_damage is not None:
             damage = dict(item.ammo_damage)
         else:
             damage = {'min': 1, 'max': 2}
-        reach = max(2, THROW_RANGE - item.weight // 3)
         weapon = item if isinstance(item, Equipment) and item.slot == 'weapon' else None
-        self._launch(item, (x, y), reach, damage, fired=False, weapon=weapon)
-        self.process_turn()
+        self._launch(item, (x, y), self.throw_reach(item), damage, fired=False, weapon=weapon)
+        return True
 
     def _launch(
         self,
@@ -1145,6 +1165,9 @@ class Game:
                 self.messages.append(f"The {name} shatters.")
         elif item.is_ammo and random.random() < (BREAK_CHANCE_HIT if hit else BREAK_CHANCE_MISS):
             self.messages.append(f"The {name} breaks.")
+        elif not fired and weapon is not None and self._catches():
+            self.player.add_item(item)
+            self.messages.append(f"The {name} comes back to your hand.")
         else:
             landed = create_ammo(item) if item.is_ammo else copy.copy(item)
             landing = flight.landing
@@ -1153,6 +1176,10 @@ class Game:
                 landing = next(((x, y) for x, y in reversed(flight.path)
                                 if self.map[y][x] not in WORLD_BLOCKED), origin)
             self.place_on_floor(landed, *landing)
+
+    def _catches(self) -> bool:
+        chance = perks.modify(self.player, 'catch', 0, perks.Moment('ranged', skill_system.THROWN))
+        return chance > 0 and random.random() < chance
 
     # ------------------------------------------------------------------
     # Magic
@@ -2508,7 +2535,7 @@ class Game:
         """Try to disarm ``trap`` (Dex-based; failing may set it off); takes a turn."""
         trap_system.attempt_disarm(self, trap)
         if not self.game_over:
-            self.process_turn()
+            perks.tinkered(self)
 
     def check_collisions(self) -> None:
         for item in self.items[:]:
@@ -3724,10 +3751,9 @@ class Game:
         enemy_at_position = next((e for e in self.enemies if e.x == new_x and e.y == new_y), None)
 
         if enemy_at_position:
-            from classes.systems.ai_system import COMBAT_NOISE
             if self._refused('melee'):
                 return
-            self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE)
+            self.emit_noise(self.player.x, self.player.y, perks.strike_noise(self.player, enemy_at_position))
             self.combat(self.player, enemy_at_position)
         elif (npc := town_life.npc_at(self, new_x, new_y)) is not None:
             town_life.bump_npc(self, npc)
@@ -3830,20 +3856,24 @@ class Game:
         locks = skill_system.SETTINGS.locks
         p = self.player
         can_pick = skill_system.has_rank(p, skill_system.LOCKPICKING)
-        if can_pick and skill_system.lockpick_chance(p, self.dungeon_level) >= skill_system.bash_chance(p):
+        chance = perks.tinkering(p, skill_system.lockpick_chance(p, self.dungeon_level)) if can_pick else 0.0
+        if can_pick and chance >= skill_system.bash_chance(p):
             self.messages.append("The door is locked. You try to pick the lock...")
             challenge = (skill_system.depth_difficulty(self.dungeon_level),
                          skill_system.place(self.dungeon_id, self.dungeon_level, x, y))
-            opened = random.random() < skill_system.lockpick_chance(p, self.dungeon_level)
+            opened = random.random() < chance
             self.messages.extend(skill_system.practice(
                 p, skill_system.LOCKPICKING, 'lock_attempt', *challenge, opened))
             if opened:
                 self.messages.append("The lock clicks open.")
                 self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_opened', *challenge))
                 self._unlock_door(x, y)
+                perks.emit(p, 'unlock')
             else:
                 self.messages.append("You fail to pick the lock.")
                 self.emit_noise(x, y, locks.pick_fail_noise)
+            perks.tinkered(self)
+            return
         else:
             self.messages.append("The door is locked. You throw your weight against it...")
             self.emit_noise(x, y, locks.bash_noise)

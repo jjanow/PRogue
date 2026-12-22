@@ -22,7 +22,7 @@ from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, skill_books, spellbook_spells
 from classes.monster_loader import all_monsters
-from classes.ranged import THROW_RANGE, range_factor, trace_flight
+from classes.ranged import range_factor, trace_flight
 from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer, sell_price
 from classes.spell_system import SPELLS, Spell, ball_hits, beam_hits, bolt_hits, learn_fail_chance
 from classes.targeting import blocking_tiles, enemy_seen
@@ -40,6 +40,8 @@ UNDER_FIRE_TURNS = 15
 # Fleeing a dungeon by Recall twice within this many character levels keeps the borg out of it
 # until it has grown that much past the first of them.
 RETREAT_LEVELS = 2
+# A Thrown Weapons value from which the borg throws at foes next to it too.
+THROWER_SKILL = 500
 # Skills the borg leaves to practice: it makes no plans around what they show or save.
 TRAVEL_SKILLS = frozenset({
     skill_system.PERCEPTION, skill_system.BARTERING, skill_system.ITEM_LORE, skill_system.TRACKING,
@@ -528,12 +530,12 @@ class Borg:
         if self._try_spell(enemies):
             self.result.kills += max(0, before - len(g.enemies))
             return
-        if dist == 1:
+        if dist == 1 and not (self._is_thrower() and self._try_ranged(target, dist)):
             if blocker(p, 'melee') is not None:
                 self._back_off(enemies)
             else:
                 g.player_move_or_attack(target.x - p.x, target.y - p.y)
-        elif self._try_ranged(target, dist):
+        elif dist == 1 or self._try_ranged(target, dist):  # at 1 it has thrown already
             pass
         else:
             path = g.find_path(p, target)
@@ -612,6 +614,12 @@ class Borg:
         damage = enemy.resisted(spell.damage_type, power) if power > 0 else 0
         return min(enemy.health, damage) + (enemy.health * 0.5 if damage >= enemy.health else 0)
 
+    def _is_thrower(self) -> bool:
+        """True if throwing beats shooting for this character, at any distance."""
+        thrown = skill_system.value(self.player, skill_system.THROWN)
+        return (thrown >= THROWER_SKILL and thrown >= skill_system.value(self.player, skill_system.ARCHERY)
+                and self.game.throwing_weapon() is not None)
+
     def _try_ranged(self, target: Entity, dist: int) -> bool:
         g, p = self.game, self.player
         if blocker(p, 'shoot') is not None:
@@ -619,7 +627,7 @@ class Borg:
         origin, aim = (p.x, p.y), (target.x, target.y)
         blocking = blocking_tiles(g.in_overworld)
         launcher = g.missile_weapon()
-        if launcher is not None and g.quiver() is not None and dist <= max(1, launcher.range):
+        if launcher is not None and g.quiver() is not None and not self._is_thrower() and dist <= max(1, launcher.range):
             if trace_flight(g.map, origin, aim, g.enemies, max(1, launcher.range), blocking).target is target:
                 self.result.shots += 1
                 g._fire_at(*aim)  # pyright: ignore[reportPrivateUsage]
@@ -627,16 +635,16 @@ class Borg:
         if trace_flight(g.map, origin, aim, g.enemies, dist, blocking).target is not target:
             return False
         toxin = self._find(lambda item: item.material_type == 'toxin' and item.effect_type == 'inflict_poison'
-                           and dist <= max(2, THROW_RANGE - item.weight // 3))
+                           and dist <= g.throw_reach(item))
         if (toxin is not None and not target.poisoned and target.resisted('poison', toxin.value or 0)
                 and target.health > (toxin.value or 0)):
             g._throw_at(toxin, *aim)  # pyright: ignore[reportPrivateUsage]
             return True
         # Throw a spare purpose-built weapon when there will be time to close on the landing tile.
-        if dist >= 3:
+        if dist >= 3 or self._is_thrower():
             thrown = next((item for item in p.inventory if isinstance(item, Equipment)
                            and item.slot == 'weapon' and item.skill == skill_system.THROWN
-                           and dist <= max(2, THROW_RANGE - item.weight // 3)), None)
+                           and dist <= g.throw_reach(item)), None)
             if thrown is not None:
                 g._throw_at(thrown, *aim)  # pyright: ignore[reportPrivateUsage]
                 return True
