@@ -479,6 +479,20 @@ def test_level_ten_points_buy_every_class_a_mastery(game: Game, cls: CharacterCl
     assert masteries.options(p)
 
 
+def test_the_borg_heals_early_for_fervour(game: Game) -> None:  # noqa: F811
+    p = game.player
+    p.known_spells = ['minor_healing']
+    p.health = 400
+    p.perks.chosen = []
+    add_monster(game, 6, 5)
+    Borg(game, takes_perks=False).play_turn()
+    assert p.mana == 50
+    master(game, 'battle_priest', 300)
+    p.health = 400
+    Borg(game, takes_perks=False).play_turn()
+    assert p.has_effect('fervour') and p.mana == 50 - SPELLS['minor_healing'].mana_cost
+
+
 @pytest.mark.parametrize('ability, mastery, foes', [
     ('spellstrike', 'spellblade', [(6, 5)]), ('juggernaut', 'warden', [(9, 5)]),
     ('fading_shot', 'shadow_archer', [(12, 5)]), ('silencing_arrow', 'shadow_archer', [(12, 5)]),
