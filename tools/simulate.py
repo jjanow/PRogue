@@ -600,7 +600,7 @@ PERK_BOUND = 10.0
 # Seeds per perk after each look; the slices without a perk get PERK_CONTROL times as many, because
 # every perk of the skill is compared with them. A cell goes on to the next look until its change
 # is inside or outside the bound by two standard errors.
-PERK_LOOKS = (60, 160, 400)
+PERK_LOOKS = (30, 60, 160, 400)
 PERK_CONTROL = 3
 
 PerkJob = tuple[str, int, int, str, str]
