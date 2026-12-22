@@ -4,6 +4,19 @@ The full record of design decisions, newest first; grep by chunk number or sessi
 chunk's entry in `docs/plan/done.md` (chunk 6's town and final-level choices, chunk 17's classes, ...). A short
 digest of standing rules is `docs/decisions.md` (since s12).
 
+## Session 52 (2026-12-22), chunks 57-91 planned: the full game
+
+- **Asked for by the user:** character development with skills from 0 to 1000, a main quest, many side quests, crafting,
+  Mark and Recall with the mark on a rune as in Ultima Online, psionics, and other fun things, all as chunks.
+- **Moongates** (user) "look like flat 3D blue shimmering doorways with white sparkles in them" (chunks 66 and 86).
+- Choices made while planning (not the user's words; open to change):
+  - 100 points of skill equal one old rank, so today's balance numbers keep their meaning. No cap on the total.
+  - The Crown can't travel by rune or gate, or a rune marked in Millhaven would win from the boss's room.
+  - Skills rise by use, with difficulty deciding the gain; training points per level stay.
+  - The main quest wraps the present goal. Carrying the Crown to Millhaven still wins for a player who ignores the story.
+  - "Geography only" (session 50) still holds for world generation: the story is authored, and fills roles from the world.
+  - Still no boats. Psionics uses its own pool (Focus) and risk (Strain), never mana.
+
 ## Session 51 (2026-12-21), chunks 55-56: one style, fewer tests
 
 - **One style everywhere** (user): towns, dungeons, items and figures use the overworld's Ultima V look. This replaces

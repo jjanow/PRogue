@@ -8,6 +8,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 | --- | --- | --- |
 | [docs/plan/backlog.md](docs/plan/backlog.md) | open chunks and acceptance criteria | before starting a chunk |
 | [docs/plan/graphical-tiles.md](docs/plan/graphical-tiles.md) | graphical window, tile generation and release checks | chunks 40–43 (54-55 are in done.md) |
+| [docs/plan/story.md](docs/plan/story.md) | main quest, endings and every side quest (spoilers) | chunks 74-80 |
 | [docs/plan/done.md](docs/plan/done.md) | finished chunks and their commits | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
@@ -21,29 +22,31 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 
 ## Where we are
 
-**v0.1.0 released** (2026-12-11). CI runs on version tags. Phase 8 and chunk 21 (`6cbb3cb`) are complete.
-The balance baseline (100 slices since chunk 48) passes `python tools/simulate.py check`.
-Chunks 32-44 added the four-town valley, composite gear, generated worlds (save 2.20), Booksellers and Recall,
-borg gear choices, inventory filters, the pygame-ce window with generated tiles (`tiles/default/`, with
-one sign per shop kind) and data packs (`docs/modding.md`, save 2.22); details in `docs/plan/done.md`.
-Held movement keys repeat, stopping when something needs attention (session 43).
-Chunk 45 (`04c3208`) lets packs run Python scripts against gameplay API version 1: item and spell effects,
-`item_used`/`spell_cast` hooks, and per-pack state in saves (2.23). Example: `examples/packs/ember-rites/`.
-Chunk 46 (`8144b67`) leaves one record per base ID and makes repeats an error; new balance baseline.
-Chunk 47 (`6d3b712`) makes the window the default (`--terminal` for curses), falling back to the terminal when
-no window can open; `c010b4a` keeps it off other displays (`x11` when only `DISPLAY` is set).
-CI (tags and manual runs) checks on Windows and macOS that the window opens by default (`tools/ci_window_check.py`).
-Chunks 48-49 (`b1050bc`, `3305f1b`) speed health and mana regen while resting (Con speeds healing) and cut the
-borg's mana rests.
-Chunk 50 (`dfd23e5`) gives side dungeons random depth ranges, seals the Crypt's last stair behind one shard per side dungeon
-(save 2.24) and has the borg tour the valley; the gold Crown no longer turns into coins.
-Chunks 51-54 generate the overworld from elevation, climate and rivers (`classes/overworld.py`), add the World step with
-size presets up to 512x384 and custom sizes (save 2.25), and draw it with connected 32-colour tiles.
-Chunk 55 gives every other tile the same style and each dungeon theme its own walls. Chunk 56 prunes the tests to 1,643.
+**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-56 are done (`docs/plan/done.md`). Save format 2.25.
+The balance baseline passes `python tools/simulate.py check`; the suite has 1,643 tests.
+The game has: a pygame-ce window by default (`--terminal` for curses) with one 32-colour tile style; generated worlds up to
+512x384 with towns, side dungeons and the Crypt, sealed behind one shard per side dungeon; five classes; 16 skills with
+ranks 0-10; 9 spells; Scrolls of Recall; composite gear; notice-board jobs; data packs with Python scripts; the borg.
 
 ## Next, in order
 
-Nothing planned. New chunks start at 57.
+Planned 2026-12-22 (user: full character development, quests, crafting, runes, psionics and more). Details and criteria in
+`backlog.md`; story and side quests in `story.md`. One chunk (or part of one) per session.
+
+- Character: **57** skills 0-1000 · **58** learn from challenge, new skills · **59** perks · **60** backgrounds, traits, sheet ·
+  **61** trainers, masteries
+- Groundwork: **62** status effects · **63** allies, pets, mounts
+- Magic and mind: **64** eight circles of spells · **65** Mark and Recall runes · **66** Gate Travel, runebook ·
+  **67** psionics, Psion class · **68** all disciplines
+- Crafting: **69** gathering · **70** crafting core, smithing · **71** leather, bows, jewels · **72** alchemy, cooking ·
+  **73** enchanting, inscription
+- Quests: **74** quest engine · **75** conversations, journal · **86** day, night, weather · **76** main quest act I · **77** act II ·
+  **78** act III, endings · **79** town side quests · **81** wilderness places
+- World life: **82** guilds, reputation · **83** treasure maps, fishing · **84** a house · **85** elites, champions ·
+  **80** wild and deep side quests · **87** sound, music · **88** tavern, arena · **89** codex, deeds, the Rift
+- Milestone: **90** borg and balance · **91** release
+
+New chunks start at 92.
 
 ## Parked
 
