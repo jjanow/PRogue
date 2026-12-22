@@ -27,8 +27,9 @@ Built two at a time in worktrees (user). Choices made while building (not the us
   `Ctrl+W` opens the sheet's combat page (the old combat screen is gone). The player's resistances now also count for traps and poison.
 - **59:** perks are data (`data/perks.json`): bonuses, modifiers, triggers and abilities, all through one engine. A trigger never runs in the middle
   of an attack and sets off no other perk. A disarmed trap you carry is a status effect. A foe made `off_guard` counts as unaware but teaches no
-  Backstab. Bosses can't be banished. Stunned or afraid, you strike back with nothing. The bound is measured at depth 19, because at
-  1-14 only 0-4% die, so no perk could show there. Found: past depth 9 monsters' blows almost never land on a geared character (chunk 90).
+  Backstab. Bosses can't be banished. Stunned or afraid, you strike back with nothing. The bound is measured at the depths where at
+  least 5% of the characters without a perk die (for a Warrior or Cleric only depth 19, for a Mage from 9 on): elsewhere no perk could lower
+  deaths by 10 points. Found: past depth 9 monsters' blows almost never land on a geared character (chunk 90).
 - **Save versions follow the merge order**, not the chunk order, so no migration is skipped by a save from in between.
 - **Bars the backlog left open:** 58's pace is measured by a probe of short samples over all depths, not by full runs. 59: no single perk moves
   deaths in a depth slice by more than 10 percentage points. 61: training costs at most about half the gold a character earns by that depth.

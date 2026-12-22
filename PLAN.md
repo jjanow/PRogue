@@ -50,7 +50,7 @@ New chunks start at 92.
 
 **In progress (session 53, two chunks at a time, user: up to 62):** merged: 61 part 1 (trainers, books) and 59 parts 1-3 (perk engine, 128
 perks for the 16 older skills). Running: 59 part 4 (`chunk-59d`: Unarmed, Light Armour, Heavy Armour, Dodging, Meditation; `chunk-59e`:
-Perception, Bartering, Item Lore, Tracking, Survival) and 61 part 2, masteries (`chunk-61b`, save 2.32). Balance probes (`simulate.py perks`, depth 19):
+Perception, Bartering, Item Lore, Tracking, Survival) and 61 part 2, masteries (`chunk-61b`, save 2.32). Balance probes (`simulate.py perks`, at depths where 5% or more die):
 part 1 in `../PRogue-wt-59`, part 2 in `../PRogue-wt-59b`, parts 3 and 4 not started. Then a new balance baseline.
 
 ## Parked
