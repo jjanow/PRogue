@@ -50,17 +50,6 @@ endings and every named side quest are in [story.md](story.md).
 - **Done when:** every skill has all four milestones with working effects, choices and cooldowns survive a save, and no
   single perk moves a depth slice by more than an agreed bound in the simulator.
 
-### Chunk 60 - Backgrounds, traits and a full character sheet
-
-- **Needs:** 57.
-- **Goal:** two characters of one class start and play differently.
-- **Design:** character creation adds a background (Farmhand, Deserter, Scribe, Smuggler, Temple Orphan, Miner, Hedge Witch,
-  Minstrel: starting skills, an item, a contact in town) and up to two traits with a drawback each (Night Eyes, Glass Jaw,
-  Iron Stomach, Haunted, Quick Study, Bad Luck). Data in `data/backgrounds.json` and `data/traits.json`.
-  The `@` screen gets pages: attributes, skills, perks, effects and where each bonus comes from, deeds.
-- **Done when:** quick start still takes no extra key, old saves load with "no background", and every number on the sheet
-  matches the value combat uses (tested from one source, not recomputed).
-
 ### Chunk 61 - Trainers and masteries
 
 - **Needs:** 58, 59.

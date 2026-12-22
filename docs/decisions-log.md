@@ -22,6 +22,9 @@ Built two at a time in worktrees (user). Choices made while building (not the us
   2.5 + 1.75 x rank squared, times aptitude and the shop price factors: a class skill to 400 is about all the gold earned by depth 3, half
   by 5, a quarter to a third by 7. Books give +50 once per kind, for values 200-800, and roll on their own stream (40% a level from depth 4).
   Gold is still plentiful deep down (the borg leaves town at depth 10 with two thirds of its income): for chunk 90.
+- **60:** quick start gets a random background (from its own stream) and no traits, because a drawback should be chosen. The contact is an existing
+  townsperson with one gift. Numbers come from one place: `character_values` lists sources, combat uses their sum, the sheet shows the list.
+  `Ctrl+W` opens the sheet's combat page (the old combat screen is gone). The player's resistances now also count for traps and poison.
 - **Save versions follow the merge order**, not the chunk order, so no migration is skipped by a save from in between.
 - **Bars the backlog left open:** 58's pace is measured by a probe of short samples over all depths, not by full runs. 59: no single perk moves
   deaths in a depth slice by more than 10 percentage points. 61: training costs at most about half the gold a character earns by that depth.

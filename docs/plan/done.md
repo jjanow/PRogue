@@ -957,3 +957,18 @@ sample world has been looked at.
   Cleric Restoration (212) need skill points to reach 680. Six real full runs ended with main skills at 700-836. "Rank 6 for most" above was
   stale: real runs under the old rule ended with 2-4 skills at 1000. Not done: Perception has no secret doors to find (the game has
   none); ranged attacks on you train no defence.
+
+### Chunk 60 - Backgrounds, traits and a full character sheet
+
+- **Needs:** 57.
+- **Goal:** two characters of one class start and play differently.
+- **Design:** character creation adds a background (Farmhand, Deserter, Scribe, Smuggler, Temple Orphan, Miner, Hedge Witch,
+  Minstrel: starting skills, an item, a contact in town) and up to two traits with a drawback each (Night Eyes, Glass Jaw,
+  Iron Stomach, Haunted, Quick Study, Bad Luck). Data in `data/backgrounds.json` and `data/traits.json`.
+  The `@` screen gets pages: attributes, skills, perks, effects and where each bonus comes from, deeds.
+- **Done when:** quick start still takes no extra key, old saves load with "no background", and every number on the sheet
+  matches the value combat uses (tested from one source, not recomputed).
+- **Built:** a6ca436..2bae736, 4fd595c (2026-12-22, session 53). `classes/backgrounds.py`, `classes/bonuses.py` (append a provider and combat and the
+  sheet both count it), `classes/character_values.py`, `classes/character_sheet.py`. Balance +0/-0; the sheet's numbers are tested against real
+  blows, shots, sight and healing over 24 characters. Open for chunk 90: how strong the traits are is unmeasured, and the borg's gear
+  scoring ignores them.

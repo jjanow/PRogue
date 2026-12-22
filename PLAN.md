@@ -22,7 +22,7 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 
 ## Where we are
 
-**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-58 and 62 are done (`docs/plan/done.md`). Save format 2.29.
+**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-58, 60 and 62 are done (`docs/plan/done.md`). Save format 2.30.
 The balance baseline passes `python tools/simulate.py check`; the suite has 1,643 tests.
 The game has: a pygame-ce window by default (`--terminal` for curses) with one 32-colour tile style; generated worlds up to
 512x384 with towns, side dungeons and the Crypt, sealed behind one shard per side dungeon; five classes; 26 skills from
@@ -33,7 +33,7 @@ The game has: a pygame-ce window by default (`--terminal` for curses) with one 3
 Planned 2026-12-22 (user: full character development, quests, crafting, runes, psionics and more). Details and criteria in
 `backlog.md`; story and side quests in `story.md`. One chunk (or part of one) per session.
 
-- Character: **59** perks · **60** backgrounds, traits, sheet ·
+- Character: **59** perks ·
   **61** trainers, masteries
 - Groundwork: **63** allies, pets, mounts
 - Magic and mind: **64** eight circles of spells · **65** Mark and Recall runes · **66** Gate Travel, runebook ·
@@ -48,9 +48,9 @@ Planned 2026-12-22 (user: full character development, quests, crafting, runes, p
 
 New chunks start at 92.
 
-**In progress (session 53, two lanes at a time, user: up to 62):** 59 part 1, perk engine and 48 perks (branch `chunk-59`) and 60
-(branch `chunk-60`), in worktrees `../PRogue-wt-NN`. 61 part 1 (trainers, books) is merged. Then 59's other 20 skills in batches, and
-61's masteries after 60's sheet. Save versions follow the merge order: the next is 2.30.
+**In progress (session 53, two lanes at a time, user: up to 62):** 59 part 1, perk engine and 48 perks (branch `chunk-59`, worktree
+`../PRogue-wt-59`, moving onto main). 61 part 1 (trainers, books) is merged. Then 59's other 20 skills in batches, and 61's masteries. Save
+versions follow the merge order: the next is 2.31.
 
 ## Parked
 

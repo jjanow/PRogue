@@ -6,6 +6,11 @@ development phases it arrived in.
 ## Unreleased
 
 ### Your character
+- **Backgrounds and traits.** A new character picks one of eight backgrounds (starting skills, an
+  item, and someone in town who knows you) and up to two traits, each with a drawback. Quick
+  Start picks a background for you and still needs no extra key.
+- **A full character sheet** (`@`): pages for attributes, combat, skills, effects and deeds,
+  showing where every bonus comes from.
 - **Skills now run from 0 to 1000** and rise a point at a time, with titles from Novice to
   Grandmaster. Learning keeps its old pace, but every point counts instead of every hundred.
   A level gives 20 skill points, and a purchase adds 10 to a skill, at a higher price than
