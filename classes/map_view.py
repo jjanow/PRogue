@@ -17,6 +17,7 @@ from classes.overworld import (
 from classes.shop import SHOP_CONFIG, SHOPKEEPER_TILE
 from classes.targeting import blocking_tiles, enemy_seen, health_colour, project_path, shows_asleep
 from classes.town import BANK_TILE, BOARD_TILE, BRIDGE_TILE, COUNTER_TILE, INDOOR_FLOOR
+from classes.training import TRAINERS
 from classes.world_tiles import CORNERS, GROUND, RAISED, SIDES, world_tile_ids
 
 if TYPE_CHECKING:
@@ -393,6 +394,7 @@ def tile_ids() -> frozenset[str]:
         ids.update(f'{context}.shopkeeper.{shop}' for shop in SHOP_CONFIG.kinds)
     ids.update(f"item.{slot.replace(' ', '_')}" for slot in ITEM_ICONS if not slot.startswith('ring'))
     ids.update(f'item.{kind}' for kind in CONSUMABLE_ICONS)
+    ids.update(f'npc.trainer.{trainer}' for trainer in TRAINERS)
     return frozenset(ids)
 
 
@@ -445,7 +447,8 @@ def snapshot_map(game: Game, width: int, height: int) -> MapView:
         for npc in game.town.npcs:
             pos = view.position(npc.x, npc.y)
             if pos is not None and game.visible[npc.y][npc.x]:
-                cells.append(MapCell(*pos, Appearance('npc', npc.char, 6)))
+                tile_id = f'npc.trainer.{npc.trainer}' if npc.trainer else 'npc'
+                cells.append(MapCell(*pos, Appearance(tile_id, npc.char, 6)))
 
     for enemy in game.enemies:
         pos = view.position(enemy.x, enemy.y)
