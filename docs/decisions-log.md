@@ -9,11 +9,14 @@ digest of standing rules is `docs/decisions.md` (since s12).
 - **Asked for by the user:** character development with skills from 0 to 1000, a main quest, many side quests, crafting,
   Mark and Recall with the mark on a rune as in Ultima Online, psionics, and other fun things, all as chunks.
 - **Moongates** (user) "look like flat 3D blue shimmering doorways with white sparkles in them" (chunks 66 and 86).
+- **Runes and gates work while carrying the Crown**, and the main quest must be less of a cliche (user, on a first draft
+  that blocked them to protect a win on arrival).
 - Choices made while planning (not the user's words; open to change):
   - 100 points of skill equal one old rank, so today's balance numbers keep their meaning. No cap on the total.
-  - The Crown can't travel by rune or gate, or a rune marked in Millhaven would win from the boss's room.
   - Skills rise by use, with difficulty deciding the gain; training points per level stay.
-  - The main quest wraps the present goal. Carrying the Crown to Millhaven still wins for a player who ignores the story.
+  - The main quest is "What the Valley Owes" (`docs/plan/story.md`): the Crown seals an agreement that moved four disasters onto a
+    forgotten fifth town. From chunk 78 a win is a chosen act (four endings), no longer arriving in Millhaven with the Crown;
+    handing it to the council there stays the simple win. This replaces the session 49 win condition when it is built.
   - "Geography only" (session 50) still holds for world generation: the story is authored, and fills roles from the world.
   - Still no boats. Psionics uses its own pool (Focus) and risk (Strain), never mana.
 

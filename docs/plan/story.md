@@ -3,68 +3,92 @@
 Source text for chunks 74-80 ([backlog.md](backlog.md)). Contains every spoiler. Names in *italics* below are roles filled
 from the generated world (a town, a side dungeon), so no quest depends on one map.
 
-## What the game already says
+## The main quest: What the Valley Owes
 
-The Crown of Millhaven lies with Malgareth the Hollow King at the bottom of the Crypt. The Crypt's last stair is sealed
-until the shard at the bottom of each side dungeon is claimed. Bringing the Crown to Millhaven wins. All of this stays true
-for a player who ignores the story.
+No dark lord, no cursed crown, no chosen hero. The Crown is a legal instrument, the villain is an agreement that decent people
+signed, and getting the Crown is the middle of the story. The hard part is what to do with it, up in the daylight, among
+people you like.
 
-The seal stands on the Crypt's second-last level (depth 19). Its **outer ward**, a carved door-stone near the top, is new in act I:
-it bars nothing, but it shows the same marks and carries the voice.
+### What stays from the game as it is
 
-## The truth behind it
+Malgareth the Hollow King holds the Crown of Millhaven at the bottom of the Crypt. The Crypt's last stair is sealed until the shard at
+the bottom of each side dungeon is claimed. The town asks you to bring the Crown home.
 
-Malgareth was Millhaven's last king. In a famine winter he asked the Crown to make him tireless, so that he could save everyone.
-It did, by hollowing him: it takes whatever its wearer would grieve to lose, and turns it into strength. Four friends sealed him
-below, each giving up what they loved most, and stayed as wardens. The Crown now calls through dreams for a new head, and the wardens
-are failing. The Crown's voice should sound kind and reasonable. It never lies; it leaves things out.
+### The truth
 
-The people of the story: **Captain Hale** (duty, hides that the Watch knew), **Brother Anselm** (can read the seals, afraid of
-them), **Widow Marsh** (her husband went down into the Crypt and sends her dreams), **Little Wren** (hears the Crown and thinks it is a friend), and
-**Sir Corvin the Unburied** (the king's knight, who refused to seal him and refused to leave).
+Sixty years ago four disasters were coming to the valley, and four towns signed them away. The Crown is the seal on that agreement:
+whoever holds it can move a misfortune from one place to another, never destroy it. All four were moved to the valley's
+fifth town, **Harrow**, which was not asked. Harrow is gone from the maps, from the songs and from memory, because being forgotten was
+part of the terms. The disasters are still in the ground where they were put. The side dungeons are what they look like.
 
-## Main quest
+| Town | Signed away | Now lies in | Its shard |
+| --- | --- | --- | --- |
+| Millhaven | a famine | Rootwater Caves | Millhaven's copy of the agreement |
+| Eldercross | a fever | the Barrowfield | Eldercross's copy |
+| Ridgewatch | a fire | Ironvein Foundry | Ridgewatch's copy |
+| Saltmere | a flood | the Drowned Labyrinth | Saltmere's copy |
 
-### Act I: The Watch Goes Dark (chunk 76)
+Malgareth was Harrow's reeve, no king; "king" is what Millhaven called the man who took its crown. He stole it so that nobody could sign
+again, and sealed himself in behind the four copies. He is hollow because he remembers a whole town alone, and it has worn everything
+else away. The agreement runs sixty years. It ends soon, and Millhaven's council wants the Crown back to **renew** it.
 
-1. Hale: the night patrol did not come back from the Crypt. Find them (depth 1-2).
-2. One survivor, one body, and a patrolman digging at the outer ward in his sleep. Wake him, restrain him, or follow him.
-3. Take a rubbing of the outer ward to Anselm. He names the wardens and marks the side dungeons on the map.
-4. That night Wren repeats, word for word, something said only at the outer ward. The player may tell Hale, tell Anselm, or keep it.
+Nobody lies to the player outright. The council says "it keeps us safe", which is true. In larger worlds the extra towns came later, and
+never knew.
 
-### Act II: The Four Wardens (chunk 77)
+**People:** **Captain Hale** (sincere, knows nothing, and will have to choose), **Brother Anselm** (keeps the archive, knows a page is
+missing, has never said so), **Widow Marsh** (from Harrow; she can't remember where she grew up and jokes about it), **Little Wren**
+(draws the valley with five towns, because it looks wrong with four).
 
-Any order. Each warden guards a shard at a side dungeon's bottom and can be **freed** (harder; needs understanding what they gave
-up), **bound** (keeps the seal's strength for you as a boon) or **fought**. Every way yields the shard.
+### Act I: A Lucky Town (chunk 76)
 
-| Warden | Gave up | The challenge | Freed by | Boon if bound |
-| --- | --- | --- | --- | --- |
-| Ysmay the Smith | the memory of her daughter | a forge guarded by things she made | bringing or crafting the daughter's toy | a weapon that ignores wards |
-| Oren the Singer | his voice | a silent level where noise wakes the dead | playing the song learnt in a tavern | silence as an attack |
-| Teodric the Physician | his own death | a plague ward, each patient a choice | healing him so that he can die | one return from death |
-| Maelis the Seer | her future | rooms that repeat until done differently | telling her how it ends, truthfully | a glimpse of each level ahead |
+1. Millhaven prepares its sixtieth jubilee and hires you to bring the Crown home for it. It seems to be the oldest errand there is.
+2. Small things don't add up: no graves from any bad year, dice that always favour locals, a road that is kept up and leads nowhere,
+   Wren's drawing. Each is found by looking, asking or a skill, in any order. Three of them open the next step.
+3. In the Crypt's first levels the dead are ordinary people with door keys, and none of the keys fits a door in the valley.
+4. Anselm shows you the archive's missing page: a torn edge, and four seals pressed through onto the sheet below.
 
-After two wardens, the Crown speaks to the player in dreams, and offers small honest help. After three, Wren goes missing; the
-trail leads to the Crypt. Corvin can be met at any time: beaten, or, with the king's letter from Ysmay's forge, laid to rest.
+### Act II: Four Signatures (chunk 77)
 
-### Act III: The Hollow King (chunk 78)
+The side dungeons, in any order. Each is its disaster, still happening, and holds that town's copy of the agreement (the shard).
+At the bottom a **Remnant** of the disaster guards it: Hunger, Fever, Ember, Undertow.
 
-1. The seal opens. Wren stands on the other side of it, unharmed, holding the door for someone she says is sad.
-2. Malgareth in three phases: the king who still hopes, the hollow strength, the man. Each freed warden removes one of his powers;
-   each bound one adds one to you. If Corvin was laid to rest, the last phase can be ended with words.
-3. The Crown:
-   - **Return it** to Millhaven: today's win. The town rejoices. The final page is quiet, and Wren is humming.
-   - **Wear it:** great power and a crowned walk home, in which it takes one thing the player valued (a pet, a perk, a name). A win
-     of its own kind, and a later run can meet the Hollow Hero (once chunk 85 adds bones).
-   - **Break it:** needs all four freed, and a forge with 700 in Blacksmithing, Enchanting or any psionic discipline, or
-     Ysmay's hammer. The best ending, and the hardest.
-   - **Refuse it:** leave it and seal the stair again with something of your own (100 points of your best skill). Counts as a win.
+- Each can be **fought**, or **answered**: worked out and calmed by doing what the town should have done then (feed it, nurse it, dig
+  the firebreak, open the sluices), using crafting, spells, psionics or people you bring. Either way the shard is yours.
+- Each copy names who signed and why. They had good reasons: a mother, a physician, a miner who had already lost one son. Someone in
+  that town is their grandchild, and you may show them, or not.
+- A fought Remnant leaves its power with you. An answered one makes its disaster smaller if it ever comes home (act III).
+- With all four copies read together, the missing name can be read: Harrow. From then on Harrow's empty site is on your map, at the end
+  of the road that leads nowhere. It can be visited, and you can mark a rune there.
+
+### Act III: The Crown Above Ground (chunk 78)
+
+1. Malgareth fights anyone who comes for the Crown, as today. Say Harrow's name to him and he stops, and asks who lived there. If you can
+   tell him about enough of its people (from keys, letters, Marsh, the Remnants), he hands you the Crown. Killing him also works; then
+   nobody living remembers Harrow but you.
+2. **Now you have the Crown, and it goes where you go.** Runes, gates and scrolls all carry it. Nothing ends when you walk into Millhaven.
+   The act is played across the whole valley, going between the towns as often as you like, with a decision to make and the means to
+   make it. The council would like to see you. So would others, once they hear.
+3. The ending is chosen by an act, at a place, and the game says plainly when a step is final:
+
+| Ending | How | What happens |
+| --- | --- | --- |
+| **Renew** | hand the Crown to the council in Millhaven | Someone must be written in. If you know the truth, you are asked to name the place. If you don't, you learn it from the last page. The valley stays lucky. |
+| **Default** | break the Crown at any forge | All four disasters come home, one town each, as events you play through. Answered Remnants, stores, medicine and allies decide how much is lost. |
+| **Share** | get every signing town to carry its own part, then read the agreement aloud in Harrow | The hardest. Each town is a different argument: proof, a debt, a favour, a deed. The valley becomes an ordinary place with ordinary bad years, and Harrow is on the map again. |
+| **Carry it** | sign your own name, in Harrow | The misfortune is yours. The towns are safe and forget you by morning. Play goes on in the Rift (chunk 89) with luck against you, and its own score table. |
+
+All four are wins, recorded under their own names. None is called good or bad. The last pages show named people a year later.
+
+### For a player who ignores the story
+
+Take the Crown from Malgareth, bring it to Millhaven any way you like, hand it to the council: that is Renew, and a win. It costs one more
+step than today, and the last page is the first hint that there was more to it.
 
 ## Side quests in the towns (chunk 79)
 
 1. **The Honest Thief.** Someone steals from the General Store and leaves the right money. (Watch the shop at night; a proud
    family; report, pay or teach.)
-2. **Widow Marsh's Letters.** Letters from her husband, lost in the Crypt, still arrive. (Tracking; a kind forger; end it or keep it going.)
+2. **Widow Marsh's Letters.** Letters still arrive from a husband nobody else remembers. The address on them is Harrow. (Tracking; a kind forger; end it or keep it going.)
 3. **The Bell of *Town*.** The bell rings by itself before deaths. (Break it, or use its warnings and learn the price.)
 4. **A Fair Trial.** A man is to hang on good evidence. (Investigate; Read the Past or Perception; he is guilty of something else.)
 5. **Rats in the Cellar.** The oldest job there is. The rats are organised, polite and want a contract.
@@ -73,12 +97,13 @@ trail leads to the Crypt. Corvin can be met at any time: beaten, or, with the ki
 8. **The Portrait.** A painting shows whoever sits before it as they will die. A noble wants it destroyed; the painter doesn't know.
 9. **Dowry of Debts.** A wedding between two families whose ledgers both owe the same dead man.
 10. **The Understudy.** An actor has replaced the mayor for a year, and is better at it.
-11. **Night School.** Little Wren wants to learn to fight. What you teach her matters in act III.
+11. **Night School.** Little Wren wants to learn to fight. What you teach her decides how she helps when a disaster comes home.
 12. **The Quiet Tenant.** A vampire pays rent on time and asks for help with a hunter.
 
 ## Side quests in the wilds and the deep (chunk 80)
 
-1. **The Cartographer's Mistake.** Her map has a town that isn't there. On the right night, it is.
+1. **The Cartographer's Mistake.** Her map has a town that isn't there. On the right night, it is: a second way to find
+   Harrow, before the four copies are read.
 2. **Wolf Winter.** Wolves flee something bigger. (Taming, or a fight against it with them at your side.)
 3. **The Last Order.** A skeleton patrol still guards a bridge. (Fight it, or find the officer's seal and dismiss it.)
 4. **Songs for a Stone Giant.** He has forgotten the end of a song, and has been standing there since.
@@ -99,5 +124,6 @@ trail leads to the Crypt. Corvin can be met at any time: beaten, or, with the ki
 
 - Two short paragraphs at most per screen; plain words; a joke is allowed when nobody is grieving.
 - A choice shows what is known, never "good" or "evil". Its result shows up later in the world: a person, a price, a song.
-- No quest depends on failing a hidden timer. Anything urgent says so.
+- No quest depends on failing a hidden timer. Anything urgent says so. The agreement's end
+  comes when the player acts, never by a clock.
 - Original names and text throughout.

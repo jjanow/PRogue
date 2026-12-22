@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-21, fifty-first (from PLAN.md "Last session")
+
+2026-12-21 (fifty-first session). Chunk 55: towns, dungeons, items and figures now share the overworld's Ultima V style,
+and each dungeon theme has its own walls. Chunk 56: the test suite went from 2,074 to 1,643 tests (user: too many for a
+small game) with 0.1% of covered branches lost. All pass; check +0/-0. No open questions.
+
 ## Session 2026-12-21, fiftieth (from PLAN.md "Last session")
 
 2026-12-21 (fiftieth session). Chunks 51-54, in four parallel lanes: the overworld is now a simulated world (geography

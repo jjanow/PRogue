@@ -151,12 +151,14 @@ endings and every named side quest are in [story.md](story.md).
   - Blank runes are items (Bookseller, Magic Shop, loot). A mark stores place kind, site ID, depth and x, y on that rune.
     A marked rune is its own item (never stacks), shows its place, and can be renamed or marked again.
   - Both are Conjuration, Mark circle 6 and Recall circle 4. They work by skill, and a failure costs mana but not the rune.
-  - Marks work in towns, on the overworld and on dungeon levels. Refused on the Crypt's last level and in sealed vaults.
+  - Marks work in towns, on the overworld and on dungeon levels. Refused only in sealed vaults and on the Crypt's last
+    level; recalling or gating out of those is allowed.
   - Recall takes 3 turns to cast; damage breaks it. You land on the marked cell or the nearest free one, clear of traps.
     If that dungeon level was regenerated since (option `regenerate_levels`), you land on its up stair and are told why.
   - A mark needs you to have stood there, so runes can't skip the Crypt's seal.
-  - **The Crown refuses to be carried by runes or gates.** Entering Millhaven with it wins, so a rune marked there would win from
-    the boss's room. The scroll keeps today's behaviour (the town nearest the dungeon). Every arrival in a town uses the same win check.
+  - **Runes and gates work while you carry the Crown** (user, 2026-12-22). Until chunk 78 changes the win, entering Millhaven with it
+    still wins, so a rune marked there is simply a quick way home from the boss. That is accepted. Every arrival in a town uses the
+    same check.
   - Each generated level gets a saved stamp, copied into the mark, since `LevelState` has no identity to compare today.
     Arrival at x, y is new code (`enter_dungeon` only lands on stairs) and handles a cell that is now a wall, door or shop.
   - One "no mark or recall here" hook, for later places too: arena, champion fights, the Mirror Floor, the Rift.
@@ -283,27 +285,34 @@ endings and every named side quest are in [story.md](story.md).
   quests with the current step and where to go; fast travel offers the place once known.
 - **Done when:** all dialogue is data, reads well at 80x24, and no conversation can trap or soft-lock the player.
 
-### Chunk 76 - Main quest, act I: The Watch Goes Dark
+### Chunk 76 - Main quest, act I: A Lucky Town
 
 - **Needs:** 74, 75. Story and stages: [story.md](story.md).
-- **Goal:** the run opens with a reason, and the Crown's story reaches the player in play.
-- **Done when:** a new character can finish act I by about depth 4, ignoring it changes nothing about today's win, and the text
-  names real places in this run's world.
+- **Goal:** an ordinary errand for the Crown, and the first signs that the valley's luck has a source.
+- **Done when:** a new character can finish act I by about depth 4, the clues work in any order, ignoring them blocks nothing, and
+  the text names real places in this run's world.
 
-### Chunk 77 - Main quest, act II: The Four Wardens
+### Chunk 77 - Main quest, act II: Four Signatures
 
 - **Needs:** 76.
-- **Goal:** each side dungeon's seal shard gets a warden, a scene and a choice to free or bind. Uses the shards and depth
-  ranges of chunk 50.
-- **Done when:** the four can be done in any order at any depth range, each has its own challenge and boon, killing or
-  skipping a warden still yields the shard, and older saves with claimed shards continue sensibly.
+- **Goal:** each side dungeon becomes the disaster its town signed away, with a Remnant to fight or answer. Uses the shards and depth
+  ranges of chunk 50. Part 1 is the shared Remnant engine and one dungeon; the other three follow. Adds Harrow's site.
+- **Done when:** the four can be done in any order at any depth range, fighting and answering both yield the shard, each has an answer that
+  needs no single skill, Harrow has a reachable site in new worlds and in older saves, and older saves with claimed shards
+  still get to read those copies.
 
-### Chunk 78 - Main quest, act III: The Hollow King, and four endings
+### Chunk 78 - Main quest, act III: The Crown Above Ground, and four endings
 
-- **Needs:** 67, 70, 73, 77 (the Break ending checks their skills).
-- **Goal:** Malgareth's fight gets phases shaped by your choices, and the Crown can be returned, worn, broken or refused.
-- **Done when:** each ending is reachable in a test from a prepared state, is written to the run record and scores,
-  the "Run goal" rule in `docs/decisions.md` covers the endings that win without Millhaven, and carrying the Crown to Millhaven still wins as today.
+- **Needs:** 65, 70, 77. The Carry ending's play in the Rift comes with chunk 89; until then it ends the run as a win.
+- **Goal:** the Crown is the middle of the story. You carry it freely through the valley, by foot, rune or gate, and choose what becomes of
+  the agreement: Renew, Default, Share or Carry it.
+- **Changes the win:** the win on arrival in `Game.return_to_town` goes. A win is an act at a place: handing the Crown to the council, breaking
+  it at a forge, reading the agreement in Harrow, or signing it there. Update the "Run goal" rule in `docs/decisions.md`, the goal text in
+  game, the README, and the borg (it hands the Crown over in Millhaven).
+- **Parts:** 1 the new win, Malgareth's talk and Renew; 2 Default with its four playable disasters; 3 Share and Carry it.
+- **Done when:** entering Millhaven with the Crown by gate, rune, scroll or foot ends nothing, each ending is reachable in a test from a
+  prepared state and is written to the run record and scores, every final step asks first, and a player who ignored the story can
+  still win by handing over the Crown.
 
 ### Chunk 79 - Side quests in the towns
 
@@ -356,7 +365,7 @@ endings and every named side quest are in [story.md](story.md).
 - **Design:** elites carry one or two visible traits (Swift, Vampiric, Splitting, Warded, Burning, Mirrored) and better loot.
   A champion altar in a dungeon starts waves that end in a named boss. Six to eight new uniques, each with one trick to learn.
   Two roaming overworld bosses. Bones: a dead hero of yours may appear as a ghost with some of its gear (its
-  marked runes go blank, since they name another world). The Wear ending of chunk 78 leaves a Hollow Hero here.
+  marked runes go blank, since they name another world).
 - **Done when:** the balance check has a new explained baseline, every elite can be told apart on sight, and a champion fight
   can always be left.
 

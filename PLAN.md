@@ -58,6 +58,6 @@ None.
 
 ## Last session
 
-2026-12-21 (fifty-first session). Chunk 55: towns, dungeons, items and figures now share the overworld's Ultima V style,
-and each dungeon theme has its own walls. Chunk 56: the test suite went from 2,074 to 1,643 tests (user: too many for a
-small game) with 0.1% of covered branches lost. All pass; check +0/-0. No open questions.
+2026-12-22 (fifty-second session). Planning only, no game code changed: chunks 57-91 written, with the main quest "What the
+Valley Owes" and 28 side quests in `story.md`. User's rulings: moongates are flat 3D blue shimmering doorways with white
+sparkles; runes and gates work while carrying the Crown. Next: chunk 57. No open questions.
