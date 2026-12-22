@@ -2,9 +2,15 @@
 T = /tmp/claude-1000/s/190831977545/scratchpad/tune (mine). Bound: 10 points of deaths. Never write the baseline before the coordinator says all perks are in.
 
 ## Queue
-- `T/q1.jobs` (lines: name|tree|seed|depths|subject|perks), taken by three detached `T/runner.sh JOBS QUEUE WAIT_FILE` (PIDs in q1.jobs.alive);
-  they start when c59b/r2-done, c59/r6-done and c61b/p3-done appear (5+6+5 processes). Output `T/out/NAME.txt`; `q1.jobs.finished`; `q1.jobs.done` when all are over.
-  Edit the queue only under `flock T/q1.jobs.lock`. `T/probe.py` takes 'auto', 'auto:5,14' or '9,19' as depths, and mastery:ID as subject.
+- `T/q1.jobs` (lines: name|tree|seed|depths|subject|perks), risky first, taken by three detached `T/runner.sh JOBS QUEUE WAIT_FILE` (PIDs in q1.jobs.alive):
+  5 processes after Axes (PID 719875, c59b/r2-Axes.txt), 6 after Evocation (PID 711942, c59/r6-Evocation.txt), 5 after c61b/p3-done (warden, duelist, spellblade).
+  The loops of c59/run4.sh and c59b/chain2.sh were stopped after those two tables; their other skills are in this queue.
+  Output `T/out/NAME.txt` and .log; `q1.jobs.finished` (name, exit code, time); `q1.jobs.done` when all are over. Edit the queue only under
+  `flock T/q1.jobs.lock`. `T/probe.py` takes 'auto', 'auto:5,14' or '9,19' as depths, mastery:ID as subject; looks 30/60/160/250/400.
+  `T/watch.sh N` (in the background) returns when N jobs are finished or something died.
+- Sets `a+b+c` are measured as one perk. Inside the bound and 'low' not worse: write "passed as a set" for each. Otherwise measure them singly.
+- Not probed, no effect in a fight: at_a_glance back_room good_provider good_salesman haggler house_call long_nose loose_grip on_the_slate quiet_camp
+  read_the_ground salvage spoils_of_war steady_fingers trap_wise treasure_sense well_connected.
 - Snapshots: T/snapN, commit in T/snapN.commit.
 - Mage slices at depth 19 are slow because of stalemates (an Elder Vampire regenerates and never hits). DON'T end them early: of 32 slices that stood
   still 1000 turns without losing health, 4 still died and 5 finished (144 slices, 65 deaths; T/stale.txt). At 600 turns 7 of 42 died.
