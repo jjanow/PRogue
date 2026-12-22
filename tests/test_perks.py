@@ -97,7 +97,7 @@ def test_every_slot_offers_two_perks_and_every_engine_part_is_used() -> None:
 BASE: dict[str, Any] = {'id': 'x', 'name': 'X', 'skill': 'Swords', 'milestone': 250, 'description': 'd'}
 
 
-@pytest.mark.parametrize('extra, wrong', [
+MISTAKES: list[tuple[dict[str, Any], str]] = [
     ({}, 'needs modifiers'),
     ({'milestone': 300}, 'milestone'),
     ({'skill': 'Juggling'}, 'unknown skill'),
@@ -117,7 +117,10 @@ BASE: dict[str, Any] = {'id': 'x', 'name': 'X', 'skill': 'Swords', 'milestone': 
     ({'cooldown': 5, 'active': {'target': 'foe', 'do': [{'do': 'attack'}]}}, 'range'),
     ({'cooldown': 5, 'active': {'do': [{'do': 'blink'}]}}, 'go together'),
     ({'cooldown': 5, 'active': {'do': [{'do': 'forget'}], 'borg': 'dance'}}, 'borg must be'),
-])
+]
+
+
+@pytest.mark.parametrize('extra, wrong', MISTAKES)
 def test_loader_names_what_is_wrong(extra: dict[str, Any], wrong: str) -> None:
     with pytest.raises(ValueError, match=wrong):
         perks.perks_from_records([{**BASE, **extra}])
