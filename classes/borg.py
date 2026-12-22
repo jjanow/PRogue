@@ -79,7 +79,7 @@ class BorgStats:
     meals: int = 0
     forced_descents: int = 0
     food_left: int = 0
-    skill_ranks: dict[str, int] = field(default_factory=lambda: {})
+    skill_values: dict[str, int] = field(default_factory=lambda: {})
 
 
 def _average_damage(damage: dict[str, int] | int | None) -> float:
@@ -1147,7 +1147,7 @@ class Borg:
         """Put level-up points into the best skill the character already has (its class's)."""
         p = self.player
         while p.skills.points > 0:
-            owned = sorted((r, n) for n, r in p.skills.ranks.items() if r > 0)
+            owned = sorted((v, n) for n, v in p.skills.values.items() if v >= skill_system.RANK_POINTS)
             for _, name in reversed(owned):
                 ok, _msg = skill_system.spend_points(p, name)
                 if ok:
@@ -1366,5 +1366,5 @@ class Borg:
         elif not r.end:
             r.end = 'turn cap'
         r.food_left = sum(c for i, c in self.player.get_inventory_items() if i.effect_type == 'satiate')
-        r.skill_ranks = {k: v for k, v in self.player.skills.ranks.items() if v > 0}
+        r.skill_values = {k: v for k, v in self.player.skills.values.items() if v > 0}
         return r

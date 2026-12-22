@@ -3562,13 +3562,13 @@ class Game:
     def try_locked_door(self, x: int, y: int) -> None:
         """Work at the locked door at (x, y); takes a turn.
 
-        With Lockpicking (rank 1+) the player picks the lock (Dex, rank and depth; a failure
+        With Lockpicking (a full rank, 100) the player picks the lock (Dex, rank and depth; a failure
         makes a little noise) unless bashing is likelier to work; otherwise they try to bash the
         door open with Strength (loud, always at least ``bash_min`` per try, so nobody is stuck).
         """
         locks = skill_system.SETTINGS.locks
         p = self.player
-        can_pick = skill_system.rank(p, skill_system.LOCKPICKING) >= 1
+        can_pick = skill_system.has_rank(p, skill_system.LOCKPICKING)
         if can_pick and skill_system.lockpick_chance(p, self.dungeon_level) >= skill_system.bash_chance(p):
             self.messages.append("The door is locked. You try to pick the lock...")
             self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_attempt'))

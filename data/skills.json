@@ -1,9 +1,19 @@
 {
   "settings": {
-    "max_rank": 10,
+    "max_value": 1000,
     "progress_per_rank": 35,
-    "points_per_level": 2,
-    "starting_rank": 1,
+    "points_per_level": 20,
+    "purchase_step": 10,
+    "starting_value": 100,
+    "titles": [
+      {"value": 0, "name": "Novice"},
+      {"value": 200, "name": "Apprentice"},
+      {"value": 400, "name": "Journeyman"},
+      {"value": 600, "name": "Adept"},
+      {"value": 800, "name": "Expert"},
+      {"value": 900, "name": "Master"},
+      {"value": 1000, "name": "Grandmaster"}
+    ],
     "gains": {
       "weapon_hit": 1,
       "offhand_hit": 1,
