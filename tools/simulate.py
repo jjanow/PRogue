@@ -827,10 +827,12 @@ PERK_COLUMNS = ('perk', 'depth', 'runs', 'deaths', 'change', 'error', 'used', 'l
 
 def _perk_row(c: PerkCell) -> list[object]:
     mark = ('OVER' if abs(c.change) > PERK_BOUND else '?' if not c.clear else 'few' if c.base < PERK_BOUND else '')
-    if not c.used:
+    perk = perks.PERKS.get(c.perk)
+    counted = perk is None or bool(perk.modifiers or perk.triggers or perk.active)  # bonuses alone are not
+    if counted and not c.used:
         mark = 'NEVER USED'
     return [c.perk, c.depth, c.runs, f"{c.base:.0f}%", f"{c.change:+.1f}", f"{c.error:.1f}",
-            f"{100 * c.used:.0f}%", f"{c.low:+.1f}", f"{c.low_error:.1f}", mark]
+            f"{100 * c.used:.0f}%" if counted else '-', f"{c.low:+.1f}", f"{c.low_error:.1f}", mark]
 
 
 def probe_masteries(ids: Sequence[str], depths: Sequence[int], jobs: int, looks: Sequence[int] = PERK_LOOKS,
