@@ -292,7 +292,7 @@ def describe_tile(game: Game, x: int, y: int) -> list[str]:
         if game.in_town:
             npc = next((n for n in game.town.npcs if (n.x, n.y) == (x, y)), None)
             if npc is not None:
-                lines.append(f"You see {npc.name}. Walk into them to talk.")
+                lines.append(f"You see {npc.name}. Walk into them to {'train' if npc.trainer else 'talk'}.")
     items = [
         game.item_name(item) for item in game.items
         if (item.x, item.y) == (x, y) and (visible or item.seen)

@@ -59,6 +59,14 @@ class FloorGold:
 
 
 @dataclass(frozen=True)
+class SkillBooks:
+    """Chance of a skill book on each new dungeon level, and at each Bookseller for each deepest
+    level reached. The books' own ``min_depth`` says where they start."""
+    level_chance: float = 0.0
+    shop_chance: float = 0.0
+
+
+@dataclass(frozen=True)
 class DarkRooms:
     """Chance per room, rising by ``chance_per_depth`` from ``from_depth`` onward."""
     from_depth: int = 1
@@ -129,6 +137,7 @@ class GameConfig:
     armour_slot_weights: dict[str, float] = field(default_factory=lambda: {})
     # Gold piles on new dungeon levels (none when the setting is missing).
     floor_gold: FloorGold = field(default_factory=FloorGold)
+    skill_books: SkillBooks = field(default_factory=SkillBooks)
     xp: XP = field(default_factory=XP)
     level_up: LevelUp = field(default_factory=LevelUp)
     dark_rooms: DarkRooms = field(default_factory=DarkRooms)
@@ -294,6 +303,7 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
     if isinstance(final_depth, bool) or not isinstance(final_depth, int) or final_depth < 1:
         final_depth = DEFAULT_FINAL_DEPTH
     deep_data = _object(data.get('deep_scaling'))
+    books = _object(data.get('skill_books'))
     weights = {
         str(slot): _number(w, 1.0) for slot, w in _object(data.get('armour_slot_weights')).items()
     }
@@ -307,6 +317,7 @@ def load_game_config(path: Path | str = GAME_CONFIG_PATH) -> GameConfig:
         gear_loot=_gear_loot(data.get('gear_loot')),
         armour_slot_weights=weights,
         floor_gold=_floor_gold(data.get('floor_gold')),
+        skill_books=SkillBooks(_number(books.get('level_chance'), 0.0), _number(books.get('shop_chance'), 0.0)),
         xp=_xp(data.get('xp')),
         level_up=_level_up(data.get('level_up')),
         dark_rooms=_dark_rooms(data.get('dark_rooms')),

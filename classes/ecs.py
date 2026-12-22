@@ -202,6 +202,7 @@ class SkillsComponent:
     (the player) gains practice and points; monsters keep empty skills. ``lessons`` counts what
     has been learned from this creature, by skill (on the player also from places, by
     ``skill_system.place``); a creature that does not ``teaches`` (summoned) teaches nothing.
+    ``books_read`` names the skill books learned from.
     """
     values: dict[str, int] = field(default_factory=_empty_values)
     progress: dict[str, float] = field(default_factory=_empty_progress)
@@ -210,6 +211,7 @@ class SkillsComponent:
     learns: bool = False
     lessons: dict[str, int] = field(default_factory=_empty_values)
     teaches: bool = True
+    books_read: set[str] = field(default_factory=lambda: set[str]())
 
 
 @dataclass

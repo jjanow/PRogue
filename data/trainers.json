@@ -1,0 +1,11 @@
+[
+  {"id": "blademaster", "name": "Idris the blademaster", "char": "M", "skills": ["Swords", "Daggers", "Dual Wielding"]},
+  {"id": "drill_captain", "name": "Hild the drill captain", "char": "M", "skills": ["Axes", "Blunt Weapons", "Polearms"]},
+  {"id": "armsman", "name": "Sergeant Dunn the armsman", "char": "M", "skills": ["Shields", "Light Armour", "Heavy Armour"]},
+  {"id": "ascetic", "name": "Brother Osric the ascetic", "char": "M", "skills": ["Unarmed", "Dodging", "Meditation"]},
+  {"id": "hunter", "name": "Fen the hunter", "char": "M", "skills": ["Archery", "Thrown Weapons", "Tracking"]},
+  {"id": "retired_thief", "name": "Marrow the retired thief", "char": "M", "skills": ["Stealth", "Backstab", "Lockpicking"]},
+  {"id": "magister", "name": "Magister Corvane", "char": "M", "skills": ["Conjuration", "Evocation", "Item Lore"]},
+  {"id": "healer", "name": "Sister Amabel the healer", "char": "M", "skills": ["Restoration", "First Aid"]},
+  {"id": "caravaner", "name": "Rosalind the caravaner", "char": "M", "skills": ["Bartering", "Perception", "Survival"]}
+]

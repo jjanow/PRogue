@@ -16,11 +16,11 @@ from dataclasses import dataclass, field
 from math import exp
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from classes import features, skill_system
+from classes import features, skill_system, training
 from classes.effects import behaves, blocker
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
-from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, spellbook_spells
+from classes.item_loader import DETECT_MAGIC_RADIUS, all_consumables, is_artifact, skill_books, spellbook_spells
 from classes.monster_loader import all_monsters
 from classes.ranged import THROW_RANGE, range_factor, trace_flight
 from classes.shop import Shop, buy, buy_price, buy_service, item_value, sell, sell_offer, sell_price
@@ -404,9 +404,9 @@ class Borg:
         return 1 - learn_fail_chance(p.get_stat('intelligence'), spell.level, reduction)
 
     def study_if_useful(self) -> bool:
-        """Study a usable unknown spell when the odds favor learning it."""
-        book = self._find(lambda item: item.effect_type == 'learn_spell'
-                          and (self._study_chance(item) or 0) >= 0.5)
+        """Study a usable unknown spell when the odds favor learning it, or a skill book it can learn from."""
+        book = self._find(lambda item: item.name in skill_books and training.book_refusal(self.player, item) is None
+                          or item.effect_type == 'learn_spell' and (self._study_chance(item) or 0) >= 0.5)
         if book is None:
             return False
         self._use(book)
@@ -1022,6 +1022,30 @@ class Borg:
             g.close_shop()
         return True
 
+    def train_if_useful(self) -> bool:
+        """Take a step toward a trainer of a skill the borg already has (the best first) or buy one
+        lesson, while a lesson costs at most half its purse."""
+        g, p = self.game, self.player
+        if self.under_fire() or self.seen_enemies():
+            return False
+        lessons = [(-skill_system.value(p, skill), skill, npc)
+                   for npc in g.town.npcs if npc.trainer in training.TRAINERS
+                   for skill in training.TRAINERS[npc.trainer].skills
+                   if skill_system.value(p, skill) >= skill_system.RANK_POINTS and skill not in TRAVEL_SKILLS
+                   and training.lesson_points(p, skill) and training.lesson_price(p, skill) * 2 <= p.money]
+        for _, skill, npc in sorted(lessons, key=lambda lesson: lesson[:2]):
+            path = g.find_path((p.x, p.y), (npc.x, npc.y))
+            if path is None or len(path) < 2:
+                continue
+            x, y = path[1]
+            if (x, y) == (npc.x, npc.y):
+                g.messages.append(training.train(p, skill))
+                return True
+            before = (p.x, p.y, g.turn_count, g.town.talked)
+            g.player_move_or_attack(x - p.x, y - p.y)
+            return before != (p.x, p.y, g.turn_count, g.town.talked)
+        return False
+
     def dungeon_finished(self, site_id: str) -> bool:
         """Nothing left to do in dungeon ``site_id``: its seal shard is claimed, or it is the main
         dungeon and the borg has been as deep as its seal lets anyone go."""
@@ -1227,7 +1251,7 @@ class Borg:
                 return self.leave_town()
             if not self.under_fire() and (self.use_utility() or self.equip_from_pack()
                                           or self.identify_if_useful() or self.study_if_useful()
-                                          or self.shop_if_safe()):
+                                          or self.shop_if_safe() or self.train_if_useful()):
                 return None
             # Town rests are for health only: the walk out and the dungeon's rests refill mana.
             if self.needs_rest(mana=False) and not self.under_fire() and self.rest():
@@ -1345,9 +1369,10 @@ class Borg:
         if (p.x, p.y) == g.town_gate:
             g.use_stairs('up')
         else:
-            before = (p.x, p.y, g.turn_count)
+            before = (p.x, p.y, g.turn_count, g.town.talked)
             g.walk_to(*g.town_gate)
-            if g.in_town and (p.x, p.y, g.turn_count) == before:
+            # Talking to someone in the way takes no turn; the next try trades places with them.
+            if g.in_town and (p.x, p.y, g.turn_count, g.town.talked) == before:
                 return 'no route to the town gate'
         return None
 

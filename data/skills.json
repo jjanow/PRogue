@@ -93,6 +93,7 @@
       "failure": 0.5,
       "repeat": 0.93
     },
+    "training": {"max_value": 400, "lesson": 20, "point_base": 2.5, "point_growth": 1.75, "per_town": 2},
     "locks": {
       "chance": 0.6,
       "max_entries": 2,

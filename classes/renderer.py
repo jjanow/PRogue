@@ -16,7 +16,7 @@ from classes.display import (
 from classes.ecs import STAT_NAMES
 from classes.inventory_view import Category, INVENTORY_LIST_START
 from classes.item import Equipment, Item
-from classes.item_loader import is_artifact, spellbook_spells
+from classes.item_loader import is_artifact, skill_books, spellbook_spells
 from classes.message_log import log_window, plural
 from classes.morgue import seed_text
 from classes.save_manager import SaveInfo
@@ -126,6 +126,8 @@ class Renderer:
                 spell = get_spell(spellbook_spells.get(item.name, ''))
                 if spell is not None:
                     info.append(f"Teaches {spell.name} (level {spell.level}, {spell.mana_cost} mana)")
+            elif (skill_book := skill_books.get(item.name)) is not None:
+                info.append(f"{skill_book.skill} +{skill_book.points} ({skill_book.lowest}-{skill_book.highest})")
             elif getattr(item, 'effect_type', None) == 'restore_mana':
                 info.append(f"Mana {item.value}")
             else_effect: str = getattr(item, 'effect_type', '') or ''
@@ -458,7 +460,7 @@ class Renderer:
         stdscr.refresh()
 
     def draw_town_menu(self, stdscr: Screen) -> None:
-        """The quest board or the bank (classes/town.py)."""
+        """The quest board, the bank or a trainer's lessons (classes/town.py)."""
         from classes.town import town_menu_lines
         stdscr.clear()
         height, width = stdscr.getmaxyx()

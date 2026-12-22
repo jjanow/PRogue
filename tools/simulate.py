@@ -42,7 +42,7 @@ from classes import features as room_features  # noqa: E402
 from classes import morgue  # noqa: E402
 from classes import rng as random  # noqa: E402
 from classes.borg import Borg, BorgStats as RunResult, chebyshev  # noqa: E402
-from classes import skill_system  # noqa: E402
+from classes import skill_system, training  # noqa: E402
 from classes.class_loader import all_classes, apply_class, apply_class_bonuses, get_class  # noqa: E402
 from classes.combat_system import CombatSystem  # noqa: E402
 from classes.entity import Entity  # noqa: E402
@@ -797,6 +797,51 @@ def income_by_depth(logs: Sequence[GoldLog], chains: int = 200, seed: int = 1) -
     return out
 
 
+def training_cost(class_name: str, skill: str, start: int) -> int:
+    """Gold for every lesson from ``start`` to the most trainers teach, with average Charisma and looks."""
+    player = Entity(0, 0, '@', class_name, 1, 0, 0)
+    player.charisma = player.appearance = 10
+    cls = get_class(class_name)
+    assert cls is not None
+    player.skills.aptitudes = dict(cls.aptitudes)
+    player.skills.values[skill] = start
+    total = 0
+    while points := training.lesson_points(player, skill):
+        total += training.lesson_price(player, skill)
+        skill_system.raise_value(player, skill, points)
+    return total
+
+
+# The class skill each class leans on, and one it has no gift for.
+GOLD_SKILLS = {'Warrior': 'Swords', 'Rogue': 'Backstab', 'Mage': 'Evocation', 'Ranger': 'Archery', 'Cleric': 'Blunt Weapons'}
+GOLD_PLAIN_SKILL = ('Warrior', 'Dodging')
+GOLD_SHOWN_DEPTHS = (1, 2, 3, 5, 7, 10, 15, 20)
+
+
+def gold_report(logs: Sequence[GoldLog]) -> str:
+    """Income by depth against lessons up to the most trainers teach, from where practice has the skill
+    by then (``slice_skill_value``), as a share of the median income."""
+    top = skill_system.SETTINGS.training.max_value
+    income = income_by_depth(logs)
+    rows: list[list[object]] = []
+    for depth in GOLD_SHOWN_DEPTHS:
+        earned = income.get(depth)
+        if earned is None:
+            continue
+        median = statistics.median(earned)
+        mains = [training_cost(c, s, slice_skill_value(100, depth)) for c, s in GOLD_SKILLS.items()]
+        untrained = training_cost(*GOLD_PLAIN_SKILL, 0)
+        rows.append([depth, round(median), f"{earned[len(earned) // 10]}-{earned[-1 - len(earned) // 10]}",
+                     *(f"{cost} ({cost / median:.0%})" for cost in (min(mains), max(mains), untrained))])
+    return (f"Gold earned (coins, and gear at what shops pay) by the end of a depth, median and 10%-90% of runs put "
+            f"together from recorded floors, against lessons to {top} (share of the median)\n"
+            + _table(['depth', 'earned', '10%-90%', 'main skill, cheapest', 'dearest', 'plain skill from 0'], rows))
+
+
+def probe_gold(classes: Sequence[str], jobs: int = 0) -> str:
+    return gold_report(gold_logs(classes, GOLD_SEEDS, jobs))
+
+
 def _death_table(results: Sequence[SliceResult], classes: Sequence[str], depths: Sequence[int]) -> list[list[object]]:
     rows: list[list[object]] = []
     for d in depths:
@@ -914,7 +959,7 @@ def probe_check(jobs: int = 0, update: bool = False, path: str = BASELINE_PATH) 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('probe', choices=['runs', 'duel', 'levels', 'shops', 'altar', 'skills', 'spells', 'slices', 'check', 'pace', 'all'])
+    ap.add_argument('probe', choices=['runs', 'duel', 'levels', 'shops', 'altar', 'skills', 'spells', 'slices', 'check', 'pace', 'gold', 'all'])
     ap.add_argument('--classes', default=','.join(class_names()), help='comma list (default: all)')
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--runs', type=int, default=10, help='bot runs per class')
@@ -946,6 +991,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         'runs': lambda: probe_runs(classes, seeds, args.max_turns),
         'slices': lambda: probe_slices(classes, depths, seeds, args.jobs),
         'pace': lambda: probe_pace(classes, PACE_SEEDS, args.jobs),
+        'gold': lambda: probe_gold(classes, args.jobs),
     }
     chosen = list(probes) if args.probe == 'all' else [args.probe]
     for i, name in enumerate(chosen):

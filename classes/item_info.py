@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from classes import scripting
 from classes.item import Equipment, Item
-from classes.item_loader import is_artifact, spellbook_spells
+from classes.item_loader import is_artifact, skill_books, spellbook_spells
 from classes.shop import item_value
 from classes.spell_system import get_spell
 
@@ -111,6 +111,7 @@ def _equipment_lines(item: Equipment, kind_known: bool = True) -> list[str]:
 def describe_item(viewer: Entity, item: Item, count: int = 1) -> list[str]:
     """What ``viewer`` (the player) knows about ``item``: its name, what it does, weight and value."""
     from classes.identification import Identification
+    from classes.training import book_refusal
     ident: Identification | None = viewer.identification
     name = viewer.item_name(item)
     lines = [name if count <= 1 else f"{name} (x{count})"]
@@ -130,11 +131,18 @@ def describe_item(viewer: Entity, item: Item, count: int = 1) -> list[str]:
                      + (f", damage {damage}." if damage else "."))
         lines.append("It can break when fired; arrows that land can be picked up again.")
     else:
-        category = CATEGORY_TEXT.get(item.material_type or '')
+        skill_book = skill_books.get(item.name)
+        category = CATEGORY_TEXT.get(item.material_type or '') if skill_book is None else (
+            "Study it to raise a skill. Each kind teaches you once.")
         if category is not None:
             lines.append(category)
         if not known:
             lines.append("You don't know what it does. Using it will tell you.")
+        elif skill_book is not None:
+            lines.append(f"Raises {skill_book.skill} by {skill_book.points}, for a reader with "
+                         f"{skill_book.lowest} to {skill_book.highest} in it.")
+            refusal = book_refusal(viewer, item)
+            lines.append(refusal if refusal is not None else "You could learn from it now.")
         elif item.effect_type == 'learn_spell':
             spell = get_spell(spellbook_spells.get(item.name, ''))
             if spell is not None:

@@ -44,6 +44,7 @@ from classes.item_loader import (
     forge_equipment,
     is_artifact,
     quest_artifact_names,
+    SKILL_BOOK_EFFECT,
     spellbook_spells,
 )
 from classes.game_config import GameConfig, OverworldConfig, load_game_config
@@ -89,6 +90,7 @@ from classes import features as room_features
 from classes.features import FeatureMenu, FeatureState
 from classes import quests
 from classes import town as town_life
+from classes import training
 from classes.town import BANK_TILE, BOARD_TILE, TownMenu, TownState
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import STATUS_CONFIG, StatusSystem, StatusTickResult, hunger_state
@@ -1476,6 +1478,7 @@ class Game:
             self.invalidate_flow_field()
         self._scatter_floor_gold()
         self._choose_dark_rooms()
+        training.place_book(self)
         self.update_fov()
 
     def _choose_dark_rooms(self) -> None:
@@ -1571,6 +1574,7 @@ class Game:
                     destinations.append(('Quest board', (x, y)))
                 elif tile == BANK_TILE:
                     destinations.append(('Valley Bank', (x, y)))
+        destinations += [(npc.name, (npc.x, npc.y)) for npc in self.town.npcs if npc.trainer]
         if self.town_gate is not None:
             destinations.insert(0, ('Town gate', self.town_gate))
         return destinations
@@ -1755,7 +1759,8 @@ class Game:
 
     def _place_town_items(self) -> None:
         for item in self.items:
-            if item.x is None or item.y is None or not self.is_valid_move(item.x, item.y):
+            if (item.x is None or item.y is None or not self.is_valid_move(item.x, item.y)
+                    or (item.x, item.y) in town_life.trainer_spots(self)):
                 item.x, item.y = self.player.x, self.player.y
 
     def restore_legacy_town(self) -> None:
@@ -1993,6 +1998,7 @@ class Game:
             if (x, y) != (self.player.x, self.player.y):
                 self.map[y][x] = SHOPKEEPER_TILE
                 self.shops[(x, y)] = make_shop(kind_id, x, y, depth)
+        training.stock_books(self)
 
     def add_town_shops(self) -> None:
         """Shopkeepers for a town map saved before shops existed (stamped in, freshly stocked)."""
@@ -2311,6 +2317,7 @@ class Game:
         queue: deque[tuple[int, int]] = deque([(px, py)])
         directions = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]
         limit = max(OVERWORLD_PURSUIT_STEPS, self.world.sight_radius) if self.in_overworld else None
+        trainers = town_life.trainer_spots(self)
         while queue:
             x, y = queue.popleft()
             if limit is not None and dist[(x, y)] >= limit:
@@ -2318,7 +2325,8 @@ class Game:
             for dx, dy in directions:
                 nx, ny = x + dx, y + dy
                 if (nx, ny) not in dist and 0 <= nx < self.width and 0 <= ny < self.height:
-                    if self.map[ny][nx] in passable and (nx, ny) not in self.locked_doors:
+                    if (self.map[ny][nx] in passable and (nx, ny) not in self.locked_doors
+                            and (nx, ny) not in trainers):
                         dist[(nx, ny)] = dist[(x, y)] + 1
                         prev[(nx, ny)] = (x, y)
                         queue.append((nx, ny))
@@ -3230,9 +3238,9 @@ class Game:
         in_overworld = self.in_overworld
         distance_estimate = chebyshev if in_overworld else self.heuristic
 
-        avoid: set[tuple[int, int]] = set()
+        avoid = town_life.trainer_spots(self) - {goal_pos}
         if consider_enemies:
-            avoid = {
+            avoid |= {
                 (e.x, e.y)
                 for e in self.enemies
                 if (e.x, e.y) != start_pos and (e.x, e.y) != goal_pos and e.health > 0
@@ -3240,7 +3248,7 @@ class Game:
         if avoid_other_locations:
             avoid.update(site.position for site in self.world.locations.values() if site.position != goal_pos)
         if avoid_town_npcs:
-            avoid.update((npc.x, npc.y) for npc in self.town.npcs)
+            avoid.update((npc.x, npc.y) for npc in self.town.npcs if (npc.x, npc.y) != goal_pos)
 
         neighbors = [(0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)]
         close_set: set[tuple[int, int]] = set()
@@ -3523,6 +3531,13 @@ class Game:
             return
         if item.effect_type == 'learn_spell':
             self._read_spellbook(item, name_before)
+            return
+        if item.effect_type == SKILL_BOOK_EFFECT:
+            refusal = training.book_refusal(self.player, item)
+            if refusal is None:
+                self.player.remove_item(item)
+                refusal = f"You study the {name_before}. {training.read_book(self.player, item)}"
+            self.messages.append(refusal)
             return
         if item.effect_type == 'recall':
             self._read_recall(item)

@@ -25,13 +25,13 @@ from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
 from classes import data_packs, effects, paths, rng
 from classes.data_packs import PackRef
-from classes.town import TownState, TownVisit, add_town_life
+from classes.town import TownState, TownVisit, add_town_life, place_trainers
 
 if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.28'
+SAVE_VERSION = '2.31'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -90,6 +90,8 @@ SKILL_VALUES_SAVE_VERSION = '2.26'
 EFFECTS_SAVE_VERSION = '2.27'
 # What each creature, lock and trap has already taught, and whether a creature teaches (2.27 is chunk 62's).
 LESSONS_SAVE_VERSION = '2.28'
+# Trainers in towns, and the skill books learned from (2.29 and 2.30 are chunks 59 and 60).
+TRAINING_SAVE_VERSION = '2.31'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -718,7 +720,8 @@ class SaveManager:
         # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
-        # conquered dungeons (< 2.24), skill values (< 2.26) and status effects (< 2.27). The
+        # conquered dungeons (< 2.24), skill values (< 2.26), status effects (< 2.27) and
+        # trainers (< 2.31, placed below in a save made in town; elsewhere on the next visit). The
         # terrain added in 2.25 needs no migration.
         migrate_level_cache(save_data)
         migrate_spells(save_data)
@@ -887,6 +890,8 @@ class SaveManager:
         if not hasattr(game, 'map_generator') or game.map_generator is None:
             game.map_generator = MapGenerator(game.screen_height, game.screen_width)
 
+        raw_seed: Any = save_data['seed']
+        game.seed = int(raw_seed) if raw_seed is not None else None
         if rebuild_town:
             game.restore_legacy_town()
         elif save_data['shops'] is None and game.in_town:
@@ -896,11 +901,11 @@ class SaveManager:
                 add_town_life(game)
             else:
                 refresh_offers(game)
+        if game.in_town and _version_tuple(version) < _version_tuple(TRAINING_SAVE_VERSION):
+            place_trainers(game)
         if game.in_town and _version_tuple(version) < _version_tuple(RECALL_SAVE_VERSION):
             game.add_town_bookshop()
         game.update_fov()
-        raw_seed: Any = save_data['seed']
-        game.seed = int(raw_seed) if raw_seed is not None else None
         # Last, after everything above that may draw: a reloaded game continues the same stream.
         raw_state: list[Any] | None = save_data['rng_state']
         if raw_state is not None:

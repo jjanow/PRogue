@@ -118,6 +118,16 @@ class ChallengeSettings:
     repeat: float = 0.93
 
 
+@dataclass(frozen=True)
+class TrainingSettings:
+    """What trainers teach and charge (``classes/training.py``)."""
+    max_value: int = 400
+    lesson: int = 20
+    point_base: float = 2.5
+    point_growth: float = 1.75
+    per_town: int = 2
+
+
 def _default_gains() -> dict[str, float]:
     return {event: 1.0 for event in GAIN_EVENTS}
 
@@ -179,6 +189,7 @@ class SkillSettings:
     survival_camp_per_rank: float = 0.05
     locks: LockSettings = field(default_factory=LockSettings)
     challenge: ChallengeSettings = field(default_factory=ChallengeSettings)
+    training: TrainingSettings = field(default_factory=TrainingSettings)
 
 
 @dataclass(frozen=True)
@@ -218,6 +229,14 @@ def _build_settings(raw: dict[str, Any]) -> SkillSettings:
             if challenge_unknown:
                 raise ValueError(f"skills.json: unknown challenge settings {sorted(challenge_unknown)}")
             kwargs['challenge'] = ChallengeSettings(**{str(k): float(v) for k, v in dict(value).items()})
+        elif f.name == 'training':
+            training_unknown = set(value) - {tf.name for tf in fields(TrainingSettings)}
+            if training_unknown:
+                raise ValueError(f"skills.json: unknown training settings {sorted(training_unknown)}")
+            training_kwargs: dict[str, Any] = {
+                str(k): (float(v) if str(k).startswith('point_') else int(v)) for k, v in dict(value).items()
+            }
+            kwargs['training'] = TrainingSettings(**training_kwargs)
         elif f.name == 'titles':
             titles = tuple(sorted((SkillTitle(int(t['value']), str(t['name'])) for t in value),
                                   key=lambda t: t.value))
@@ -434,6 +453,17 @@ def practice(entity: Entity, name: Optional[str], event: str, difficulty: Option
     return _rise_message(name, before, value(entity, name))
 
 
+def raise_value(entity: Entity, name: str, points: int) -> int:
+    """Raise ``name`` by up to ``points`` without practice (a lesson, a book); returns the points
+    gained. Practice toward the next point is kept, except at the maximum."""
+    before = value(entity, name)
+    after = max(before, min(SETTINGS.max_value, before + points))
+    entity.skills.values[name] = after
+    if after >= SETTINGS.max_value:
+        entity.skills.progress[name] = 0.0
+    return after - before
+
+
 def point_cost(entity: Entity, name: str) -> int:
     """Skill points to buy ``purchase_step`` more of ``name``: ``ceil(next rank * multiplier *
     point_cost_per_rank)``, at least 1."""
@@ -489,6 +519,7 @@ def skills_to_dict(entity: Entity) -> dict[str, Any]:
         'aptitudes': dict(s.aptitudes),
         'learns': s.learns,
         'lessons': dict(s.lessons),
+        'books_read': sorted(s.books_read),
     }
 
 
@@ -502,6 +533,7 @@ def skills_from_dict(entity: Entity, data: dict[str, Any]) -> None:
     s.aptitudes = {str(k): float(v) for k, v in dict(data.get('aptitudes', {})).items() if k in known}
     s.learns = bool(data.get('learns', True))
     s.lessons = {str(k): int(v) for k, v in dict(data.get('lessons', {})).items()}
+    s.books_read = {str(name) for name in data.get('books_read', [])}
 
 
 # ----------------------------------------------------------------------

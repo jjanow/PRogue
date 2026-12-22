@@ -100,7 +100,7 @@ def test_effect_text_fills_value_and_duration() -> None:
 
 
 def test_every_consumable_effect_has_text() -> None:
-    effects = {c.effect_type for c in all_consumables if c.effect_type and c.effect_type != 'learn_spell'}
+    effects = {c.effect_type for c in all_consumables if c.effect_type and c.effect_type not in ('learn_spell', 'teach_skill')}
     assert effects <= set(EFFECT_TEXT)
 
 
