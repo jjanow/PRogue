@@ -22,7 +22,7 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 
 ## Where we are
 
-**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-58, 60 and 62 are done (`docs/plan/done.md`). Save format 2.31.
+**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-58, 60 and 62 are done (`docs/plan/done.md`). Save format 2.32.
 The balance baseline passes `python tools/simulate.py check`; the suite has 1,643 tests.
 The game has: a pygame-ce window by default (`--terminal` for curses) with one 32-colour tile style; generated worlds up to
 512x384 with towns, side dungeons and the Crypt, sealed behind one shard per side dungeon; five classes; 26 skills from
@@ -48,10 +48,10 @@ Planned 2026-12-22 (user: full character development, quests, crafting, runes, p
 
 New chunks start at 92.
 
-**In progress (session 53, two chunks at a time, user: up to 62):** merged: 61 part 1 (trainers, books) and 59 parts 1-3 (perk engine, 128
-perks for the 16 older skills). Running: 59 part 4 (`chunk-59d`: Unarmed, Light Armour, Heavy Armour, Dodging, Meditation; `chunk-59e`:
-Perception, Bartering, Item Lore, Tracking, Survival) and 61 part 2, masteries (`chunk-61b`, save 2.32). Balance probes (`simulate.py perks`, at depths where 5% or more die):
-part 1 in `../PRogue-wt-59`, part 2 in `../PRogue-wt-59b`, parts 3 and 4 not started. Then a new balance baseline.
+**In progress (session 53, two chunks at a time, user: up to 62):** all code of 61 (trainers, books, five masteries) and 59 parts 1-3 (perk
+engine, 128 perks) is merged. Running: 59 part 4 (`chunk-59d`: Unarmed, Light Armour, Heavy Armour, Dodging, Meditation; `chunk-59e`:
+Perception, Bartering, Item Lore, Tracking, Survival), trainer sprites (`chunk-61art`), and one lane for every balance probe, tuning and
+the new baseline (`chunk-tune`; results so far in its HANDOFF.md).
 
 ## Parked
 

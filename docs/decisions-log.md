@@ -30,6 +30,9 @@ Built two at a time in worktrees (user). Choices made while building (not the us
   Backstab. Bosses can't be banished. Stunned or afraid, you strike back with nothing. The bound is measured at the depths where at
   least 5% of the characters without a perk die (for a Warrior or Cleric only depth 19, for a Mage from 9 on): elsewhere no perk could lower
   deaths by 10 points. Found: past depth 9 monsters' blows almost never land on a geared character (chunk 90).
+- **61 part 2:** level 10 and 150 in both skills to choose a mastery; its abilities open at 150, 300 and 500 of the lesser skill. A whole mastery is held to a
+  single perk's bound (10 points), measured at depths 10 and 19. Abilities are perk records on the same engine. Beastmaster, Artificer and
+  Mindblade have no records until their skills exist (chunks 63, 69-73, 67).
 - **Save versions follow the merge order**, not the chunk order, so no migration is skipped by a save from in between.
 - **Bars the backlog left open:** 58's pace is measured by a probe of short samples over all depths, not by full runs. 59: no single perk moves
   deaths in a depth slice by more than 10 percentage points. 61: training costs at most about half the gold a character earns by that depth.
