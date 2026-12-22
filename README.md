@@ -253,11 +253,11 @@ Classes live in `data/classes.json`. An aptitude is that skill's cost multiplier
 
 | Class | Kit | Skills | Aptitudes | Spells | Bonus, gold |
 |-------|-----|--------|-----------|--------|-------------|
-| Warrior | Crude Arming Sword, Ring Mail, Buckler and Helm; 2 Health Potions | Swords 2, Shields 1, Axes 1 | Swords, Axes, Shields 0.7; Blunt Weapons, Polearms 0.8; magic schools 1.6 | — | +1 Str, +1 Con; 60 gold |
-| Ranger | Crude Hunting Bow and 40 Arrows, Short Sword, Padded Armor, Hooded Cloak; 2 Health Potions | Archery 2, Thrown Weapons 1, Stealth 1 | Archery 0.6, Thrown Weapons 0.7, First Aid 0.7, Stealth 0.8; magic schools 1.4 | — | +1 Dex, +1 Per; 55 gold |
-| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 2, Conjuration 1 | magic schools 0.6; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding 1.5 | Magic Missile, Blink, Mage Armour | +2 Int, +1 Wil; 50 gold |
-| Rogue | Two Crude Daggers (one in the off hand), Quilted Chestpiece, Hooded Cloak; Antidote, Health Potion | Stealth 2, Backstab 2, Lockpicking 2, Daggers 1, Dual Wielding 1 | Stealth, Backstab, Lockpicking, Daggers 0.6; Dual Wielding, Thrown Weapons 0.8; magic schools 1.3, Shields 1.4 | — | +2 Dex; 80 gold |
-| Cleric | Crude Holy Mace, Ring Mail, Round Shield; 2 Cure Light Wounds scrolls, 1 Minor Mana Potion | Restoration 2, Blunt Weapons 1, Shields 1 | Restoration 0.6, First Aid 0.6, Blunt Weapons 0.7, Shields 0.8; Swords, Axes, Daggers 1.3, Evocation 1.4 | Minor Healing | +2 Wil; 60 gold |
+| Warrior | Crude Arming Sword, Ring Mail, Buckler and Helm; 2 Health Potions | Swords 200, Shields 100, Axes 100, Heavy Armour 100 | Swords, Axes, Shields, Heavy Armour 0.7; Blunt Weapons, Polearms 0.8; Meditation 1.5, magic schools 1.6 | — | +1 Str, +1 Con; 60 gold |
+| Ranger | Crude Hunting Bow and 40 Arrows, Short Sword, Padded Armor, Hooded Cloak; 2 Health Potions | Archery 200, Thrown Weapons 100, Stealth 100, Tracking 100 | Archery 0.6, Thrown Weapons, First Aid 0.7, Tracking, Survival 0.6, Stealth, Perception, Light Armour 0.8; magic schools 1.4 | — | +1 Dex, +1 Per; 55 gold |
+| Mage | Crude Dagger, Robe and Hood; 3 Minor Mana Potions, 1 Health Potion | Evocation 200, Conjuration 100, Meditation 100 | magic schools, Meditation 0.6; Item Lore 0.7; Swords, Axes, Blunt Weapons, Polearms, Shields, Dual Wielding, Heavy Armour, Unarmed 1.5 | Magic Missile, Blink, Mage Armour | +2 Int, +1 Wil; 50 gold |
+| Rogue | Two Crude Daggers (one in the off hand), Quilted Chestpiece, Hooded Cloak; Antidote, Health Potion | Stealth 200, Backstab 200, Lockpicking 200, Daggers 100, Dual Wielding 100, Dodging 100 | Stealth, Backstab, Lockpicking, Daggers 0.6; Dodging 0.7; Dual Wielding, Thrown Weapons, Light Armour, Perception, Bartering 0.8; magic schools 1.3, Shields, Heavy Armour 1.4 | — | +2 Dex; 80 gold |
+| Cleric | Crude Holy Mace, Ring Mail, Round Shield; 2 Cure Light Wounds scrolls, 1 Minor Mana Potion | Restoration 200, Blunt Weapons 100, Shields 100 | Restoration 0.6, First Aid 0.6, Blunt Weapons 0.7, Shields, Heavy Armour, Meditation 0.8; Swords, Axes, Daggers 1.3, Evocation 1.4 | Minor Healing | +2 Wil; 60 gold |
 
 ### Character Stats
 
@@ -280,7 +280,7 @@ The status bar at the bottom of the screen shows your current HP, total damage, 
 
 Combat is turn-based and uses a probabilistic hit system:
 
-1. **Hit chance** — the game computes an attack score (your total damage + weapon accuracy bonus + your weapon skill; a bow or other missile weapon does not count in melee, so without a melee weapon you fight bare-handed for 1–3 base damage, and shooting or throwing does not count your melee weapon's bonus; shooting adds the missile weapon's) and a defense score (target's total defense). The difference is fed into a logistic function to produce a hit probability, so a well-matched fight has roughly a 50% hit rate and a large advantage skews it sharply.
+1. **Hit chance** — the game computes an attack score (your total damage + weapon accuracy bonus + your weapon skill; a bow or other missile weapon does not count in melee, so without a melee weapon you fight bare-handed for 1–3 base damage (plus your Unarmed skill), and shooting or throwing does not count your melee weapon's bonus; shooting adds the missile weapon's) and a defense score (target's total defense). The difference is fed into a logistic function to produce a hit probability, so a well-matched fight has roughly a 50% hit rate and a large advantage skews it sharply.
 2. **Damage roll** — if the attack hits, raw damage is rolled from the weapon's min/max range, then strength and level bonuses are added, plus a ±2 random variance. Armor Class (AC) from equipped pieces is subtracted last; the minimum dealt is 1.
 3. **Defeat** — a defeated enemy drops XP, gold (added instantly), and may drop loot items on the ground (5% chance per loot entry, or a 5% chance of a random item if the monster has no predefined loot).
 
@@ -325,6 +325,16 @@ Effects grow with every point; the table gives them per 100 points.
 | **Lockpicking** | +2 Dexterity when disarming traps; picks locked doors | Disarm attempts, lock attempts (more for a lock opened) |
 | **Conjuration**, **Evocation**, **Restoration** | Lowers the chance to fail when studying that school's books by 4 percentage points. Adds 1.5 power to Evocation spells and 0.5 to Conjuration or Restoration spells, rounded down in total | Casting a spell of that school to some purpose |
 | **First Aid** | Natural healing every 10 turns, minus 0.6 per 100 points (rounded to whole turns), at least every 4 | Each point healed naturally |
+| **Unarmed** | +1 accuracy and +1 damage with bare hands | Attacks without a melee weapon |
+| **Light Armour** | +0.25 defense in body armor of weight 12 or less | Each melee attack on you while you wear it |
+| **Heavy Armour** | 0.25 more damage absorbed from each hit (rounded down in total) in body armor heavier than 12 | Each melee attack on you while you wear it |
+| **Dodging** | +0.25 defense, unless you wear heavy body armor | Each melee attack on you, out of heavy body armor |
+| **Perception** | +2 Perception when looking for traps, and a 10% chance to hear what arrives out of sight and from where | Finding a trap (half as much when you walk into it), and monsters that arrive |
+| **Meditation** | +0.02 mana per turn (three times that while resting) | Recovering mana, less and less on the same level |
+| **Bartering** | 2% off prices, and that much more for what you sell | Every deal, less and less over the same goods |
+| **Item Lore** | You know an unknown item on picking it up or putting it on if its worth is within your skill: 100 + 12 × √gold (a 25-gold potion takes 160, a 1,000-gold ring 480) | Handling unknown items |
+| **Tracking** | Monsters out of sight within 2 tiles are drawn dimly on the map, and look (`x`) names them | The first sight of each monster, more if you had tracked it |
+| **Survival** | 5% less hunger on the overworld, a 0.3% chance per step in the wild to find Wild Berries (you carry two at most this way), and 5% fewer wandering monsters while you rest | Resting to the end in the wild or a dungeon, overworld travel, foraging |
 
 **Locked doors.** Some treasure rooms have their doors locked (drawn as a yellow `+`; look says "a locked door"). A locked door never stands between the stairs or blocks any other part of the level. Walk into it (or `o`) to work on it; it takes a turn. With Lockpicking of 100 or more you pick the lock: 30% + 3% per point of Dexterity over 10 + 8% per 100 points of Lockpicking − 1% per dungeon level (5% to 95%); a failure makes a little noise. Without Lockpicking, or when bashing is likelier to work, you bash it: 15% + 3% per point of Strength over 10 (5% to 60%), and every try is loud. Monsters can't open locked doors, and auto-explore and auto-walk go around them.
 
@@ -338,7 +348,7 @@ Effects grow with every point; the table gives them per 100 points.
 
 Traps are hidden until you find them, and only found traps are shown on the map (a magenta `^`), described by look (`x`) or avoided by auto-explore and walking to the stairs.
 
-- **Finding traps.** Every turn you have a small chance to notice each hidden trap you can see within 3 tiles; Perception raises it and distance lowers it. Searching (`s`, takes a turn) gives a much better chance for every trap within 2 tiles. A trap you step on is found the hard way.
+- **Finding traps.** Every turn you have a small chance to notice each hidden trap you can see within 3 tiles; Perception (the stat and the skill) raises it and distance lowers it. Searching (`s`, takes a turn) gives a much better chance for every trap within 2 tiles. A trap you step on is found the hard way.
 - **Trap kinds.** A *dart trap* deals a little damage and poisons you. A *trap door* (from level 2) drops you to the next level (on the deepest level it is only a shallow pit). A *teleport trap* (from level 3) moves you somewhere else on the level. An *alarm trap* wakes every monster on the level and sets them hunting you. A *summoning trap* (from level 4) calls up to 3 hunting monsters behind nearby cover. Triggered traps stay armed.
 - **Known traps.** Walking into a trap you know of asks you to move again before you step on it. Auto-explore and walking to the stairs route around known traps and stop when a trap is found or goes off.
 - **Disarming (`D`).** Works on a found trap under or next to you and takes a turn. The chance rises with Dexterity against the trap's difficulty (darts are easiest, summoning traps hardest); a failed attempt sets the trap off half the time. Traps, their difficulty and the detection and disarm tuning are in `data/traps.json`.
@@ -384,7 +394,7 @@ Gold buys things. Millhaven has a **General Store** (food, drink, ammo, healing 
 
 - **Bookseller.** Every town has a market stall selling scrolls and spellbooks. It restocks five Scrolls of Recall per visit at a base price of 10 gold each. Find the Bookseller in the local `J` travel menu.
 - **Stock** is restocked every time you come back to town. The usual value cap is 150 gold + 40 per level of the deepest floor reached. Shop equipment is uncursed with a +0 numeric bonus. Named enchanted bases come with their usual effects, which count toward their price. Potions and scrolls you have not identified are still sold under their appearance.
-- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma and, a little, your Appearance.
+- **Prices** are an item's value (more for a known positive enchantment), adjusted by your Charisma, your Bartering skill and, a little, your Appearance.
 - **Selling** pays half an item's value, a quarter for anything not fully identified (an unknown kind, or equipment whose enchantment or curse you don't know yet). You can never sell an item for as much as the shop charges for it. Artifacts can't be sold. What you sell joins the shop's stock until it restocks.
 - **The temple** heals you fully, cures poison, and lifts the curse from everything you wear; it charges nothing if there is nothing to heal, cure or uncurse.
 - **Dungeon shops** are rare: a level's shop room has a 35% chance of a keeper ("You hear the clink of coins"), stocked for that depth at a 50% markup. The shop keeps its stock when you leave and come back.

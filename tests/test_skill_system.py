@@ -5,10 +5,11 @@ import json
 import math
 import os
 import random
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, cast
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -16,8 +17,8 @@ from classes import skill_system as sk
 from classes.combat_system import CombatSystem
 from classes.entity import Entity
 from classes.game import Game
-from classes.item import Equipment
-from classes.item_loader import all_equipment, forge_equipment, all_materials, weapon_skill_for
+from classes.item import Equipment, Item
+from classes.item_loader import all_consumables, all_equipment, forge_equipment, all_materials, weapon_skill_for
 from classes.save_manager import SaveManager, migrate_skill_values, migrate_skills
 from classes.spell_system import SPELLS, get_spell, learn_fail_chance, learn_spell, spell_power
 from classes.traps import disarm_chance, disarm_skill_bonus
@@ -893,3 +894,186 @@ class TestSkillSaves:
         weapon = loaded.player.melee_weapon
         if weapon is not None:
             assert weapon.skill == weapon_skill_for(weapon.name)
+
+
+# ----------------------------------------------------------------------
+# Skills of travel, defense and trade
+# ----------------------------------------------------------------------
+
+def _armoured(weight: int, **ranks: int) -> Entity:
+    hero = _learner(**ranks)
+    template = next(t for t in all_equipment if t.slot == 'armor')
+    armour = forge_equipment(template, all_materials[0], enchant=False)
+    armour.weight = weight
+    hero.equipment['f']['item'] = armour
+    return hero
+
+
+class TestNewSkills:
+    def test_every_effect_is_neutral_at_0_and_draws_nothing(self, minimal_game: Game) -> None:
+        for weight in (3, 40):
+            hero = _armoured(weight)
+            assert (sk.light_armour_defense(hero), sk.heavy_armour_absorption(hero), sk.dodge_defense(hero)) == (0, 0, 0)
+        assert sk.weapon_bonuses(hero, None) == (0, 0)
+        assert (sk.perception_bonus(hero), sk.ambush_hearing(hero), sk.meditation_mana(hero), sk.tracking_radius(hero),
+                sk.forage_chance(hero)) == (0, 0, 0, 0, 0)
+        assert sk.bargain_factor(hero) == sk.camp_safety(hero) == 1
+        assert not any(sk.spares_hunger(hero, turn) for turn in range(100))
+        assert not sk.recognises(hero, Item('Pebble', None))
+        game = minimal_game
+        game.world = replace(game.world, encounter_chances={game.map[game.player.y][game.player.x]: 0.5})
+        with patch('classes.game.random.random', side_effect=AssertionError):
+            game._live_off_the_land()  # pyright: ignore[reportPrivateUsage]
+            game._hear_arrival(Entity(9, 4, 'o', 'Orc', 5, 1, 0))  # pyright: ignore[reportPrivateUsage]
+
+    def test_armour_by_weight(self) -> None:
+        light, heavy = _armoured(12, Light_Armour=4, Heavy_Armour=4, Dodging=4), _armoured(13, Light_Armour=4,
+                                                                                          Heavy_Armour=4, Dodging=4)
+        assert (sk.light_armour_defense(light), sk.dodge_defense(light), sk.heavy_armour_absorption(light)) == (1, 1, 0)
+        assert (sk.light_armour_defense(heavy), sk.dodge_defense(heavy), sk.heavy_armour_absorption(heavy)) == (0, 0, 1)
+        plain = _armoured(12)
+        assert light.defense == approx(plain.defense + 2) and heavy.armor == plain.armor + 1
+        assert dict(light.defense_breakdown())["Dodging skill"] == 1
+
+    def test_attacks_train_what_is_worn(self) -> None:
+        orc = Entity(6, 5, 'o', 'Orc', 10, 1, 0)
+        for weight, trained in ((3, {"Light Armour", "Dodging"}), (40, {"Heavy Armour"})):
+            hero = _armoured(weight)
+            sk.practice_defending(hero, orc, hit=False)
+            assert set(hero.skills.progress) == trained
+        bare = _learner()
+        sk.practice_defending(bare, orc, hit=True)
+        assert set(bare.skills.progress) == {"Dodging"}
+
+    def test_bare_hands_use_and_train_unarmed(self) -> None:
+        hero = _learner(Unarmed=3)
+        assert sk.weapon_bonuses(hero, None) == (3, 3)
+        orc = Entity(6, 5, 'o', 'Orc', 10 ** 6, 1, 0)
+        orc.level = 7
+        CombatSystem.combat(hero, orc, [])
+        assert _practised(hero, "Unarmed") > 0
+
+    def test_perception_finds_traps_and_learns_from_them(self, minimal_game: Game) -> None:
+        from classes.traps import TRAP_CONFIG, Trap, passive_detect, trigger_trap
+        game, hero = minimal_game, minimal_game.player
+        hero.skills.learns = True
+        hero.perception = 1
+        trap = Trap(6, 4, TRAP_CONFIG.default_type)
+        game.traps, game.in_town = [trap], False
+        game.visible[4][6] = True
+        with patch('classes.traps.random.random', return_value=0.2):
+            assert passive_detect(game) == []
+            hero.skills.values["Perception"] = 1000
+            assert passive_detect(game) == [trap]
+        for hidden, gain in ((True, sk.SETTINGS.challenge.failure), (False, 0)):  # the hard way teaches half
+            hero.skills.values["Perception"], hero.skills.progress["Perception"] = 0, 0.0
+            hero.skills.lessons.clear()
+            trap.hidden = hidden
+            trigger_trap(game, trap)
+            factor = sk.challenge_factor(0, sk.depth_difficulty(game.dungeon_level))
+            assert _practised(hero, "Perception") == approx(sk.SETTINGS.gains['trap_found'] * gain * factor)
+
+    def test_arrivals_are_heard(self, minimal_game: Game) -> None:
+        game = minimal_game
+        game.player.skills.values["Perception"] = 500
+        with patch('classes.game.random.random', return_value=0.4):
+            game._hear_arrival(Entity(game.player.x + 9, game.player.y, 'o', 'Orc', 5, 1, 0))  # pyright: ignore[reportPrivateUsage]
+        assert "You hear an Orc to the east." in game.messages
+
+    def test_meditation_adds_mana_and_learns_less_on_the_same_level(self, minimal_game: Game) -> None:
+        game, hero = minimal_game, minimal_game.player
+        game.enemies, game.allow_enemy_spawning = [], False
+        hero.skills.learns = True
+        hero.max_mana, hero.mana = 99, 0
+        game.process_turn()
+        plain = hero.mana
+        hero.skills.values["Meditation"], hero.mana = 100, 0
+        game.process_turn()
+        assert hero.mana == approx(plain + 0.02)
+        hero.mana = 0.999
+        game.process_turn()
+        assert hero.skills.lessons[f"Meditation@{sk.whole_level(game.dungeon_id, game.dungeon_level)}"] == 1
+
+    def test_bartering_moves_prices_and_never_makes_money(self) -> None:
+        from classes.shop import Shop, StockEntry, buy, sell
+        shop = Shop('general_store', 1, 1)
+        hero = _learner()
+        potion = next(i for i in all_consumables if i.name == 'Health Potion')
+        plain = shop.price_of(StockEntry(potion, 1), 10)
+        hero.skills.values["Bartering"] = 1000
+        assert shop.price_of(StockEntry(potion, 1), 10, None, sk.bargain_factor(hero)) == math.ceil(plain * 0.8 - 1e-9)
+        hero.charisma, hero.appearance, hero.money = 30, 30, 10000
+        shop.stock = [StockEntry(potion, 1)]
+        hero.skills.values["Bartering"] = 100
+        buy(shop, 0, hero)
+        assert _practised(hero, "Bartering") > 0
+        for value in (100, 1000):
+            hero.skills.values["Bartering"] = value
+            for _ in range(3):
+                money = hero.money
+                sell(shop, next(iter(hero.inventory)), hero)
+                buy(shop, 0, hero)
+                assert hero.money < money
+
+    def test_item_lore_knows_what_it_handles(self, minimal_game: Game) -> None:
+        game, hero = minimal_game, minimal_game.player
+        hero.skills.learns = True
+        ring = forge_equipment(next(t for t in all_equipment if t.slot == 'ring'), all_materials[0], enchant=False)
+        ring.enchant_known = ring.curse_known = False
+        game._handle_unknown(ring)  # pyright: ignore[reportPrivateUsage]
+        assert not game.identification.is_fully_known(ring)
+        assert _practised(hero, "Item Lore") > 0
+        hero.skills.values["Item Lore"] = math.ceil(sk.worth_difficulty(ring.gold_value))
+        game._handle_unknown(ring)  # pyright: ignore[reportPrivateUsage]
+        assert game.identification.is_fully_known(ring)
+        lessons = dict(hero.skills.lessons)
+        game._handle_unknown(ring)  # pyright: ignore[reportPrivateUsage]
+        assert hero.skills.lessons == lessons  # nothing left to learn from a known item
+
+    def test_tracking_shows_and_names_what_is_out_of_sight(self, minimal_game: Game) -> None:
+        from classes.map_view import snapshot_map
+        from classes.targeting import describe_tile
+        game, hero = minimal_game, minimal_game.player
+        orc = Entity(hero.x + 5, hero.y, 'o', 'Orc', 10, 1, 0)
+        game.enemies = [orc]
+        game.visible = [[False] * len(row) for row in game.map]
+        game.explored = [[False] * len(row) for row in game.map]
+        assert game.tracked_enemies() == [] and describe_tile(game, orc.x, orc.y) == ["You don't know what is there."]
+        hero.skills.values["Tracking"] = 250  # five tiles
+        assert game.tracked_enemies() == [orc]
+        assert describe_tile(game, orc.x, orc.y) == ["You track an Orc here."]
+        assert any(c.appearance.monster_name == 'Orc' and c.appearance.dim for c in snapshot_map(game, 80, 24).cells)
+        game.visible[orc.y][orc.x] = True
+        assert game.tracked_enemies() == []
+        hero.skills.learns = True
+        for _ in range(2):  # only the first sight teaches
+            game._note_creatures()  # pyright: ignore[reportPrivateUsage]
+        assert orc.skills.lessons == {"Tracking": 1}
+
+    def test_survival_saves_food_and_finds_some(self, minimal_game: Game) -> None:
+        hero = _learner(Survival=10)
+        assert sum(sk.spares_hunger(hero, turn) for turn in range(100)) == 50
+        assert sk.camp_safety(hero) == 0.5
+        game = minimal_game
+        game.player.skills.values["Survival"] = 1000
+        game.player.inventory.clear()
+        game.world = replace(game.world, encounter_chances={game.map[game.player.y][game.player.x]: 0.5})
+        with patch('classes.game.random.random', return_value=0.0):
+            for _ in range(5):
+                game._live_off_the_land()  # pyright: ignore[reportPrivateUsage]
+        assert [(i.name, n) for i, n in game.player.get_inventory_items()] == [('Wild Berries', 2)]
+
+    def test_a_night_in_a_dungeon_trains_survival(self, minimal_game: Game) -> None:
+        game, hero = minimal_game, minimal_game.player
+        game.enemies, game.allow_enemy_spawning, game.in_town = [], False, False
+        hero.skills.learns = True
+        hero.health = hero.max_health - 1
+        game.stdscr = None
+        game.rest_until_healed()
+        assert _practised(hero, "Survival") > 0
+
+    def test_effect_text_covers_every_skill_within_its_column(self) -> None:
+        for value in (0, 1000):
+            hero = _learner(**{name.replace(' ', '_'): value // 100 for name in sk.skill_names()})
+            texts = {name: sk.effect_text(hero, name) for name in sk.skill_names()}
+            assert max(map(len, texts.values())) <= 25, texts
