@@ -1145,7 +1145,11 @@ class Borg:
 
     def spend_skill_points(self) -> None:
         """Put level-up points into the best skill the character already has (its class's)."""
-        p = self.player
+        self.spend_skill_points_of(self.player)
+
+    @staticmethod
+    def spend_skill_points_of(p: Entity) -> None:
+        """``spend_skill_points`` for any character (the pace probe has no game)."""
         while p.skills.points > 0:
             owned = sorted((v // skill_system.RANK_POINTS, n) for n, v in p.skills.values.items()
                            if v >= skill_system.RANK_POINTS)
