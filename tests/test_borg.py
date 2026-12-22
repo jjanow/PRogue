@@ -300,8 +300,8 @@ class TestRecentMagic(TestCase):
     def test_upgrades_an_occupied_offhand_and_counts_shield_skill(self) -> None:
         game = self._arena()
         player = game.player
-        player.skills.ranks['Dual Wielding'] = 1
-        player.skills.ranks['Shields'] = 10
+        player.skills.values['Dual Wielding'] = 100
+        player.skills.values['Shields'] = 1000
         main = Equipment('Main weapon', 'weapon', 'hand', 25, damage=10)
         dagger = Equipment('Dagger', 'weapon', 'hand', 1, damage=2)
         crafted = Equipment('Crafted dagger', 'weapon', 'hand', 2, damage=3)
@@ -320,7 +320,7 @@ class TestRecentMagic(TestCase):
     def test_reassigns_both_weapons_when_magic_is_better_in_the_offhand(self) -> None:
         game = self._arena()
         player = game.player
-        player.skills.ranks['Dual Wielding'] = 1
+        player.skills.values['Dual Wielding'] = 100
         physical = Equipment('Physical blade', 'weapon', 'hand', 3, damage=14, accuracy_bonus=5)
         magical = Equipment('Magical blade', 'weapon', 'hand', 3, damage=3, accuracy_bonus=5)
         assert magical.add_affix(AFFIXES['starfire'])

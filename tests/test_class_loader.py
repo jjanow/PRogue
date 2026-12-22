@@ -67,7 +67,7 @@ class TestLoader:
         tester = config.get("Tester")
         assert tester is not None
         assert tester.kit == (cl.KitEntry("Crude Dagger"), cl.KitEntry("Health Potion", 2))
-        assert tester.skills == {"Daggers": 1}
+        assert tester.skill_values == {"Daggers": 100}  # "skills" gives ranks
         assert tester.aptitudes == {"Daggers": 0.5}
         assert tester.spells == ("magic_missile",)
         assert tester.bonuses == {"strength": 1}
@@ -87,6 +87,9 @@ class TestLoader:
         {"kit": [{"name": "Arrow", "count": 0}]},
         {"bonuses": {"luck": 2}},
         {"mana_regen_bonus": -0.1},
+        {"skills": {"Daggers": 11}},
+        {"skill_values": {"Daggers": 100}},  # also in "skills"
+        {"skill_values": {"Swords": 1001}},
         {"mana_regen_bonus": "NaN"},
     ])
     def test_validation_errors(self, tmp_path: Path, override: dict[str, Any]) -> None:
@@ -102,6 +105,10 @@ class TestLoader:
             cl.load_class_config(_write(tmp_path, {"classes": []}))
         with pytest.raises(ValueError):
             cl.load_class_config(_write(tmp_path, {**_one_class(), "free_skill_picks": -1}))
+
+    def test_skill_values_beside_ranks(self, tmp_path: Path) -> None:
+        tester = cl.load_class_config(_write(tmp_path, _one_class(skill_values={"Swords": 150}))).get("Tester")
+        assert tester is not None and tester.skill_values == {"Swords": 150, "Daggers": 100}
 
 
 class TestKitItems:
@@ -139,8 +146,8 @@ class TestApplyClass:
         player = _new_player(cls)
         assert player.player_class == cls.name
         assert player.money == cls.gold
-        for skill, rank in cls.skills.items():
-            assert player.skills.ranks[skill] == rank
+        for skill, value in cls.skill_values.items():
+            assert player.skills.values[skill] == value
         assert player.skills.aptitudes == cls.aptitudes
         assert player.known_spells == list(cls.spells)
         # Every kit piece is carried or worn, and every carried kind is known.
@@ -183,7 +190,7 @@ class TestApplyClass:
         assert eq['weapon'].skill == "Daggers" and eq['shield'].skill == "Daggers"
         assert player.offhand_weapon is eq['shield']
         for skill in ("Stealth", "Backstab", "Lockpicking"):
-            assert player.skills.ranks[skill] >= 2
+            assert player.skills.values[skill] >= 200
 
     def test_mage_can_cast_from_turn_one(self) -> None:
         player = _new_player(_cls("Mage"), intelligence=1)
@@ -205,15 +212,15 @@ class TestApplyClass:
     def test_free_picks(self) -> None:
         mage = _cls("Mage")
         player = _new_player(mage, free=["First Aid", "Evocation"])
-        assert player.skills.ranks["First Aid"] == SKILL_SETTINGS.starting_rank
-        assert player.skills.ranks["Evocation"] == mage.skills["Evocation"]
+        assert player.skills.values["First Aid"] == SKILL_SETTINGS.starting_value
+        assert player.skills.values["Evocation"] == mage.skill_values["Evocation"]
         assert player.skills.learns
 
     def test_free_pick_options_and_random(self) -> None:
         rogue = _cls("Rogue")
         options = cl.free_pick_options(rogue)
-        assert not set(options) & set(rogue.skills)
-        assert len(options) == len(SKILL_CONFIG.skills) - len(rogue.skills)
+        assert not set(options) & set(rogue.skill_values)
+        assert len(options) == len(SKILL_CONFIG.skills) - len(rogue.skill_values)
         picks = cl.random_free_picks(rogue, random.Random(4))
         assert len(picks) == cl.CLASS_CONFIG.free_skill_picks and set(picks) <= set(options)
 
@@ -246,17 +253,19 @@ class TestClassSaves:
         assert current['player'] == {'player_class': 'Mage'}
 
     def test_old_save_loads(self, minimal_game: Game, mock_stdscr: MagicMock, tmp_path: Path) -> None:
-        minimal_game.player.skills.ranks = {"Swords": 2}
+        minimal_game.player.skills.values = {"Swords": 200}
         SaveManager(save_dir=str(tmp_path)).save_game(minimal_game, 1)
         path = tmp_path / "save_1.json"
         data = json.loads(path.read_text())
         data['version'] = '2.8'
         del data['player']['player_class']
+        skills = data['player']['skills']
+        skills['ranks'] = {name: value // 100 for name, value in skills.pop('values').items()}
         path.write_text(json.dumps(data))
         loaded = Game.create_minimal(24, 80, mock_stdscr)
         SaveManager(save_dir=str(tmp_path)).load_game(loaded, 1)
         assert loaded.player.player_class == ""
-        assert loaded.player.skills.ranks == {"Swords": 2}
+        assert loaded.player.skills.values == {"Swords": 200}
 
     def test_end_run_records_class(self, minimal_game: Game) -> None:
         minimal_game.player.player_class = "Cleric"

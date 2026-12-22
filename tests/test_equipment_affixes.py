@@ -187,7 +187,7 @@ class TestGearInGame(TestCase):
         target = Entity(6, 4, 'o', 'Target', 200, 0, 0)
         target.abilities.resistances = {'fire': 1.0}
         dagger = gear('Dagger', 'venom_coat', 'embers')
-        self.player.skills.ranks['Dual Wielding'] = 1
+        self.player.skills.values['Dual Wielding'] = 100
         self.player.equipment['e']['item'] = dagger
         with patch('classes.rng.random', return_value=0.0):
             self.game.combat_system.combat(self.player, target, self.game.messages, offhand=True)

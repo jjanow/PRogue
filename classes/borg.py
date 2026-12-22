@@ -1147,7 +1147,8 @@ class Borg:
         """Put level-up points into the best skill the character already has (its class's)."""
         p = self.player
         while p.skills.points > 0:
-            owned = sorted((v, n) for n, v in p.skills.values.items() if v >= skill_system.RANK_POINTS)
+            owned = sorted((v // skill_system.RANK_POINTS, n) for n, v in p.skills.values.items()
+                           if v >= skill_system.RANK_POINTS)
             for _, name in reversed(owned):
                 ok, _msg = skill_system.spend_points(p, name)
                 if ok:

@@ -488,8 +488,8 @@ def effect_text(entity: Entity, name: str) -> str:
         return f"unaware foes +{100 * SETTINGS.backstab_per_rank * r:.0f}%"
     if name == LOCKPICKING:
         if not has_rank(entity, name):
-            return f"disarm +{SETTINGS.lockpick_disarm_per_rank * r:.1f}, locks at {RANK_POINTS}"
-        return f"disarm +{SETTINGS.lockpick_disarm_per_rank * r:.1f}, locks +{100 * SETTINGS.locks.pick_per_rank * r:.0f}%"
+            return f"disarm +{SETTINGS.lockpick_disarm_per_rank * r:.1f}, pick at {RANK_POINTS}"
+        return f"disarm +{SETTINGS.lockpick_disarm_per_rank * r:.1f}, pick +{100 * SETTINGS.locks.pick_per_rank * r:.0f}%"
     if name == DUAL_WIELDING:
         if not has_rank(entity, name):
             return f"off hand at {RANK_POINTS}"

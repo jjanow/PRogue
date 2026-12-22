@@ -532,7 +532,7 @@ class Renderer:
             cost = "-" if maxed else str(skill_system.point_cost(p, name))
             filled = int(8 * skill_system.title_progress(p, name))
             lines.append(f"{chr(97 + i)}) {name:<14} {skill_system.value(p, name):>4} {skill_system.title(p, name):<11} "
-                         f"[{'#' * filled:-<8}] cost {cost:>2}  {skill_system.effect_text(p, name):<25}")
+                         f"[{'#' * filled:-<8}] cost {cost:<2} {skill_system.effect_text(p, name):<24}")
         return header, lines
 
     def draw_skill_screen(self, stdscr: Screen) -> None:
