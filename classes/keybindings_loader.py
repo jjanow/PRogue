@@ -62,6 +62,7 @@ _DEFAULTS: dict[str, list[str]] = {
     "search":        ["s"],
     "disarm":        ["D"],
     "skills":        ["S"],
+    "abilities":     ["a"],
     "borg":          ["CTRL_B"],
     "examine":       ["I"],
     "drop":          ["d"],
@@ -107,6 +108,7 @@ class Keybindings:
     search: frozenset[int] = field(default_factory=_empty_frozenset)
     disarm: frozenset[int] = field(default_factory=_empty_frozenset)
     skills: frozenset[int] = field(default_factory=_empty_frozenset)
+    abilities: frozenset[int] = field(default_factory=_empty_frozenset)
     borg: frozenset[int] = field(default_factory=_empty_frozenset)
     examine: frozenset[int] = field(default_factory=_empty_frozenset)
     drop: frozenset[int] = field(default_factory=_empty_frozenset)
@@ -209,7 +211,8 @@ ACTION_LABELS: dict[str, str] = {
     "rest": "Rest until healed",
     "character_stats": "Character info",
     "combat_stats": "Combat stats",
-    "skills": "Skills (spend skill points)",
+    "skills": "Skills (spend points, choose perks)",
+    "abilities": "Abilities (use your perks)",
     "message_log": "Message log",
     "options": "Options (pickup, hints, speed)",
     "help": "Show this help",

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import os
-from classes import effects
+from classes import effects, perks
 from classes import rng as random
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from classes.ranged import trace_flight
 from classes.targeting import BLOCKING_TILES, blocking_tiles, chebyshev, project_path
-from classes.skill_system import learn_fail_reduction, spell_power_bonus
+from classes.skill_system import is_unaware, learn_fail_reduction, school_skill, spell_power_bonus
 
 if TYPE_CHECKING:
     from classes.entity import Entity
@@ -314,7 +314,7 @@ def _teleport(
     return True
 
 
-def _apply(
+def apply_spell(
     spell: Spell, caster: Entity, target: Entity, power: int,
     messages: list[str], player: Optional[Entity], game: Any = None,
 ) -> list[Entity]:
@@ -329,6 +329,7 @@ def _apply(
         return [e for e in ctx.killed if e is not target]
     if spell.effect == 'damage':
         dealt = target.resisted(spell.damage_type, power) if power > 0 else 0
+        dealt = perks.damage_taken(target, dealt, perks.Moment('spell', target=caster, spell=spell))
         target.health -= dealt
         if dealt <= 0:
             messages.append(f"{'You are' if you else target.name + ' is'} unharmed.")
@@ -336,7 +337,7 @@ def _apply(
             messages.append(f"The {spell.name.lower()} hits {'you' if you else target.name} for {dealt} damage.")
     elif spell.effect == 'heal':
         before = target.health
-        target.health = min(target.max_health, target.health + power)
+        target.health = min(target.max_health, target.health + perks.healed(target, power))
         gained = int(target.health - before)
         if you:
             messages.append(f"You feel better. (+{gained} HP)" if gained else "You are already at full health.")
@@ -412,16 +413,26 @@ def cast(
     if not result.hits and spell.targeting in ('bolt', 'beam'):
         messages.append(f"The {spell.name.lower()} hits nothing.")
     power = spell_power(spell, caster, r)
+    skill = school_skill(spell.school) or ''
     extra: list[Entity] = []
     for target in list(result.hits):
         was_alive = target.health > 0
-        extra.extend(_apply(spell, caster, target, power, messages, player, game))
+        reach = chebyshev(origin, (target.x, target.y))
+        moment = perks.Moment('spell', skill, target, reach, is_unaware(target), spell=spell)
+        tuned = round(perks.modify(caster, 'spell_power', power, moment)) if power > 0 else power
+        extra.extend(apply_spell(spell, caster, target, tuned, messages, player, game))
+        if target is not caster:
+            moment.killed = target.health <= 0
+            perks.emit(caster, 'hit', moment)
+            perks.emit(target, 'struck', perks.Moment('spell', target=caster, distance=reach, spell=spell))
         if was_alive and target.health <= 0:
             result.killed.append(target)
             if target is not player:
                 messages.append(f"{target.name} is defeated!")
     extra.extend(_notify_cast(game, caster, spell, messages))
     _record_script_kills(result, extra, messages, player)
+    perks.emit(caster, 'cast', perks.Moment('spell', skill, spell=spell, power=power,
+                                            targets=[t for t in result.hits if t is not caster]))
     return result
 
 

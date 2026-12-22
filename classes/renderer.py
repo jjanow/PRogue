@@ -21,7 +21,7 @@ from classes.message_log import log_window, plural
 from classes.morgue import seed_text
 from classes.save_manager import SaveInfo
 from classes.shop import sell_offer
-from classes import effects, skill_system
+from classes import effects, perk_menu, perks, skill_system
 from classes.spell_system import get_spell
 from classes.item_info import describe_item
 from classes.keybindings_loader import HELP_NOTES, first_key, help_lines
@@ -492,6 +492,7 @@ class Renderer:
             spell = get_spell(spell_id)
             if spell is None:
                 continue
+            spell = perks.tuned_spell(self.game.player, spell)
             reach = "self" if spell.targeting == 'self' else f"{spell.targeting}, range {spell.range}"
             if spell.radius:
                 reach += f", radius {spell.radius}"
@@ -515,16 +516,33 @@ class Renderer:
         p = self.game.player
         header = (f"Skills: a letter spends points for +{skill_system.SETTINGS.purchase_step}, escape exits.  "
                   f"Unspent points: {p.skills.points}")
+        waiting = {skill for skill, _ in perks.pending(p)}
+        if waiting:
+            header = f"{chr(perk_menu.CHOOSE_KEY)} chooses a perk (skills marked {chr(perk_menu.CHOOSE_KEY)}).  {header}"
         lines: list[str] = []
         for i, name in enumerate(skill_system.skill_names()[:26]):
             maxed = skill_system.value(p, name) >= skill_system.SETTINGS.max_value
             cost = "-" if maxed else str(skill_system.point_cost(p, name))
             filled = int(8 * skill_system.title_progress(p, name))
-            lines.append(f"{chr(97 + i)}) {name:<14} {skill_system.value(p, name):>4} {skill_system.title(p, name):<11} "
+            lines.append(f"{chr(97 + i)}{chr(perk_menu.CHOOSE_KEY) if name in waiting else ')'} {name:<14} {skill_system.value(p, name):>4} {skill_system.title(p, name):<11} "
                          f"[{'#' * filled:-<8}] cost {cost:<2} {skill_system.effect_text(p, name):<24}")
         return header, lines
 
+    def _draw_perk_lines(self, stdscr: Screen, header: str, lines: list[str]) -> None:
+        stdscr.clear()
+        height, width = stdscr.getmaxyx()
+        stdscr.addstr(0, 0, header[:width - 1], screen_colour(stdscr, 7))
+        for i, line in enumerate(lines[:max(0, height - 2)]):
+            stdscr.addstr(i + 2, 0, line[:width - 1], screen_colour(stdscr, 4))
+        stdscr.refresh()
+
+    def draw_ability_menu(self, stdscr: Screen) -> None:
+        self._draw_perk_lines(stdscr, *perk_menu.ability_lines(self.game, stdscr.getmaxyx()[1]))
+
     def draw_skill_screen(self, stdscr: Screen) -> None:
+        if self.game.perk_choice is not None:
+            self._draw_perk_lines(stdscr, *perk_menu.choice_lines(self.game, stdscr.getmaxyx()[1]))
+            return
         stdscr.clear()
         height, width = stdscr.getmaxyx()
         header, lines = self.skill_screen_lines()

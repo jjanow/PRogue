@@ -1,0 +1,866 @@
+"""Perks: a choice between two at 250, 500, 700 and 1000 in a skill, permanent once made.
+
+``data/perks.json`` holds the perks (packs add or replace them in their own ``perks.json``). A slot
+(a skill and a milestone) with no perk in the data offers nothing. A choice is pending while the
+value is at the milestone and no perk of that slot is chosen; that is worked out from the values,
+so nothing about it is saved. A perk is any mix of three parts, all data:
+
+- ``modifiers`` change a number (``MODIFIERS``) wherever the game works it out: ``modify``.
+- ``triggers`` do something (``ACTIONS``) when a named event happens (``EVENTS``).
+- ``active`` is used from the abilities menu: a cost, a target, and what it does.
+
+``when`` limits any part to the ``CONDITIONS`` it lists; all must hold. ``cooldown`` is how long an
+active perk needs before it can be used again, and in a perk without an active part how long its
+triggers stay quiet after one of them ran.
+
+**Events.** Combat and spells call ``emit``, which only checks the conditions and queues the
+trigger; ``settle`` runs the queue before monsters act, after each monster's action and at the end
+of the turn. So a trigger never runs in the middle of an attack, and it can't undo damage: to
+prevent damage use a modifier. While the queue runs nothing new is queued: what a perk does by
+trigger never sets off another perk. An active perk's attacks do set off triggers. A dead player's
+triggers are dropped.
+
+Without chosen perks every function here returns at once and draws no random number.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Collection, Generator, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Optional
+
+from classes import effects
+from classes import rng as random
+from classes.ecs import ACTION_COST
+from classes.skill_system import SKILL_CONFIG, skill_names, value
+from classes.targeting import chebyshev, enemy_seen
+
+if TYPE_CHECKING:
+    from classes.entity import Entity
+    from classes.game import Game
+    from classes.spell_system import Spell
+
+PERKS_PATH = Path(__file__).parent.parent / 'data' / 'perks.json'
+MILESTONES = (250, 500, 700, 1000)
+
+EVENTS: dict[str, str] = {
+    'hit': 'your attack, shot or aimed spell reached a creature (once for each)',
+    'evaded': "a creature's melee attack or missile missed you",
+    'struck': "a creature's melee attack, missile or spell reached you",
+    'cast': 'you finished casting a spell',
+    'hurt': 'you lost health to anything',
+    'kill': 'a creature died and you got the credit',
+}
+
+MODIFIERS: dict[str, str] = {
+    'accuracy': 'attack score of your melee attacks, shots and throws',
+    'damage': 'damage of your melee attacks, shots and throws, before armour',
+    'pierce': 'share of the armour your attacks ignore (0 to 1)',
+    'falloff': 'hit chance a missile loses for each tile of distance',
+    'defense': 'your defense against a melee attack or missile',
+    'taken': 'damage you take from a hit or a spell, after armour and resistance',
+    'spell_power': 'power of your spells',
+    'spell_cost': 'mana your spells cost (never below 1)',
+    'spell_range': 'range of your aimed spells',
+    'noise': 'noise of your footsteps',
+    'notice': 'how many tiles away an idle monster can notice you',
+    'natural_healing': 'health each natural healing gives',
+    'healing': 'health any potion, spell or perk gives you',
+    'affliction': 'turns that poison, burning and bleeding last on you',
+}
+
+TARGETS = ('self', 'foe', 'tile')
+# Whom an action reaches: the event's or active's creature, you, monsters next to you, those next
+# to the target, or those in sight.
+RECIPIENTS = frozenset({'target', 'self', 'adjacent', 'around', 'sight'})
+# When the borg uses an active perk (``Borg.use_perks``).
+BORG_USES = frozenset({'strike', 'crowd', 'guard', 'escape', 'heal', 'recover', 'cast'})
+
+
+def _no_entities() -> list[Entity]:
+    return []
+
+
+@dataclass
+class Moment:
+    """What is happening while a modifier or trigger is looked up. ``attack`` is ``melee``,
+    ``ranged`` or ``spell``; ``skill`` the skill the attack or spell trains."""
+    attack: str = ''
+    skill: str = ''
+    target: Optional[Entity] = None
+    distance: int = 1
+    unaware: bool = False
+    killed: bool = False
+    spell: Optional[Spell] = None
+    power: int = 0
+    targets: list[Entity] = field(default_factory=_no_entities)
+
+
+# ----------------------------------------------------------------------
+# Conditions
+# ----------------------------------------------------------------------
+
+def _share(entity: Optional[Entity]) -> float:
+    return entity.health / entity.max_health if entity is not None and entity.max_health > 0 else 1.0
+
+
+def _wields(owner: Entity, skill: str) -> bool:
+    return any(slot['name'] in ('weapon', 'missile weapon') and slot['item'] is not None
+               and slot['item'].skill == skill for slot in owner.equipment.values())
+
+
+@dataclass(frozen=True)
+class Condition:
+    kind: type  # of the value in the data: str, bool or float
+    test: Callable[[Entity, Moment, Any], bool]
+    text: str
+
+
+CONDITIONS: dict[str, Condition] = {
+    'attack': Condition(str, lambda o, m, v: m.attack == v, '`melee`, `ranged` or `spell`'),
+    'skill': Condition(str, lambda o, m, v: m.skill == v, 'the attack or spell uses this skill'),
+    'wields': Condition(str, lambda o, m, v: _wields(o, v), 'you wield a weapon of this skill'),
+    'shield': Condition(bool, lambda o, m, v: (o.worn_shield is not None) == v, 'you wear a shield'),
+    'unaware': Condition(bool, lambda o, m, v: m.unaware == v, 'the target was asleep or unaware'),
+    'killed': Condition(bool, lambda o, m, v: m.killed == v, 'the hit killed the target'),
+    'target_above': Condition(float, lambda o, m, v: m.target is not None and _share(m.target) >= v,
+                              "the target has at least this share of its health"),
+    'target_below': Condition(float, lambda o, m, v: m.target is not None and _share(m.target) < v,
+                              "the target has less than this share of its health"),
+    'self_below': Condition(float, lambda o, m, v: _share(o) < v, 'you have less than this share of your health'),
+    'within': Condition(float, lambda o, m, v: m.distance <= v, 'the target is at most this many tiles away'),
+    'self_has': Condition(str, lambda o, m, v: o.has_effect(v), 'this status effect is on you'),
+}
+
+
+def matches(when: dict[str, Any], owner: Entity, moment: Moment) -> bool:
+    return all(CONDITIONS[key].test(owner, moment, wanted) for key, wanted in when.items())
+
+
+# ----------------------------------------------------------------------
+# Records
+# ----------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Modifier:
+    name: str
+    add: float
+    factor: float
+    when: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Trigger:
+    on: str
+    chance: float
+    when: dict[str, Any]
+    do: tuple[dict[str, Any], ...]
+
+
+@dataclass(frozen=True)
+class Active:
+    energy: int
+    mana: int
+    target: str
+    range: int
+    peaceful: bool
+    when: dict[str, Any]
+    do: tuple[dict[str, Any], ...]
+    borg: str
+
+
+@dataclass(frozen=True)
+class Perk:
+    id: str
+    name: str
+    skill: str
+    milestone: int
+    description: str
+    text: str
+    cooldown: int
+    modifiers: tuple[Modifier, ...]
+    triggers: tuple[Trigger, ...]
+    active: Optional[Active]
+
+    @property
+    def slot(self) -> str:
+        return slot_key(self.skill, self.milestone)
+
+    def actions(self) -> Iterator[dict[str, Any]]:
+        for trigger in self.triggers:
+            yield from trigger.do
+        if self.active is not None:
+            yield from self.active.do
+
+
+def slot_key(skill: str, milestone: int) -> str:
+    return f"{skill}:{milestone}"
+
+
+def _check_keys(where: str, data: dict[str, Any], allowed: Collection[str]) -> None:
+    unknown = sorted(set(data) - set(allowed))
+    if unknown:
+        raise ValueError(f"{where}: unknown keys {unknown}")
+
+
+def _is_number(raw: Any) -> bool:
+    return isinstance(raw, (int, float)) and not isinstance(raw, bool)
+
+
+def _parse_when(where: str, raw: dict[str, Any]) -> dict[str, Any]:
+    _check_keys(f"{where} when", raw, frozenset(CONDITIONS))
+    for key, wanted in raw.items():
+        kind = CONDITIONS[key].kind
+        if not (_is_number(wanted) if kind is float else isinstance(wanted, kind)):
+            raise ValueError(f"{where}: condition {key!r} needs a {'number' if kind is float else kind.__name__}")
+        if key in ('skill', 'wields') and wanted not in SKILL_CONFIG.skills:
+            raise ValueError(f"{where}: unknown skill {wanted!r}")
+    return dict(raw)
+
+
+def _parse_actions(where: str, raw: Sequence[dict[str, Any]], aimed: bool) -> tuple[dict[str, Any], ...]:
+    if not raw:
+        raise ValueError(f"{where}: 'do' must list at least one action")
+    for action in raw:
+        kind = str(action.get('do'))
+        if kind not in ACTIONS:
+            raise ValueError(f"{where}: unknown action {kind!r} (known: {sorted(ACTIONS)})")
+        spec = ACTIONS[kind]
+        _check_keys(f"{where} {kind}", action, {'do', *spec.params})
+        missing = sorted(spec.required - set(action))
+        if missing:
+            raise ValueError(f"{where} {kind}: needs {missing}")
+        to = action.get('to', spec.to)
+        if to and to not in RECIPIENTS:
+            raise ValueError(f"{where} {kind}: 'to' must be one of {sorted(RECIPIENTS)}")
+        if to in ('target', 'around') and not aimed:
+            raise ValueError(f"{where} {kind}: nothing is aimed at, so 'to' can't be {to!r}")
+        for key in ('count', 'accuracy', 'damage', 'pierce', 'amount', 'share', 'turns', 'magnitude', 'per_level',
+                    'power', 'range', 'max'):
+            if key in action and not _is_number(action[key]):
+                raise ValueError(f"{where} {kind}: {key} must be a number")
+    return tuple(dict(action) for action in raw)
+
+
+def parse_perk(data: dict[str, Any]) -> Perk:
+    """One perk from its JSON record; ``ValueError`` for anything unknown or missing."""
+    perk_id = str(data['id'])
+    where = f"Perk {perk_id!r}"
+    _check_keys(where, data, ('id', 'name', 'skill', 'milestone', 'description', 'text', 'cooldown', 'modifiers',
+                              'triggers', 'active'))
+    skill, milestone = str(data['skill']), int(data['milestone'])
+    if skill not in SKILL_CONFIG.skills:
+        raise ValueError(f"{where}: unknown skill {skill!r}")
+    if milestone not in MILESTONES:
+        raise ValueError(f"{where}: milestone must be one of {list(MILESTONES)}")
+    modifiers: list[Modifier] = []
+    for raw in data.get('modifiers', []):
+        _check_keys(where, raw, ('modify', 'add', 'factor', 'when'))
+        if raw.get('modify') not in MODIFIERS:
+            raise ValueError(f"{where}: unknown modifier {raw.get('modify')!r} (known: {sorted(MODIFIERS)})")
+        if not all(_is_number(raw.get(key, 0)) for key in ('add', 'factor')):
+            raise ValueError(f"{where}: add and factor must be numbers")
+        modifiers.append(Modifier(str(raw['modify']), float(raw.get('add', 0)), float(raw.get('factor', 1)),
+                                  _parse_when(where, raw.get('when', {}))))
+    triggers: list[Trigger] = []
+    for raw in data.get('triggers', []):
+        _check_keys(where, raw, ('on', 'chance', 'when', 'do'))
+        if raw.get('on') not in EVENTS:
+            raise ValueError(f"{where}: unknown event {raw.get('on')!r} (known: {sorted(EVENTS)})")
+        aimed = raw['on'] in ('hit', 'evaded', 'struck', 'kill')
+        triggers.append(Trigger(str(raw['on']), float(raw.get('chance', 1)), _parse_when(where, raw.get('when', {})),
+                                _parse_actions(where, raw.get('do', []), aimed)))
+    cooldown = int(data.get('cooldown', 0))
+    active: Optional[Active] = None
+    if data.get('active') is not None:
+        raw = data['active']
+        _check_keys(where, raw, ('energy', 'mana', 'target', 'range', 'peaceful', 'when', 'do', 'borg'))
+        target = str(raw.get('target', 'self'))
+        active = Active(int(raw.get('energy', ACTION_COST)), int(raw.get('mana', 0)), target, int(raw.get('range', 0)),
+                        bool(raw.get('peaceful', False)), _parse_when(where, raw.get('when', {})),
+                        _parse_actions(where, raw.get('do', []), target == 'foe'), str(raw.get('borg', '')))
+        if target not in TARGETS:
+            raise ValueError(f"{where}: target must be one of {list(TARGETS)}")
+        if target != 'self' and active.range < 1:
+            raise ValueError(f"{where}: an aimed perk needs a range of at least 1")
+        if active.energy < 0 or active.energy % ACTION_COST or active.mana < 0:
+            raise ValueError(f"{where}: energy is a multiple of {ACTION_COST} (one turn), mana at least 0")
+        if cooldown < 1:
+            raise ValueError(f"{where}: an active perk needs a cooldown")
+        if active.borg and active.borg not in BORG_USES:
+            raise ValueError(f"{where}: borg must be one of {sorted(BORG_USES)}")
+        moves_to_tile = any(action['do'] == 'blink' for action in active.do)
+        if moves_to_tile != (target == 'tile'):
+            raise ValueError(f"{where}: a 'tile' target and the 'blink' action go together")
+    if not (modifiers or triggers or active):
+        raise ValueError(f"{where}: needs modifiers, triggers or active")
+    return Perk(perk_id, str(data['name']), skill, milestone, str(data['description']), str(data.get('text', '')),
+                cooldown, tuple(modifiers), tuple(triggers), active)
+
+
+def status_ids(perk: Perk) -> set[str]:
+    """The status effects a perk names (they must exist)."""
+    found: set[str] = set()
+    for action in perk.actions():
+        if 'status' in action:
+            found.add(str(action['status']))
+        found.update(str(e) for e in action.get('effects', []))
+    whens = [m.when for m in perk.modifiers] + [t.when for t in perk.triggers]
+    if perk.active is not None:
+        whens.append(perk.active.when)
+    found.update(str(when['self_has']) for when in whens if 'self_has' in when)
+    return found
+
+
+def perks_from_records(raw: Sequence[dict[str, Any]], statuses: Optional[set[str]] = None) -> dict[str, Perk]:
+    """Perks by ID in data order. ``statuses`` are the known effect IDs (default: those loaded)."""
+    known = set(effects.EFFECTS) if statuses is None else statuses
+    perks: dict[str, Perk] = {}
+    for entry in raw:
+        perk = parse_perk(entry)
+        if perk.id in perks:
+            raise ValueError(f"perk ID {perk.id!r} is used twice")
+        missing = sorted(status_ids(perk) - known)
+        if missing:
+            raise ValueError(f"Perk {perk.id!r}: unknown status effects {missing}")
+        perks[perk.id] = perk
+    return perks
+
+
+def load_perks(path: Path = PERKS_PATH) -> dict[str, Perk]:
+    with open(path, 'r', encoding='utf-8') as f:
+        return perks_from_records(json.load(f))
+
+
+# ----------------------------------------------------------------------
+# Choosing
+# ----------------------------------------------------------------------
+
+def options(skill: str, milestone: int) -> list[Perk]:
+    return [p for p in PERKS.values() if p.skill == skill and p.milestone == milestone]
+
+
+def owned(entity: Entity) -> list[Perk]:
+    """The entity's perks, in the order it chose them."""
+    return [PERKS[perk_id] for perk_id in entity.perks.chosen if perk_id in PERKS]
+
+
+def pending(entity: Entity) -> list[tuple[str, int]]:
+    """The slots waiting for a choice: skills in screen order, lower milestones first."""
+    if not entity.skills.learns:
+        return []
+    taken = {perk.slot for perk in owned(entity)}
+    offered = {perk.slot for perk in PERKS.values()} - taken
+    return [(skill, milestone) for skill in skill_names() for milestone in MILESTONES
+            if value(entity, skill) >= milestone and slot_key(skill, milestone) in offered]
+
+
+def choose(entity: Entity, perk_id: str) -> bool:
+    """Take a perk for good; False unless its slot is pending."""
+    perk = PERKS.get(perk_id)
+    if perk is None or (perk.skill, perk.milestone) not in pending(entity):
+        return False
+    entity.perks.chosen.append(perk_id)
+    return True
+
+
+def announce(entity: Entity, messages: list[str], key: str) -> None:
+    """One line for each choice that opened since the last call (``key`` opens the skill screen)."""
+    for skill, milestone in pending(entity):
+        slot = slot_key(skill, milestone)
+        if slot not in entity.perks.announced:
+            entity.perks.announced.append(slot)
+            messages.append(f"Your {skill} skill lets you choose a perk: see the skill screen ({key}).")
+
+
+def perks_to_dict(entity: Entity) -> dict[str, Any]:
+    p = entity.perks
+    return {'chosen': list(p.chosen), 'cooldowns': dict(p.cooldowns), 'announced': list(p.announced)}
+
+
+def perks_from_dict(entity: Entity, data: dict[str, Any]) -> None:
+    """Restore ``perks_to_dict`` output. A perk no longer in the data is dropped and its choice
+    opens again; so is a second perk of one slot."""
+    p = entity.perks
+    p.chosen, p.cooldowns, p.announced = [], {}, [str(s) for s in data.get('announced', [])]
+    p.queue, p.settling, p.tuning = [], False, {}
+    slots: set[str] = set()
+    for perk_id in data.get('chosen', []):
+        perk = PERKS.get(str(perk_id))
+        if perk is not None and perk.slot not in slots:
+            slots.add(perk.slot)
+            p.chosen.append(perk.id)
+    p.cooldowns = {str(k): int(v) for k, v in dict(data.get('cooldowns', {})).items() if k in p.chosen}
+
+
+# ----------------------------------------------------------------------
+# Modifiers
+# ----------------------------------------------------------------------
+
+def contributions(entity: Entity, name: str, moment: Moment) -> list[tuple[Perk, Modifier]]:
+    """The perks that change ``name`` now, and how."""
+    return [(perk, m) for perk in owned(entity) for m in perk.modifiers
+            if m.name == name and matches(m.when, entity, moment)]
+
+
+def modify(entity: Entity, name: str, base: float, moment: Optional[Moment] = None) -> float:
+    """``base`` after the entity's perks: every ``add`` first, then every ``factor``."""
+    component = entity.perks
+    if not component.chosen and not component.tuning:
+        return base
+    add, factor = component.tuning.get(name, (0.0, 1.0))
+    for perk, m in contributions(entity, name, moment or Moment()):
+        add += m.add
+        factor *= m.factor
+        component.uses[perk.id] += 1
+    return (base + add) * factor
+
+
+def armor_against(attacker: Entity, defender: Entity, attack: Moment) -> int:
+    """The defender's armour that counts against an attack (less what it pierces)."""
+    armor = defender.armor
+    pierced = modify(attacker, 'pierce', 0, attack)
+    return armor if not pierced else round(armor * (1 - min(1.0, pierced)))
+
+
+def damage_taken(defender: Entity, dealt: int, against: Moment) -> int:
+    """``dealt`` damage after the defender's perks: at least 1 if any was dealt."""
+    if dealt <= 0 or not defender.perks.chosen:
+        return dealt
+    return max(1, round(modify(defender, 'taken', dealt, against)))
+
+
+def healed(entity: Entity, amount: float) -> float:
+    """What a potion, spell or perk that restores ``amount`` health gives ``entity``."""
+    return round(modify(entity, 'healing', amount)) if entity.perks.chosen else amount
+
+
+@contextmanager
+def _tuned(entity: Entity, action: dict[str, Any]) -> Generator[None]:
+    """The modifiers of one perk attack, for as long as it lasts."""
+    entity.perks.tuning = {
+        'accuracy': (float(action.get('accuracy', 0)), 1.0),
+        'damage': (0.0, float(action.get('damage', 1))),
+        'pierce': (float(action.get('pierce', 0)), 1.0),
+    }
+    try:
+        yield
+    finally:
+        entity.perks.tuning = {}
+
+
+# ----------------------------------------------------------------------
+# Events
+# ----------------------------------------------------------------------
+
+def emit(entity: Entity, event: str, moment: Optional[Moment] = None) -> None:
+    """Queue the entity's triggers for ``event`` whose conditions hold now."""
+    component = entity.perks
+    if not component.chosen or component.settling:
+        return
+    now = moment or Moment()
+    for perk in owned(entity):
+        for trigger in perk.triggers:
+            if trigger.on == event and matches(trigger.when, entity, now):
+                component.queue.append((perk, trigger, now))
+
+
+def settle(game: Game) -> None:
+    """Run the queued triggers of the player."""
+    player = game.player
+    component = player.perks
+    if not component.queue:
+        return
+    component.settling = True
+    try:
+        while component.queue and player.health > 0 and not game.game_over:
+            perk, trigger, moment = component.queue.pop(0)
+            if perk.active is None and component.cooldowns.get(perk.id):
+                continue
+            if trigger.chance < 1 and random.random() >= trigger.chance:
+                continue
+            if _run(game, perk, trigger.do, moment):
+                component.uses[perk.id] += 1
+                if perk.active is None:
+                    _start_cooldown(player, perk)
+    finally:
+        component.queue.clear()
+        component.settling = False
+
+
+def tick(game: Game) -> None:
+    """One turn passed: cooldowns count down."""
+    cooldowns = game.player.perks.cooldowns
+    for perk_id in list(cooldowns):
+        cooldowns[perk_id] -= 1
+        if cooldowns[perk_id] <= 0:
+            del cooldowns[perk_id]
+
+
+def _start_cooldown(player: Entity, perk: Perk) -> None:
+    if perk.cooldown:
+        player.perks.cooldowns[perk.id] = perk.cooldown
+
+
+def _run(game: Game, perk: Perk, actions: Sequence[dict[str, Any]], moment: Moment) -> bool:
+    """Do the actions in order; True if any did something. The perk's text comes first."""
+    ready = [a for a in actions if ACTIONS[a['do']].possible(game, a, moment)]
+    if not ready:
+        return False
+    if perk.text:
+        name = moment.target.name if moment.target is not None else 'nobody'
+        game.messages.append(perk.text.format(name=name))
+    for action in ready:
+        if game.player.health <= 0 or game.game_over:
+            break
+        ACTIONS[action['do']].run(game, action, moment)
+    return True
+
+
+# ----------------------------------------------------------------------
+# Actions
+# ----------------------------------------------------------------------
+
+def _alive(game: Game, entity: Optional[Entity]) -> bool:
+    return entity is not None and entity.health > 0 and entity in game.enemies
+
+
+def _near(game: Game, x: int, y: int) -> list[Entity]:
+    return [e for e in game.enemies if e.health > 0 and chebyshev((x, y), (e.x, e.y)) <= 1]
+
+
+def recipients(game: Game, action: dict[str, Any], moment: Moment) -> list[Entity]:
+    """The living creatures an action reaches (``to``)."""
+    player = game.player
+    to = action.get('to', ACTIONS[action['do']].to)
+    if to == 'self':
+        return [player]
+    if to == 'adjacent':
+        return _near(game, player.x, player.y)
+    if to == 'sight':
+        reach = action.get('range', 99)
+        return [e for e in game.seen_enemies()
+                if e.health > 0 and chebyshev((player.x, player.y), (e.x, e.y)) <= reach]
+    target = moment.target
+    if target is None:
+        return []
+    if to == 'around':
+        return [e for e in _near(game, target.x, target.y) if e is not target]
+    return [target] if _alive(game, target) else []
+
+
+def _attack(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Melee attacks with the main weapon."""
+    from classes.systems.ai_system import COMBAT_NOISE
+    player = game.player
+    game.emit_noise(player.x, player.y, COMBAT_NOISE)
+    for target in recipients(game, action, moment):
+        for _ in range(int(action.get('count', 1))):
+            if not _alive(game, target):
+                break
+            before = target.health
+            with _tuned(player, action):
+                defeated = game.combat_system.combat(player, target, game.messages)
+            if defeated:
+                game.credit_kill(target)
+            elif target.health < before:
+                _on_hit(game, action, target)
+
+
+def _on_hit(game: Game, action: dict[str, Any], target: Entity) -> None:
+    """The status effect a perk attack carries (``status``, ``turns``, ``magnitude``), once it hit."""
+    if 'status' in action:
+        effects.inflict(target, str(action['status']), game.messages, action.get('turns'), action.get('magnitude'),
+                        source=game.player.name)
+
+
+def _shoot(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Shots with the missile weapon, for as long as there is ammunition."""
+    for target in recipients(game, action, moment)[:int(action.get('max', 99))]:
+        for _ in range(int(action.get('count', 1))):
+            if not _alive(game, target):
+                break
+            before = target.health
+            with _tuned(game.player, action):
+                if not game.shoot(target.x, target.y):
+                    return
+            if target.health < before and _alive(game, target):
+                _on_hit(game, action, target)
+
+
+def _can_shoot(game: Game, action: dict[str, Any], moment: Moment) -> bool:
+    return game.quiver() is not None and bool(recipients(game, action, moment))
+
+
+def _damage(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Direct damage: ``amount`` plus ``per_level`` for each character level, less resistance."""
+    player = game.player
+    amount = float(action.get('amount', 0)) + float(action.get('per_level', 0)) * player.level
+    for target in recipients(game, action, moment):
+        dealt = target.resisted(str(action.get('type', 'physical')), amount)
+        if dealt <= 0:
+            game.messages.append(f"{target.name} is unharmed.")
+            continue
+        target.health -= dealt
+        game.messages.append(f"{target.name} takes {dealt} damage.")
+        if target.health <= 0:
+            game.messages.append(f"{target.name} is defeated!")
+            game.credit_kill(target)
+
+
+def _status(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    for target in recipients(game, action, moment):
+        effects.inflict(target, str(action['status']), game.messages, action.get('turns'), action.get('magnitude'),
+                        source=game.player.name)
+
+
+def _cure(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """End ``effects`` on you, and with ``control`` every loss of control. A cured loss of control
+    leaves you steadfast, as always."""
+    player = game.player
+    for effect_id in list(player.status_comp.effects):
+        if effect_id in action.get('effects', []) or action.get('control') and effects.EFFECTS[effect_id].control:
+            effects.remove(player, effect_id)
+
+
+def _heal(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Restore ``amount`` health plus ``share`` of the maximum."""
+    player = game.player
+    before = player.health
+    amount = float(action.get('amount', 0)) + float(action.get('share', 0)) * player.max_health
+    player.heal(round(amount))
+    if player.health > before:
+        game.messages.append(f"You recover {player.health - before:g} HP.")
+
+
+def _mana(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    game.player.mana = min(game.player.max_mana, game.player.mana + float(action['amount']))
+
+
+def _landing(game: Game, moment: Moment) -> Optional[tuple[int, int]]:
+    """Where a dash ends: the last tile before the target on a clear line; ``None`` if it can't."""
+    from classes.targeting import blocking_tiles, project_path
+    player, target = game.player, moment.target
+    if target is None:
+        return None
+    here = (player.x, player.y)
+    path = [here, *project_path(game.map, here, (target.x, target.y), blocking_tiles(game.in_overworld))]
+    if path[-1] != (target.x, target.y) or any(not free_tile(game, *spot) for spot in path[1:-1]):
+        return None
+    return path[-2]
+
+
+def free_tile(game: Game, x: int, y: int) -> bool:
+    """Open ground nobody stands on."""
+    return (game.is_valid_move(x, y) and (x, y) not in game.shops
+            and not any((e.x, e.y) == (x, y) for e in game.enemies))
+
+
+def _dash(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Move next to the target in a straight line, over traps."""
+    spot = _landing(game, moment)
+    if spot is not None:
+        _move_to(game, spot)
+
+
+def _move_to(game: Game, spot: tuple[int, int]) -> None:
+    game.player.x, game.player.y = spot
+    game.invalidate_flow_field()
+    game.update_fov()
+
+
+def _blink(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Move to the aimed tile (``use_at`` checked it and set it)."""
+    if game.perk_aim is not None:
+        _move_to(game, game.perk_aim)
+
+
+def _forget(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Monsters hunting you that are not next to you lose track of you."""
+    player = game.player
+    for enemy in game.enemies:
+        if enemy.ai_state.state == 'alert' and chebyshev((player.x, player.y), (enemy.x, enemy.y)) > 1:
+            enemy.ai_state.state = 'idle'
+
+
+def _recast(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """The spell just cast strikes the same creatures again at ``power`` times its power."""
+    from classes.spell_system import apply_spell
+    if moment.spell is None:
+        return
+    for target in moment.targets:
+        if _alive(game, target):
+            power = modify(game.player, 'spell_power', moment.power * float(action.get('power', 1)),
+                           replace(moment, target=target))
+            apply_spell(moment.spell, game.player, target, round(power),
+                        game.messages, game.player, game)
+            if target.health <= 0:
+                game.messages.append(f"{target.name} is defeated!")
+                game.credit_kill(target)
+
+
+def _always(game: Game, action: dict[str, Any], moment: Moment) -> bool:
+    return True
+
+
+def _reaches(game: Game, action: dict[str, Any], moment: Moment) -> bool:
+    return bool(recipients(game, action, moment))
+
+
+@dataclass(frozen=True)
+class Action:
+    run: Callable[[Game, dict[str, Any], Moment], None]
+    params: frozenset[str]
+    to: str = ''  # who it reaches when the data doesn't say; empty: ``to`` has no meaning
+    required: frozenset[str] = frozenset()
+    possible: Callable[[Game, dict[str, Any], Moment], bool] = _always
+    # What a status effect must not prevent (``effects.ACTIONS``) for an active perk to do this.
+    needs: str = ''
+
+
+_STRIKE = frozenset({'to', 'count', 'accuracy', 'damage', 'pierce', 'status', 'turns', 'magnitude'})
+ACTIONS: dict[str, Action] = {
+    'attack': Action(_attack, _STRIKE, 'target',
+                     possible=_reaches, needs='melee'),
+    'shoot': Action(_shoot, _STRIKE | {'max'}, 'target',
+                    possible=_can_shoot, needs='shoot'),
+    'damage': Action(_damage, frozenset({'to', 'amount', 'per_level', 'type'}), 'target', frozenset({'amount'}),
+                     possible=_reaches, needs='melee'),
+    'status': Action(_status, frozenset({'to', 'status', 'turns', 'magnitude', 'range'}), 'target',
+                     frozenset({'status'}), possible=_reaches),
+    'cure': Action(_cure, frozenset({'effects', 'control'})),
+    'heal': Action(_heal, frozenset({'amount', 'share'})),
+    'mana': Action(_mana, frozenset({'amount'}), required=frozenset({'amount'})),
+    'dash': Action(_dash, frozenset(), needs='move', possible=lambda g, a, m: _landing(g, m) is not None),
+    'blink': Action(_blink, frozenset(), needs='move'),
+    'forget': Action(_forget, frozenset()),
+    'recast': Action(_recast, frozenset({'power'}),
+                     possible=lambda g, a, m: any(_alive(g, t) for t in m.targets)),
+}
+
+
+# ----------------------------------------------------------------------
+# Active perks
+# ----------------------------------------------------------------------
+
+def abilities(entity: Entity) -> list[Perk]:
+    return [perk for perk in owned(entity) if perk.active is not None]
+
+
+def refusal(game: Game, perk: Perk) -> str:
+    """Why the player can't use an active perk now, or ''."""
+    player, active = game.player, perk.active
+    if active is None:
+        return f"{perk.name} is always at work."
+    turns = player.perks.cooldowns.get(perk.id, 0)
+    if turns:
+        return f"{perk.name} is ready again in {turns} turn{'s' if turns != 1 else ''}."
+    if player.mana < active.mana:
+        return f"You need {active.mana} mana for {perk.name}; you have {int(player.mana)}."
+    for key, wanted in active.when.items():
+        if not CONDITIONS[key].test(player, Moment(), wanted):
+            return f"You can't use {perk.name} now: it needs {_requirement(key, wanted)}."
+    if active.peaceful and game.any_enemy_seen():
+        return f"You can't use {perk.name} with enemies nearby."
+    for action in active.do:
+        needs = ACTIONS[action['do']].needs
+        blocker = effects.blocker(player, needs) if needs else None
+        if blocker is not None:
+            return blocker.text.get('refuse', f"You can't: you are {blocker.label.lower()}.")
+        if action['do'] == 'shoot' and game.quiver() is None:
+            return "You need a missile weapon and ammunition for it."
+    if active.target == 'self' and not any(
+            ACTIONS[a['do']].possible(game, a, Moment(target=None)) for a in active.do):
+        return "No enemy is in reach."
+    return ''
+
+
+def _requirement(key: str, wanted: Any) -> str:
+    if key == 'shield':
+        return 'a shield' if wanted else 'a free shield arm'
+    if key == 'wields':
+        return f"a weapon of the {wanted} skill"
+    return CONDITIONS[key].text
+
+
+def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
+    """Why an aimed perk can't be used on (x, y), or ''."""
+    active, player = perk.active, game.player
+    assert active is not None
+    here = (player.x, player.y)
+    reach = active.range
+    launcher = game.missile_weapon()
+    if launcher is not None and any(a['do'] == 'shoot' for a in active.do):
+        reach = min(reach, max(1, launcher.range))
+    if chebyshev(here, (x, y)) > reach:
+        return "That is too far away."
+    if active.target == 'tile':
+        seen = 0 <= y < len(game.visible) and 0 <= x < len(game.visible[y]) and game.visible[y][x]
+        return '' if seen and (x, y) != here and free_tile(game, x, y) else "You can't go there."
+    foe = foe_at(game, x, y)
+    if foe is None:
+        return "There is no enemy there."
+    from classes.ranged import trace_flight
+    from classes.targeting import blocking_tiles
+    if trace_flight(game.map, here, (x, y), game.enemies, reach, blocking_tiles(game.in_overworld)).target is not foe:
+        return "Something is in the way."
+    moment = Moment(target=foe)
+    if any(a['do'] == 'dash' and not ACTIONS['dash'].possible(game, a, moment) for a in active.do):
+        return "There is no clear way there."
+    return ''
+
+
+def foe_at(game: Game, x: int, y: int) -> Optional[Entity]:
+    here = (game.player.x, game.player.y)
+    return next((e for e in game.enemies if (e.x, e.y) == (x, y) and e.health > 0
+                 and enemy_seen(e, game.visible, here)), None)
+
+
+def use(game: Game, perk: Perk, aim: Optional[tuple[int, int]] = None) -> bool:
+    """Use an active perk (on ``aim``); False, with the reason logged, if it can't be. Pays the
+    mana, starts the cooldown, then lets its turns pass."""
+    active, player = perk.active, game.player
+    reason = refusal(game, perk)
+    if not reason and active is not None and active.target != 'self':
+        reason = aim_refusal(game, perk, *aim) if aim is not None else "It needs a target."
+    if reason or active is None:
+        game.messages.append(reason)
+        return False
+    target = foe_at(game, *aim) if aim is not None and active.target == 'foe' else None
+    distance = chebyshev((player.x, player.y), aim) if aim is not None else 1
+    player.mana -= active.mana
+    player.perks.uses[perk.id] += 1
+    _start_cooldown(player, perk)
+    if not perk.text:
+        game.messages.append(f"You use {perk.name}.")
+    game.perk_aim = aim
+    _run(game, perk, active.do, Moment(target=target, distance=distance))
+    game.perk_aim = None
+    settle(game)
+    for _ in range(active.energy // ACTION_COST):
+        if player.health > 0 and not game.game_over:
+            game.process_turn()
+    return True
+
+
+def tuned_spell(caster: Entity, spell: Spell) -> Spell:
+    """``spell`` with the mana cost and range it has for ``caster``."""
+    if not caster.perks.chosen:
+        return spell
+    from classes.skill_system import school_skill
+    moment = Moment('spell', school_skill(spell.school) or '', spell=spell)
+    cost = max(1, round(modify(caster, 'spell_cost', spell.mana_cost, moment))) if spell.mana_cost else 0
+    reach = round(modify(caster, 'spell_range', spell.range, moment)) if spell.targeting != 'self' else spell.range
+    return replace(spell, mana_cost=cost, range=reach)
+
+
+PERKS: dict[str, Perk] = load_perks()
+
+
+def install_perks(perks: dict[str, Perk]) -> None:
+    """Replace the perks in use, in place (data packs)."""
+    if perks is not PERKS:
+        PERKS.clear()
+        PERKS.update(perks)

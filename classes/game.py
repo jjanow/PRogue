@@ -17,7 +17,7 @@ from classes.identification import Identification, kind_of, true_name
 from classes.inventory_view import InventoryRows, InventoryView
 from classes.item import SEAL_SHARD_MATERIAL, Item, Equipment, make_gold_pile
 from classes.map_generator import MapGenerator, RoomType
-from classes import data_packs, effects, scripting
+from classes import data_packs, effects, perks, scripting
 from classes.data_packs import PackRef
 from classes.dungeon_themes import choose_theme, get_theme
 from classes.static_map_loader import StaticMapLoader
@@ -60,6 +60,9 @@ from classes.targeting import TargetingState, blocking_tiles, chebyshev, describ
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.borg import Borg
+from classes import perk_menu
+from classes.keybindings_loader import first_key
+from classes.perk_menu import PerkChoice
 from classes.stat_effects import corridor_sight_radius, doorway_sight, effect_hint, senses_kind
 from classes import skill_system
 from classes.locks import place_locks
@@ -212,6 +215,11 @@ class Game:
         self.spell_mode: bool = False
         # The skill screen (S): values, titles, effects and spending skill points.
         self.skills_mode: bool = False
+        # The abilities menu (a) and the perk choice opened from the skill screen
+        # (``classes/perk_menu.py``); ``perk_aim`` is the tile an active perk is used on.
+        self.ability_mode: bool = False
+        self.perk_choice: PerkChoice | None = None
+        self.perk_aim: tuple[int, int] | None = None
         self.shop_mode: bool = False
         self.active_shop: Shop | None = None
         self.shop_selling: bool = False
@@ -438,7 +446,7 @@ class Game:
             or self.character_stats_mode or self.combat_stats_mode
             or self.examined_item is not None or self.inventory_mode or self.backpack_mode
             or self.drop_mode or self.throw_mode or self.shop_mode or self.spell_mode
-            or self.skills_mode or self.identify_mode or self.feature_menu is not None
+            or self.skills_mode or self.ability_mode or self.identify_mode or self.feature_menu is not None
             or self.town_menu is not None or self.travel_mode
             or self.options_mode or self.save_load_menu_mode
             or self.help_mode or self.debug_mode or self.save_mode or self.load_mode
@@ -670,6 +678,9 @@ class Game:
         game.identify_mode = False
         game.spell_mode = False
         game.skills_mode = False
+        game.ability_mode = False
+        game.perk_choice = None
+        game.perk_aim = None
         game.shop_mode = False
         game.active_shop = None
         game.shop_selling = False
@@ -900,8 +911,15 @@ class Game:
             self.messages.append(f"{enemy.name} dies.")
             self._enemy_defeated(self.player, enemy)
 
+    def credit_kill(self, enemy: Entity) -> None:
+        """A perk killed a monster: the player gets the credit, once."""
+        if enemy in self.enemies:
+            self._enemy_defeated(self.player, enemy)
+
     def _enemy_defeated(self, attacker: Entity, defender: Entity) -> None:
         self.enemies.remove(defender)
+        if attacker is self.player:
+            perks.emit(attacker, 'kill', perks.Moment(target=defender))
         if any(m.unique and m.name == defender.name for m in all_monsters):
             self.slain_uniques.add(defender.name)
         dropped_items: list[Item] = []
@@ -961,6 +979,15 @@ class Game:
         if (x, y) == (self.player.x, self.player.y):
             self.messages.append("You can't shoot yourself.")
             return
+        self.shoot(x, y)
+        self.process_turn()
+
+    def shoot(self, x: int, y: int) -> bool:
+        """One shot at (x, y) with the missile weapon, without a turn passing; False without ammunition."""
+        launcher = self.missile_weapon()
+        stack = self.quiver()
+        if launcher is None or stack is None:
+            return False
         x, y = self._confused_aim(x, y)
         ammo, _ = stack
         self.player.remove_item(ammo)
@@ -969,6 +996,7 @@ class Game:
             damage['min'] = damage.get('min', 1) + launcher.damage.get('min', 0)
             damage['max'] = damage.get('max', 1) + launcher.damage.get('max', 0)
         self._launch(ammo, (x, y), max(1, launcher.range), damage, fired=True, weapon=launcher)
+        return True
 
     def start_throw(self) -> None:
         if self._refused('shoot'):
@@ -1025,6 +1053,7 @@ class Game:
         reach = max(2, THROW_RANGE - item.weight // 3)
         weapon = item if isinstance(item, Equipment) and item.slot == 'weapon' else None
         self._launch(item, (x, y), reach, damage, fired=False, weapon=weapon)
+        self.process_turn()
 
     def _launch(
         self,
@@ -1079,6 +1108,7 @@ class Game:
                     self.player, target, damage, chebyshev(origin, flight.landing),
                     self.messages, name, accuracy_bonus + skill_accuracy, damage_bonus,
                     skill_damage=skill_damage, weapon=weapon,
+                    skill=skill_system.ARCHERY if fired else skill_system.THROWN,
                 )
                 if hit:
                     skill = skill_system.ARCHERY if fired else skill_system.THROWN
@@ -1101,7 +1131,6 @@ class Game:
                 landing = next(((x, y) for x, y in reversed(flight.path)
                                 if self.map[y][x] not in WORLD_BLOCKED), origin)
             self.place_on_floor(landed, *landing)
-        self.process_turn()
 
     # ------------------------------------------------------------------
     # Magic
@@ -1128,6 +1157,7 @@ class Game:
         if spell is None:
             self.messages.append("You don't know that spell.")
             return
+        spell = perks.tuned_spell(self.player, spell)
         if self.player.mana < spell.mana_cost:
             self.messages.append(
                 f"You need {spell.mana_cost} mana to cast {spell.name}; you have {int(self.player.mana)}."
@@ -1146,6 +1176,9 @@ class Game:
 
     def handle_skills_input(self, key: int) -> None:
         """Skill screen: a letter spends skill points on that skill, Esc closes."""
+        if self.perk_choice is not None or key == perk_menu.CHOOSE_KEY:
+            perk_menu.handle_choice_key(self, key)
+            return
         if key == 27:
             self.skills_mode = False
             return
@@ -1157,6 +1190,7 @@ class Game:
             return
         _, message = skill_system.spend_points(self.player, names[index])
         self.messages.append(message)
+        perks.announce(self.player, self.messages, first_key(self.input_handler.kb.skills))
 
     def _cast_at(self, spell: Spell, x: int, y: int) -> None:
         if (x, y) == (self.player.x, self.player.y):
@@ -1240,6 +1274,8 @@ class Game:
             self.handle_spell_input(key)
         elif self.skills_mode:
             self.handle_skills_input(key)
+        elif self.ability_mode:
+            perk_menu.handle_ability_key(self, key)
         elif self.feature_menu is not None:
             room_features.handle_feature_menu_key(self, key)
         elif self.town_menu is not None:
@@ -2301,7 +2337,12 @@ class Game:
         return result
 
     def _pass_turn(self) -> StatusTickResult:
+        perks.settle(self)
         result = self.turn_system.process(self)  # type: ignore[arg-type]
+        perks.settle(self)
+        perks.tick(self)
+        if not self.game_over:
+            perks.announce(self.player, self.messages, first_key(self.input_handler.kb.skills))
         trap_system.passive_detect(self)
         if self.in_town:
             town_life.wander_npcs(self)
@@ -3584,7 +3625,8 @@ class Game:
                 return
             self.trap_step_confirm = None
             self.player.x, self.player.y = new_x, new_y
-            self.emit_noise(new_x, new_y, skill_system.footstep_noise(self.player, FOOTSTEP_NOISE))
+            noise = skill_system.footstep_noise(self.player, FOOTSTEP_NOISE)
+            self.emit_noise(new_x, new_y, perks.modify(self.player, 'noise', noise))
             sleepers = self._sleepers_near_player()
             self.invalidate_flow_field()
             trap = trap_at(self.traps, new_x, new_y)

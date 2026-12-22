@@ -350,6 +350,8 @@ def _draw_screen(stdscr: Screen, game: Game) -> None:
         game.renderer.draw_spell_menu(stdscr)
     elif game.skills_mode:
         game.renderer.draw_skill_screen(stdscr)
+    elif game.ability_mode:
+        game.renderer.draw_ability_menu(stdscr)
     elif game.identify_mode:
         game.renderer.draw_drop_interface(stdscr, "Identify which item?", game.identify_candidates())
     elif game.feature_menu is not None:

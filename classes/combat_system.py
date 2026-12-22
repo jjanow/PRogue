@@ -21,7 +21,7 @@ class CombatSystem:
         penalty and damage share. A learning attacker practises the weapon's skill (and
         Backstab, Dual Wielding) on a hit; a learning defender with a shield practises Shields when the attack misses.
         """
-        from classes import skill_system as skills
+        from classes import perks, skill_system as skills
         # A launcher is no club: without a melee weapon the attacker fights unarmed.
         weapon: Optional[Equipment] = attacker.offhand_weapon if offhand else attacker.melee_weapon
         accuracy_bonus: float = weapon.attack_accuracy if weapon else 0
@@ -51,21 +51,26 @@ class CombatSystem:
         )
         raw_damage += random.randint(-2, 2)
         backstab = skills.backstab_multiplier(attacker, defender)
-        raw_damage = max(1, int(raw_damage * backstab * offhand_share))
+        unaware = skills.is_unaware(defender)
+        attack = perks.Moment('melee', skills.weapon_skill(weapon) or '', defender, unaware=unaware)
+        raw_damage = max(1, int(perks.modify(attacker, 'damage', raw_damage, attack) * backstab * offhand_share))
 
         # Calculate attack and defense scores
         weapon_score = attacker.damage if not offhand else round(
             attacker.base_attack + (weapon.damage_bonus if weapon else 0), 1)
-        attack_score = weapon_score + accuracy_bonus + skill_accuracy + offhand_accuracy
-        defense_score = defender.defense
+        attack_score = perks.modify(
+            attacker, 'accuracy', weapon_score + accuracy_bonus + skill_accuracy + offhand_accuracy, attack)
+        against = perks.Moment('melee', target=attacker)
+        defense_score = perks.modify(defender, 'defense', defender.defense, against)
 
         # Logistic function converts score difference into win probability
         diff = attack_score - defense_score
         hit_chance = 1 / (1 + math.exp(-diff / 5))
 
         if random.random() < hit_chance:
-            absorbed = defender.armor
+            absorbed = perks.armor_against(attacker, defender, attack)
             damage = defender.resisted('physical', max(1, int(raw_damage) - absorbed))
+            damage = perks.damage_taken(defender, damage, against)
             defender.health -= damage
             msg = f"{attacker.name} hits {defender.name} for {damage} damage"
             if offhand:
@@ -76,6 +81,9 @@ class CombatSystem:
                 msg += " (sneak attack)"
             messages.append(msg + ".")
             messages.extend(skills.practice(attacker, skills.weapon_skill(weapon), 'weapon_hit'))
+            attack.killed = defender.health <= 0
+            perks.emit(attacker, 'hit', attack)
+            perks.emit(defender, 'struck', against)
             if skills.is_unaware(defender):
                 messages.extend(skills.practice(attacker, skills.BACKSTAB, 'backstab_hit'))
             if offhand:
@@ -88,6 +96,7 @@ class CombatSystem:
                 return True  # Enemy defeated
         else:
             messages.append(f"{attacker.name} misses {defender.name}.")
+            perks.emit(defender, 'evaded', against)
             if defender.worn_shield is not None:
                 # Only a blocked (missed) attack trains Shields.
                 messages.extend(skills.practice(defender, skills.SHIELDS, 'shield_block'))
@@ -106,6 +115,7 @@ class CombatSystem:
         damage_bonus: float = 0,
         skill_damage: float = 0,
         weapon: Equipment | None = None,
+        skill: str = '',
     ) -> tuple[bool, bool]:
         """Shoot or throw ``projectile`` at ``defender`` from ``distance`` tiles away.
 
@@ -113,11 +123,19 @@ class CombatSystem:
         ``range_factor``; the attack score is ``base_attack`` plus the launcher's
         bonuses (a wielded melee weapon does not count). Damage is the missile's
         roll plus half dexterity (plus ``skill_damage``, which does not count toward the hit).
+        ``skill`` is the skill the shot or throw uses, for perks.
         """
-        from classes.ranged import range_factor
-        diff = attacker.base_attack + damage_bonus + accuracy_bonus - defender.defense
-        hit_chance = range_factor(distance) / (1 + math.exp(-diff / 5))
+        from classes import perks
+        from classes.ranged import RANGE_FALLOFF_PER_TILE, range_factor
+        from classes.skill_system import is_unaware
+        attack = perks.Moment('ranged', skill, defender, distance, is_unaware(defender))
+        against = perks.Moment('ranged', target=attacker, distance=distance)
+        diff = (perks.modify(attacker, 'accuracy', attacker.base_attack + damage_bonus + accuracy_bonus, attack)
+                - perks.modify(defender, 'defense', defender.defense, against))
+        falloff = perks.modify(attacker, 'falloff', RANGE_FALLOFF_PER_TILE, attack)
+        hit_chance = range_factor(distance, falloff) / (1 + math.exp(-diff / 5))
         if random.random() >= hit_chance:
+            perks.emit(defender, 'evaded', against)
             messages.append(f"The {projectile} misses {defender.name}.")
             return False, False
         raw = (
@@ -126,8 +144,13 @@ class CombatSystem:
             + skill_damage
             + attacker.get_stat('dexterity') * 0.5
         )
-        dealt = defender.resisted('physical', max(1, int(raw) - defender.armor))
+        raw = perks.modify(attacker, 'damage', raw, attack)
+        dealt = defender.resisted('physical', max(1, int(raw) - perks.armor_against(attacker, defender, attack)))
+        dealt = perks.damage_taken(defender, dealt, against)
         defender.health -= dealt
+        attack.killed = defender.health <= 0
+        perks.emit(attacker, 'hit', attack)
+        perks.emit(defender, 'struck', against)
         messages.append(f"The {projectile} hits {defender.name} for {dealt} damage.")
         if weapon is not None:
             apply_weapon_affixes(weapon, defender, messages)

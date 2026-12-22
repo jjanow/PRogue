@@ -21,6 +21,7 @@ from classes.map_generator import MapGenerator
 from classes.overworld import WORLD_WALKABLE, Overworld, load_overworld
 from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
+from classes.perks import perks_from_dict, perks_to_dict
 from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
 from classes import data_packs, effects, paths, rng
@@ -31,7 +32,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.27'
+SAVE_VERSION = '2.29'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -88,6 +89,9 @@ GEOGRAPHY_SAVE_VERSION = '2.25'
 SKILL_VALUES_SAVE_VERSION = '2.26'
 # The first version that stores status effects as one list (chunk 62).
 EFFECTS_SAVE_VERSION = '2.27'
+# The first version that stores perks (chunk 59). An older character has none, so its skills past a
+# milestone have their choices pending.
+PERKS_SAVE_VERSION = '2.29'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -448,6 +452,12 @@ def migrate_effects(save_data: dict[str, Any]) -> None:
             creature['status']['effects'] = _effects_from_fields(creature['status'])
 
 
+def migrate_perks(save_data: dict[str, Any]) -> None:
+    """A save from before ``PERKS_SAVE_VERSION`` has no perks."""
+    if _version_tuple(str(save_data.get('version', '1.0'))) < _version_tuple(PERKS_SAVE_VERSION):
+        save_data['player']['perks'] = {}
+
+
 def save_packs(save_data: dict[str, Any]) -> list[PackRef]:
     """The packs a save was made with, in load order (none for older saves)."""
     migrate_packs(save_data)
@@ -616,6 +626,7 @@ class SaveManager:
                 'psi': game.player.psi,
                 'known_spells': list(game.player.known_spells),
                 'skills': skills_to_dict(game.player),
+                'perks': perks_to_dict(game.player),
                 'money': game.player.money,
                 'deity': game.player.deity,
                 'birth': game.player.birth,
@@ -708,8 +719,8 @@ class SaveManager:
         # and stat picks (< 2.15), dark rooms (< 2.16), world locations (< 2.17), valley layouts
         # (< 2.18), composite gear (< 2.19, with item defaults in Equipment.from_dict),
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
-        # conquered dungeons (< 2.24), skill values (< 2.26) and status effects (< 2.27). The
-        # terrain added in 2.25 needs no migration.
+        # conquered dungeons (< 2.24), skill values (< 2.26), status effects (< 2.27) and perks
+        # (< 2.29). The terrain added in 2.25 needs no migration.
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -735,6 +746,7 @@ class SaveManager:
         migrate_mod_state(save_data)
         migrate_conquest(save_data, game.world)
         migrate_skill_values(save_data)
+        migrate_perks(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -766,6 +778,7 @@ class SaveManager:
         game.player.psi = player_data['psi']
         game.player.known_spells = [str(s) for s in player_data['known_spells']]
         skills_from_dict(game.player, player_data['skills'])
+        perks_from_dict(game.player, player_data['perks'])
         game.player.money = player_data['money']
         game.player.deity = player_data['deity']
         game.player.birth = player_data['birth']

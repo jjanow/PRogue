@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from classes import effects
+from classes import effects, perks
 from classes import rng as random
 from collections import deque
 from typing import TYPE_CHECKING, Protocol
@@ -562,7 +562,7 @@ class AISystem:
         if not self._can_perceive_player(enemy, game):
             return False
         dist = game.distance(enemy, game.player)
-        return (dist <= enemy.perception and
+        return (dist <= perks.modify(game.player, 'notice', enemy.perception) and
                 game.has_line_of_sight(enemy.x, enemy.y, game.player.x, game.player.y))
 
     def _become_alert(self, enemy: Entity, game: _GameLike, reason: str = "spots") -> None:

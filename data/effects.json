@@ -62,6 +62,11 @@
    "text": {"start": "A shell of force surrounds you.", "start_other": "A shell of force surrounds {name}.",
             "end": "Your Defense boost wears off."}},
 
+  {"id": "guarding", "label": "Guarding {amount}", "turns": 6, "stacking": "max", "stat": "defense",
+   "text": {"start": "You raise your guard.", "end": "You lower your guard."}},
+  {"id": "overload", "label": "Overloaded", "turns": 5, "stacking": "max",
+   "text": {"start": "Your next evocation will strike harder.", "end": "The gathered power slips away."}},
+
   {"id": "boost_strength", "label": "Str {amount}", "stacking": "replace", "stat": "strength",
    "text": {"end": "Your Strength boost wears off."}},
   {"id": "boost_dexterity", "label": "Dex {amount}", "stacking": "replace", "stat": "dexterity",
