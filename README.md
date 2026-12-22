@@ -196,8 +196,8 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | `S` | Skills: values, titles, effects and skill points; press a skill's letter to spend points on it |
 | `i` | Inventory: press an item's letter to equip or use it |
 | `d` | Drop an item (rebindable like every key) |
-| `@` | Character sheet |
-| `Ctrl+W` | Combat stats (damage and defense breakdown) |
+| `@` | Character sheet: attributes, skills, combat, effects and deeds. `+`/`-`, Page Up/Down, the arrows or Tab turn the page |
+| `Ctrl+W` | Character sheet, open at the combat page |
 | `=` | Options: a) auto-pickup gold, b) auto-pickup ammo, c) tutorial hints, d) the `-- more --` prompt, e) walking speed (pause between steps when travelling or auto-exploring, default 5 ms), f) borg speed (pause between borg moves, default 40 ms), g) regenerate levels on entry (default off). Speed settings accept 0–1000 ms. Enter sets the value and Esc cancels. Options are saved in your per-user `options.json` |
 | `?` | In-game help (built from `data/keybindings.json`, so it shows your own keys) |
 | `Esc` | Save/load menu |
@@ -237,16 +237,44 @@ Before entering the dungeon, you create a character through a series of pre-game
 1. **Name and gender** — free-text input.
 2. **Race** — choose from six races, each with unique stat bonuses and penalties (see Races section).
 3. **Class** — choose from five classes (see Classes below); a class sets your starting kit, skills, skill aptitudes, spells, a small stat bonus and some gold.
-4. **Stat generation** — choose between:
+4. **Background** — what you were before: some skill points on top of the class's, an item and someone in town who knows you (see Backgrounds and Traits).
+5. **Stat generation** — choose between:
    - **Random roll** — each of the eight stats is rolled 1–20, then race and class bonuses are applied. You can reroll as many times as you want.
    - **Point buy** — start with all stats at 10 and 20 points to distribute (max 20 per stat). Race and class bonuses are applied after you accept.
-5. **Free skill pick** — besides the class skills, pick one more skill (a letter toggles one, Enter accepts) at 100, from the skills your class does not start with. The quick-start character gets a random race, class and free pick.
-6. **World** — the last step of every new run, Quick Start included. Enter accepts the world you chose last time (at first a medium, temperate one), and a number changes a setting:
+6. **Free skill pick** — besides the class skills, pick one more skill (a letter toggles one, Enter accepts) at 100, from the skills your class does not start with. The quick-start character gets a random race, class, background and free pick, and no traits.
+7. **Traits** — up to two, or none; each has a benefit and a drawback.
+8. **World** — the last step of every new run, Quick Start included. Enter accepts the world you chose last time (at first a medium, temperate one), and a number changes a setting:
    - **Size** — small (140×40), medium (192×128), large (320×224), huge (512×384), or a custom size from 64×32 to 512×512. Larger worlds have more towns. Every preset has five dungeons.
    - **Sea level, temperature, rainfall and ruggedness** — five levels each.
    - **Seed** — a number or any text; blank means a random one, and it is not remembered for the next run. The same seed gives the same world only with the same size and climate. In persistent dungeons, the seed also fixes the layout at each depth, so you can share a run or reproduce a bug. With level regeneration enabled, layouts are drawn from the run's random sequence as you play. The seed is shown on the character sheet (`@`), the end screen and in the morgue file.
 
 Every character also starts with two Food Rations. Starting gear and consumables are identified. Starting equipment has a +0 numeric bonus and carries no curse. The Cleric's Holy Mace deals 1 extra magic damage per hit before resistance.
+
+### Backgrounds and Traits
+
+| Background | Skills | Item | Contact in town and their gift |
+|------------|--------|------|--------------------------------|
+| Farmhand | Survival +120, Blunt Weapons +80 | 3 Food Rations | Widow Marsh: a Health Potion |
+| Deserter | Shields +100, Polearms +100 | Crude Short Spear | Captain Hale of the watch: 80 gold |
+| Scribe | Item Lore +200 | 2 Identify scrolls | Brother Anselm: Detect Magic, Identify |
+| Smuggler | Stealth +100, Bartering +100 | Crude Hooded Cloak | Pell the tinker: 80 gold |
+| Temple Orphan | First Aid +120, Restoration +80 | Cure Light Wounds | Brother Anselm: Remove Curse, Health Potion |
+| Miner | Perception +100, Axes +100 | 2 Light scrolls | Old Tom the gatekeeper: Strength Elixir |
+| Hedge Witch | Conjuration +100, Survival +100 | 2 Kingsfoil, Mageleaf | Widow Marsh: Antidote, Mana Potion |
+| Minstrel | Bartering +120, Perception +80 | Crude Noble Cloak, Wine | Little Wren: Speed Potion |
+
+The contact is one of the townsfolk and walks about in every town. Walk into them to talk: the first time, they give you something. The character sheet names them until then.
+
+| Trait | Benefit | Drawback |
+|-------|---------|----------|
+| Night Eyes | See 2 tiles farther in corridors and dark rooms | -4 Appearance (worse prices), 25% more fire damage |
+| Glass Jaw | +2 defense | 20% more physical damage |
+| Iron Stomach | Half damage from poison | Food fills you 30% less |
+| Haunted | Sense creatures 4 tiles away, out of sight | 30% louder footsteps |
+| Quick Study | 25% more skill practice | 10% less XP from kills |
+| Bad Luck | 5 more skill points a level | -1 to hit, in melee and with missiles, and -1 defense |
+
+The character sheet (`@`) shows every number the game uses for you, with what each bonus comes from.
 
 ### Classes
 
@@ -275,7 +303,7 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Appearance** | Shopkeepers favour good looks: each point above 10 takes 1% off shop prices and adds to what you are paid (at most 5% either way), on top of Charisma |
 | **Perception** | Sight outside lit rooms (3 tiles at 10, one more per 4 points, 2 to 5; from a room you see one tile less down a corridor), finding traps, and telling whether a monster is asleep: you can tell it is asleep within 6 tiles at Perception 10, one more per 2 points (at least 2); farther off, look says "too far to tell if it sleeps" for a sleeping or wandering monster, and a sleeper is not highlighted |
 
-The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, mana and location, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and every status effect on you ("Poisoned", "Stunned", "Str +3"). What doesn't fit goes on the line below the second one.
+The status bar at the bottom of the screen shows your current HP, the damage your melee hits do before armor, total defense, character level, XP, mana and location, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and every status effect on you ("Poisoned", "Stunned", "Str +3"). What doesn't fit goes on the line below the second one.
 
 ### Combat
 
@@ -605,7 +633,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` folder of your per-user folder. Saves record the full game state: player stats, class, skills (values, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skills, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown. Saves record the run's data packs and their versions (version 2.22); older saves load as base-game runs, and a save whose pack is missing or incompatible is refused with the pack named and left unchanged. Pack scripts' state is saved too (version 2.23). Version 2.24 saves which dungeons you have conquered; older saves load with every side dungeon conquered, so the Crypt is not sealed for runs begun before the seal. Version 2.25 adds the generated world's terrain; older saves keep their valley. Version 2.26 saves skill values from 0 to 1000; in older saves each skill rank becomes 100 points plus the share of the next rank already practised, and unspent skill points are multiplied by 10. Version 2.29 saves each town's trainers and the skill books you have learned from; older saves get trainers when they load. Version 2.27 stores all status effects in one list; poison, boosts, burns and chills in older saves carry over with the turns they had left.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` folder of your per-user folder. Saves record the full game state: player stats, class, skills (values, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skills, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown. Saves record the run's data packs and their versions (version 2.22); older saves load as base-game runs, and a save whose pack is missing or incompatible is refused with the pack named and left unchanged. Pack scripts' state is saved too (version 2.23). Version 2.24 saves which dungeons you have conquered; older saves load with every side dungeon conquered, so the Crypt is not sealed for runs begun before the seal. Version 2.25 adds the generated world's terrain; older saves keep their valley. Version 2.26 saves skill values from 0 to 1000; in older saves each skill rank becomes 100 points plus the share of the next rank already practised, and unspent skill points are multiplied by 10. Version 2.31 saves your background and traits; characters in older saves have none. Version 2.29 saves each town's trainers and the skill books you have learned from; older saves get trainers when they load. Version 2.27 stores all status effects in one list; poison, boosts, burns and chills in older saves carry over with the turns they had left.
 
 Saves are written to a temporary file first and then swapped in, so a crash or power cut while saving leaves the old save intact. If the game crashes, it saves your run to `saves/crash_save.json` in your per-user folder (your own slots are not touched), writes the error to `saves/crash-<date>-<time>.log`, and prints where both went. Load the crash save from the main menu with `2` then `c`; saving it to a slot removes it, and it is deleted if you die playing it. To throw it away, use **3) Manage Save Games**, `d`, then `c`.
 
@@ -675,7 +703,7 @@ PRogue/
 │   ├── test_save_manager.py  test_static_map.py
 │   ├── test_effects.py  test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
-│       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py  test_town.py  test_quests.py
+│       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py  test_backgrounds.py  test_character_sheet.py  test_town.py  test_quests.py
 │       test_dungeon_themes.py  test_ecology.py  test_data_packs.py
 ├── classes/               # All game logic (Python package)
 │   ├── game.py            # Core game state, turn loop, level generation, town/dungeon transitions, FOV
@@ -714,6 +742,10 @@ PRogue/
 │   ├── scripting.py       # Pack scripts: gameplay API version 1, effects, hooks, pack state, errors
 │   ├── shop.py            # Shops: data/shops.json, prices (Charisma, Appearance), stock by depth, buying, selling, temple
 │   ├── town.py            # Town life: townsfolk and rumours (data/npcs.json), the bank, the board and bank screens
+│   ├── backgrounds.py     # Backgrounds, traits and the contact in town (data/backgrounds.json, data/traits.json)
+│   ├── bonuses.py         # What adds to a number: (source, amount) pairs, trait modifiers, providers
+│   ├── character_values.py # Combat and movement numbers as lists of sources
+│   ├── character_sheet.py # The @ sheet's pages, made from those lists
 │   ├── training.py        # Skill trainers (data/trainers.json) and skill books: who teaches where, prices, placement
 │   ├── quests.py          # The quest board: slay and fetch quests (data/quests.json), completion, rewards
 │   ├── stat_effects.py    # Perception, Intelligence and Willpower rules: corridor sight, telling sleepers, item hints, drain resistance
@@ -737,6 +769,8 @@ PRogue/
     ├── quests.json         # Quest board: notices, active limit, rewards, fetch quest items
     ├── features.json       # Room features: altar, fountain, forge and herb bush tables, uses and costs
     ├── skills.json         # Skills, their cost multipliers and every skill and lock tuning number
+    ├── backgrounds.json    # Backgrounds: skills, items, contact in town
+    ├── traits.json         # Traits: what each changes, for better and worse
     ├── trainers.json       # Skill trainers: name, letter and the skills each teaches
     ├── game.json           # Run settings (final_depth)
     ├── dungeon_themes.json # Themes (layout, monster archetypes, room mix, wall colour), depth bands, special levels
@@ -797,6 +831,7 @@ Because all game data lives in JSON files under `data/`, new content can be adde
   An unknown flag or effect stops the game at load with an error naming the monster.
 - **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields). A weapon or missile weapon also names its `skill` (a skill from `data/skills.json`, e.g. `"Swords"`, `"Archery"`).
 - **New skill**: add an entry to `skills` in `data/skills.json` with `name`, `cost_multiplier` and `description` (a magic skill also names its spell `school`). A skill does something only once code reads its value; weapon skills need nothing more than weapons naming them.
+- **New background**: add an entry to `data/backgrounds.json` with `id`, `name`, `description`, `skills` (points added to the class's), `items` (names as in a class kit) and a `contact`: `npc` (a name in `data/npcs.json`), `greeting`, and `items` or `gold`. **New trait**: add to `data/traits.json` an `id`, `name`, `description` and `modifiers`; the keys are `MODIFIERS` in `classes/bonuses.py`, plus `resist_<damage type>`.
 - **New trainer**: add an entry to `data/trainers.json` with `id`, `name`, `skills` (skill names) and an optional one-letter `char`. Every trainer is dealt to some town. Prices are `settings.training` in `data/skills.json`. **New skill book**: a consumable with `"effect": "teach_skill"`, `skill`, `value` (points), `from` and `up_to` (the values it can teach), `min_depth` and `"material_type": "book"`; how often books turn up is `skill_books` in `data/game.json`.
 - **New status effect**: add a record to `data/effects.json` with an `id` and any of: `label` (status bar), default `turns` and `magnitude`, `stacking` (`max`: the longer turns and the greater magnitude, each on its own; `replace`; `add`: magnitudes add up), `resist` (the resistance that stops it when 1.0; defaults to its `damage` type, else its `id`), `damage` (a damage type, `magnitude` HP a turn) or `heals`, `stat` (the stat its `magnitude` is added to), `stats` (fixed changes), `speed_factor`, `prevents` (`act`, `move`, `melee`, `shoot`, `cast`, `harm` (aimed spells), `see`), `behavior` (`flee`, `serve`, `stumble`), `control` (loss of control: shorter on bosses, then a few steadfast turns), `blocks_control`, `invisible`, `ends_when_hurt`, `clears_when_away` and `text` (`start`, `tick`, `end` and the same with `_other` for monsters, plus `refuse`; `{name}` and `{amount}` are filled in). Spells use it with `"effect": "status", "status": "<id>"` (their `duration` and `power` set turns and magnitude), monsters through `on_hit`. An unknown key or rule stops the game at load.
 - **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.

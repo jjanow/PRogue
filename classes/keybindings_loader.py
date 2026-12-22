@@ -208,7 +208,7 @@ ACTION_LABELS: dict[str, str] = {
     "fast_travel": "Fast travel (town and overworld)",
     "rest": "Rest until healed",
     "character_stats": "Character info",
-    "combat_stats": "Combat stats",
+    "combat_stats": "Combat numbers",
     "skills": "Skills (spend skill points)",
     "message_log": "Message log",
     "options": "Options (pickup, hints, speed)",
@@ -277,5 +277,6 @@ HELP_NOTES: tuple[str, ...] = (
     "The Move keys go n s w e nw ne sw se. Walk into a monster to attack.",
     "Trade: walk into a shopkeeper ($); Tab switches buy/sell.",
     "Town: walk into folk to talk, the board (%) for quests, the bank (_).",
+    "If your background left you a contact in town (see @), talk to them.",
     "Trainers in towns (fast travel lists them) teach skills for gold.",
 )

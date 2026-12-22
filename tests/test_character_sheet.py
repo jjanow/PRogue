@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Iterator
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 
 import curses
@@ -23,7 +23,11 @@ from classes.traps import _trap_sense  # pyright: ignore[reportPrivateUsage]
 from classes.character_values import mana_bonus_sources
 
 CHARACTERS = range(24)
-approx: Any = pytest.approx  # pyright: ignore[reportUnknownMemberType]
+
+
+def approx(expected: object, **margin: float) -> Any:
+    """``pytest.approx`` with a known type (pyright strict)."""
+    return cast(Any, pytest).approx(expected, **margin)
 
 
 def _varied(game: Game, number: int) -> Entity:

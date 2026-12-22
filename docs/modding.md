@@ -53,6 +53,8 @@ my-pack/
 ├── spells.json
 ├── effects.json               # status effects, as in data/effects.json
 ├── trainers.json              # skill trainers, as in data/trainers.json
+├── backgrounds.json           # character backgrounds, as in data/backgrounds.json
+├── traits.json                # character traits, as in data/traits.json
 ├── dungeon_themes.json        # spawn tables
 └── scripts/*.py               # optional; listed in pack.json
 ```
@@ -88,6 +90,24 @@ optional one-letter `char`. Every trainer stands in some town of the run. A skil
 `items/consumables.json` with `"effect": "teach_skill"`, `skill`, `value` (the points it gives), `up_to` and
 optionally `from` (it teaches a reader with a value from `from` to `up_to`, once per character); its
 `name` is its ID, and `min_depth` is where it starts to turn up.
+
+`backgrounds.json` holds what a new character was before: an `id`, a `name`, a `description`, `skills` (points
+added to the class's), `items` (consumables, or equipment as `"<Material> <Name>"`; an entry is a name or
+`{"name", "count"}`) and an optional `contact`: `npc` (the name of one of the game's townsfolk), a `greeting`,
+and the `items` and `gold` they give once.
+
+`traits.json` holds traits: an `id`, a `name`, a `description` and `modifiers`, an object of numbers. The game
+writes the benefits and drawbacks from them. The keys:
+
+- added to a number: `strength`, `dexterity`, `constitution`, `intelligence`, `willpower`, `charisma`,
+  `appearance`, `perception`, `speed`, `attack` (to hit in melee), `damage` (melee), `ranged_attack`,
+  `ranged_damage`, `defense`, `armor` (damage absorbed), `dark_sight` and `sensing` (tiles), `trap_sense`,
+  `healing_interval` (turns for each HP healed, so less is better), `mana` (a turn), `level_points` (skill points
+  a level);
+- shares, where 0.25 is 25 % more: `noise` (footsteps), `practice`, `kill_xp`, `food`, and
+  `resist_<damage type>` (1 is immune, below 0 takes more).
+
+A save keeps the IDs, so don't rename them.
 
 `dungeon_themes.json` in a pack may hold:
 
