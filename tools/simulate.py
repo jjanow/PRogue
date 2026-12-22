@@ -622,8 +622,9 @@ class PracticeLog:
     calls: tuple[tuple[Any, ...], ...]
 
 
-def record_practice(class_name: str, depth: int, seed: int, max_turns: int = 6000) -> PracticeLog:
-    """Play one floor as ``play_slice`` does and note every attempt the player learns from."""
+def record_practice(class_name: str, depth: int, seed: int, max_turns: int = 2000) -> PracticeLog:
+    """Play one floor as ``play_slice`` does and note every attempt the player learns from. Most floors
+    take under 1000 turns; the rare longer ones are one endless fight, which stops teaching early."""
     calls: list[tuple[Any, ...]] = []
     met: dict[int, tuple[Entity, Creature]] = {}  # keeps every creature alive, so no id() is used twice
     practice = skill_system.practice
