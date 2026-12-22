@@ -705,6 +705,22 @@ class TestSkillSaves:
         migrate_skill_values(current)
         assert current['player']['skills'] == {'values': {'Axes': 5}, 'points': 3}
 
+    def test_save_with_ranks_loads(self, minimal_game: Game, mock_stdscr: MagicMock, tmp_path: Path) -> None:
+        manager = SaveManager(save_dir=str(tmp_path))
+        manager.save_game(minimal_game, 1)
+        path = tmp_path / "save_1.json"
+        data = json.loads(path.read_text())
+        data['version'] = '2.25'
+        # As a Rogue's 2.25 save had them after 1500 turns.
+        data['player']['skills'] = {'ranks': {'Stealth': 5, 'Daggers': 1}, 'progress': {'Stealth': 8.0, 'Daggers': 35.0},
+                                    'points': 3, 'aptitudes': {'Stealth': 0.6, 'Daggers': 0.6}, 'learns': True}
+        path.write_text(json.dumps(data))
+        loaded = Game.create_minimal(24, 80, mock_stdscr)
+        manager.load_game(loaded, 1)
+        hero = loaded.player
+        assert hero.skills.values == {'Stealth': 506, 'Daggers': 183} and hero.skills.points == 30
+        assert _practised(hero, "Stealth") == approx(8.0) and _practised(hero, "Daggers") == approx(35.0)
+
     def test_current_save_not_migrated(self) -> None:
         data: dict[str, Any] = {'version': '2.8', 'player': {'skills': {'points': 7}}, 'game_state': {}}
         migrate_skills(data)

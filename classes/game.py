@@ -210,7 +210,7 @@ class Game:
         self.throw_mode: bool = False
         self.identify_mode: bool = False
         self.spell_mode: bool = False
-        # The skill screen (S): ranks, practice and spending skill points.
+        # The skill screen (S): values, titles, effects and spending skill points.
         self.skills_mode: bool = False
         self.shop_mode: bool = False
         self.active_shop: Shop | None = None

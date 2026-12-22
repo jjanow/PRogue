@@ -546,6 +546,8 @@ class Renderer:
             if i + 2 >= height - 2:
                 break
             text = f"{line}  {descriptions[names[i]].description}"
+            if width - len(line) < 40:  # no room for a readable description
+                text = line
             stdscr.addstr(i + 2, 0, text[:width - 1], screen_colour(stdscr, 4))
         last = self.game.messages[-1] if len(self.game.messages) else ""
         if height > 2:
