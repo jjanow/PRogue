@@ -110,6 +110,11 @@ def shot_dice(ammo: Item, launcher: Equipment) -> dict[str, int]:
     return dice
 
 
+def shot(roll: float, bonus: float) -> int:
+    """A shot's or throw's damage before armour."""
+    return max(1, int(roll + bonus))
+
+
 def missile_dice(damage: dict[str, int]) -> tuple[int, int]:
     low = damage.get('min', 1)
     return low, max(low, damage.get('max', 1))
@@ -165,3 +170,19 @@ def dark_sight_sources(entity: Entity) -> list[Source]:
 def light_sources(entity: Entity) -> list[Source]:
     """Tiles of sight that light spells add to ``dark_sight_sources``."""
     return effects.stat_sources(entity, 'light')
+
+
+def trap_sense_sources(entity: Entity) -> list[Source]:
+    """The Perception that finds traps: the stat and the skill."""
+    return [("Perception stat", entity.get_stat('perception')), ("Perception skill", skills.perception_bonus(entity)),
+            *extra_sources(entity, 'trap_sense')]
+
+
+def mana_bonus_sources(entity: Entity) -> list[Source]:
+    """Mana recovered each turn on top of Willpower's (``spell_system.mana_regen_per_turn``), gear aside."""
+    from classes.class_loader import get_class
+    player_class = get_class(entity.player_class)
+    sources: list[Source] = [(skills.MEDITATION, skills.meditation_mana(entity))]
+    if player_class is not None:
+        sources.append((player_class.name, player_class.mana_regen_bonus))
+    return sources + extra_sources(entity, 'mana')

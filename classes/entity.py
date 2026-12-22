@@ -4,7 +4,7 @@ from collections import Counter
 from fractions import Fraction
 from typing import Any, Optional
 from classes import character_values, effects
-from classes.bonuses import extra, total
+from classes.bonuses import share_sources, total
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
 from classes.identification import ENCHANT_REVEAL_TURNS, Identification, kind_of
@@ -407,6 +407,11 @@ class Entity:
         return round(total(character_values.defense_sources(self)), 1)
 
     @property
+    def ward_defense(self) -> float:
+        """Defense from a ward spell (a temporary ``defense`` boost), 0 without one."""
+        return float(effects.stat_bonus(self, 'defense'))
+
+    @property
     def armor(self) -> int:
         """Total damage absorption from equipped armor (AC)."""
         return int(total(character_values.armor_sources(self)))
@@ -611,7 +616,7 @@ class Entity:
     def gain_xp(self, amount: int, *, source_level: int | None = None) -> int:
         """Award XP and return whole points credited, scaling monster XP by relative level."""
         if source_level is not None:
-            share = 1 + Fraction(extra(self, 'kill_xp')).limit_denominator(1000)
+            share = Fraction(total(share_sources(self, 'kill_xp'))).limit_denominator(1000)
             earned = self.stats.xp_remainder + Fraction(amount * source_level, self.level) * share
             amount = int(earned)
             self.stats.xp_remainder = earned - amount
@@ -711,7 +716,7 @@ class Entity:
         return "You are not poisoned."
 
     def satiate(self, amount: float) -> str:
-        amount = int(amount * (1 + extra(self, 'food')))
+        amount = int(amount * total(share_sources(self, 'food')))
         self.status_comp.hunger = max(0, self.status_comp.hunger - amount)
         return f"You feel less hungry. (-{amount} hunger)"
 

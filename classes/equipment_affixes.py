@@ -86,13 +86,19 @@ def regenerate_from_gear(entity: Entity) -> None:
     """Apply the stacked health and mana recovery of worn equipment once per turn."""
     if entity.health <= 0:
         return
+    hp, mana = gear_recovery(entity)
+    if hp and entity.health < entity.max_health:
+        entity.health = min(entity.max_health, round(entity.health + hp, 4))
+    if mana and entity.mana < entity.max_mana:
+        entity.mana = min(entity.max_mana, round(entity.mana + mana, 4))
+
+
+def gear_recovery(entity: Entity) -> tuple[float, float]:
+    """The (health, mana) that worn equipment restores each turn."""
     hp = mana = 0.0
     for slot in entity.equipment.values():
         item = slot['item']
         if item is not None:
             hp += item.affix_power('health_regen')
             mana += item.affix_power('mana_regen')
-    if hp and entity.health < entity.max_health:
-        entity.health = min(entity.max_health, round(entity.health + hp, 4))
-    if mana and entity.mana < entity.max_mana:
-        entity.mana = min(entity.max_mana, round(entity.mana + mana, 4))
+    return hp, mana

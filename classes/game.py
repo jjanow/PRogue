@@ -61,7 +61,9 @@ from classes.targeting import TargetingState, blocking_tiles, chebyshev, compass
 from classes.renderer import Renderer
 from classes.combat_system import CombatSystem
 from classes.borg import Borg
+from classes import backgrounds
 from classes.bonuses import total
+from classes.character_sheet import COMBAT_PAGE, sheet_pages
 from classes.character_values import dark_sight_sources, light_sources, shot_dice
 from classes.stat_effects import effect_hint, senses_kind
 from classes import skill_system
@@ -209,8 +211,8 @@ class Game:
         self.town_menu: TownMenu | None = None
         self.inventory_view = InventoryView()
         self.inventory_mode: bool = False
-        self.character_screen_mode: bool = False
         self.character_stats_mode: bool = False
+        self.sheet_page: int = 0
         self.equipment_mode: bool = False
         self.equipment_slot: str | None = None
         self.backpack_mode: bool = False
@@ -264,7 +266,6 @@ class Game:
         self.speed_field: str | None = None
         self.speed_input: str = ""
         self.options_status: str = ""
-        self.combat_stats_mode: bool = False
         self.save_manager = SaveManager()
         self.save_mode: bool = False
         self.load_mode: bool = False
@@ -445,7 +446,7 @@ class Game:
         """True when the main loop draws the plain map (no menu, screen or targeting cursor)."""
         return not (
             self.player.stats.pending_stat_levels or self.message_log_mode
-            or self.character_stats_mode or self.combat_stats_mode
+            or self.character_stats_mode
             or self.examined_item is not None or self.inventory_mode or self.backpack_mode
             or self.drop_mode or self.throw_mode or self.shop_mode or self.spell_mode
             or self.skills_mode or self.identify_mode or self.feature_menu is not None
@@ -688,8 +689,8 @@ class Game:
         game.inventory_view = InventoryView()
         game.items_per_page = 26
         game.inventory_mode = False
-        game.character_screen_mode = False
         game.character_stats_mode = False
+        game.sheet_page = 0
         game.equipment_mode = False
         game.equipment_slot = None
         game.backpack_mode = False
@@ -736,7 +737,6 @@ class Game:
         game.speed_field = None
         game.speed_input = ""
         game.options_status = ""
-        game.combat_stats_mode = False
         game.save_manager = SaveManager()
         game.save_mode = False
         game.load_mode = False
@@ -781,9 +781,12 @@ class Game:
 
     def open_character_stats_screen(self) -> None:
         self.character_stats_mode = True
+        self.sheet_page = 0
 
     def open_combat_stats_screen(self) -> None:
-        self.combat_stats_mode = True
+        """The character sheet, open at its combat page."""
+        self.character_stats_mode = True
+        self.sheet_page = next(i for i, page in enumerate(sheet_pages(self)) if page.title == COMBAT_PAGE)
 
     def spawn_item_in_inventory(self) -> None:
         item = self.create_random_item()
@@ -1302,8 +1305,6 @@ class Game:
             town_life.handle_town_menu_key(self, key)
         elif self.travel_mode:
             self.handle_travel_key(key)
-        elif self.character_screen_mode:
-            self.input_handler.handle_character_screen_input(key)
         elif self.character_stats_mode:
             self.input_handler.handle_character_stats_input(key)
         elif key in kb.inventory:
@@ -1375,9 +1376,6 @@ class Game:
 
     def draw_inventory(self, stdscr: Screen) -> None:
         self.renderer.draw_inventory(stdscr)
-
-    def draw_character_screen(self, stdscr: Screen) -> None:
-        self.renderer.draw_character_screen(stdscr)
 
     def draw_equipment_screen(self, stdscr: Screen) -> None:
         self.renderer.draw_equipment_screen(stdscr)
@@ -2579,9 +2577,6 @@ class Game:
             else:
                 self.use_item(item)
 
-    def open_character_screen(self) -> None:
-        self.character_screen_mode = True
-
     def use_stairs(self, direction: str) -> None:
         if self._refused('move'):
             self.process_turn()
@@ -2990,6 +2985,8 @@ class Game:
             race=player.race,
             player_class=player.player_class,
             borg_used=self.borg_used,
+            background=background.name if (background := backgrounds.of(player)) else '',
+            traits=[trait.name for trait in backgrounds.traits_of(player)],
             seed=self.seed,
             character_level=player.level,
             depth=max(self.dungeon_level, self.max_depth),

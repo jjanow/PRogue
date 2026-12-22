@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from curses import KEY_NPAGE, KEY_PPAGE
 
-from classes import quests, skill_system, training
+from classes import backgrounds, quests, skill_system, training
 from classes.quests import QuestLog
 from classes.item import Equipment, Item
 from classes.shop import SHOP_CONFIG
@@ -314,7 +314,9 @@ def bump_npc(game: Game, npc: Npc, rng: Optional[random.Random] = None) -> None:
         game.process_turn()
         return
     game.town.talked = (npc.x, npc.y, game.turn_count)
-    game.messages.append(f"{npc.name} says: \"{make_rumour(game, npc.topics, rng)}\"")
+    # The contact from the player's background has a gift instead of a rumour, once.
+    game.messages.extend(backgrounds.meet_contact(game.player, npc.name)
+                         or [f"{npc.name} says: \"{make_rumour(game, npc.topics, rng)}\""])
 
 
 # ----------------------------------------------------------------------

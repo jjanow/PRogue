@@ -4,11 +4,12 @@ from classes import effects
 from classes import rng as random
 from typing import TYPE_CHECKING, Protocol
 
-from classes.class_loader import get_class
+from classes.bonuses import total
+from classes.character_values import mana_bonus_sources
 from classes.ecs import ACTION_COST
 from classes.equipment_affixes import regenerate_from_gear
 from classes.skill_system import (
-    FIRST_AID, MEDITATION, camp_safety, depth_difficulty, meditation_mana, practice, regen_interval,
+    FIRST_AID, MEDITATION, camp_safety, depth_difficulty, practice, regen_interval,
     whole_level,
 )
 from classes.spell_system import regenerate_mana
@@ -93,11 +94,9 @@ class TurnSystem:
             return StatusTickResult()
 
         game.turn_count += 1
-        player_class = get_class(game.player.player_class)
         multiplier = game.game_config.rest_regen_multiplier if game.rest_mode else 1.0
         mana = int(game.player.mana)
-        regenerate_mana(game.player, multiplier=multiplier, bonus=meditation_mana(game.player)
-                        + (player_class.mana_regen_bonus if player_class else 0.0))
+        regenerate_mana(game.player, multiplier=multiplier, bonus=total(mana_bonus_sources(game.player)))
         if int(game.player.mana) > mana:
             game.messages.extend(practice(
                 game.player, MEDITATION, 'mana_recovered', depth_difficulty(game.dungeon_level),

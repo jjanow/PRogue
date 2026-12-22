@@ -49,9 +49,10 @@ _THEME_FILE_KEYS = frozenset({'themes', 'bands', 'special_levels'})
 NAMESPACES = {
     'monster': 'monster', 'consumable': 'item', 'gear': 'item', 'artifact': 'item',
     'material': 'material', 'spell': 'spell', 'effect': 'effect', 'theme': 'theme', 'special_level': 'special level',
-    'trainer': 'trainer',
+    'trainer': 'trainer', 'background': 'background', 'trait': 'trait',
 }
-CATEGORIES = ('monster', 'consumable', 'gear', 'artifact', 'material', 'spell', 'effect', 'trainer')
+CATEGORIES = ('monster', 'consumable', 'gear', 'artifact', 'material', 'spell', 'effect', 'trainer',
+              'background', 'trait')
 _NOT_ITEMS = frozenset({'appearances.json', 'affixes.json'})
 
 
@@ -317,7 +318,8 @@ def _category_of(rel: str) -> str | None:
             return None
         return {'consumables.json': 'consumable', 'artifacts.json': 'artifact'}.get(parts[1], 'gear')
     return {'materials/materials.json': 'material', 'spells.json': 'spell',
-            'effects.json': 'effect', 'trainers.json': 'trainer'}.get(rel)
+            'effects.json': 'effect', 'trainers.json': 'trainer', 'backgrounds.json': 'background',
+            'traits.json': 'trait'}.get(rel)
 
 
 def _layer_files(root: Path, pack: str) -> tuple[list[tuple[str, str]], list[Diagnostic]]:
@@ -406,7 +408,7 @@ class _Merger:
             if not isinstance(data, list):
                 self.notes.append(Diagnostic('error', f"{pack}: {rel} must hold a JSON list of records", pack))
                 continue
-            key_field = 'id' if category in ('spell', 'effect', 'trainer') else 'name'
+            key_field = 'id' if category in ('spell', 'effect', 'trainer', 'background', 'trait') else 'name'
             entries: list[Any] = data  # type: ignore[assignment]
             for i, entry in enumerate(entries):
                 source = Source(pack, rel, i)
@@ -501,8 +503,8 @@ _INTEGERS = {
 def _field_problems(record: Record) -> list[str]:
     data = record.data
     problems: list[str] = []
-    if record.category == 'effect':
-        return problems  # ``parse_effect`` checks its own fields (``damage`` is a type there)
+    if record.category in ('effect', 'background', 'trait'):
+        return problems  # these parsers check their own fields (an effect's ``damage`` is a type)
     if record.category == 'material' and 'power' not in data:
         problems.append("power must be a number")
     for name in _NUMBERS.get(record.category, ()):
@@ -539,6 +541,7 @@ def _unknown_affixes(data: dict[str, Any], known: Mapping[str, object]) -> list[
 def _validate(merger: _Merger) -> list[Diagnostic]:
     """Check every merged record by building it with the game's own loaders, then check the
     references between records. Errors name the record's pack, file and position."""
+    from classes.backgrounds import parse_background, parse_trait
     from classes.effects import parse_effect
     from classes.equipment_affixes import AFFIXES
     from classes.item import Equipment
@@ -549,6 +552,7 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
     from classes.monster_loader import monster_from_record
     from classes.skill_system import skill_names
     from classes.spell_system import parse_spell
+    from classes.town import NPC_CONFIG
     from classes.training import parse_trainer
 
     errors: list[Diagnostic] = []
@@ -578,6 +582,21 @@ def _validate(merger: _Merger) -> list[Diagnostic]:
         build(record, parse_effect)
     for record in merger.records['trainer']:
         build(record, parse_trainer)
+    for record in merger.records['trait']:
+        build(record, parse_trait)
+    townsfolk = {npc.name for npc in NPC_CONFIG.npcs}
+    kit = _names(merger, 'consumable', 'gear')
+    kit |= {f"{material} {name}" for material in materials for name in gear}
+    for record in merger.records['background']:
+        background = build(record, parse_background)
+        if background is None:
+            continue
+        contact = background.contact
+        if contact is not None and contact.npc not in townsfolk:
+            fail(record, f"unknown townsperson {contact.npc!r}")
+        for entry in (*background.items, *(contact.items if contact is not None else ())):
+            if entry.name not in kit:
+                fail(record, f"unknown item {entry.name!r}")
     for record in merger.records['monster']:
         data = record.data
         owner = str(record.source)
@@ -719,7 +738,7 @@ def build_content(packs: Sequence[PackManifest], base_dir: Path = BASE_DATA_DIR)
 def apply_content(content: Content) -> None:
     """Install ``content`` as the game's data, replacing the loaded lists in place. Everything is
     built before anything is replaced, so an error leaves the current content in use."""
-    from classes import dungeon_themes, effects, item_loader, monster_loader, scripting, spell_system, training
+    from classes import backgrounds, dungeon_themes, effects, item_loader, monster_loader, scripting, spell_system, training
 
     def data(category: str) -> list[dict[str, Any]]:
         return [r.data for r in content.records[category]]
@@ -727,11 +746,14 @@ def apply_content(content: Content) -> None:
     statuses = effects.effects_from_records(data('effect'))
     spells = spell_system.spells_from_records(data('spell'), tuple(content.scripts.spell_effects))
     trainers = training.trainers_from_records(data('trainer'))
+    origins = backgrounds.backgrounds_from_records(data('background'))
+    traits = backgrounds.traits_from_records(data('trait'))
     monsters = monster_loader.monsters_from_records([(str(r.source), r.data) for r in content.records['monster']])
     themes = dungeon_themes.parse_theme_config(content.themes)
     item_loader.install_items(data('consumable'), data('gear'), data('material'), data('artifact'))
     effects.install_effects(statuses)
     training.install_trainers(trainers)
+    backgrounds.install(origins, traits)
     spell_system.install_spells(spells)
     monster_loader.install_monsters(monsters)
     dungeon_themes.install_theme_config(themes)

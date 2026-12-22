@@ -6,7 +6,8 @@ skills and status effects (traits today). To add a kind of source, append one fu
 for an entity it has nothing for: combat asks for these values all the time, for monsters too.
 
 ``MODIFIERS`` are the keys records may change, each with how to say it and whether more of it is good.
-``resist_<damage type>`` is a key too. Keys with ``share`` hold a fraction (0.25 is +25 %).
+``resist_<damage type>`` is a key too. Keys with ``share`` hold a fraction (0.25 is +25 %); ``whole``
+ones take whole numbers only.
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ RESIST = 'resist_'
 class Modifier:
     label: str
     share: bool = False
+    whole: bool = True
     more_is_good: bool = True
 
 
@@ -36,15 +38,17 @@ MODIFIERS: dict[str, Modifier] = {
     **{stat: Modifier(stat.capitalize()) for stat in (
         'strength', 'dexterity', 'constitution', 'intelligence', 'willpower', 'charisma', 'appearance', 'perception',
         'speed')},
-    'attack': Modifier("to hit in melee"),
-    'damage': Modifier("melee damage"),
-    'ranged_attack': Modifier("to hit with missiles"),
-    'ranged_damage': Modifier("missile damage"),
-    'defense': Modifier("defense"),
+    'attack': Modifier("to hit in melee", whole=False),
+    'damage': Modifier("melee damage", whole=False),
+    'ranged_attack': Modifier("to hit with missiles", whole=False),
+    'ranged_damage': Modifier("missile damage", whole=False),
+    'defense': Modifier("defense", whole=False),
     'armor': Modifier("damage absorbed"),
     'dark_sight': Modifier("tiles of sight in the dark"),
     'sensing': Modifier("tiles of sensing creatures out of sight"),
+    'trap_sense': Modifier("to finding traps", whole=False),
     'healing_interval': Modifier("turns per HP healed", more_is_good=False),
+    'mana': Modifier("mana a turn", whole=False),
     'noise': Modifier("footstep noise", share=True, more_is_good=False),
     'practice': Modifier("skill practice", share=True),
     'kill_xp': Modifier("experience from kills", share=True),
@@ -82,8 +86,9 @@ def extra_sources(entity: Entity, key: str) -> list[Source]:
     return [source for provider in PROVIDERS for source in provider(entity, key)]
 
 
-def extra(entity: Entity, key: str) -> float:
-    return total(extra_sources(entity, key))
+def share_sources(entity: Entity, key: str) -> list[Source]:
+    """A plain multiplier (1 unless a provider changes it)."""
+    return [("Base", 1.0), *extra_sources(entity, key)]
 
 
 def total(sources: Sequence[Source]) -> float:

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from math import exp
 from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from classes import effects, features, skill_system, training
+from classes import features, skill_system, training
 from classes.effects import behaves, blocker
 from classes.game_config import GAME_CONFIG
 from classes.item import Equipment, Item
@@ -338,7 +338,7 @@ class Borg:
         """Cast a known ward (Mage Armour) when a foe that is not fleeing is within two steps
         and no ward is up, if the mana left still pays for an attack spell."""
         p = self.player
-        if effects.stat_bonus(p, 'defense'):
+        if p.ward_defense:
             return False
         if not any(chebyshev(p.x, p.y, e.x, e.y) <= 2 and e.ai_state.state != 'fleeing' for e in enemies):
             return False

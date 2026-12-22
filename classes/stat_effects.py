@@ -66,11 +66,6 @@ def corridor_sight_radius(perception: float) -> int:
     return max(CORRIDOR_SIGHT_MIN, min(CORRIDOR_SIGHT_MAX, CORRIDOR_SIGHT_BASE + steps))
 
 
-def doorway_sight(perception: float) -> int:
-    """Corridor tiles seen from inside a room (2 at Perception 10)."""
-    return corridor_sight_radius(perception) - 1
-
-
 def sleep_notice_range(perception: float) -> int:
     """How far away (Chebyshev) the player can tell a monster is asleep: 6 at Perception 10."""
     steps = int((perception - STAT_BASE) // SLEEP_NOTICE_STEP)

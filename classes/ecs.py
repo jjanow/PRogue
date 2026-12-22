@@ -116,12 +116,21 @@ class ManaComponent:
     known_spells: list[str] = field(default_factory=_empty_names)
 
 
+def _no_traits() -> list[str]:
+    return []
+
+
 @dataclass
 class CharacterInfoComponent:
     name: str = ""
     race: str = ""
     # The player's character class (data/classes.json); empty for monsters.
     player_class: str = ""
+    # IDs in data/backgrounds.json and data/traits.json; empty for monsters and older characters.
+    background: str = ""
+    traits: list[str] = field(default_factory=_no_traits)
+    # The background's contact in town has handed over their gift.
+    contact_met: bool = False
     gender: str = ""
     sex: str = ""
     deity: str = "None"

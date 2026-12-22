@@ -26,7 +26,7 @@ import os
 from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any, Iterable, Optional
 
-from classes.bonuses import Source, at_least, extra, extra_sources, total
+from classes.bonuses import Source, at_least, extra_sources, share_sources, total
 from classes.stat_effects import constitution_regen_cut
 
 if TYPE_CHECKING:
@@ -431,7 +431,7 @@ def practice(entity: Entity, name: Optional[str], event: str, difficulty: Option
     if name is None or not entity.skills.learns or name not in SKILL_CONFIG.skills:
         return []
     before = value(entity, name)
-    gain = SETTINGS.gains.get(event, 0.0) * (1 + extra(entity, 'practice'))
+    gain = SETTINGS.gains.get(event, 0.0) * total(share_sources(entity, 'practice'))
     if difficulty is not None:
         gain *= challenge_factor(before, difficulty)
     if not success:

@@ -16,6 +16,7 @@ import json
 import os
 from classes import effects
 from classes import rng as random
+from classes.bonuses import total
 from collections import deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -301,8 +302,8 @@ def passive_detect(game: Game, config: TrapConfig = TRAP_CONFIG) -> list[Trap]:
 
 def _trap_sense(player: Entity) -> float:
     """The Perception that finds traps: the stat plus the skill's ``perception_bonus``."""
-    from classes.skill_system import perception_bonus
-    return player.get_stat('perception') + perception_bonus(player)
+    from classes.character_values import trap_sense_sources
+    return total(trap_sense_sources(player))
 
 
 def _trap_lesson(game: Game, trap: Trap, found: bool) -> None:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import curses
 from typing import TYPE_CHECKING
 
+from classes.character_sheet import sheet_pages
 from classes.inventory_view import InventoryEntry, SORT_ORDERS
 from classes.keybindings_loader import Keybindings, load_keybindings
 from classes.message_log import clamp_offset, plural
@@ -168,12 +169,8 @@ class InputHandler:
             self.handle_inventory_input(key)
         elif self.game.backpack_mode:
             self.handle_backpack_input(key)
-        elif self.game.character_screen_mode:
-            self.handle_character_screen_input(key)
         elif self.game.character_stats_mode:
             self.handle_character_stats_input(key)
-        elif self.game.combat_stats_mode:
-            self.handle_combat_stats_input(key)
         elif key in self.kb.inventory:
             self.game.open_inventory()
         elif key in self.kb.character_stats:
@@ -409,10 +406,6 @@ class InputHandler:
             else:
                 game.use_item(item)
 
-    def handle_character_screen_input(self, key: int) -> None:
-        if key == 27:  # ESC key
-            self.game.character_screen_mode = False
-
     def handle_equipment_input(self, key: int) -> None:
         if key == 27:  # ESC key
             self.game.equipment_mode = False
@@ -434,12 +427,15 @@ class InputHandler:
             self.game.equipment_slot = None
 
     def handle_character_stats_input(self, key: int) -> None:
-        if key == 27:  # ESC key
+        """Character sheet: + and -, Page Up and Down, the arrows or Tab turn the page, Esc closes."""
+        pages = len(sheet_pages(self.game))
+        page = min(self.game.sheet_page, pages - 1)
+        if key == 27:
             self.game.character_stats_mode = False
-
-    def handle_combat_stats_input(self, key: int) -> None:
-        if key == 27:  # ESC key
-            self.game.combat_stats_mode = False
+        elif key in (_TAB, ord('+'), ord('='), curses.KEY_NPAGE, curses.KEY_RIGHT, curses.KEY_DOWN):
+            self.game.sheet_page = (page + 1) % pages
+        elif key in (curses.KEY_BTAB, ord('-'), curses.KEY_PPAGE, curses.KEY_LEFT, curses.KEY_UP):
+            self.game.sheet_page = (page - 1) % pages
 
     def handle_backpack_input(self, key: int) -> None:
         if key == 27:  # ESC key

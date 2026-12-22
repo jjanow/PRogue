@@ -104,8 +104,9 @@ class CombatSystem:
         if random.random() >= hit_chance:
             messages.append(f"The {projectile} misses {defender.name}.")
             return False, False
-        raw = random.randint(*values.missile_dice(damage)) + total(values.ranged_damage_sources(attacker, weapon, fired))
-        dealt = defender.resisted('physical', max(1, int(raw) - defender.armor))
+        raw = values.shot(random.randint(*values.missile_dice(damage)),
+                          total(values.ranged_damage_sources(attacker, weapon, fired)))
+        dealt = defender.resisted('physical', max(1, raw - defender.armor))
         defender.health -= dealt
         messages.append(f"The {projectile} hits {defender.name} for {dealt} damage.")
         if weapon is not None:

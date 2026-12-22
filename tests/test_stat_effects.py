@@ -8,7 +8,6 @@ from classes.item_loader import all_consumables
 from classes.stat_effects import (
     constitution_regen_cut,
     corridor_sight_radius,
-    doorway_sight,
     drain_resist_chance,
     effect_hint,
     hint_chance,
@@ -34,10 +33,6 @@ class TestPerception(unittest.TestCase):
         self.assertEqual(corridor_sight_radius(40), 5)
         self.assertEqual(corridor_sight_radius(6), 2)
         self.assertEqual(corridor_sight_radius(-10), 2)
-
-    def test_doorway_sight_is_one_less(self) -> None:
-        self.assertEqual(doorway_sight(10), 2)
-        self.assertEqual(doorway_sight(18), 4)
 
     def test_sleep_notice_range(self) -> None:
         self.assertEqual(sleep_notice_range(10), 6)

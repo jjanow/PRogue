@@ -13,6 +13,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from classes.bonuses import total
+from classes.character_values import defense_sources, ranged_attack_sources, ranged_damage_sources
 from classes import skill_system as sk
 from classes.combat_system import CombatSystem
 from classes.entity import Entity
@@ -373,7 +375,7 @@ class TestHooks:
         shield = forge_equipment(shield_template, all_materials[0], enchant=False)
         e.equipment['e']['item'] = shield
         assert e.defense == approx(before + shield.defense_bonus + 2.0)
-        assert ("Shields skill", 2.0) in e.defense_breakdown()
+        assert ("Shields", 2.0) in defense_sources(e)
         e.equipment['e']['item'] = _weapon("Dagger")
         assert sk.shield_defense(e) == 0.0
 
@@ -596,10 +598,10 @@ class TestGameSkills:
         seen: dict[str, float] = {}
 
         def fake(attacker: Entity, defender: Entity, damage: dict[str, int], distance: int,
-                 messages: list[str], projectile: str, accuracy_bonus: float = 0,
-                 damage_bonus: float = 0, skill_damage: float = 0,
-                 weapon: Equipment | None = None) -> tuple[bool, bool]:
-            seen['acc'], seen['dmg'], seen['skill_dmg'] = accuracy_bonus, damage_bonus, skill_damage
+                 messages: list[str], projectile: str, weapon: Equipment | None = None,
+                 fired: bool = True) -> tuple[bool, bool]:
+            seen['hit'] = total(ranged_attack_sources(attacker, weapon, fired))
+            seen['damage'] = total(ranged_damage_sources(attacker, weapon, fired))
             return True, False
 
         monkeypatch.setattr(game.combat_system, 'ranged_attack', fake)
@@ -621,9 +623,7 @@ class TestGameSkills:
         assert _practised(hero, "Archery") == approx(sk.SETTINGS.gains['ranged_hit'])
         hero.skills.values["Archery"] = 300
         game._fire_at(8, 4)  # pyright: ignore[reportPrivateUsage]
-        assert seen['acc'] == approx(plain['acc'] + 3.0)
-        assert seen['dmg'] == plain['dmg']  # the launcher's bonus, unchanged
-        assert (plain['skill_dmg'], seen['skill_dmg']) == (0, approx(0.9))
+        assert seen == {'hit': approx(plain['hit'] + 3.0), 'damage': approx(plain['damage'] + 0.9)}
 
     def test_throwing_uses_and_trains_thrown_weapons(self, minimal_game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
         game = minimal_game
@@ -634,8 +634,9 @@ class TestGameSkills:
         javelin = _weapon("Javelin")
         hero.add_item(javelin)
         game._throw_at(javelin, 8, 4)  # pyright: ignore[reportPrivateUsage]
-        assert seen == {'acc': 2.0 + javelin.attack_accuracy, 'dmg': javelin.damage_bonus,
-                        'skill_dmg': approx(0.6)}
+        assert seen == {
+            'hit': approx(hero.base_attack + javelin.damage_bonus + javelin.attack_accuracy + 2.0),
+            'damage': approx(hero.get_stat('dexterity') * 0.5 + javelin.damage_bonus + 0.6)}
         assert _practised(hero, "Thrown Weapons") == approx(sk.SETTINGS.gains['thrown_hit'])
 
     def test_disarm_uses_and_trains_lockpicking(self, minimal_game: Game, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -934,7 +935,7 @@ class TestNewSkills:
         assert (sk.light_armour_defense(heavy), sk.dodge_defense(heavy), sk.heavy_armour_absorption(heavy)) == (0, 0, 1)
         plain = _armoured(12)
         assert light.defense == approx(plain.defense + 2) and heavy.armor == plain.armor + 1
-        assert dict(light.defense_breakdown())["Dodging skill"] == 1
+        assert ("Dodging", 1) in defense_sources(light)
 
     def test_attacks_train_what_is_worn(self) -> None:
         orc = Entity(6, 5, 'o', 'Orc', 10, 1, 0)

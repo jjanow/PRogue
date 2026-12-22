@@ -32,6 +32,8 @@ class RunRecord:
     timestamp: str
     player_class: str = ""
     borg_used: bool = False  # the borg (Ctrl+B) played the character at some point
+    background: str = ''
+    traits: list[str] = field(default_factory=lambda: [])
     seed: int | None = None  # the run seed (None: unknown, a save from before seeds)
     equipment: list[str] = field(default_factory=lambda: [])
     inventory: list[str] = field(default_factory=lambda: [])
@@ -77,6 +79,8 @@ def format_morgue(record: RunRecord) -> str:
         f"Name:      {record.name}",
         f"Race:      {record.race}",
         f"Class:     {record.player_class or 'None'}",
+        *([f"Background: {record.background}"] if record.background else []),
+        *([f"Traits:    {', '.join(record.traits)}"] if record.traits else []),
         f"Outcome:   {record.outcome}",
         f"Fate:      {describe_fate(record)}",
         f"Depth:     {record.depth}",

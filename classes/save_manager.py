@@ -23,7 +23,7 @@ from classes.shop import Shop
 from classes.traps import TRAP_CONFIG, Trap, lift_trap_tiles
 from classes.skill_system import skills_from_dict, skills_to_dict
 from classes.quests import refresh_offers
-from classes import data_packs, effects, paths, rng
+from classes import backgrounds, data_packs, effects, paths, rng
 from classes.data_packs import PackRef
 from classes.town import TownState, TownVisit, add_town_life, place_trainers
 
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.29'
+SAVE_VERSION = '2.31'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -92,6 +92,8 @@ EFFECTS_SAVE_VERSION = '2.27'
 LESSONS_SAVE_VERSION = '2.28'
 # Trainers in towns, and the skill books learned from.
 TRAINING_SAVE_VERSION = '2.29'
+# Background, traits and whether the contact was met (2.30 is chunk 59's).
+BACKGROUND_SAVE_VERSION = '2.31'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -255,6 +257,15 @@ def migrate_lessons(save_data: dict[str, Any]) -> None:
     if _version_tuple(str(save_data.get('version', '1.0'))) >= _version_tuple(LESSONS_SAVE_VERSION):
         return
     save_data['player']['skills'].setdefault('lessons', {})
+
+
+def _restore_background(player: Entity, data: dict[str, Any]) -> None:
+    """Background and traits; a save from before ``BACKGROUND_SAVE_VERSION`` has none. Unknown IDs are dropped."""
+    info = player.char_info
+    background = str(data.get('background', ''))
+    info.background = background if background in backgrounds.BACKGROUNDS else ''
+    info.traits = [str(t) for t in data.get('traits', []) if t in backgrounds.TRAITS]
+    info.contact_met = bool(data.get('contact_met', False))
 
 
 def migrate_class(save_data: dict[str, Any]) -> None:
@@ -638,6 +649,9 @@ class SaveManager:
                 'sex': game.player.sex,
                 'race': game.player.race,
                 'player_class': game.player.player_class,
+                'background': game.player.char_info.background,
+                'traits': list(game.player.char_info.traits),
+                'contact_met': game.player.char_info.contact_met,
                 'inventory': self._serialize_inventory(game.player.inventory),
                 'equipment': self._serialize_equipment(game.player.equipment),
                 'status': _status_to_dict(game.player.status_comp),
@@ -722,7 +736,7 @@ class SaveManager:
         # Recall (< 2.21), data packs (< 2.22, in save_packs above), pack script state (< 2.23)
         # conquered dungeons (< 2.24), skill values (< 2.26), status effects (< 2.27) and
         # trainers (< 2.29, placed below in a save made in town; elsewhere on the next visit). The
-        # terrain added in 2.25 needs no migration.
+        # terrain added in 2.25 needs no migration, nor does a missing background (< 2.31).
         migrate_level_cache(save_data)
         migrate_spells(save_data)
         migrate_shops(save_data)
@@ -790,6 +804,7 @@ class SaveManager:
         game.player.sex = player_data['sex']
         game.player.race = player_data['race']
         game.player.player_class = str(player_data['player_class'])
+        _restore_background(game.player, player_data)
 
         game.player.inventory = self._deserialize_inventory(player_data['inventory'])
         game.player.equipment = self._deserialize_equipment(player_data['equipment'])
