@@ -540,7 +540,7 @@ class TestGameSkills:
         def fake(attacker: Entity, defender: Entity, damage: dict[str, int], distance: int,
                  messages: list[str], projectile: str, accuracy_bonus: float = 0,
                  damage_bonus: float = 0, skill_damage: float = 0,
-                 weapon: Equipment | None = None) -> tuple[bool, bool]:
+                 weapon: Equipment | None = None, skill: str = "") -> tuple[bool, bool]:
             seen['acc'], seen['dmg'], seen['skill_dmg'] = accuracy_bonus, damage_bonus, skill_damage
             return True, False
 
@@ -649,7 +649,7 @@ class TestGameSkills:
         game.player.skills.values["Stealth"] = 301
         header, lines = game.renderer.skill_screen_lines()
         assert "Unspent points: 0" in header
-        assert lines[index].startswith(f"{chr(97 + index)}) Stealth") and " 301 Apprentice  [####----] cost 2 " in lines[index]
+        assert lines[index].startswith(f"{chr(97 + index)}* Stealth")  # a perk to choose and " 301 Apprentice  [####----] cost 2 " in lines[index]
         assert "noise -21%" in lines[index]
         # Every line keeps its effect in an 80-column terminal, at any value.
         for value in (0, 99, 199, 1000):

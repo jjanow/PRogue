@@ -517,8 +517,9 @@ class Renderer:
         header = (f"Skills: a letter spends points for +{skill_system.SETTINGS.purchase_step}, escape exits.  "
                   f"Unspent points: {p.skills.points}")
         waiting = {skill for skill, _ in perks.pending(p)}
-        if waiting:
-            header = f"{chr(perk_menu.CHOOSE_KEY)} chooses a perk (skills marked {chr(perk_menu.CHOOSE_KEY)}).  {header}"
+        if waiting:  # short enough for 80 columns
+            header = (f"Skills: a letter buys +{skill_system.SETTINGS.purchase_step}, {chr(perk_menu.CHOOSE_KEY)} picks "
+                      f"a perk, escape exits.  Unspent points: {p.skills.points}")
         lines: list[str] = []
         for i, name in enumerate(skill_system.skill_names()[:26]):
             maxed = skill_system.value(p, name) >= skill_system.SETTINGS.max_value
