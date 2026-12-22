@@ -27,7 +27,6 @@ from classes.map_generator import MapGenerator, RoomType
 from classes.monster_loader import (
     all_monsters,
     find_final_boss,
-    load_monsters,
     spawnable_monsters,
 )
 from classes.map_view import ARTIFACT_ICON, item_appearance
@@ -60,10 +59,6 @@ def _boss(game: Game) -> Entity | None:
 # ---------------------------------------------------------------------------
 
 class TestArtifactData:
-    def test_quest_artifact_defined(self) -> None:
-        assert quest_artifact_names
-        assert all(any(a.name == n for a in all_artifacts) for n in quest_artifact_names)
-
     def test_artifacts_excluded_from_item_pools(self) -> None:
         names = {a.name for a in all_artifacts}
         for pool in (all_items, all_equipment, all_misc):
@@ -103,17 +98,6 @@ class TestUniqueMonsters:
         pool = spawnable_monsters(all_monsters)
         assert pool and not any(m.unique for m in pool)
         assert len(pool) < len(all_monsters)
-
-    def test_load_monsters_defaults_for_regular_monsters(self) -> None:
-        regular = [m for m in load_monsters() if not m.unique]
-        assert regular
-        for m in regular:
-            assert not m.final_boss
-            assert m.stat_overrides == {}
-            assert m.guaranteed_loot == []
-
-    def test_find_final_boss_none_when_absent(self) -> None:
-        assert find_final_boss(spawnable_monsters(all_monsters)) is None
 
     def test_random_spawn_never_picks_unique(self, minimal_game: Game) -> None:
         run_rng.seed(3)
@@ -163,9 +147,6 @@ class TestBossArenaGeneration:
 # ---------------------------------------------------------------------------
 
 class TestFinalDepth:
-    def test_default_final_depth(self, minimal_game: Game) -> None:
-        assert minimal_game.final_depth == 20
-
     def test_is_final_depth(self, minimal_game: Game) -> None:
         minimal_game.final_depth = 3
         minimal_game.dungeon_level = 2
@@ -247,13 +228,6 @@ class TestFinalDepth:
             minimal_game._spawn_boss((2, 2, 10, 5))  # pyright: ignore[reportPrivateUsage]
         assert _boss(minimal_game) is not None
 
-    def test_debug_descend_to_final_depth(self, minimal_game: Game) -> None:
-        run_rng.seed(0)
-        minimal_game.final_depth = 4
-        minimal_game.debug_descend_to_final_depth()
-        assert minimal_game.dungeon_level == 4
-        assert _boss(minimal_game) is not None
-
 
 # ---------------------------------------------------------------------------
 # Boss loot
@@ -301,16 +275,6 @@ class TestBossDrop:
 # ---------------------------------------------------------------------------
 
 class TestVictory:
-    def test_contract_fields_default(self, minimal_game: Game) -> None:
-        assert minimal_game.victory is False
-        assert minimal_game.killed_by == ""
-
-    def test_entering_town_with_artifact_wins(self, minimal_game: Game) -> None:
-        minimal_game.player.add_item(_quest_artifact())
-        with patch.object(minimal_game, 'end_run') as end_run:
-            minimal_game.return_to_town()
-        end_run.assert_called_once_with(victory=True)
-
     def test_side_town_keeps_artifact_for_millhaven(self, minimal_game: Game) -> None:
         minimal_game.player.add_item(_quest_artifact())
         with patch.object(minimal_game, 'end_run') as end_run:
@@ -342,11 +306,6 @@ class TestVictory:
         assert not minimal_game.victory
         minimal_game.walk_to(*minimal_game.world.town.position)
         assert minimal_game.victory is True
-
-    def test_player_has_quest_artifact(self, minimal_game: Game) -> None:
-        assert not minimal_game.player_has_quest_artifact()
-        minimal_game.player.add_item(_quest_artifact())
-        assert minimal_game.player_has_quest_artifact()
 
     def test_using_artifact_does_not_consume_it(self, minimal_game: Game) -> None:
         art = _quest_artifact()

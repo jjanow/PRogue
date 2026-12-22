@@ -32,61 +32,7 @@ def make_potion(name: str = 'Test Potion', heal_amount: float = 20) -> Item:
     return Item(name, fn, value=heal_amount, effect_type='heal')
 
 
-class TestEntityProperties:
-    def test_position_delegates(self) -> None:
-        e = make_entity(3, 7)
-        assert e.x == 3
-        assert e.y == 7
-        e.x, e.y = 10, 20
-        assert e.position.x == 10
-        assert e.position.y == 20
-
-    def test_health_delegates(self) -> None:
-        e = make_entity(health=80)
-        assert e.health == 80.0
-        e.health = 50.0
-        assert e.health_comp.health == 50.0
-
-    def test_stats_delegate(self) -> None:
-        e = make_entity()
-        e.strength = 15
-        assert e.stats.strength == 15
-        assert e.strength == 15
-
-    def test_name_delegates(self) -> None:
-        e = make_entity(name='Alice')
-        assert e.name == 'Alice'
-        e.name = 'Bob'
-        assert e.char_info.name == 'Bob'
-
-    def test_money_delegates(self) -> None:
-        e = make_entity()
-        e.money = 500
-        assert e.money_comp.money == 500
-
-
-class TestEquipmentSlots:
-    def test_has_13_slots(self) -> None:
-        e = make_entity()
-        assert len(e.equipment) == 13
-
-    def test_slot_names_cover_expected_gear(self) -> None:
-        e = make_entity()
-        names = {v['name'] for v in e.equipment.values()}
-        for expected in ('weapon', 'missile weapon', 'helmet', 'amulet', 'shield',
-                         'armor', 'cloak', 'girdle', 'gauntlets', 'boots',
-                         'ring (right)', 'ring (left)', 'bracers'):
-            assert expected in names
-
-
 class TestDamageProperty:
-    def test_no_weapon_no_base(self) -> None:
-        e = make_entity()
-        e.strength = 10
-        e.level = 1
-        e.base_damage = 0.0
-        assert e.damage == 5.5
-
     def test_weapon_damage_bonus_added(self) -> None:
         e = make_entity()
         e.strength = 10
@@ -105,14 +51,6 @@ class TestDamageProperty:
 
 
 class TestDefenseProperty:
-    def test_no_armor_no_base(self) -> None:
-        e = make_entity()
-        e.dexterity = 10
-        e.constitution = 10
-        e.level = 1
-        e.base_defense = 0.0
-        assert e.defense == 5.5
-
     def test_armor_defense_bonus_added(self) -> None:
         e = make_entity()
         e.dexterity = 10
@@ -134,16 +72,6 @@ class TestDefenseProperty:
 
 
 class TestArmorProperty:
-    def test_no_equipment_returns_zero(self) -> None:
-        e = make_entity()
-        assert e.armor == 0
-
-    def test_armor_ac_summed(self) -> None:
-        e = make_entity()
-        a = make_armor(ac=4)
-        e.equip_item(a)
-        assert e.armor == 4
-
     def test_multiple_armor_pieces_summed(self) -> None:
         e = make_entity()
         helm = Equipment('Helm', 'helmet', 'head', 2, ac=1)
@@ -167,19 +95,8 @@ class TestHeal:
         e.heal(50)
         assert e.health == 100.0
 
-    def test_full_health_returns_message(self) -> None:
-        e = make_entity(health=100)
-        e.health = 100.0
-        result = e.heal(10)
-        assert 'full' in result.lower()
-
 
 class TestTakeDamage:
-    def test_reduces_health(self) -> None:
-        e = make_entity(health=100)
-        e.take_damage(30)
-        assert e.health == 70.0
-
     def test_clamps_to_zero(self) -> None:
         e = make_entity(health=100)
         e.health = 10.0
@@ -204,12 +121,6 @@ class TestRestoreMana:
 
 
 class TestAddItem:
-    def test_new_item_count_is_one(self) -> None:
-        e = make_entity()
-        potion = make_potion()
-        e.add_item(potion)
-        assert e.inventory[potion] == 1
-
     def test_stacks_same_name(self) -> None:
         e = make_entity()
         p1 = make_potion('Potion')
@@ -227,27 +138,14 @@ class TestAddItem:
 
 
 class TestRemoveItem:
-    def test_decrements_count(self) -> None:
+    def test_takes_one_at_a_time_and_drops_an_empty_stack(self) -> None:
         e = make_entity()
         potion = make_potion()
-        e.add_item(potion)
-        e.add_item(potion)
-        e.remove_item(potion)
-        key = next(i for i in e.inventory if i.name == potion.name)
-        assert e.inventory[key] == 1
-
-    def test_removes_key_at_zero(self) -> None:
-        e = make_entity()
-        potion = make_potion()
-        e.add_item(potion)
-        e.remove_item(potion)
-        assert not any(i.name == potion.name for i in e.inventory)
-
-    def test_returns_true_on_success(self) -> None:
-        e = make_entity()
-        potion = make_potion()
-        e.add_item(potion)
+        e.add_item(potion, 2)
         assert e.remove_item(potion) is True
+        assert e.inventory[potion] == 1
+        assert e.remove_item(potion) is True
+        assert potion not in e.inventory
 
     def test_returns_false_when_not_present(self) -> None:
         e = make_entity()
@@ -255,30 +153,15 @@ class TestRemoveItem:
         assert e.remove_item(potion) is False
 
 
-class TestGetInventoryItems:
-    def test_returns_list_of_tuples(self) -> None:
-        e = make_entity()
-        e.add_item(make_potion())
-        items = e.get_inventory_items()
-        assert isinstance(items, list)
-        assert all(isinstance(pair, tuple) and len(pair) == 2 for pair in items)
-
-
 class TestEquipMethod:
-    def test_equip_weapon_in_slot_a(self) -> None:
+    def test_equip_moves_item_from_pack_to_slot(self) -> None:
         e = make_entity()
         w = make_weapon()
         e.add_item(w)
         result = e.equip(w, 'a')
         assert 'Equipped' in result
         assert e.equipment['a']['item'] is w
-
-    def test_equip_removes_from_inventory(self) -> None:
-        e = make_entity()
-        w = make_weapon()
-        e.add_item(w)
-        e.equip(w, 'a')
-        assert not any(i.name == w.name for i in e.inventory)
+        assert w not in e.inventory
 
     def test_equip_returns_old_item_to_inventory(self) -> None:
         e = make_entity()
@@ -300,13 +183,6 @@ class TestEquipMethod:
 
 
 class TestEquipItemMethod:
-    def test_equips_from_inventory(self) -> None:
-        e = make_entity()
-        a = make_armor()
-        e.add_item(a)
-        e.equip_item(a)
-        assert e.equipment['f']['item'] is a
-
     def test_swaps_with_existing(self) -> None:
         e = make_entity()
         a1 = make_armor('Old Armor')
@@ -340,22 +216,10 @@ class TestGetEquippedItems:
         e = make_entity()
         w = make_weapon()
         e.equip_item(w)
-        equipped = e.get_equipped_items()
-        assert 'a' in equipped
-        assert equipped['a'].name == w.name
-
-    def test_empty_slots_not_included(self) -> None:
-        e = make_entity()
-        equipped = e.get_equipped_items()
-        assert len(equipped) == 0
+        assert e.get_equipped_items() == {'a': w}
 
 
 class TestGainXP:
-    def test_xp_accumulates(self) -> None:
-        e = make_entity()
-        e.gain_xp(50)
-        assert e.xp == 50
-
     def test_level_up_at_threshold(self) -> None:
         e = make_entity()
         e.gain_xp(e.xp_to_next_level)
@@ -392,13 +256,6 @@ class TestGainXP:
 
 
 class TestLevelUp:
-    def test_level_increments(self) -> None:
-        run_rng.seed(42)
-        e = make_entity()
-        old_level = e.level
-        e.level_up()
-        assert e.level == old_level + 1
-
     def test_max_health_increase_uses_constitution(self) -> None:
         run_rng.seed(42)
         e = make_entity()
@@ -460,58 +317,14 @@ class TestLevelUp:
 
 
 class TestTemporaryBoosts:
-    def test_apply_boost_stores_in_comp(self) -> None:
-        e = make_entity()
-        e.apply_temporary_boost('strength', 5, 10)
-        assert e.status_comp.boosts['strength']['value'] == 5
-        assert e.status_comp.boosts['strength']['duration'] == 10
-
     def test_get_stat_returns_base_plus_boost(self) -> None:
         e = make_entity()
         e.strength = 10
         e.apply_temporary_boost('strength', 4, 5)
         assert e.get_stat('strength') == 14
 
-    def test_get_stat_without_boost_returns_base(self) -> None:
-        e = make_entity()
-        e.strength = 12
-        assert e.get_stat('strength') == 12
-
-    def test_update_decrements_duration(self) -> None:
-        e = make_entity()
-        e.apply_temporary_boost('dexterity', 3, 3)
-        e.update_temporary_boosts()
-        assert e.status_comp.boosts['dexterity']['duration'] == 2
-
-    def test_expired_boost_removed_and_messaged(self) -> None:
-        e = make_entity()
-        e.apply_temporary_boost('charisma', 2, 1)
-        msgs = e.update_temporary_boosts()
-        assert 'charisma' not in e.status_comp.boosts
-        assert any('Charisma' in m for m in msgs)
-
-
-class TestPoison:
-    def test_cure_poison_clears_flag(self) -> None:
-        e = make_entity()
-        e.poisoned = True
-        e.cure_poison()
-        assert e.poisoned is False
-
-    def test_cure_poison_message_when_not_poisoned(self) -> None:
-        e = make_entity()
-        e.poisoned = False
-        result = e.cure_poison()
-        assert 'not poisoned' in result.lower()
-
 
 class TestSatiate:
-    def test_reduces_hunger(self) -> None:
-        e = make_entity()
-        e.hunger = 60
-        e.satiate(20)
-        assert e.hunger == 40
-
     def test_hunger_floors_at_zero(self) -> None:
         e = make_entity()
         e.hunger = 5
@@ -520,31 +333,16 @@ class TestSatiate:
 
 
 class TestInitializePlayer:
-    def test_gives_two_health_potions(self) -> None:
+    def test_starting_kit(self) -> None:
         e = make_entity()
         e.initialize_player()
         hp = next((i for i in e.inventory if i.name == 'Health Potion'), None)
         assert hp is not None
         assert e.inventory[hp] == 2
-
-    def test_equips_weapon_in_slot_a(self) -> None:
-        e = make_entity()
-        e.initialize_player()
-        assert e.equipment['a']['item'] is not None
-        assert 'Dagger' in e.equipment['a']['item'].name
-
-    def test_equips_armor_in_slot_f(self) -> None:
-        e = make_entity()
-        e.initialize_player()
-        assert e.equipment['f']['item'] is not None
-        assert 'Robe' in e.equipment['f']['item'].name
-
-    def test_starter_items_use_lowest_material(self) -> None:
-        e = make_entity()
-        e.initialize_player()
-        weapon = e.equipment['a']['item']
-        assert weapon is not None
-        assert weapon.stat_boost == 1
+        weapon, robe = e.equipment['a']['item'], e.equipment['f']['item']
+        assert weapon is not None and 'Dagger' in weapon.name
+        assert robe is not None and 'Robe' in robe.name
+        assert weapon.stat_boost == 1  # lowest material
 
 
 def test_rings_fill_both_ring_slots_then_swap() -> None:

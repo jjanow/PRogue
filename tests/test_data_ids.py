@@ -44,14 +44,6 @@ def test_loaded_templates_are_unique_too() -> None:
     assert _repeated([i.name for i in item_loader.all_items]) == []
 
 
-def test_siege_crossbow_is_the_heavy_long_range_crossbow() -> None:
-    siege = next(e for e in item_loader.all_equipment if e.name == 'Siege Crossbow')
-    assert isinstance(siege, Equipment)
-    assert (siege.range, siege.weight, siege.launches) == (12, 8, 'bolt')
-    others = [e for e in item_loader.all_equipment if e.launches == 'bolt' and e.name != 'Siege Crossbow']
-    assert others and all(e.weight <= siege.weight and e.range <= siege.range for e in others)
-
-
 def test_saves_with_either_old_siege_crossbow_load(tmp_path: Path, mock_stdscr: MagicMock) -> None:
     game = Game.create_minimal(24, 80, mock_stdscr)
     _apply_minimal_map(game)

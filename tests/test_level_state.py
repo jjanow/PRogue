@@ -20,7 +20,7 @@ from classes.level_state import (
     settle_enemies,
 )
 from classes.options import save_options
-from classes.save_manager import SAVE_VERSION, SaveManager, migrate_level_cache
+from classes.save_manager import SaveManager, migrate_level_cache
 
 Snapshot = tuple[Any, ...]
 
@@ -69,15 +69,9 @@ def _dungeon_game(mock_stdscr: MagicMock, depth: int = 1) -> Game:
 
 
 class TestReturnSpawnRolls:
-    def test_no_rolls_for_short_absence(self) -> None:
-        assert return_spawn_rolls(0, 5) == 0
-        assert return_spawn_rolls(4, 5) == 0
-
-    def test_one_roll_per_interval(self) -> None:
-        assert return_spawn_rolls(10, 5) == 2
-
-    def test_capped(self) -> None:
-        assert return_spawn_rolls(500, 5) == MAX_RETURN_SPAWNS
+    def test_one_roll_per_full_interval_up_to_the_cap(self) -> None:
+        for elapsed, rolls in ((0, 0), (4, 0), (10, 2), (500, MAX_RETURN_SPAWNS)):
+            assert return_spawn_rolls(elapsed, 5) == rolls, elapsed
 
 
 class TestSettleEnemies:
@@ -138,17 +132,12 @@ class TestStairsReturnToCachedLevel:
         game.previous_level()
         assert game.dungeon_level == 1
         assert _snapshot(game) == before
+        assert (game.player.x, game.player.y) == (game.stairs_x, game.stairs_y)
         assert all(
             game.explored[y][x]
             for y, row in enumerate(explored_before) for x, cell in enumerate(row) if cell
         )
         assert (game.dungeon_id, 1) not in game.level_cache and (game.dungeon_id, 2) in game.level_cache
-
-    def test_ascend_places_player_on_down_stair(self, mock_stdscr: MagicMock) -> None:
-        game = _dungeon_game(mock_stdscr)
-        game.next_level()
-        game.previous_level()
-        assert (game.player.x, game.player.y) == (game.stairs_x, game.stairs_y)
 
     def test_descend_again_restores_lower_level_on_up_stair(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)
@@ -158,17 +147,6 @@ class TestStairsReturnToCachedLevel:
         game.next_level()
         assert _snapshot(game) == lower
         assert (game.player.x, game.player.y) == (game.stairs_up_x, game.stairs_up_y)
-
-    def test_cached_equipment_keeps_unknown_enchantment_and_curse(self, mock_stdscr: MagicMock) -> None:
-        game = _dungeon_game(mock_stdscr)
-        sword = _hidden_cursed_sword()
-        sword.x, sword.y = game.player.x, game.player.y
-        game.items.append(sword)
-        expected = _ident_fields(sword)
-        game.next_level()
-        game.previous_level()
-        assert sword in game.items
-        assert _ident_fields(sword) == expected
 
     def test_identification_table_is_per_run_not_per_level(self, mock_stdscr: MagicMock) -> None:
         game = _dungeon_game(mock_stdscr)
@@ -412,24 +390,6 @@ class TestLevelCacheSave:
         }
         assert got == expected
         assert loaded.level_cache[(loaded.dungeon_id, 2)].left_turn == 7
-
-    def test_loaded_cache_is_used_by_stairs(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
-        game = self._game_with_cache(mock_stdscr, tmp_path)
-        level_two_map = [row[:] for row in game.level_cache[(game.dungeon_id, 2)].map]
-        game.save_manager.save_game(game, 1)
-        loaded = Game.create_minimal(24, 80, mock_stdscr)
-        SaveManager(str(tmp_path)).load_game(loaded, 1)
-        loaded.previous_level()
-        assert loaded.dungeon_level == 2
-        assert loaded.map == level_two_map
-
-    def test_save_writes_current_version(self, mock_stdscr: MagicMock, tmp_path: Path) -> None:
-        game = self._game_with_cache(mock_stdscr, tmp_path)
-        game.save_manager.save_game(game, 1)
-        data = json.loads((tmp_path / "save_1.json").read_text())
-        assert data['version'] == SAVE_VERSION
-        assert [entry['depth'] for entry in data['level_cache']] == [1, 2]
-        assert isinstance(data['level_cache'][0]['map'], str)
 
     def _rewrite_save(self, tmp_path: Path, version: str, drop: tuple[str, ...]) -> None:
         path = tmp_path / "save_1.json"

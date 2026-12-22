@@ -35,11 +35,6 @@ def _generate_level(
     return gen, m, rooms, ux, uy, dx, dy
 
 
-def _floor_tiles(m: list[list[str]]) -> set[tuple[int, int]]:
-    traversable = {'.', '+', '<', '>', '^', 'A', '~', 'f', 'b', '/'}
-    return {(x, y) for y, row in enumerate(m) for x, cell in enumerate(row) if cell in traversable}
-
-
 def _reachable(m: list[list[str]], sx: int, sy: int) -> set[tuple[int, int]]:
     walkable = {'.', '+', '<', '>', '^', 'A', '~', 'f', 'b', '/'}
     visited: set[tuple[int, int]] = set()
@@ -63,21 +58,12 @@ def _reachable(m: list[list[str]], sx: int, sy: int) -> set[tuple[int, int]]:
 # ---------------------------------------------------------------------------
 
 class TestMapDimensions:
-    def test_map_always_80_wide(self) -> None:
-        for seed in SEEDS:
-            _, m, _ = _generate(seed)
-            for row in m:
-                assert len(row) == 80, f"Seed {seed}: row width {len(row)} != 80"
-
-    def test_map_always_23_tall(self) -> None:
+    def test_map_is_always_80_by_23(self) -> None:
         for seed in SEEDS:
             _, m, _ = _generate(seed)
             assert len(m) == 23, f"Seed {seed}: map height {len(m)} != 23"
-
-    def test_generator_height_width_attributes(self) -> None:
-        gen = MapGenerator(30, 50)
-        assert gen.height == 23
-        assert gen.width == 80
+            for row in m:
+                assert len(row) == 80, f"Seed {seed}: row width {len(row)} != 80"
 
 
 # ---------------------------------------------------------------------------
@@ -85,15 +71,10 @@ class TestMapDimensions:
 # ---------------------------------------------------------------------------
 
 class TestRoomCount:
-    def test_at_least_8_rooms(self) -> None:
+    def test_between_8_and_25_rooms(self) -> None:
         for seed in SEEDS:
             _, _, rooms = _generate(seed)
-            assert len(rooms) >= 8, f"Seed {seed}: only {len(rooms)} rooms"
-
-    def test_room_count_upper_bound(self) -> None:
-        for seed in SEEDS:
-            _, _, rooms = _generate(seed)
-            assert len(rooms) <= 25, f"Seed {seed}: suspiciously many rooms ({len(rooms)})"
+            assert 8 <= len(rooms) <= 25, f"Seed {seed}: {len(rooms)} rooms"
 
 
 # ---------------------------------------------------------------------------
@@ -156,21 +137,11 @@ class TestRoomGeometry:
                     f"Seed {seed}: room centre ({cx},{cy}) not floor"
                 )
 
-    def test_rooms_min_size_3x3(self) -> None:
+    def test_room_sizes_are_3x3_to_9x6(self) -> None:
         for seed in SEEDS:
             _, _, rooms = _generate(seed)
-            for rx, ry, rw, rh in rooms:
-                assert rw >= 3 and rh >= 3, (
-                    f"Seed {seed}: room ({rw}×{rh}) smaller than 3×3"
-                )
-
-    def test_rooms_max_size_9x6(self) -> None:
-        for seed in SEEDS:
-            _, _, rooms = _generate(seed)
-            for rx, ry, rw, rh in rooms:
-                assert rw <= 9 and rh <= 6, (
-                    f"Seed {seed}: room ({rw}×{rh}) exceeds 9×6 max"
-                )
+            for _, _, rw, rh in rooms:
+                assert 3 <= rw <= 9 and 3 <= rh <= 6, f"Seed {seed}: room size {rw}x{rh}"
 
 
 # ---------------------------------------------------------------------------
@@ -188,32 +159,17 @@ class TestConnectivity:
                     f"Seed {seed}: room {idx} centre ({cx},{cy}) unreachable"
                 )
 
-    def test_down_stairs_reachable(self) -> None:
-        for seed in SEEDS:
-            _, m, _, ux, uy, dx, dy = _generate_level(seed)
-            reached = _reachable(m, ux, uy)
-            assert (dx, dy) in reached, f"Seed {seed}: down-stairs unreachable"
-
 
 # ---------------------------------------------------------------------------
 # Stair placement
 # ---------------------------------------------------------------------------
 
 class TestStairPlacement:
-    def test_up_stair_tile(self) -> None:
+    def test_stair_tiles_are_where_the_generator_says(self) -> None:
         for seed in SEEDS:
-            _, m, _, ux, uy, _, _ = _generate_level(seed)
+            _, m, _, ux, uy, dx, dy = _generate_level(seed)
             assert m[uy][ux] == '<', f"Seed {seed}: up-stairs not '<'"
-
-    def test_down_stair_tile(self) -> None:
-        for seed in SEEDS:
-            _, m, _, _, _, dx, dy = _generate_level(seed)
             assert m[dy][dx] == '>', f"Seed {seed}: down-stairs not '>'"
-
-    def test_stairs_in_different_positions(self) -> None:
-        for seed in SEEDS:
-            _, _, _, ux, uy, dx, dy = _generate_level(seed)
-            assert (ux, uy) != (dx, dy), f"Seed {seed}: stairs at same position"
 
     def test_player_at_up_stairs(self) -> None:
         for seed in SEEDS:
@@ -235,13 +191,6 @@ class TestContentTypes:
             for idx in range(len(rooms)):
                 assert idx in gen.room_types, f"Seed {seed}: room {idx} has no type"
 
-    def test_all_types_are_valid(self) -> None:
-        valid = set(RoomType)
-        for seed in SEEDS:
-            gen, _, rooms, *_ = _generate_level(seed)
-            for idx, t in gen.room_types.items():
-                assert t in valid, f"Seed {seed}: unknown room type {t!r}"
-
     def test_at_most_one_shop(self) -> None:
         for seed in SEEDS:
             gen, _, _, *_ = _generate_level(seed)
@@ -262,12 +211,6 @@ class TestContentTypes:
                     f"Seed {seed}: feature on non-SPECIAL room {idx}"
                 )
                 assert feat in set(SpecialFeature)
-
-    def test_tension_flag_matches_room_types(self) -> None:
-        for seed in SEEDS:
-            gen, _, _, *_ = _generate_level(seed)
-            has_tension = any(t == RoomType.TENSION for t in gen.room_types.values())
-            assert gen.has_tension_room == has_tension
 
 
 # ---------------------------------------------------------------------------

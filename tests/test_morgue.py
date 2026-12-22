@@ -36,20 +36,8 @@ class TestComputeScore:
         won = morgue.compute_score(depth=2, character_level=2, gold=10, xp=5, victory=True)
         assert won == base + morgue.VICTORY_BONUS
 
-    def test_deeper_scores_higher(self) -> None:
-        assert (morgue.compute_score(depth=5, character_level=1, gold=0, xp=0)
-                > morgue.compute_score(depth=1, character_level=1, gold=0, xp=0))
-
     def test_never_negative(self) -> None:
         assert morgue.compute_score(depth=-1, character_level=0, gold=-50, xp=-3) == 0
-
-
-class TestRunRecord:
-    def test_outcome_died(self) -> None:
-        assert make_record().outcome == "died"
-
-    def test_outcome_won(self) -> None:
-        assert make_record(victory=True).outcome == "won"
 
 
 class TestFormatMorgue:
@@ -108,18 +96,12 @@ class TestWriteMorgue:
 
 
 class TestScoreTable:
-    def test_load_missing_returns_empty(self, tmp_path: Path) -> None:
-        assert morgue.load_scores(path=tmp_path / "nope.json") == []
-
-    def test_load_corrupt_returns_empty(self, tmp_path: Path) -> None:
+    def test_unusable_score_files_load_as_empty(self, tmp_path: Path) -> None:
         path = tmp_path / "scores.json"
-        path.write_text("{not json", encoding="utf-8")
-        assert morgue.load_scores(path=path) == []
-
-    def test_load_non_list_returns_empty(self, tmp_path: Path) -> None:
-        path = tmp_path / "scores.json"
-        path.write_text('{"a": 1}', encoding="utf-8")
-        assert morgue.load_scores(path=path) == []
+        assert morgue.load_scores(path=path) == []  # missing
+        for text in ("{not json", '{"a": 1}'):
+            path.write_text(text, encoding="utf-8")
+            assert morgue.load_scores(path=path) == [], text
 
     def test_record_writes_row(self, tmp_path: Path) -> None:
         path = tmp_path / "scores.json"

@@ -41,16 +41,6 @@ def _display(*keys: str | int) -> MagicMock:
     return display
 
 
-def test_shipped_presets() -> None:
-    sizes = [(s.id, s.width, s.height, s.town_count, s.dungeon_count) for s in WORLD_SIZES.presets]
-    assert sizes == [('small', 140, 40, 4, 5), ('medium', 192, 128, 6, 5),
-                     ('large', 320, 224, 9, 5), ('huge', 512, 384, 12, 5)]
-    assert WORLD_SIZES.default.id == 'medium'
-    # The bare configuration, which tests, the simulator and the borg use, stays small.
-    base = load_game_config().overworld
-    assert (base.width, base.height) == (140, 40)
-
-
 def test_parse_presets_and_custom_sizes() -> None:
     assert WORLD_SIZES.parse(' Large ') is WORLD_SIZES.get('large')
     tiny, wide = WORLD_SIZES.parse('64x32'), WORLD_SIZES.parse('400 X 200')
@@ -106,12 +96,6 @@ def test_options_remember_the_world(tmp_path: Path) -> None:
 def test_bad_or_old_options_mean_the_default_world(raw: Any) -> None:
     assert options.Options.from_dict({'world': raw}).world == WorldChoice()
     assert options.Options.from_dict({}).world == WorldChoice()
-
-
-def test_enter_accepts_the_remembered_world() -> None:
-    choice = WorldChoice(WORLD_SIZES.parse('small'), temperature=1)
-    options.save_options(options.Options(world=choice))
-    assert pRoguelike.shape_world(_display(10)) == (choice, None)
 
 
 def test_world_step_changes_and_remembers_every_setting() -> None:

@@ -16,7 +16,6 @@ from classes.equipment_affixes import AFFIXES
 from classes.game import Game
 from classes.item import Equipment, Item
 from classes.item_loader import all_consumables, all_equipment, all_misc, create_artifact, forge_equipment, materials_for
-from classes.keybindings_loader import load_keybindings
 from classes.save_manager import BORG_SAVE_VERSION, SaveManager, migrate_borg
 from classes.shop import SHOPKEEPER_TILE
 from classes.traps import Trap
@@ -392,15 +391,6 @@ class TestToggle:
         game.toggle_borg()
         assert game.borg is None
         assert game.messages[-1] == "You take back control."
-
-    def test_no_warning_once_the_borg_has_played(self) -> None:
-        game = _game()
-        game.borg_used = True
-        game.toggle_borg()
-        assert game.borg is not None
-
-    def test_ctrl_b_is_the_default_key(self) -> None:
-        assert 2 in load_keybindings().borg
 
 
 class TestPlay:

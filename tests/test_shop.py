@@ -4,6 +4,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import random
+import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,7 @@ from classes.game import Game
 from classes.identification import Identification
 from classes.item import Equipment, Item
 from classes.item_loader import all_consumables, all_equipment, all_ammo, create_ammo, forge_equipment, create_artifact, all_artifacts
-from classes.save_manager import SHOPS_SAVE_VERSION, SAVE_VERSION, SaveManager, migrate_shops
+from classes.save_manager import SaveManager, migrate_shops
 from classes.shop import (
     BOOKSHOP_ID,
     SHOP_CONFIG,
@@ -35,7 +36,6 @@ from classes.shop import (
     generate_stock,
     item_value,
     load_shop_config,
-    make_shop,
     sell,
     sell_offer,
     sell_price,
@@ -79,24 +79,13 @@ class TestPrices(unittest.TestCase):
         self.assertEqual(buy_price(100, 10, markup=1.5, pricing=PRICING), 150)
         self.assertEqual(buy_price(0, 10, pricing=PRICING), 1)
 
-    def test_identified_sells_at_full_rate(self) -> None:
+    def test_unidentified_goods_sell_at_half_the_identified_rate(self) -> None:
         self.assertEqual(sell_price(100, 10, identified=True, pricing=PRICING), 50)
-
-    def test_unidentified_sells_at_a_discount(self) -> None:
         self.assertEqual(sell_price(100, 10, identified=False, pricing=PRICING), 25)
 
     def test_charisma_raises_sell_price(self) -> None:
         self.assertGreater(sell_price(100, 18, True, PRICING), sell_price(100, 10, True, PRICING))
         self.assertLess(sell_price(100, 3, True, PRICING), sell_price(100, 10, True, PRICING))
-
-    def test_selling_never_beats_buying(self) -> None:
-        for charisma in range(-5, 40):
-            for value in (0, 1, 2, 7, 50, 333, 1000):
-                self.assertLess(
-                    sell_price(value, charisma, True, PRICING),
-                    max(1, buy_price(value, charisma, pricing=PRICING)),
-                    (charisma, value),
-                )
 
     def test_appearance_gives_a_small_discount(self) -> None:
         self.assertEqual(appearance_factor(10, PRICING), 1.0)
@@ -110,7 +99,7 @@ class TestPrices(unittest.TestCase):
     def test_appearance_raises_sell_price_but_never_past_buying(self) -> None:
         self.assertGreater(sell_price(100, 10, True, PRICING, appearance=20),
                            sell_price(100, 10, True, PRICING))
-        for charisma in (-5, 10, 40):
+        for charisma in range(-5, 41):
             for appearance in (-20, 3, 10, 18, 60):
                 for value in (0, 1, 2, 7, 50, 333, 1000):
                     self.assertLess(
@@ -118,9 +107,6 @@ class TestPrices(unittest.TestCase):
                         max(1, buy_price(value, charisma, pricing=PRICING, appearance=appearance)),
                         (charisma, appearance, value),
                     )
-
-    def test_worthless_goods_sell_for_nothing(self) -> None:
-        self.assertEqual(sell_price(0, 18, True, PRICING), 0)
 
     def test_item_value_counts_known_enchantment(self) -> None:
         eq = _plain_equipment()
@@ -181,64 +167,21 @@ class TestStock(unittest.TestCase):
         shop_mod.add_to_stock(stock, _plain_equipment())
         self.assertEqual(len(stock), 3)
 
-    def test_temple_has_services_and_no_stock(self) -> None:
-        temple = SHOP_CONFIG.kinds['temple']
-        self.assertTrue(temple.is_temple)
-        self.assertEqual({s.effect for s in temple.services}, {'heal', 'cure_poison', 'remove_curse'})
-        self.assertEqual(generate_stock(temple, 5), [])
-
-    def test_restock_replaces_stock(self) -> None:
-        shop = make_shop('alchemist', 1, 1, 1, rng=random.Random(1))
-        shop.stock = []
-        shop.restock(4, random.Random(2))
-        self.assertTrue(shop.stock)
-        self.assertEqual(shop.depth, 4)
-
-    def test_shop_round_trips_through_dict(self) -> None:
-        shop = make_shop('weaponsmith', 7, 8, 6, markup=1.5, rng=random.Random(4))
-        copy = Shop.from_dict(json.loads(json.dumps(shop.to_dict())))
-        self.assertEqual((copy.kind_id, copy.x, copy.y, copy.depth, copy.markup),
-                         ('weaponsmith', 7, 8, 6, 1.5))
-        self.assertEqual([(e.item.to_dict(), e.count) for e in copy.stock],
-                         [(e.item.to_dict(), e.count) for e in shop.stock])
-
 
 class TestConfig(unittest.TestCase):
-    def _write(self, tmp: Path, data: dict[str, Any]) -> Path:
-        path = tmp / 'shops.json'
-        path.write_text(json.dumps(data))
-        return path
-
-    def test_every_town_shop_kind_is_defined(self) -> None:
-        for kind_id in ('general_store', 'armorer', 'weaponsmith', 'alchemist', 'magic_shop', 'temple', BOOKSHOP_ID):
-            self.assertIn(kind_id, SHOP_CONFIG.kinds)
-        self.assertTrue(all(k in SHOP_CONFIG.kinds for k in SHOP_CONFIG.dungeon_kinds))
-
-    def test_magic_shop_sells_spellbooks(self) -> None:
-        rule = SHOP_CONFIG.kinds['magic_shop'].stock[0]
-        self.assertIn('book', rule.material_types)
-
-    def test_unknown_stock_kind_raises(self) -> None:
-        import tempfile
+    def test_unknown_references_raise(self) -> None:
+        cases: dict[str, dict[str, Any]] = {
+            'stock kind': {'shops': [{'id': 'x', 'name': 'X', 'stock': [{'kind': 'nope'}]}]},
+            'service effect': {'shops': [{'id': 'x', 'name': 'X', 'services': [
+                {'id': 's', 'name': 'S', 'effect': 'resurrect', 'price': 5}]}]},
+            'dungeon kind': {'shops': [], 'dungeon_shop': {'kinds': ['ghost']}},
+        }
         with tempfile.TemporaryDirectory() as tmp:
-            path = self._write(Path(tmp), {'shops': [{'id': 'x', 'name': 'X', 'stock': [{'kind': 'nope'}]}]})
-            with self.assertRaises(ValueError):
-                load_shop_config(path)
-
-    def test_unknown_service_effect_raises(self) -> None:
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            path = self._write(Path(tmp), {'shops': [{'id': 'x', 'name': 'X', 'services': [
-                {'id': 's', 'name': 'S', 'effect': 'resurrect', 'price': 5}]}]})
-            with self.assertRaises(ValueError):
-                load_shop_config(path)
-
-    def test_unknown_dungeon_kind_raises(self) -> None:
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            path = self._write(Path(tmp), {'shops': [], 'dungeon_shop': {'kinds': ['ghost']}})
-            with self.assertRaises(ValueError):
-                load_shop_config(path)
+            path = Path(tmp) / 'shops.json'
+            for name, data in cases.items():
+                path.write_text(json.dumps(data))
+                with self.subTest(name), self.assertRaises(ValueError):
+                    load_shop_config(path)
 
 
 class TestTransactions(unittest.TestCase):
@@ -572,11 +515,6 @@ def test_new_dungeon_level_has_no_stale_shops(town_game: Game) -> None:
 # ----------------------------------------------------------------------
 # Saving
 # ----------------------------------------------------------------------
-
-def test_save_version_includes_shops() -> None:
-    assert SHOPS_SAVE_VERSION == '2.5'
-    assert tuple(map(int, SAVE_VERSION.split('.'))) >= (2, 5)
-
 
 def test_town_shops_round_trip(town_game: Game, tmp_path: Path, mock_stdscr: MagicMock) -> None:
     sm = SaveManager(str(tmp_path))

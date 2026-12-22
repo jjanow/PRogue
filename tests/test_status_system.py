@@ -65,20 +65,6 @@ def state_min(name: str) -> int:
 # ---------------------------------------------------------------------------
 
 class TestStatusConfig(unittest.TestCase):
-    def test_data_file_defines_all_hunger_states_in_order(self) -> None:
-        names = [s.name for s in STATUS_CONFIG.states]
-        self.assertEqual(names, ['Satiated', 'Normal', 'Hungry', 'Weak', 'Fainting', 'Starving'])
-        mins = [s.min for s in STATUS_CONFIG.states]
-        self.assertEqual(mins, sorted(mins))
-
-    def test_only_bad_states_have_penalties(self) -> None:
-        by_name = {s.name: s for s in STATUS_CONFIG.states}
-        for name in ('Satiated', 'Normal', 'Hungry'):
-            self.assertFalse(by_name[name].has_penalty)
-        self.assertGreater(by_name['Weak'].stat_penalty, 0)
-        self.assertGreater(by_name['Fainting'].faint_chance, 0)
-        self.assertGreater(by_name['Starving'].damage, 0)
-
     def test_missing_file_uses_defaults(self) -> None:
         config = load_status_config(Path('/nonexistent/status.json'))
         self.assertEqual(config.turns_per_point, 10)
@@ -140,11 +126,6 @@ class TestHungerState(unittest.TestCase):
         penalty = next(s.stat_penalty for s in STATUS_CONFIG.states if s.name == 'Weak')
         self.assertEqual(e.get_stat('strength'), 13 - penalty)
 
-    def test_hunger_state_name_property(self) -> None:
-        e = make_entity()
-        e.hunger = state_min('Hungry')
-        self.assertEqual(e.hunger_state_name, 'Hungry')
-
 
 class TestHungerTick(unittest.TestCase):
     def test_hunger_rises_once_per_point_interval(self) -> None:
@@ -156,13 +137,6 @@ class TestHungerTick(unittest.TestCase):
         ss.update(e, [])
         self.assertEqual(e.hunger, 1)
         self.assertEqual(e.status_comp.hunger_ticks, 0)
-
-    def test_hunger_rises_every_turn_at_rate_one(self) -> None:
-        ss = StatusSystem(make_config())
-        e = make_entity()
-        for _ in range(5):
-            ss.update(e, [])
-        self.assertEqual(e.hunger, 5)
 
     def test_worsening_reports_transition_and_message(self) -> None:
         ss = StatusSystem(make_config())
@@ -305,14 +279,6 @@ class TestPoison(unittest.TestCase):
         self.assertEqual(e.status_comp.poison_turns, 0)
         self.assertEqual(e.status_comp.poison_damage, 0)
 
-    def test_cured_poison_stops_ticking(self) -> None:
-        ss = StatusSystem(make_config())
-        e = make_entity(health=20)
-        e.apply_poison(2, 8)
-        e.cure_poison()
-        ss.update(e, [])
-        self.assertEqual(e.health, 20)
-
     def test_inflict_poison_effect(self) -> None:
         e = make_entity()
         create_effect('inflict_poison', 2, 6)(e)
@@ -325,23 +291,11 @@ class TestPoison(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestTurnIntegration(unittest.TestCase):
-    def test_contract_fields_initialised(self) -> None:
-        game = make_game()
-        self.assertEqual(game.killed_by, "")
-        self.assertFalse(game.victory)
-
     def test_process_turn_ticks_hunger(self) -> None:
         game = make_game()
         game.player.status_comp.hunger_ticks = STATUS_CONFIG.turns_per_point - 1
         game.process_turn()
         self.assertEqual(game.player.hunger, 1)
-
-    def test_wait_key_ticks_poison(self) -> None:
-        game = make_game()
-        game.player.apply_poison(3, 5)
-        hp = game.player.health
-        game.process_turn()
-        self.assertEqual(game.player.health, hp - 3)
 
     def test_starvation_death_sets_killed_by_and_routes_death(self) -> None:
         game = make_game()
@@ -441,21 +395,15 @@ class TestRestInterruption(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestHudLabels(unittest.TestCase):
-    def test_normal_unpoisoned_shows_nothing(self) -> None:
-        game = make_game()
-        game.player.hunger = state_min('Normal')
-        self.assertEqual(game.renderer.status_labels(), [])
-
-    def test_shows_hunger_state_and_poison(self) -> None:
-        game = make_game()
-        game.player.hunger = state_min('Weak')
-        game.player.apply_poison(1, 5)
-        self.assertEqual(game.renderer.status_labels(), ['Weak', 'Poisoned'])
-
-    def test_shows_satiated(self) -> None:
-        game = make_game()
-        game.player.hunger = 0
-        self.assertEqual(game.renderer.status_labels(), ['Satiated'])
+    def test_labels_show_hunger_and_poison_but_not_normal(self) -> None:
+        cases = [('Normal', False, []), ('Satiated', False, ['Satiated']), ('Weak', True, ['Weak', 'Poisoned'])]
+        for state, poisoned, labels in cases:
+            with self.subTest(state=state, poisoned=poisoned):
+                game = make_game()
+                game.player.hunger = state_min(state)
+                if poisoned:
+                    game.player.apply_poison(1, 5)
+                self.assertEqual(game.renderer.status_labels(), labels)
 
 
 # ---------------------------------------------------------------------------

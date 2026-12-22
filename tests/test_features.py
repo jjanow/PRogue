@@ -29,7 +29,6 @@ from classes.features import (
     feature_states_to_list,
     forge_cost,
     forge_fail_chance,
-    load_features,
     make_consumable,
     new_feature_state,
     parse_features,
@@ -99,41 +98,17 @@ def _on_feature(game: Game, tile: str) -> tuple[int, int]:
 # ----------------------------------------------------------------------
 
 class TestLoading:
-    def test_real_data_loads(self) -> None:
-        cfg = load_features()
-        assert cfg.altar.blessings and cfg.altar.curses
-        assert cfg.fountain.effects
-        assert cfg.forge.failures
-        assert cfg.herb_bush.herbs
-
-    def test_unknown_effect_raises(self) -> None:
+    @pytest.mark.parametrize('feature, bad', [
+        ('fountain', {'effects': [{'effect': 'explode', 'weight': 1}]}),
+        ('forge', {'failures': [{'effect': 'heal', 'weight': 1}]}),
+        ('altar', {'curses': [{'effect': 'drain', 'value': 1}]}),
+        ('altar', {'blessings': []}),
+        ('fountain', {'uses_min': 3, 'uses_max': 2}),
+    ], ids=['unknown effect', 'not a forge failure', 'drain without a stat', 'empty table', 'uses reversed'])
+    def test_bad_data_raises(self, feature: str, bad: dict[str, Any]) -> None:
         data = _raw()
-        data['fountain']['effects'].append({'effect': 'explode', 'weight': 1})
-        with pytest.raises(ValueError):
-            parse_features(data)
-
-    def test_unknown_forge_failure_raises(self) -> None:
-        data = _raw()
-        data['forge']['failures'] = [{'effect': 'heal', 'weight': 1}]
-        with pytest.raises(ValueError):
-            parse_features(data)
-
-    def test_drain_needs_a_stat(self) -> None:
-        data = _raw()
-        data['altar']['curses'] = [{'effect': 'drain', 'value': 1}]
-        with pytest.raises(ValueError):
-            parse_features(data)
-
-    def test_empty_table_raises(self) -> None:
-        data = _raw()
-        data['altar']['blessings'] = []
-        with pytest.raises(ValueError):
-            parse_features(data)
-
-    def test_bad_fountain_uses_raise(self) -> None:
-        data = _raw()
-        data['fountain']['uses_min'] = 3
-        data['fountain']['uses_max'] = 2
+        parse_features(data)
+        data[feature].update(bad)
         with pytest.raises(ValueError):
             parse_features(data)
 

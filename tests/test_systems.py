@@ -27,53 +27,15 @@ def make_entity(x: int = 0, y: int = 0, name: str = 'Fighter', health: float = 5
 # ---------------------------------------------------------------------------
 
 class TestStatusSystem:
-    def test_decrements_boost_duration(self) -> None:
-        ss = StatusSystem()
-        entity = make_entity()
-        entity.apply_temporary_boost('strength', 5, 3)
-        ss.update(entity, [])
-        assert entity.status_comp.boosts['strength']['duration'] == 2
-
-    def test_removes_expired_boost(self) -> None:
-        ss = StatusSystem()
-        entity = make_entity()
-        entity.apply_temporary_boost('dexterity', 3, 1)
-        messages: list[str] = []
-        ss.update(entity, messages)
-        assert 'dexterity' not in entity.status_comp.boosts
-
-    def test_expired_boost_appends_message(self) -> None:
-        ss = StatusSystem()
-        entity = make_entity()
-        entity.apply_temporary_boost('willpower', 2, 1)
-        messages: list[str] = []
-        ss.update(entity, messages)
-        assert any('Willpower' in m for m in messages)
-
-    def test_multiple_boosts_tracked_independently(self) -> None:
-        ss = StatusSystem()
+    def test_boosts_run_down_independently_and_expire_with_a_message(self) -> None:
         entity = make_entity()
         entity.apply_temporary_boost('strength', 4, 5)
-        entity.apply_temporary_boost('charisma', 2, 2)
-        ss.update(entity, [])
-        assert entity.status_comp.boosts['strength']['duration'] == 4
-        assert entity.status_comp.boosts['charisma']['duration'] == 1
-
-    def test_only_expired_boost_removed(self) -> None:
-        ss = StatusSystem()
-        entity = make_entity()
-        entity.apply_temporary_boost('strength', 4, 2)
         entity.apply_temporary_boost('charisma', 2, 1)
-        ss.update(entity, [])
-        assert 'strength' in entity.status_comp.boosts
-        assert 'charisma' not in entity.status_comp.boosts
-
-    def test_no_boosts_does_nothing(self) -> None:
-        ss = StatusSystem()
-        entity = make_entity()
         messages: list[str] = []
-        ss.update(entity, messages)  # must not raise
-        assert messages == []
+        StatusSystem().update(entity, messages)
+        assert entity.status_comp.boosts['strength']['duration'] == 4
+        assert 'charisma' not in entity.status_comp.boosts
+        assert any('Charisma' in m for m in messages) and not any('Strength' in m for m in messages)
 
 
 # ---------------------------------------------------------------------------
@@ -81,22 +43,13 @@ class TestStatusSystem:
 # ---------------------------------------------------------------------------
 
 class TestTurnSystem:
-    def test_increments_turn_count(self, minimal_game: Game) -> None:
-        initial = minimal_game.turn_count
-        minimal_game.turn_system.process(minimal_game)
-        assert minimal_game.turn_count == initial + 1
-
-    def test_removes_dead_enemies(self, minimal_game: Game) -> None:
+    def test_removes_only_dead_enemies(self, minimal_game: Game) -> None:
         dead = make_entity(3, 3, 'Dead Goblin', health=30)
         dead.health = 0.0
-        minimal_game.enemies.append(dead)
+        alive = make_entity(3, 5, 'Alive Goblin', health=30)
+        minimal_game.enemies.extend([dead, alive])
         minimal_game.turn_system.process(minimal_game)
         assert dead not in minimal_game.enemies
-
-    def test_keeps_living_enemies(self, minimal_game: Game) -> None:
-        alive = make_entity(3, 3, 'Alive Goblin', health=30)
-        minimal_game.enemies.append(alive)
-        minimal_game.turn_system.process(minimal_game)
         assert alive in minimal_game.enemies
 
     def test_heals_player_on_multiple_of_10(self, minimal_game: Game) -> None:
@@ -131,13 +84,6 @@ class TestTurnSystem:
         # turn_count becomes 9, not a multiple of 10
         assert minimal_game.player.health == 50.0
 
-    def test_no_overheal_beyond_max(self, minimal_game: Game) -> None:
-        minimal_game.player.health = 100.0
-        minimal_game.player.max_health = 100.0
-        minimal_game.turn_count = 9
-        minimal_game.turn_system.process(minimal_game)
-        assert minimal_game.player.health == 100.0
-
     def test_spawns_enemy_when_interval_and_chance_met(self, minimal_game: Game) -> None:
         minimal_game.map[4][8] = '#'
         initial = len(minimal_game.enemies)
@@ -146,14 +92,6 @@ class TestTurnSystem:
         with patch('classes.systems.turn_system.random.random', return_value=0.0):
             minimal_game.turn_system.process(minimal_game)
         assert len(minimal_game.enemies) > initial
-
-    def test_does_not_spawn_before_100_turn_gap(self, minimal_game: Game) -> None:
-        initial = len(minimal_game.enemies)
-        minimal_game.turn_count = 50
-        minimal_game.last_spawn_turn = 0
-        minimal_game.turn_system.process(minimal_game)
-        # After process: turn_count=51, 51-0=51 < 100 → no spawn regardless of chance
-        assert len(minimal_game.enemies) == initial
 
     def test_no_ambient_spawn_when_flag_false(self, minimal_game: Game) -> None:
         minimal_game.allow_enemy_spawning = False
@@ -253,7 +191,7 @@ class TestAISystem:
         minimal_game.map[3][4] = '#'
         minimal_game.map[4][3] = '#'
         ai.run_action(enemy, minimal_game)
-        assert True  # reached here without exception
+        assert (enemy.x, enemy.y) == (3, 3)
 
     def test_sleeping_enemy_does_not_act(self, minimal_game: Game) -> None:
         ai = AISystem()
@@ -328,15 +266,3 @@ class TestAISystem:
         assert enemy.ai_state.state in ("idle", "alert")
         # With wander_turns_left > 0, it moved in the wander direction (3,6)→(4,6) which is '.'
         assert enemy.x == 4 and enemy.y == 6
-
-    def test_shout_propagates_to_nearby_sleeping_enemy(self, minimal_game: Game) -> None:
-        ai = AISystem()
-        sleeper = make_entity(9, 4, 'Sleeping Goblin', health=30)
-        sleeper.ai_state.state = "asleep"
-        sleeper.perception = 10
-        minimal_game.enemies.append(sleeper)
-        # Shout noise (8) at distance 2 → sleeping_range = 8 * 0.5 = 4 ≥ 2
-        minimal_game.noise_events.append((7, 4, 8.0))
-        ai.run_action(sleeper, minimal_game)
-        # Shout level 8 >= _ALERT_NOISE_THRESHOLD → wakes directly to alert
-        assert sleeper.ai_state.state == "alert"

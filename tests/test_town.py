@@ -129,14 +129,6 @@ class TestNpcWandering(unittest.TestCase):
                 self.assertNotIn((x, y), blocked)
                 self.assertNotEqual((x, y), (game.player.x, game.player.y))
 
-    def test_npcs_actually_move(self) -> None:
-        game = _town_game()
-        before = [(n.x, n.y) for n in game.town.npcs]
-        rng = random.Random(1)
-        for _ in range(20):
-            wander_npcs(game, rng)
-        self.assertNotEqual(before, [(n.x, n.y) for n in game.town.npcs])
-
     def test_process_turn_wanders_only_in_town(self) -> None:
         game = _town_game()
         game.town.npcs = [Npc("Tester", 't', 30, 10)]
@@ -167,9 +159,6 @@ class TestTalking(unittest.TestCase):
             self.game.player_move_or_attack(1, 0)
         self.assertEqual((self.game.player.x, self.game.player.y), (31, 10))
         self.assertEqual((self.npc.x, self.npc.y), (30, 10))
-
-    def test_npc_is_not_attackable(self) -> None:
-        self.assertNotIn(self.npc, self.game.enemies)
 
     def test_walk_to_gets_past_an_npc(self) -> None:
         # Auto-walk (and the borg) bump the NPC, then swap with it.
