@@ -474,7 +474,7 @@ def test_confusion_spoils_a_lunge(game: Game) -> None:
 
 def test_both_hands_need_two_weapons_and_a_feint_opens_one_blow(game: Game) -> None:
     give(game, 'cross_cut', 'feint')
-    game.player.skills.values['Backstab'] = 1000
+    game.player.skills.values['Backstab'] = 700
     foe = add_monster(game, 6, 5)
     assert not perks.use(game, PERKS['cross_cut'], (6, 5)) and 'a melee weapon in each hand' in texts(game)
     wield_both(game)
@@ -484,7 +484,7 @@ def test_both_hands_need_two_weapons_and_a_feint_opens_one_blow(game: Game) -> N
         assert skill_system.is_unaware(foe) and foe.ai_state.state == 'alert'
         assert perks.use(game, PERKS['cross_cut'], (6, 5))
     assert texts(game).count('(sneak attack)') == 1 and 'with the off hand' in texts(game)
-    assert not skill_system.is_unaware(foe)
+    assert not skill_system.is_unaware(foe) and game.player.skills.progress.get('Backstab', 0) == 0
 
 
 def test_banish_sends_a_foe_far_off_but_not_a_boss(game: Game) -> None:

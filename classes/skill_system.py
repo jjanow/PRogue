@@ -78,7 +78,8 @@ GAIN_EVENTS = frozenset({
 
 # AI states in which a monster is unaware of the player (Backstab applies).
 UNAWARE_STATES = frozenset({'asleep', 'idle'})
-UNAWARE_EFFECTS = ('sleep', 'off_guard')
+OFF_GUARD = 'off_guard'
+UNAWARE_EFFECTS = ('sleep', OFF_GUARD)
 
 
 @dataclass(frozen=True)

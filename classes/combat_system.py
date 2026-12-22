@@ -51,7 +51,7 @@ class CombatSystem:
         if attacker.skills.learns:
             against = skills.creature_difficulty(defender)
             lessons += skills.practice(attacker, skills.weapon_skill(weapon), 'weapon_hit', against, defender, hit)
-            if unaware:
+            if unaware and not defender.has_effect(skills.OFF_GUARD):  # an opening made in a fight teaches no sneaking
                 lessons += skills.practice(attacker, skills.BACKSTAB, 'backstab_hit', against, defender, hit)
             if offhand:
                 lessons += skills.practice(attacker, skills.DUAL_WIELDING, 'offhand_hit', against, defender, hit)
