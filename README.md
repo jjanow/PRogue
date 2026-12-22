@@ -274,7 +274,7 @@ Every entity in the game (players and monsters) has eight primary stats:
 | **Appearance** | Shopkeepers favour good looks: each point above 10 takes 1% off shop prices and adds to what you are paid (at most 5% either way), on top of Charisma |
 | **Perception** | Sight outside lit rooms (3 tiles at 10, one more per 4 points, 2 to 5; from a room you see one tile less down a corridor), finding traps, and telling whether a monster is asleep: you can tell it is asleep within 6 tiles at Perception 10, one more per 2 points (at least 2); farther off, look says "too far to tell if it sleeps" for a sleeping or wandering monster, and a sleeper is not highlighted |
 
-The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, mana and location, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and "Poisoned" when poisoned.
+The status bar at the bottom of the screen shows your current HP, total damage, total defense, character level, XP, mana and location, plus your hunger state (Satiated, Hungry, Weak, Fainting, Starving; nothing when Normal) and every status effect on you ("Poisoned", "Stunned", "Str +3"). What doesn't fit goes on the line below the second one.
 
 ### Combat
 
@@ -315,10 +315,15 @@ Skills (`data/skills.json`) have ranks 0 to 10. A skill rises by practice: every
 
 **Locked doors.** Some treasure rooms have their doors locked (drawn as a yellow `+`; look says "a locked door"). A locked door never stands between the stairs or blocks any other part of the level. Walk into it (or `o`) to work on it; it takes a turn. With Lockpicking (rank 1 or more) you pick the lock: 30% + 3% per point of Dexterity over 10 + 8% per rank − 1% per dungeon level (5% to 95%); a failure makes a little noise. Without Lockpicking, or when bashing is likelier to work, you bash it: 15% + 3% per point of Strength over 10 (5% to 60%), and every try is loud. Monsters can't open locked doors, and auto-explore and auto-walk go around them.
 
-### Hunger and Poison
+### Hunger, Poison and Other Effects
 
 - **Hunger** rises over time and food lowers it. Weak and Fainting lower Strength and Dexterity, Fainting can make you lose a turn, and Starving deals 1 damage per turn until you eat. A Food Ration keeps you fed for about 1,500 turns (Elven Waybread 2,500, Wild Berries 500), and a level holds one about three times in four. Rates and thresholds live in `data/status.json`.
 - **Poison** deals damage each turn until it wears off or an Antidote cures it.
+- **Status effects** are timed and work the same on you and on monsters. The status bar names each one on you, and look (`x`) names those on a monster.
+  - *Damage and healing:* poison, burning and bleeding hurt each turn (new wounds add to the bleeding); regeneration heals.
+  - *Loss of control:* **stunned** and **asleep** creatures lose their turns (any damage wakes a sleeper). A **frightened** one can't strike in melee, and monsters run. A **charmed** one does no harm: a charmed monster fights the others for you until it is hurt. A **confused** one goes and aims in random directions half the time. A **rooted** one can't leave its spot, and a **blind** one sees only what is next to it.
+  - *Others:* **slowed** and **chilled** creatures act half as often (chill also costs 4 Dexterity), **hasted** ones more often. A **silenced** one can't cast, an **invisible** one is seen only from the next tile, and a **shielded** one has more defense.
+  - Bosses (named monsters) lose control for half as long. When a loss of control ends on a boss or on you, a few **steadfast** turns follow in which no new one takes hold.
 - **Resting** stops when you take poison or starvation damage, or when hunger worsens to Weak or beyond.
 
 ### Traps
@@ -571,7 +576,7 @@ Six playable races are available, each with stat modifiers applied during charac
 
 ### Save System
 
-The game supports up to 10 named save slots stored as JSON files in the `saves/` folder of your per-user folder. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown. Saves record the run's data packs and their versions (version 2.22); older saves load as base-game runs, and a save whose pack is missing or incompatible is refused with the pack named and left unchanged. Pack scripts' state is saved too (version 2.23). Version 2.24 saves which dungeons you have conquered; older saves load with every side dungeon conquered, so the Crypt is not sealed for runs begun before the seal. Version 2.25 adds the generated world's terrain; older saves keep their valley.
+The game supports up to 10 named save slots stored as JSON files in the `saves/` folder of your per-user folder. Saves record the full game state: player stats, class, skills (ranks, practice, unspent points), inventory, equipment, the identification table (appearances and which kinds you know), the dungeon map, explored/visible tile arrays, all floor items, all live enemies (with the armour and potions they picked up), staircase positions, shops and their stock, room feature uses and piety, the traps and locked doors on each level (traps found or not), every other visited dungeon level (map, explored tiles, items, monsters, traps, stairs, shops, used room features), turn count, the message log, and playtime. The map and boolean grids are compacted to strings before writing. Saves from before version 2.7 had traps drawn into the map as `^`; they load with each of those as a found dart trap. Saves from before 2.8 load with no skill ranks, the skill points of the levels already gained, and no locked doors. Saves from before 2.9 load with no class. Saves from before 2.10 load as never played by the borg. Saves from before 2.11 load with every level in the plain halls theme (the way they were generated). Saves from before 2.12 give their monsters the door and item abilities of their kind. Town life (the bank, your quests, the board's notices and the townsfolk) is saved too; saves from before 2.13 load with an empty bank and no quests, and a save made in town gets the quest board, the bank and the townsfolk. The run seed and the random-number state are saved, so a loaded game continues exactly as it would have; saves from before 2.14 show the seed as unknown. Saves record the run's data packs and their versions (version 2.22); older saves load as base-game runs, and a save whose pack is missing or incompatible is refused with the pack named and left unchanged. Pack scripts' state is saved too (version 2.23). Version 2.24 saves which dungeons you have conquered; older saves load with every side dungeon conquered, so the Crypt is not sealed for runs begun before the seal. Version 2.25 adds the generated world's terrain; older saves keep their valley. Version 2.27 stores all status effects in one list; poison, boosts, burns and chills in older saves carry over with the turns they had left.
 
 Saves are written to a temporary file first and then swapped in, so a crash or power cut while saving leaves the old save intact. If the game crashes, it saves your run to `saves/crash_save.json` in your per-user folder (your own slots are not touched), writes the error to `saves/crash-<date>-<time>.log`, and prints where both went. Load the crash save from the main menu with `2` then `c`; saving it to a slot removes it, and it is deleted if you die playing it. To throw it away, use **3) Manage Save Games**, `d`, then `c`.
 
@@ -639,7 +644,7 @@ PRogue/
 │   ├── test_keybindings_loader.py  test_map_generator.py  test_map_view.py  test_message_log.py
 │   ├── test_level_state.py  test_monster_loader.py  test_morgue.py
 │   ├── test_save_manager.py  test_static_map.py
-│   ├── test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
+│   ├── test_effects.py  test_status_system.py  test_systems.py  test_targeting.py  test_victory.py
 │   └── test_abilities.py  test_monster_data.py  test_ranged.py  test_shop.py  test_features.py  test_traps.py
 │       test_stat_effects.py  test_skill_system.py  test_locks.py  test_class_loader.py  test_town.py  test_quests.py
 │       test_dungeon_themes.py  test_ecology.py  test_data_packs.py
@@ -668,6 +673,7 @@ PRogue/
 │   ├── hints.py           # One-time tutorial hints
 │   ├── item.py            # Item and Equipment data classes; serialization to/from dict
 │   ├── item_loader.py     # Loads consumables, equipment and materials from data/; builds effect lambdas
+│   ├── effects.py         # Status effects for the player and monsters: apply, query, remove, tick, time away
 │   ├── equipment_affixes.py # Equipment modifications, enchantments and their runtime effects
 │   ├── identification.py  # Unidentified appearances, known item kinds, enchantment and curse rolls
 │   ├── monster_loader.py  # Loads monster templates from data/monsters/; creates loot lists
@@ -689,7 +695,7 @@ PRogue/
 │   ├── systems/           # ECS systems operating on entities each turn
 │   │   ├── turn_system.py    # Energy-based turn loop; passive regen; enemy spawning
 │   │   ├── ai_system.py      # Enemy AI: sleep/idle/alert states, noise, chasing and melee
-│   │   └── status_system.py  # Ticks attribute boosts, hunger and poison
+│   │   └── status_system.py  # Ticks hunger and the status effects
 │   └── __init__.py
 └── data/                  # Game data (JSON); edit these to add content without touching code
     ├── keybindings.json    # Key for every action
@@ -704,6 +710,7 @@ PRogue/
     ├── game.json           # Run settings (final_depth)
     ├── dungeon_themes.json # Themes (layout, monster archetypes, room mix, wall colour), depth bands, special levels
     ├── status.json         # Hunger states and rates, poison defaults
+    ├── effects.json        # Status effects: turns, stacking, resistance, what each does, messages
     ├── traps.json          # Trap kinds, detection and disarm tuning, traps per level
     ├── maps/
     │   ├── town.json            # Millhaven layout and services
@@ -751,14 +758,15 @@ Because all game data lives in JSON files under `data/`, new content can be adde
   - `ranged`: `{"damage": {"min": 1, "max": 6}, "range": 7, "ammo_name": "arrow"}`
   - `spells`: a list of spell ids the monster casts
   - `mana`: a fixed mana pool for a caster (default: sized by its Intelligence and level)
-  - `on_hit`: a list of `{"effect": "poison", "amount": 2, "duration": 5, "chance": 0.5}`; effects are `poison` (`amount` per turn for `duration` turns), `drain` (lowers `stat` by `amount`) and `steal_gold` (up to `amount`)
+  - `on_hit`: a list of `{"effect": "poison", "amount": 2, "duration": 5, "chance": 0.5}`; effects are `poison` (`amount` per turn for `duration` turns), `drain` (lowers `stat` by `amount`) `steal_gold` (up to `amount`) and `status` (the status effect named by `status`, of magnitude `amount`)
   - `flee_below_hp`: flee below this fraction of max health, e.g. `0.25`
   - `resistances`: e.g. `{"physical": 0.5, "poison": 1.0}` (fraction ignored; negative for a weakness)
-  - `flags`: any of `regenerates`, `pack`, `invisible`, `never_sleeps`, `opens_doors`, `uses_items` (humanoids get `opens_doors` and `uses_items` and undead `opens_doors` from their `archetype`)
+  - `flags`: any of `regenerates`, `pack`, `invisible`, `never_sleeps`, `opens_doors`, `uses_items`, `boss` (resists loss of control, as named monsters do) (humanoids get `opens_doors` and `uses_items` and undead `opens_doors` from their `archetype`)
 
   An unknown flag or effect stops the game at load with an error naming the monster.
 - **New item**: add an entry to the relevant file in `data/items/` with the required fields (`name`, `slot` or `type`, `body_part`, and stat fields). A weapon or missile weapon also names its `skill` (a skill from `data/skills.json`, e.g. `"Swords"`, `"Archery"`).
 - **New skill**: add an entry to `skills` in `data/skills.json` with `name`, `cost_multiplier` and `description` (a magic skill also names its spell `school`). A skill does something only once code reads its rank; weapon skills need nothing more than weapons naming them.
+- **New status effect**: add a record to `data/effects.json` with an `id` and any of: `label` (status bar), default `turns` and `magnitude`, `stacking` (`max`: the longer turns and the greater magnitude, each on its own; `replace`; `add`: magnitudes add up), `resist` (the resistance that stops it when 1.0; defaults to its `damage` type, else its `id`), `damage` (a damage type, `magnitude` HP a turn) or `heals`, `stat` (the stat its `magnitude` is added to), `stats` (fixed changes), `speed_factor`, `prevents` (`act`, `move`, `melee`, `shoot`, `cast`, `see`), `behavior` (`flee`, `serve`, `stumble`), `control` (loss of control: shorter on bosses, then a few steadfast turns), `blocks_control`, `invisible`, `ends_when_hurt`, `clears_when_away` and `text` (`start`, `tick`, `end` and the same with `_other` for monsters, plus `refuse`; `{name}` and `{amount}` are filled in). Spells use it with `"effect": "status", "status": "<id>"` (their `duration` and `power` set turns and magnitude), monsters through `on_hit`. An unknown key or rule stops the game at load.
 - **New material**: add an entry to `data/materials/materials.json` with `name` and `power`.
 - **New race**: add an entry to `data/races.json` with `name` and `bonuses` (a dict of stat names to integer offsets).
 - For a **new class**, add an entry to `classes` in `data/classes.json` with `name`, `description`, `kit` (item names with optional counts as `{"name", "count"}`, and equipment names like `"Crude Arming Sword"` or a bare template name in Crude), `skills` (starting ranks), `aptitudes` (skill cost multipliers), `spells` (spell ids), `bonuses` (stat offsets), and `gold`. Set `mana_regen_bonus` to grant extra mana per player turn. It defaults to zero. An unknown skill, spell, item or stat stops the game at load. `free_skill_picks` at the top sets how many extra skills a new character picks.
