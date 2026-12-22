@@ -152,7 +152,7 @@ def field_scene(g: Game, perk: Perk) -> dict[str, Any] | None:
             perks.settle(g)
         with patch('classes.rng.random', return_value=0.0):
             AISystem().run_action(foe, g)  # type: ignore[arg-type]
-        return {'me': p.health, 'wary': p.has_effect('wary')}
+        return {'me': p.health, 'on_guard': p.has_effect('on_guard')}
     if 'spare_item' in names:
         potion = supply('Health Potion')
         p.add_item(potion)

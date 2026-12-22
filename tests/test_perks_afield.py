@@ -42,7 +42,7 @@ def test_sharp_ears_hear_everything_and_give_a_guard(game: Game) -> None:
         game._hear_arrival(creature(game, 'Wolf', 30, 5))
     perks.settle(game)
     assert 'You hear a Wolf to the east' in texts(game) and p.defense == defense + 3
-    assert p.status_comp.turns('wary') == 30 and perks.damage_taken(p, 100, perks.Moment('spell')) == 90
+    assert p.status_comp.turns('on_guard') == 30 and perks.damage_taken(p, 100, perks.Moment('spell')) == 90
 
 
 @pytest.mark.parametrize('distance, found', [(8, True), (9, False)])

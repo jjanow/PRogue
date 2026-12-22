@@ -15,6 +15,9 @@ A tile without art of its own uses the next key in its chain, then the map glyph
   player is `player.world`. The bundled tileset gives both places the same figures; another tileset can differ.
 - A shopkeeper tries `<context>.shopkeeper.<shop id>` (the shop's sign, such as `town.shopkeeper.armorer`), then
   `<context>.shopkeeper`. A shop added by a mod uses the generic merchant until a tileset gives it a sign.
+- A trainer tries `npc.trainer.<trainer id>` (the `id` in `trainers.json`, such as `npc.trainer.healer`), then
+  `npc.trainer`, then `npc`. The nine trainers of the game have their own art; one added by a mod looks like other
+  townsfolk until a tileset draws it.
 - Any other ID drops its last dotted part: `dungeon.wall.halls` uses `dungeon.wall`. The other six dungeon themes
   have walls of their own.
 - Herbs, unclassified equipment and other floor items keep their glyphs. An emptied fountain or picked herb bush

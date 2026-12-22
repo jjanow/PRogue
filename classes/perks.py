@@ -22,6 +22,9 @@ prevent damage use a modifier. While the queue runs nothing new is queued: what 
 trigger never sets off another perk. An active perk's attacks do set off triggers. A dead player's
 triggers are dropped.
 
+A mastery's abilities (``classes/masteries.py``) are perks too, kept in ``MASTERED``: from the moment
+one opens it is in ``chosen`` with the rest.
+
 Without chosen perks every function here returns at once and draws no random number.
 """
 from __future__ import annotations
@@ -38,7 +41,9 @@ from classes import rng as random
 from classes.bonuses import PROVIDERS, Source, modifier as bonus_kind
 from classes.dungeon_themes import ARCHETYPES
 from classes.ecs import ACTION_COST
-from classes.skill_system import SKILL_CONFIG, bargain_factor, is_unaware, skill_names, value
+from classes.skill_system import (
+    HEAVY_ARMOUR, LIGHT_ARMOUR, SKILL_CONFIG, UNARMED, armour_skill, bargain_factor, is_unaware, skill_names, value,
+)
 from classes.targeting import chebyshev, enemy_seen
 
 if TYPE_CHECKING:
@@ -109,6 +114,9 @@ MODIFIERS: dict[str, str] = {
     'camp': 'chance that a wandering monster comes while you rest (0 to 1)',
 }
 
+# The least share of a hit or spell that all of a character's perks together leave (none could end near 0).
+LEAST_TAKEN = 0.25
+
 TARGETS = ('self', 'foe', 'tile')
 HANDS = {'main': (False,), 'off': (True,), 'both': (False, True)}  # is it the off hand's blow?
 # Whom an action reaches: the event's or active's creature, you, monsters next to you, those next
@@ -151,8 +159,20 @@ def apart(one: Entity, other: Entity) -> int:
 
 
 def _wields(owner: Entity, skill: str) -> bool:
+    if skill == UNARMED:
+        return owner.melee_weapon is None
     return any(slot['name'] in ('weapon', 'missile weapon') and slot['item'] is not None
                and slot['item'].skill == skill for slot in owner.equipment.values())
+
+
+def _moved(owner: Entity) -> bool:
+    """True if the owner is not where its last turn ended."""
+    return owner.perks.spot not in (None, (owner.x, owner.y))
+
+
+def _stood(owner: Entity) -> int:
+    """Turns in a row on this tile, the one under way included; 0 in a turn the owner moved."""
+    return 0 if _moved(owner) else owner.perks.stood + 1
 
 
 def _hindered(entity: Optional[Entity]) -> bool:
@@ -177,8 +197,14 @@ class Condition:
 CONDITIONS: dict[str, Condition] = {
     'attack': Condition(str, lambda o, m, v: m.attack == v, '`melee`, `ranged` or `spell`'),
     'skill': Condition(str, lambda o, m, v: m.skill == v, 'the attack or spell uses this skill'),
-    'wields': Condition(str, lambda o, m, v: _wields(o, v), 'you wield a weapon of this skill'),
+    'wields': Condition(str, lambda o, m, v: _wields(o, v), 'you wield a weapon of this skill (`Unarmed`: no melee weapon)'),
     'shield': Condition(bool, lambda o, m, v: (o.worn_shield is not None) == v, 'you wear a shield'),
+    'light_armour': Condition(bool, lambda o, m, v: (armour_skill(o) == LIGHT_ARMOUR) == v, 'you wear light body armour'),
+    'heavy_armour': Condition(bool, lambda o, m, v: (armour_skill(o) == HEAVY_ARMOUR) == v, 'you wear heavy body armour'),
+    'moved': Condition(bool, lambda o, m, v: _moved(o) == v,
+                       'you moved this turn (for what monsters do; on your own next turn it is over)'),
+    'still': Condition(float, lambda o, m, v: _stood(o) >= v,
+                       'you have been on this tile for at least this many turns, the one under way included'),
     'two_weapons': Condition(bool, lambda o, m, v: (o.melee_weapon is not None and o.offhand_weapon is not None) == v,
                              'you wield a melee weapon in each hand'),
     'offhand': Condition(bool, lambda o, m, v: m.offhand == v, 'the blow came from your off hand'),
@@ -191,6 +217,7 @@ CONDITIONS: dict[str, Condition] = {
     'target_below': Condition(float, lambda o, m, v: m.target is not None and _share(m.target) < v,
                               "the target has less than this share of its health"),
     'self_below': Condition(float, lambda o, m, v: _share(o) < v, 'you have less than this share of your health'),
+    'mana_above': Condition(float, lambda o, m, v: o.mana >= v * o.max_mana, 'you have at least this share of your mana'),
     'within': Condition(float, lambda o, m, v: m.distance <= v, 'the target is at most this many tiles away'),
     'target_has': Condition(str, lambda o, m, v: m.target is not None and m.target.has_effect(v),
                             'this status effect is on the target (or on the creature that attacks you)'),
@@ -202,11 +229,16 @@ CONDITIONS: dict[str, Condition] = {
                              'the full health of the creature is at least this share of yours'),
     'self_has': Condition(str, lambda o, m, v: o.has_effect(v), 'this status effect is on you'),
     'self_lacks': Condition(str, lambda o, m, v: not o.has_effect(v), 'this status effect is not on you'),
+    'foes_at_least': Condition(float, lambda o, m, v: o.perks.foes_near() >= v,
+                               'at least this many monsters are next to you'),
+    'foes_at_most': Condition(float, lambda o, m, v: o.perks.foes_near() <= v,
+                              'at most this many monsters are next to you'),
 }
 
 
 # Conditions a bonus may have: they look at the character alone, at any time.
-LASTING = frozenset({'wields', 'shield', 'two_weapons', 'self_below', 'self_has'})
+LASTING = frozenset({'wields', 'shield', 'light_armour', 'heavy_armour', 'two_weapons', 'moved', 'still', 'self_below',
+                     'mana_above', 'self_has', 'self_lacks', 'foes_at_least', 'foes_at_most'})
 
 
 def matches(when: dict[str, Any], owner: Entity, moment: Moment) -> bool:
@@ -264,10 +296,12 @@ class Perk:
     modifiers: tuple[Modifier, ...]
     triggers: tuple[Trigger, ...]
     active: Optional[Active]
+    # The mastery it belongs to. Then ``skill`` is empty and ``milestone`` what both its skills need.
+    mastery: str = ''
 
     @property
     def slot(self) -> str:
-        return slot_key(self.skill, self.milestone)
+        return slot_key(self.skill, self.milestone) if not self.mastery else f"{self.mastery}/{self.id}"
 
     def actions(self) -> Iterator[dict[str, Any]]:
         for trigger in self.triggers:
@@ -331,16 +365,18 @@ def _parse_actions(where: str, raw: Sequence[dict[str, Any]], aimed: bool) -> tu
     return tuple(dict(action) for action in raw)
 
 
-def parse_perk(data: dict[str, Any]) -> Perk:
-    """One perk from its JSON record; ``ValueError`` for anything unknown or missing."""
+def parse_perk(data: dict[str, Any], mastery: str = '') -> Perk:
+    """One perk from its JSON record; ``ValueError`` for anything unknown or missing. An ability of
+    a ``mastery`` has ``at`` instead of ``skill`` and ``milestone``."""
     perk_id = str(data['id'])
     where = f"Perk {perk_id!r}"
-    _check_keys(where, data, ('id', 'name', 'skill', 'milestone', 'description', 'text', 'cooldown', 'bonuses',
+    place = ('at',) if mastery else ('skill', 'milestone')
+    _check_keys(where, data, ('id', 'name', *place, 'description', 'text', 'cooldown', 'bonuses',
                               'modifiers', 'triggers', 'active'))
-    skill, milestone = str(data['skill']), int(data['milestone'])
-    if skill not in SKILL_CONFIG.skills:
+    skill, milestone = ('', int(data['at'])) if mastery else (str(data['skill']), int(data['milestone']))
+    if not mastery and skill not in SKILL_CONFIG.skills:
         raise ValueError(f"{where}: unknown skill {skill!r}")
-    if milestone not in MILESTONES:
+    if not mastery and milestone not in MILESTONES:
         raise ValueError(f"{where}: milestone must be one of {list(MILESTONES)}")
     bonuses: list[Bonus] = []
     for raw in data.get('bonuses', []):
@@ -394,7 +430,7 @@ def parse_perk(data: dict[str, Any]) -> Perk:
     if not (bonuses or modifiers or triggers or active):
         raise ValueError(f"{where}: needs bonuses, modifiers, triggers or active")
     return Perk(perk_id, str(data['name']), skill, milestone, str(data['description']), str(data.get('text', '')),
-                cooldown, tuple(bonuses), tuple(modifiers), tuple(triggers), active)
+                cooldown, tuple(bonuses), tuple(modifiers), tuple(triggers), active, mastery)
 
 
 def status_ids(perk: Perk) -> set[str]:
@@ -411,12 +447,14 @@ def status_ids(perk: Perk) -> set[str]:
     return found
 
 
-def perks_from_records(raw: Sequence[dict[str, Any]], statuses: Optional[set[str]] = None) -> dict[str, Perk]:
-    """Perks by ID in data order. ``statuses`` are the known effect IDs (default: those loaded)."""
+def perks_from_records(raw: Sequence[dict[str, Any]], statuses: Optional[set[str]] = None,
+                       mastery: str = '') -> dict[str, Perk]:
+    """Perks (or the abilities of a ``mastery``) by ID in data order. ``statuses`` are the known
+    effect IDs (default: those loaded)."""
     known = set(effects.EFFECTS) if statuses is None else statuses
     perks: dict[str, Perk] = {}
     for entry in raw:
-        perk = parse_perk(entry)
+        perk = parse_perk(entry, mastery)
         if perk.id in perks:
             raise ValueError(f"perk ID {perk.id!r} is used twice")
         missing = sorted(status_ids(perk) - known)
@@ -439,9 +477,13 @@ def options(skill: str, milestone: int) -> list[Perk]:
     return [p for p in PERKS.values() if p.skill == skill and p.milestone == milestone]
 
 
+def find(perk_id: str) -> Optional[Perk]:
+    return PERKS.get(perk_id) or MASTERED.get(perk_id)
+
+
 def owned(entity: Entity) -> list[Perk]:
-    """The entity's perks, in the order it chose them."""
-    return [PERKS[perk_id] for perk_id in entity.perks.chosen if perk_id in PERKS]
+    """The entity's perks and its mastery's abilities, in the order it got them."""
+    return [perk for perk_id in entity.perks.chosen if (perk := find(perk_id)) is not None]
 
 
 def pending(entity: Entity) -> list[tuple[str, int]]:
@@ -479,19 +521,23 @@ def announce(entity: Entity, messages: list[str], key: str) -> None:
 
 def perks_to_dict(entity: Entity) -> dict[str, Any]:
     p = entity.perks
-    return {'chosen': list(p.chosen), 'cooldowns': dict(p.cooldowns), 'announced': list(p.announced)}
+    return {'chosen': list(p.chosen), 'cooldowns': dict(p.cooldowns), 'announced': list(p.announced),
+            'mastery': p.mastery}
 
 
 def perks_from_dict(entity: Entity, data: dict[str, Any]) -> None:
     """Restore ``perks_to_dict`` output. A perk no longer in the data is dropped and its choice
-    opens again; so is a second perk of one slot."""
+    opens again; so is a second perk of one slot. The same goes for a mastery and its abilities."""
     p = entity.perks
+    mastery = str(data.get('mastery', ''))
+    p.mastery = mastery if any(ability.mastery == mastery for ability in MASTERED.values()) else ''
     p.chosen, p.cooldowns, p.announced = [], {}, [str(s) for s in data.get('announced', [])]
     p.queue, p.settling, p.tuning, p.checked = [], False, {}, -1
+    p.spot, p.stood = None, 0
     slots: set[str] = set()
     for perk_id in data.get('chosen', []):
-        perk = PERKS.get(str(perk_id))
-        if perk is not None and perk.slot not in slots:
+        perk = find(str(perk_id))
+        if perk is not None and perk.slot not in slots and perk.mastery in ('', p.mastery):
             slots.add(perk.slot)
             p.chosen.append(perk.id)
     p.cooldowns = {str(k): int(v) for k, v in dict(data.get('cooldowns', {})).items() if k in p.chosen}
@@ -562,10 +608,11 @@ def armor_against(attacker: Entity, defender: Entity, attack: Moment) -> int:
 
 
 def damage_taken(defender: Entity, dealt: int, against: Moment) -> int:
-    """``dealt`` damage after the defender's perks: at least 1 if any was dealt."""
+    """``dealt`` damage after the defender's perks: at least 1 if any was dealt, and never under
+    ``LEAST_TAKEN`` of it, however many perks add up."""
     if dealt <= 0 or not defender.perks.chosen:
         return dealt
-    return max(1, round(modify(defender, 'taken', dealt, against)))
+    return max(1, round(max(LEAST_TAKEN * dealt, modify(defender, 'taken', dealt, against))))
 
 
 def healed(entity: Entity, amount: float) -> float:
@@ -615,6 +662,8 @@ def settle(game: Game) -> None:
             perk, trigger, moment = component.queue.pop(0)
             if perk.active is None and component.cooldowns.get(perk.id):
                 continue
+            if 'self_has' in trigger.when and not player.has_effect(trigger.when['self_has']):
+                continue  # an earlier trigger used it up: a charge goes into one blow, not two
             if trigger.chance < 1 and random.random() >= trigger.chance:
                 continue
             if _run(game, perk, trigger.do, moment):
@@ -627,8 +676,10 @@ def settle(game: Game) -> None:
 
 
 def tick(game: Game) -> None:
-    """One turn passed: cooldowns count down."""
-    cooldowns = game.player.perks.cooldowns
+    """One turn passed: cooldowns count down, and where it ended is noted."""
+    player = game.player
+    player.perks.spot, player.perks.stood = (player.x, player.y), _stood(player)
+    cooldowns = player.perks.cooldowns
     for perk_id in list(cooldowns):
         cooldowns[perk_id] -= 1
         if cooldowns[perk_id] <= 0:
@@ -775,7 +826,7 @@ def _damage(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Direct damage: ``amount`` plus ``per_level`` for each character level, less resistance."""
     player = game.player
     amount = float(action.get('amount', 0)) + float(action.get('per_level', 0)) * player.level
-    for target in recipients(game, action, moment):
+    for target in recipients(game, action, moment)[:int(action.get('max', 99))]:
         dealt = target.resisted(str(action.get('type', 'physical')), amount)
         if dealt <= 0:
             game.messages.append(f"{target.name} is unharmed.")
@@ -816,7 +867,9 @@ def _heal(game: Game, action: dict[str, Any], moment: Moment) -> None:
 
 
 def _mana(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    game.player.mana = min(game.player.max_mana, game.player.mana + float(action['amount']))
+    """Restore ``amount`` mana plus ``share`` of the maximum."""
+    player = game.player
+    player.mana = min(player.max_mana, player.mana + float(action.get('amount', 0)) + float(action.get('share', 0)) * player.max_mana)
 
 
 def _landing(game: Game, moment: Moment) -> Optional[tuple[int, int]]:
@@ -861,15 +914,73 @@ def _move_to(game: Game, spot: tuple[int, int]) -> None:
         traps.trigger_trap(game, trap)
 
 
+def _beyond(game: Game, one: Entity, other: Entity, tiles: int) -> Optional[tuple[int, int]]:
+    """The last free tile of up to ``tiles`` behind ``other``, in line from ``one`` next to it."""
+    if apart(one, other) != 1:
+        return None
+    dx, dy = other.x - one.x, other.y - one.y
+    spot = None
+    for n in range(1, tiles + 1):
+        ahead = (other.x + dx * n, other.y + dy * n)
+        if not free_tile(game, *ahead):
+            break
+        spot = ahead
+    return spot
+
+
+def _vault(game: Game, action: dict[str, Any], moment: Moment) -> Optional[tuple[int, int]]:
+    """Where a leap ends: up to ``tiles`` straight away from the target, or with ``over`` beyond it."""
+    player, target = game.player, moment.target
+    if target is None:
+        return None
+    pair = (player, target) if action.get('over') else (target, player)
+    return _beyond(game, *pair, int(action['tiles']))
+
+
+def _leap(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    spot = _vault(game, action, moment)
+    if spot is not None:
+        _move_to(game, spot)
+
+
+def _swappable(game: Game, action: dict[str, Any], moment: Moment) -> bool:
+    target = moment.target
+    return (target is not None and _alive(game, target) and apart(game.player, target) == 1
+            and effects.blocker(target, 'move') is None and free_tile(game, game.player.x, game.player.y))
+
+
+def _swap(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Trade places with a creature next to you."""
+    player, target = game.player, moment.target
+    if target is not None:
+        spot = (target.x, target.y)
+        target.x, target.y = player.x, player.y
+        _move_to(game, spot)
+
+
+def _pushes(game: Game, action: dict[str, Any], moment: Moment) -> bool:
+    """Someone to push; to throw ``over`` you, someone free to move and room behind you."""
+    return any(not action.get('over') or effects.blocker(e, 'move') is None
+               and _beyond(game, e, game.player, int(action['tiles'])) is not None
+               for e in recipients(game, action, moment))
+
+
 def _push(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Drive a creature up to ``tiles`` straight away from you, or with a number below 0 drag it
-    along the line to you, until something is in the way or it is next to you. One held fast stays."""
+    along the line to you, until something is in the way or it is next to you. With ``over`` it is
+    thrown over you, to land up to ``tiles`` behind you. One held fast stays."""
     from classes.targeting import blocking_tiles, project_path
     here, tiles = (game.player.x, game.player.y), int(action['tiles'])
     for target in recipients(game, action, moment):
         if effects.blocker(target, 'move') is not None:
             continue
         start = (target.x, target.y)
+        if action.get('over'):
+            landing = _beyond(game, target, game.player, tiles)
+            if landing is not None:
+                target.x, target.y = landing
+                game.messages.append(f"{target.name} is thrown over your shoulder.")
+            continue
         if tiles > 0:
             dx, dy = ((d > 0) - (d < 0) for d in (start[0] - here[0], start[1] - here[1]))
             path = [(start[0] + dx * n, start[1] + dy * n) for n in range(1, tiles + 1)]
@@ -1025,16 +1136,19 @@ ACTIONS: dict[str, Action] = {
                     possible=_can_shoot, needs='shoot'),
     'throw': Action(_shoot, _STRIKE | {'max'}, 'target',
                     possible=_can_shoot, needs='shoot'),
-    'push': Action(_push, frozenset({'to', 'tiles'}), 'target', frozenset({'tiles'}),
-                   possible=_reaches),
-    'damage': Action(_damage, frozenset({'to', 'amount', 'per_level', 'type'}), 'target', frozenset({'amount'}),
+    'push': Action(_push, frozenset({'to', 'tiles', 'over'}), 'target', frozenset({'tiles'}),
+                   possible=_pushes),
+    'damage': Action(_damage, frozenset({'to', 'amount', 'per_level', 'type', 'max'}), 'target', frozenset({'amount'}),
                      possible=_reaches, needs='melee'),
     'status': Action(_status, frozenset({'to', 'status', 'turns', 'magnitude', 'range'}), 'target',
                      frozenset({'status'}), possible=_reaches),
     'cure': Action(_cure, frozenset({'effects', 'control'})),
     'heal': Action(_heal, frozenset({'amount', 'share'})),
-    'mana': Action(_mana, frozenset({'amount'}), required=frozenset({'amount'})),
+    'mana': Action(_mana, frozenset({'amount', 'share'})),
     'dash': Action(_dash, frozenset(), needs='move', possible=lambda g, a, m: _landing(g, m) is not None),
+    'leap': Action(_leap, frozenset({'tiles', 'over'}), required=frozenset({'tiles'}), needs='move',
+                   possible=lambda g, a, m: _vault(g, a, m) is not None),
+    'swap': Action(_swap, frozenset(), needs='move', possible=_swappable),
     'blink': Action(_blink, frozenset(), needs='move'),
     'forget': Action(_forget, frozenset()),
     'banish': Action(_banish, frozenset({'to'}), 'target', possible=_reaches),
@@ -1096,8 +1210,14 @@ def refusal(game: Game, perk: Perk) -> str:
 def _requirement(key: str, wanted: Any) -> str:
     if key == 'shield':
         return 'a shield' if wanted else 'a free shield arm'
+    if key in ('light_armour', 'heavy_armour'):
+        return f"{'' if wanted else 'anything but '}{key.split('_')[0]} body armour"
     if key == 'wields':
+        if wanted == UNARMED:
+            return 'your main hand free of any melee weapon'
         return f"a weapon of the {wanted} skill"
+    if key == 'foes_at_most':
+        return f"at most {wanted:g} foe{'s' if wanted != 1 else ''} next to you"
     if key == 'two_weapons':
         return 'a melee weapon in each hand' if wanted else 'a free off hand'
     if key == 'self_has':
@@ -1127,8 +1247,12 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
     moment = Moment(target=foe)
     if any(a['do'] == 'dash' and not ACTIONS['dash'].possible(game, a, moment) for a in active.do):
         return "There is no clear way there."
-    if any(a['do'] == 'push' and a['tiles'] < 0 for a in active.do) and effects.blocker(foe, 'move') is not None:
+    if any(a['do'] == 'swap' or a['do'] == 'push' and (a['tiles'] < 0 or a.get('over')) for a in active.do) \
+            and effects.blocker(foe, 'move') is not None:
         return f"{foe.name} is held fast."
+    if any((a['do'] in ('leap', 'swap') or a.get('over')) and not ACTIONS[a['do']].possible(game, a, moment)
+           for a in active.do):
+        return "There is no room for it."
     if any(a['do'] == 'banish' for a in active.do) and effects.is_boss(foe):
         return f"{foe.name} can't be sent away."
     if any(a['do'] == 'bribe' for a in active.do) and (effects.is_boss(foe) or foe.resistance('mind') >= 1):
@@ -1187,6 +1311,7 @@ def tuned_spell(caster: Entity, spell: Spell) -> Spell:
 
 
 PERKS: dict[str, Perk] = load_perks()
+MASTERED: dict[str, Perk] = {}  # the abilities of every mastery (``classes/masteries.py`` fills it)
 
 
 def install_perks(perks: dict[str, Perk]) -> None:
