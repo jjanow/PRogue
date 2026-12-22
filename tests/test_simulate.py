@@ -102,6 +102,23 @@ class TestPerkProbe(unittest.TestCase):
         self.assertEqual(len(set(first)), len(first))
         self.assertEqual(sum(job[4] == 'riposte' for job in first), 200)
 
+    def test_a_set_is_measured_as_one_perk_and_a_perk_by_its_takers(self) -> None:
+        self.assertEqual(simulate.perk_subjects('Swords', ['riposte', 'lunge+parry', 'cleave+momentum']), ['riposte', 'lunge+parry'])
+        self.assertEqual([simulate.perk_classes(*who) for who in (('Tracking', 'quarry'), ('Tracking', 'hunter'), ('Archery', 'long_shot'))],
+                         [['Warrior'], ['Ranger', 'Mage'], ['Ranger']])
+        with mock.patch.object(simulate, '_measure', return_value=([], {})) as measure:
+            simulate.measure_perks('Swords', [1, 19], ['lunge+perfect_edge'])
+        self.assertEqual(measure.call_args.args[2], [('lunge+perfect_edge', 1), ('lunge+perfect_edge', 19)])
+        chosen: list[set[str]] = []
+
+        def stop(bot: simulate.Borg) -> str:
+            chosen.append(set(bot.player.perks.chosen))
+            return 'stop'
+        with mock.patch.object(simulate.Borg, 'play_turn', stop):
+            for depth in (1, 19):
+                simulate.play_slice('Warrior', depth, 1, skill='Swords', perk='lunge+perfect_edge')
+        self.assertEqual(chosen, [{'lunge'}, {'lunge', 'perfect_edge'}])
+
 
 if __name__ == '__main__':
     unittest.main()
