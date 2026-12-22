@@ -479,12 +479,15 @@ def test_both_hands_need_two_weapons_and_a_feint_opens_one_blow(game: Game) -> N
     assert not perks.use(game, PERKS['cross_cut'], (6, 5)) and 'a melee weapon in each hand' in texts(game)
     wield_both(game)
     turn = game.turn_count
-    with patch('classes.rng.random', return_value=SURE):
+    with patch('classes.rng.random', return_value=SURE), \
+            patch.object(skill_system, 'practice', return_value=[]) as practice:
         assert perks.use(game, PERKS['feint'], (6, 5)) and game.turn_count == turn
         assert skill_system.is_unaware(foe) and foe.ai_state.state == 'alert'
         assert perks.use(game, PERKS['cross_cut'], (6, 5))
     assert texts(game).count('(sneak attack)') == 1 and 'with the off hand' in texts(game)
-    assert not skill_system.is_unaware(foe) and game.player.skills.progress.get('Backstab', 0) == 0
+    assert not skill_system.is_unaware(foe)
+    learned = [call.args[1] for call in practice.call_args_list]
+    assert 'Daggers' in learned and 'Backstab' not in learned
 
 
 def test_banish_sends_a_foe_far_off_but_not_a_boss(game: Game) -> None:
