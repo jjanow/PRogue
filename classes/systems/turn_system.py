@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 from classes.class_loader import get_class
 from classes.ecs import ACTION_COST
 from classes.equipment_affixes import regenerate_from_gear
-from classes.skill_system import FIRST_AID, practice, regen_interval
+from classes.skill_system import FIRST_AID, depth_difficulty, practice, regen_interval
 from classes.spell_system import regenerate_mana
 from classes.systems.ai_system import AISystem
 from classes.systems.status_system import StatusSystem, StatusTickResult
@@ -101,7 +101,8 @@ class TurnSystem:
             game.player.health += heal_amount
             if heal_amount > 0:
                 game.messages.append(f"You feel a bit better. (+{heal_amount} HP)")
-                game.messages.extend(practice(game.player, FIRST_AID, 'first_aid_heal'))
+                game.messages.extend(practice(
+                    game.player, FIRST_AID, 'first_aid_heal', depth_difficulty(game.dungeon_level)))
 
         respawn = game.game_config.respawn
         if (game.allow_enemy_spawning and respawn.chance > 0

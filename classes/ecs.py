@@ -182,13 +182,17 @@ class SkillsComponent:
 
     ``progress`` is practice toward each skill's next point, ``points`` unspent skill points,
     ``aptitudes`` per-entity ``cost_multiplier`` overrides. Only an entity with ``learns``
-    (the player) gains practice and points; monsters keep empty skills.
+    (the player) gains practice and points; monsters keep empty skills. ``lessons`` counts what
+    has been learned from this creature, by skill (on the player also from places, by
+    ``skill_system.place``); a creature that does not ``teaches`` (summoned) teaches nothing.
     """
     values: dict[str, int] = field(default_factory=_empty_values)
     progress: dict[str, float] = field(default_factory=_empty_progress)
     points: int = 0
     aptitudes: dict[str, float] = field(default_factory=_empty_progress)
     learns: bool = False
+    lessons: dict[str, int] = field(default_factory=_empty_values)
+    teaches: bool = True
 
 
 @dataclass

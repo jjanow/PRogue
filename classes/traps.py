@@ -331,8 +331,11 @@ def attempt_disarm(game: Game, trap: Trap, config: TrapConfig = TRAP_CONFIG) -> 
     ttype = trap_type(trap.kind, config)
     chance = disarm_chance(game.player.get_stat('dexterity'), ttype.difficulty,
                            skill_system.disarm_rank(game.player), config=config.disarm)
-    game.messages.extend(skill_system.practice(game.player, skill_system.LOCKPICKING, 'disarm_attempt'))
-    if random.random() < chance:
+    disarmed = random.random() < chance
+    game.messages.extend(skill_system.practice(
+        game.player, skill_system.LOCKPICKING, 'disarm_attempt', skill_system.depth_difficulty(game.dungeon_level),
+        skill_system.place(game.dungeon_id, game.dungeon_level, trap.x, trap.y), disarmed))
+    if disarmed:
         if trap in game.traps:
             game.traps.remove(trap)
         game.trap_events += 1

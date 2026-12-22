@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from classes.entity import Entity
     from classes.ecs import EquipmentSlot
 
-SAVE_VERSION = '2.26'
+SAVE_VERSION = '2.28'
 # The first version that stores the identification table (chunk 10).
 IDENTIFICATION_SAVE_VERSION = '2.2'
 # The first version that stores the level cache (chunk 6).
@@ -85,6 +85,8 @@ CONQUEST_SAVE_VERSION = '2.24'
 GEOGRAPHY_SAVE_VERSION = '2.25'
 # Skills are values from 0 to 1000 instead of ranks from 0 to 10.
 SKILL_VALUES_SAVE_VERSION = '2.26'
+# What each creature, lock and trap has already taught, and whether a creature teaches (2.27 is chunk 62's).
+LESSONS_SAVE_VERSION = '2.28'
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -240,6 +242,18 @@ def migrate_skill_values(save_data: dict[str, Any]) -> None:
         progress[name] = max(0.0, done - points * per_point)
     skills['values'], skills['progress'] = values, progress
     skills['points'] = 10 * int(skills.get('points', 0))
+
+
+def migrate_lessons(save_data: dict[str, Any]) -> None:
+    """A save from before ``LESSONS_SAVE_VERSION`` counted no lessons: every creature, lock and
+    trap is new to the player, and every creature teaches. Runs after ``migrate_level_cache``."""
+    if _version_tuple(str(save_data.get('version', '1.0'))) >= _version_tuple(LESSONS_SAVE_VERSION):
+        return
+    save_data['player']['skills'].setdefault('lessons', {})
+    for level in [save_data.get('game_state', {}), *(save_data.get('level_cache') or [])]:
+        for enemy in level.get('enemies', []):
+            enemy.setdefault('lessons', {})
+            enemy.setdefault('teaches', True)
 
 
 def migrate_class(save_data: dict[str, Any]) -> None:
@@ -701,6 +715,7 @@ class SaveManager:
         migrate_mod_state(save_data)
         migrate_conquest(save_data, game.world)
         migrate_skill_values(save_data)
+        migrate_lessons(save_data)
 
         player_data: dict[str, Any] = save_data['player']
         game.player.x = player_data['x']
@@ -1059,6 +1074,8 @@ class SaveManager:
                 'guaranteed_loot': list(enemy.guaranteed_loot),
                 'loot': self._serialize_items(enemy.loot),
                 'abilities': abilities_to_dict(enemy.abilities),
+                'lessons': dict(enemy.skills.lessons),
+                'teaches': enemy.skills.teaches,
                 'inventory': self._serialize_inventory(enemy.inventory),
                 'equipment': self._serialize_equipment(enemy.equipment),
                 'status': _status_to_dict(enemy.status_comp),
@@ -1088,7 +1105,7 @@ class SaveManager:
                 enemy_data['base_defense'],
             )
             skip = {'x', 'y', 'char', 'name', 'max_health', 'base_damage', 'base_defense', 'inventory',
-                    'equipment', 'ai_state', 'abilities', 'loot', 'status', 'energy'}
+                    'equipment', 'ai_state', 'abilities', 'loot', 'status', 'energy', 'lessons', 'teaches'}
             for key, value in enemy_data.items():
                 if key not in skip:
                     setattr(enemy, key, value)
@@ -1097,6 +1114,8 @@ class SaveManager:
             enemy.abilities = abilities_from_dict(enemy_data.get('abilities', {}), owner=enemy.name)
             enemy.loot = self._deserialize_items(enemy_data.get('loot', []))
             enemy.energy_comp.energy = float(enemy_data.get('energy', 0))
+            enemy.skills.lessons = {str(k): int(v) for k, v in enemy_data['lessons'].items()}
+            enemy.skills.teaches = bool(enemy_data['teaches'])
             _restore_status(enemy.status_comp, enemy_data.get('status', {}))
             ai_raw = enemy_data.get('ai_state')
             if ai_raw:

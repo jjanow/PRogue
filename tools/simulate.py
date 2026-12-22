@@ -480,13 +480,16 @@ def default_level_for_depth(depth: int) -> int:
 # A slice character represents a full bot run arriving on the depth: about one level gained per
 # floor, every slot filled from depth 3-5, trained class skills, and about three healing potions.
 SLICE_POTIONS = ('Health Potion', 3)
-SLICE_SKILL_CAP = {'Evocation': 1000}
-SLICE_SKILL_DEFAULT_CAP = 600
 
 
 def slice_level_for_depth(depth: int) -> int:
     """Character level of a full bot run arriving on ``depth``."""
     return max(1, depth)
+
+
+def slice_skill_value(start: int, depth: int) -> int:
+    """What a class skill that starts at ``start`` has reached on arriving on ``depth`` (``pace`` probe)."""
+    return start + (27 if start >= 200 else 20) * (depth - 1)
 
 
 def slice_enchantment(depth: int) -> int:
@@ -538,8 +541,7 @@ def _slice_gear(game: Game, depth: int) -> None:
         p.equip_item(piece)
     for name, start in list(p.skills.values.items()):
         if start > 0:
-            trained = min(SLICE_SKILL_CAP.get(name, SLICE_SKILL_DEFAULT_CAP), skill_system.RANK_POINTS * (2 + depth))
-            p.skills.values[name] = max(start, trained)
+            p.skills.values[name] = slice_skill_value(start, depth)
     potion = next(c for c in all_consumables if c.name == SLICE_POTIONS[0])
     p.add_item(potion, SLICE_POTIONS[1])
 
@@ -625,7 +627,7 @@ def record_practice(class_name: str, depth: int, seed: int, max_turns: int = 600
             row: list[Any] = []
             for arg in args:
                 if isinstance(arg, Entity):
-                    known = met.setdefault(id(arg), (arg, Creature(len(met), getattr(arg.skills, 'teaches', True))))
+                    known = met.setdefault(id(arg), (arg, Creature(len(met), arg.skills.teaches)))
                     row.append(known[1])
                 else:
                     row.append(arg)
@@ -641,9 +643,10 @@ def _record_job(job: tuple[str, int, int]) -> PracticeLog:
     return record_practice(*job)
 
 
-def replay_run(class_name: str, floors: Sequence[PracticeLog]) -> dict[int, dict[str, int]]:
+def replay_run(class_name: str, floors: Sequence[PracticeLog], spend: bool = True) -> dict[int, dict[str, int]]:
     """Skill values on leaving each floor of a run whose floors taught ``floors``, in order. The
-    character starts as at creation and spends each level's skill points as the borg does."""
+    character starts as at creation and, with ``spend``, puts each level's skill points where the borg does:
+    all in its best skill until that is full."""
     player = Entity(0, 0, '@', class_name, 1, 0, 0)
     cls = get_class(class_name)
     assert cls is not None
@@ -653,7 +656,8 @@ def replay_run(class_name: str, floors: Sequence[PracticeLog]) -> dict[int, dict
         while player.level < slice_level_for_depth(floor.depth):
             player.level += 1
             skill_system.grant_level_points(player)
-        Borg.spend_skill_points_of(player)
+        if spend:
+            Borg.spend_skill_points_of(player)
         met: dict[int, Entity] = {}
         for call in floor.calls:
             args: list[Any] = []
@@ -680,7 +684,7 @@ def pace_logs(classes: Sequence[str], seeds: Sequence[int], jobs: int = 0) -> li
         return pool.map(_record_job, work, chunksize=1)
 
 
-def pace_runs(class_name: str, logs: Sequence[PracticeLog], chains: int = PACE_CHAINS,
+def pace_runs(class_name: str, logs: Sequence[PracticeLog], spend: bool = True, chains: int = PACE_CHAINS,
               seed: int = 1) -> list[dict[int, dict[str, int]]]:
     """``chains`` full runs, each put together from one recorded floor per depth. A floor the bot
     died on is left out where another sample got through: a full run clears every floor."""
@@ -690,15 +694,16 @@ def pace_runs(class_name: str, logs: Sequence[PracticeLog], chains: int = PACE_C
         if log.class_name == class_name:
             by_depth.setdefault(log.depth, []).append(log)
     pools = [[log for log in by_depth[d] if not log.died] or by_depth[d] for d in sorted(by_depth)]
-    return [replay_run(class_name, [pick.choice(pool) for pool in pools]) for _ in range(chains)]
+    return [replay_run(class_name, [pick.choice(pool) for pool in pools], spend) for _ in range(chains)]
 
 
 def pace_report(classes: Sequence[str], logs: Sequence[PracticeLog]) -> str:
     out = ["Skill values on leaving a depth, median of runs put together from recorded floors; "
-           "last: median (10%-90%) at the bottom"]
+           "bottom: median (10%-90%) at the end; practice: the same without spending skill points"]
     rows: list[list[object]] = []
     for name in classes:
         runs = pace_runs(name, logs)
+        unspent = pace_runs(name, logs, spend=False)
         last = max(runs[0])
         skills = sorted({k for r in runs for k in r[last]},
                         key=lambda k: -statistics.median(r[last].get(k, 0) for r in runs))
@@ -707,8 +712,9 @@ def pace_report(classes: Sequence[str], logs: Sequence[PracticeLog]) -> str:
             row: list[object] = [name, skill]
             row += [round(statistics.median(r[d].get(skill, 0) for r in runs)) for d in PACE_SHOWN_DEPTHS]
             row.append(f"{statistics.median(final):.0f} ({final[len(final) // 10]}-{final[-1 - len(final) // 10]})")
+            row.append(round(statistics.median(r[last].get(skill, 0) for r in unspent)))
             rows.append(row)
-    out.append(_table(['class', 'skill', *(f"d{d}" for d in PACE_SHOWN_DEPTHS), 'bottom'], rows))
+    out.append(_table(['class', 'skill', *(f"d{d}" for d in PACE_SHOWN_DEPTHS), 'bottom', 'practice'], rows))
     return '\n'.join(out)
 
 

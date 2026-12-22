@@ -12,6 +12,11 @@ gives ``value / 100`` as a fraction, so every point counts. One point takes ``pr
 own aptitude when it has one (``SkillsComponent.aptitudes``), otherwise the skill's
 ``cost_multiplier``. Every hook returns the plain (pre-skill) value at 0 and draws no random
 number.
+
+Practice is an attempt at something of a ``difficulty`` from 0 to 1000 (``creature_difficulty``,
+``depth_difficulty``, ``spell_difficulty``). What an event teaches (``settings.gains``) is
+multiplied by ``challenge_factor`` (most near the entity's own value, nothing when far too easy),
+by ``failure`` when it failed, and by ``repeat`` for every earlier lesson from the same source.
 """
 from __future__ import annotations
 
@@ -19,7 +24,7 @@ import json
 import math
 import os
 from dataclasses import dataclass, field, fields
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Iterable, Optional
 
 from classes.stat_effects import constitution_regen_cut
 
@@ -50,7 +55,8 @@ _POINT_EPSILON = 1e-9
 # Practice events and what earns them (the amounts are ``settings.gains``).
 GAIN_EVENTS = frozenset({
     'weapon_hit', 'offhand_hit', 'backstab_hit', 'ranged_hit', 'thrown_hit', 'sneak_step',
-    'spell_cast', 'disarm_attempt', 'lock_attempt', 'lock_opened', 'shield_block', 'first_aid_heal',
+    'spell_cast', 'disarm_attempt', 'lock_attempt', 'lock_opened', 'shield_block', 'shield_hit',
+    'first_aid_heal',
 })
 
 # AI states in which a monster is unaware of the player (Backstab applies).
@@ -81,6 +87,21 @@ class LockSettings:
     bash_max: float = 0.6
     pick_fail_noise: float = 3.0
     bash_noise: float = 12.0
+
+
+@dataclass(frozen=True)
+class ChallengeSettings:
+    """How much an attempt teaches by its difficulty (see ``challenge_factor``)."""
+    base: float = 100.0
+    per_level: float = 32.5
+    spell_base: float = 100.0
+    spell_per_level: float = 80.0
+    easy: float = 150.0
+    hard: float = 100.0
+    hopeless: float = 400.0
+    hopeless_share: float = 0.15
+    failure: float = 0.5
+    repeat: float = 0.93
 
 
 def _default_gains() -> dict[str, float]:
@@ -127,6 +148,7 @@ class SkillSettings:
     first_aid_interval_per_rank: float = 0.6
     first_aid_min_interval: int = 4
     locks: LockSettings = field(default_factory=LockSettings)
+    challenge: ChallengeSettings = field(default_factory=ChallengeSettings)
 
 
 @dataclass(frozen=True)
@@ -161,6 +183,11 @@ def _build_settings(raw: dict[str, Any]) -> SkillSettings:
                 str(k): (int(v) if k == 'max_entries' else float(v)) for k, v in dict(value).items()
             }
             kwargs['locks'] = LockSettings(**lock_kwargs)
+        elif f.name == 'challenge':
+            challenge_unknown = set(value) - {cf.name for cf in fields(ChallengeSettings)}
+            if challenge_unknown:
+                raise ValueError(f"skills.json: unknown challenge settings {sorted(challenge_unknown)}")
+            kwargs['challenge'] = ChallengeSettings(**{str(k): float(v) for k, v in dict(value).items()})
         elif f.name == 'titles':
             titles = tuple(sorted((SkillTitle(int(t['value']), str(t['name'])) for t in value),
                                   key=lambda t: t.value))
@@ -274,15 +301,84 @@ def _rise_message(name: str, before: int, after: int) -> list[str]:
     return []
 
 
-def practice(entity: Entity, name: Optional[str], event: str) -> list[str]:
-    """Add ``settings.gains[event]`` practice to ``name``; returns the message to show, if any.
+def depth_difficulty(depth: int) -> float:
+    """The difficulty of a lock, trap or wound at ``depth``: that of the creatures found there."""
+    rules = SETTINGS.challenge
+    return rules.base + rules.per_level * max(0, depth)
 
+
+def creature_difficulty(creature: Entity) -> float:
+    """The difficulty of fighting ``creature``, by its level (twice its challenge rating)."""
+    return depth_difficulty(creature.level)
+
+
+def spell_difficulty(spell_level: int, against: float) -> float:
+    """The difficulty of a cast: halfway between the spell's own and what it is cast ``against``
+    (a creature's difficulty, or the depth's for healing)."""
+    rules = SETTINGS.challenge
+    return (rules.spell_base + rules.spell_per_level * spell_level + against) / 2
+
+
+def challenge_factor(points: float, difficulty: float) -> float:
+    """How much of its practice an attempt gives at skill value ``points``.
+
+    1 from the value up to ``hard`` above it. Below, it falls to 0 at ``easy`` under the value;
+    above, to ``hopeless_share`` at ``hopeless`` over it.
+    """
+    rules = SETTINGS.challenge
+    gap = difficulty - points
+    if gap < 0:
+        return max(0.0, 1.0 + gap / rules.easy)
+    if gap <= rules.hard:
+        return 1.0
+    over = min(1.0, (gap - rules.hard) / (rules.hopeless - rules.hard))
+    return 1.0 - over * (1.0 - rules.hopeless_share)
+
+
+def place(dungeon: str, depth: int, x: int, y: int) -> str:
+    """The ``source`` of a lesson from a lock or trap: its spot."""
+    return f"{dungeon}:{depth}:{x},{y}"
+
+
+def best_teacher(creatures: Iterable[Entity]) -> Entity:
+    """The creature of several that an attempt on all of them counts for: the toughest that teaches."""
+    return max(creatures, key=lambda c: (c.skills.teaches, c.level))
+
+
+def _repeat_factor(entity: Entity, name: str, source: Entity | str | None) -> float:
+    """What earlier lessons from ``source`` leave of this one, which is counted."""
+    if source is None:
+        return 1.0
+    if isinstance(source, str):
+        lessons, key = entity.skills.lessons, f"{name}@{source}"
+    elif source.skills.teaches:
+        lessons, key = source.skills.lessons, name
+    else:
+        return 0.0
+    earlier = lessons.get(key, 0)
+    lessons[key] = earlier + 1
+    return SETTINGS.challenge.repeat ** earlier
+
+
+def practice(entity: Entity, name: Optional[str], event: str, difficulty: Optional[float] = None,
+             source: Entity | str | None = None, success: bool = True) -> list[str]:
+    """An attempt with ``name`` at something of ``difficulty`` (``None``: as hard as suits the
+    entity): adds its practice and returns the message to show, if any.
+
+    ``source`` is the creature or ``place`` it was tried on, which teaches less each time.
     Nothing happens for an entity that does not learn, an unknown skill or a maxed one.
     """
     if name is None or not entity.skills.learns or name not in SKILL_CONFIG.skills:
         return []
     before = value(entity, name)
-    progress = entity.skills.progress.get(name, 0.0) + SETTINGS.gains.get(event, 0.0)
+    gain = SETTINGS.gains.get(event, 0.0)
+    if difficulty is not None:
+        gain *= challenge_factor(before, difficulty)
+    if not success:
+        gain *= SETTINGS.challenge.failure
+    if gain <= 0:
+        return []
+    progress = entity.skills.progress.get(name, 0.0) + gain * _repeat_factor(entity, name, source)
     while (points := value(entity, name)) < SETTINGS.max_value:
         # All of this rank's points at once, so rounding can't build up point by point.
         needed = progress_needed(entity, name)
@@ -350,6 +446,7 @@ def skills_to_dict(entity: Entity) -> dict[str, Any]:
         'points': s.points,
         'aptitudes': dict(s.aptitudes),
         'learns': s.learns,
+        'lessons': dict(s.lessons),
     }
 
 
@@ -362,6 +459,7 @@ def skills_from_dict(entity: Entity, data: dict[str, Any]) -> None:
     s.points = int(data.get('points', 0))
     s.aptitudes = {str(k): float(v) for k, v in dict(data.get('aptitudes', {})).items() if k in known}
     s.learns = bool(data.get('learns', True))
+    s.lessons = {str(k): int(v) for k, v in dict(data.get('lessons', {})).items()}
 
 
 # ----------------------------------------------------------------------

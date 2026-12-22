@@ -1070,10 +1070,9 @@ class Game:
                     self.messages, name, accuracy_bonus + skill_accuracy, damage_bonus,
                     skill_damage=skill_damage, weapon=weapon,
                 )
-                if hit:
-                    skill = skill_system.ARCHERY if fired else skill_system.THROWN
-                    self.messages.extend(skill_system.practice(
-                        self.player, skill, 'ranged_hit' if fired else 'thrown_hit'))
+                self.messages.extend(skill_system.practice(
+                    self.player, skill_system.ARCHERY if fired else skill_system.THROWN,
+                    'ranged_hit' if fired else 'thrown_hit', skill_system.creature_difficulty(target), target, hit))
             if defeated and target in self.enemies:
                 self._enemy_defeated(self.player, target)
             elif target in self.enemies:
@@ -1156,17 +1155,43 @@ class Game:
             return
         self.cast_spell(spell, (x, y))
 
+    def _cast_challenge(self, spell: Spell) -> Optional[tuple[float, Optional[Entity]]]:
+        """What a spell on the player themselves is cast against: (difficulty, creature that teaches).
+
+        Healing answers a wound, so it needs one and counts the depth. Any other spell (a ward,
+        a blink) needs a foe in sight that has noticed the player. ``None``: nothing to learn.
+        """
+        if spell.targeting != 'self':
+            return None
+        if spell.effect == 'heal':
+            hurt = self.player.health < self.player.max_health
+            return (skill_system.depth_difficulty(self.dungeon_level), None) if hurt else None
+        foes = [e for e in self.enemies
+                if e.health > 0 and not skill_system.is_unaware(e) and self.visible[e.y][e.x]]
+        if not foes:
+            return None
+        foe = skill_system.best_teacher(foes)
+        return skill_system.creature_difficulty(foe), foe
+
     def cast_spell(self, spell: Spell, aim: tuple[int, int]) -> None:
         """The player casts ``spell`` at ``aim``; kills are credited, then a turn passes."""
         from classes.systems.ai_system import COMBAT_NOISE
+        challenge = self._cast_challenge(spell)
         result = resolve_cast(
             self.player, spell, aim, self.map, [self.player, *self.enemies], self.messages, player=self.player,
             game=self,
         )
         if result is None:
             return
-        self.messages.extend(skill_system.practice(
-            self.player, skill_system.school_skill(spell.school), 'spell_cast'))
+        victims = [v for v in result.hits if v is not self.player]
+        if victims:
+            foe = skill_system.best_teacher(victims)
+            challenge = (skill_system.creature_difficulty(foe), foe)
+        if challenge is not None:
+            against, source = challenge
+            self.messages.extend(skill_system.practice(
+                self.player, skill_system.school_skill(spell.school), 'spell_cast',
+                skill_system.spell_difficulty(spell.level, against), source))
         self.emit_noise(self.player.x, self.player.y, COMBAT_NOISE * 0.5)
         if spell.effect == 'teleport':
             self.invalidate_flow_field()
@@ -2122,6 +2147,7 @@ class Game:
         for x, y in tiles[:count]:
             enemy = self._make_enemy(x, y)
             enemy.ai_state.state = 'alert'
+            enemy.skills.teaches = False
             self.enemies.append(enemy)
         return min(count, len(tiles))
 
@@ -3525,9 +3551,13 @@ class Game:
                 self._enter_location(site)
             elif self.in_town and self.town_gate == (new_x, new_y):
                 self.leave_location()
-            if any(e.ai_state.state == 'asleep' and e.health > 0 for e in sleepers):
-                # Sneaking past a sleeper that stays asleep trains Stealth.
-                self.messages.extend(skill_system.practice(self.player, skill_system.STEALTH, 'sneak_step'))
+            sleepers = [e for e in sleepers if e.health > 0]
+            if sleepers:
+                # Sneaking past a sleeper trains Stealth, less when it wakes.
+                sleeper = skill_system.best_teacher(sleepers)
+                self.messages.extend(skill_system.practice(
+                    self.player, skill_system.STEALTH, 'sneak_step', skill_system.creature_difficulty(sleeper),
+                    sleeper, sleeper.ai_state.state == 'asleep'))
 
     def _sleepers_near_player(self) -> list[Entity]:
         """Sleeping monsters the player can see within ``sneak_radius`` (Stealth practice)."""
@@ -3571,10 +3601,14 @@ class Game:
         can_pick = skill_system.has_rank(p, skill_system.LOCKPICKING)
         if can_pick and skill_system.lockpick_chance(p, self.dungeon_level) >= skill_system.bash_chance(p):
             self.messages.append("The door is locked. You try to pick the lock...")
-            self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_attempt'))
-            if random.random() < skill_system.lockpick_chance(p, self.dungeon_level):
+            challenge = (skill_system.depth_difficulty(self.dungeon_level),
+                         skill_system.place(self.dungeon_id, self.dungeon_level, x, y))
+            opened = random.random() < skill_system.lockpick_chance(p, self.dungeon_level)
+            self.messages.extend(skill_system.practice(
+                p, skill_system.LOCKPICKING, 'lock_attempt', *challenge, opened))
+            if opened:
                 self.messages.append("The lock clicks open.")
-                self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_opened'))
+                self.messages.extend(skill_system.practice(p, skill_system.LOCKPICKING, 'lock_opened', *challenge))
                 self._unlock_door(x, y)
             else:
                 self.messages.append("You fail to pick the lock.")
