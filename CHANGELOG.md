@@ -16,10 +16,12 @@ development phases it arrived in.
   A level gives 20 skill points, and a purchase adds 10 to a skill, at a higher price than
   before, so practice matters most. The skill screen (`S`)
   shows each value, its title and what it does now. Older saves are converted.
-- **Perks.** At 250, 500, 700 and 1000 in Swords, Shields, Archery, Stealth, Evocation or First
-  Aid you choose one of two perks for good: on the skill screen (`S`) press `*`. Some always work,
-  others are abilities you use with the new `a` key. Characters from older saves can choose at once
-  for every milestone they have passed. Other skills get theirs later.
+- **Perks.** At 250, 500, 700 and 1000 in a skill you choose one of two perks for good: on the
+  skill screen (`S`) press `*`. So far Swords, Daggers, Axes, Blunt Weapons, Polearms, Thrown
+  Weapons, Dual Wielding, Shields, Archery, Stealth, Backstab, Lockpicking, Evocation, Conjuration,
+  Restoration and First Aid have them. Some always work, others are abilities you use with the
+  new `a` key. Characters from older saves can choose at once for every milestone they have
+  passed. Other skills get theirs later.
 - **Masteries.** From level 10 you choose one of five for good, each joining two skills: Spellblade,
   Warden, Shadow Archer, Battle Priest or Duelist. It needs 150 in both skills and gives three
   abilities, at once and at 300 and 500 in both. Choose it where you choose perks (`S`, then `*`).

@@ -34,7 +34,7 @@ class CombatSystem:
         swing = random.randint(-values.DAMAGE_SWING, values.DAMAGE_SWING)
         backstab = skills.backstab_multiplier(attacker, defender)
         unaware = skills.is_unaware(defender)
-        attack = perks.Moment('melee', skills.weapon_skill(weapon) or '', defender, unaware=unaware)
+        attack = perks.Moment('melee', skills.weapon_skill(weapon) or '', defender, unaware=unaware, offhand=offhand)
         facing = perks.Moment('melee', target=attacker)
         blow = values.blow(weapon_damage, total(values.damage_sources(attacker, weapon)), swing, backstab, offhand_share)
         raw_damage = max(1, int(perks.modify(attacker, 'damage', blow, attack)))
@@ -51,7 +51,7 @@ class CombatSystem:
         if attacker.skills.learns:
             against = skills.creature_difficulty(defender)
             lessons += skills.practice(attacker, skills.weapon_skill(weapon), 'weapon_hit', against, defender, hit)
-            if unaware:
+            if unaware and not defender.has_effect(skills.OFF_GUARD):  # an opening made in a fight teaches no sneaking
                 lessons += skills.practice(attacker, skills.BACKSTAB, 'backstab_hit', against, defender, hit)
             if offhand:
                 lessons += skills.practice(attacker, skills.DUAL_WIELDING, 'offhand_hit', against, defender, hit)

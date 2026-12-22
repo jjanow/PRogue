@@ -40,7 +40,7 @@ from classes import effects
 from classes import rng as random
 from classes.bonuses import PROVIDERS, Source, modifier as bonus_kind
 from classes.ecs import ACTION_COST
-from classes.skill_system import HEAVY_ARMOUR, SKILL_CONFIG, armour_skill, skill_names, value
+from classes.skill_system import HEAVY_ARMOUR, SKILL_CONFIG, armour_skill, is_unaware, skill_names, value
 from classes.targeting import chebyshev, enemy_seen
 
 if TYPE_CHECKING:
@@ -58,6 +58,9 @@ EVENTS: dict[str, str] = {
     'cast': 'you finished casting a spell',
     'hurt': 'you lost health to anything',
     'kill': 'a creature died and you got the credit',
+    'closes': 'a creature stepped next to you',
+    'disarm': 'you disarmed a trap',
+    'unlock': 'you picked a lock',
 }
 
 MODIFIERS: dict[str, str] = {
@@ -74,9 +77,16 @@ MODIFIERS: dict[str, str] = {
     'natural_healing': 'health each natural healing gives',
     'healing': 'health any potion, spell or perk gives you',
     'affliction': 'turns that poison, burning and bleeding last on you',
+    'catch': 'chance that a weapon you throw comes back to your pack (0 to 1)',
+    'spell_turns': 'turns your spells last',
+    'strike_noise': 'how far the noise of your melee attacks carries',
+    'tinkering': 'chance to pick a lock or disarm a trap (0 to 1)',
+    'tinkering_time': 'turns it takes to pick a lock or disarm a trap (1, or 0 for none)',
+    'sprung': 'chance that a trap goes off when you step on it or fumble it (0 to 1)',
 }
 
 TARGETS = ('self', 'foe', 'tile')
+HANDS = {'main': (False,), 'off': (True,), 'both': (False, True)}  # is it the off hand's blow?
 # Whom an action reaches: the event's or active's creature, you, monsters next to you, those next
 # to the target, or those in sight.
 RECIPIENTS = frozenset({'target', 'self', 'adjacent', 'around', 'sight'})
@@ -97,6 +107,7 @@ class Moment:
     target: Optional[Entity] = None
     distance: int = 1
     unaware: bool = False
+    offhand: bool = False
     killed: bool = False
     spell: Optional[Spell] = None
     power: int = 0
@@ -111,9 +122,18 @@ def _share(entity: Optional[Entity]) -> float:
     return entity.health / entity.max_health if entity is not None and entity.max_health > 0 else 1.0
 
 
+def apart(one: Entity, other: Entity) -> int:
+    return chebyshev((one.x, one.y), (other.x, other.y))
+
+
 def _wields(owner: Entity, skill: str) -> bool:
     return any(slot['name'] in ('weapon', 'missile weapon') and slot['item'] is not None
                and slot['item'].skill == skill for slot in owner.equipment.values())
+
+
+def _hindered(entity: Optional[Entity]) -> bool:
+    return entity is not None and (entity.ai_state.state == 'asleep' or any(
+        effects.EFFECTS[e].control or effects.EFFECTS[e].speed_factor < 1 for e in entity.status_comp.effects))
 
 
 @dataclass(frozen=True)
@@ -128,6 +148,11 @@ CONDITIONS: dict[str, Condition] = {
     'skill': Condition(str, lambda o, m, v: m.skill == v, 'the attack or spell uses this skill'),
     'wields': Condition(str, lambda o, m, v: _wields(o, v), 'you wield a weapon of this skill'),
     'shield': Condition(bool, lambda o, m, v: (o.worn_shield is not None) == v, 'you wear a shield'),
+    'two_weapons': Condition(bool, lambda o, m, v: (o.melee_weapon is not None and o.offhand_weapon is not None) == v,
+                             'you wield a melee weapon in each hand'),
+    'offhand': Condition(bool, lambda o, m, v: m.offhand == v, 'the blow came from your off hand'),
+    'spell': Condition(str, lambda o, m, v: m.spell is not None and m.spell.effect == v,
+                       "the spell has this `effect` (`heal`, `ward`, `teleport`, ...)"),
     'unaware': Condition(bool, lambda o, m, v: m.unaware == v, 'the target was asleep or unaware'),
     'killed': Condition(bool, lambda o, m, v: m.killed == v, 'the hit killed the target'),
     'target_above': Condition(float, lambda o, m, v: m.target is not None and _share(m.target) >= v,
@@ -136,6 +161,10 @@ CONDITIONS: dict[str, Condition] = {
                               "the target has less than this share of its health"),
     'self_below': Condition(float, lambda o, m, v: _share(o) < v, 'you have less than this share of your health'),
     'within': Condition(float, lambda o, m, v: m.distance <= v, 'the target is at most this many tiles away'),
+    'target_has': Condition(str, lambda o, m, v: m.target is not None and m.target.has_effect(v),
+                            'this status effect is on the target (or on the creature that attacks you)'),
+    'target_hindered': Condition(bool, lambda o, m, v: _hindered(m.target) == v,
+                                 'the target is asleep, slowed or under a loss of control (stunned, afraid, held, ...)'),
     'self_has': Condition(str, lambda o, m, v: o.has_effect(v), 'this status effect is on you'),
     'heavy_armour': Condition(bool, lambda o, m, v: (armour_skill(o) == HEAVY_ARMOUR) == v, 'you wear heavy body armour'),
     'foes_at_least': Condition(float, lambda o, m, v: o.perks.foes_near() >= v,
@@ -146,7 +175,8 @@ CONDITIONS: dict[str, Condition] = {
 
 
 # Conditions a bonus may have: they look at the character alone, at any time.
-LASTING = frozenset({'wields', 'shield', 'self_below', 'self_has', 'heavy_armour', 'foes_at_least', 'foes_at_most'})
+LASTING = frozenset({'wields', 'shield', 'two_weapons', 'self_below', 'self_has', 'heavy_armour', 'foes_at_least',
+                     'foes_at_most'})
 
 
 def matches(when: dict[str, Any], owner: Entity, moment: Moment) -> bool:
@@ -260,8 +290,10 @@ def _parse_actions(where: str, raw: Sequence[dict[str, Any]], aimed: bool) -> tu
             raise ValueError(f"{where} {kind}: 'to' must be one of {sorted(RECIPIENTS)}")
         if to in ('target', 'around') and not aimed:
             raise ValueError(f"{where} {kind}: nothing is aimed at, so 'to' can't be {to!r}")
+        if action.get('hand', 'main') not in HANDS:
+            raise ValueError(f"{where} {kind}: hand must be one of {sorted(HANDS)}")
         for key in ('count', 'accuracy', 'damage', 'pierce', 'amount', 'share', 'turns', 'magnitude', 'per_level',
-                    'power', 'range', 'max'):
+                    'power', 'range', 'max', 'tiles'):
             if key in action and not _is_number(action[key]):
                 raise ValueError(f"{where} {kind}: {key} must be a number")
     return tuple(dict(action) for action in raw)
@@ -304,7 +336,7 @@ def parse_perk(data: dict[str, Any], mastery: str = '') -> Perk:
         _check_keys(where, raw, ('on', 'chance', 'when', 'do'))
         if raw.get('on') not in EVENTS:
             raise ValueError(f"{where}: unknown event {raw.get('on')!r} (known: {sorted(EVENTS)})")
-        aimed = raw['on'] in ('hit', 'evaded', 'struck', 'kill')
+        aimed = raw['on'] in ('hit', 'evaded', 'struck', 'kill', 'closes')
         triggers.append(Trigger(str(raw['on']), float(raw.get('chance', 1)), _parse_when(where, raw.get('when', {})),
                                 _parse_actions(where, raw.get('do', []), aimed)))
     cooldown = int(data.get('cooldown', 0))
@@ -345,7 +377,7 @@ def status_ids(perk: Perk) -> set[str]:
     whens = [b.when for b in perk.bonuses] + [m.when for m in perk.modifiers] + [t.when for t in perk.triggers]
     if perk.active is not None:
         whens.append(perk.active.when)
-    found.update(str(when['self_has']) for when in whens if 'self_has' in when)
+    found.update(str(when[key]) for when in whens for key in ('self_has', 'target_has') if key in when)
     return found
 
 
@@ -478,6 +510,19 @@ def modify(entity: Entity, name: str, base: float, moment: Optional[Moment] = No
     return (base + add) * factor
 
 
+def tinkering(entity: Entity, chance: float) -> float:
+    """The chance to pick a lock or disarm a trap, after the entity's perks."""
+    return min(1.0, modify(entity, 'tinkering', chance))
+
+
+def tinkered(game: Game) -> None:
+    """The player worked at a lock or a trap: a turn passes, unless a perk spares it."""
+    if modify(game.player, 'tinkering_time', 1) > 0:
+        game.process_turn()
+    else:
+        settle(game)
+
+
 def armor_against(attacker: Entity, defender: Entity, attack: Moment) -> int:
     """The defender's armour that counts against an attack (less what it pierces)."""
     armor = defender.armor
@@ -566,9 +611,15 @@ def _start_cooldown(player: Entity, perk: Perk) -> None:
         player.perks.cooldowns[perk.id] = perk.cooldown
 
 
+def _held_back(player: Entity, action: dict[str, Any]) -> bool:
+    """True if an effect (stunned, afraid) keeps the player from an attack, on the monsters' turn too."""
+    return action['do'] in ('attack', 'shoot', 'throw') and any(
+        effects.blocker(player, kind) is not None for kind in ('act', ACTIONS[action['do']].needs))
+
+
 def _run(game: Game, perk: Perk, actions: Sequence[dict[str, Any]], moment: Moment) -> bool:
     """Do the actions in order; True if any did something. The perk's text comes first."""
-    ready = [a for a in actions if ACTIONS[a['do']].possible(game, a, moment)]
+    ready = [a for a in actions if ACTIONS[a['do']].possible(game, a, moment) and not _held_back(game.player, a)]
     if not ready:
         return False
     if perk.text:
@@ -615,21 +666,30 @@ def recipients(game: Game, action: dict[str, Any], moment: Moment) -> list[Entit
 
 
 def _attack(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    """Melee attacks with the main weapon on creatures next to you."""
-    from classes.systems.ai_system import COMBAT_NOISE
+    """Melee attacks with the main weapon, the off-hand one or both (``hand``) on creatures next to
+    you, or up to ``range`` tiles away; with ``max`` on that many of them at most."""
     player = game.player
-    game.emit_noise(player.x, player.y, COMBAT_NOISE)
-    for target in recipients(game, action, moment):
-        for _ in range(int(action.get('count', 1))):
-            if not _alive(game, target) or chebyshev((player.x, player.y), (target.x, target.y)) > 1:
+    reach = int(action.get('range', 1))
+    targets = [e for e in recipients(game, action, moment) if apart(player, e) <= reach][:int(action.get('max', 99))]
+    game.emit_noise(player.x, player.y, max((strike_noise(player, e) for e in targets), default=0))
+    hands = [offhand for offhand in HANDS[action.get('hand', 'main')] if not offhand or player.offhand_weapon is not None]
+    for target in targets:
+        for offhand in hands * int(action.get('count', 1)):
+            if not _alive(game, target):
                 break
             before = target.health
             with _tuned(player, action):
-                defeated = game.combat_system.combat(player, target, game.messages)
+                defeated = game.combat_system.combat(player, target, game.messages, offhand)
             if defeated:
                 game.credit_kill(target)
             elif target.health < before:
                 _on_hit(game, action, target)
+
+
+def strike_noise(attacker: Entity, target: Entity) -> float:
+    """The noise of a melee attack of the player's on ``target``."""
+    from classes.systems.ai_system import COMBAT_NOISE
+    return modify(attacker, 'strike_noise', COMBAT_NOISE, Moment('melee', target=target, unaware=is_unaware(target)))
 
 
 def _on_hit(game: Game, action: dict[str, Any], target: Entity) -> None:
@@ -640,14 +700,15 @@ def _on_hit(game: Game, action: dict[str, Any], target: Entity) -> None:
 
 
 def _shoot(game: Game, action: dict[str, Any], moment: Moment) -> None:
-    """Shots with the missile weapon, for as long as there is ammunition."""
+    """Shots with the missile weapon or throws from the pack, for as long as there is something to send."""
+    send = game.throw_weapon if action['do'] == 'throw' else game.shoot
     for target in _shootable(game, action, moment)[:int(action.get('max', 99))]:
         for _ in range(int(action.get('count', 1))):
             if not _alive(game, target):
                 break
             before = target.health
             with _tuned(game.player, action):
-                if not game.shoot(target.x, target.y):
+                if not send(target.x, target.y):
                     return
             if target.health < before and _alive(game, target):
                 _on_hit(game, action, target)
@@ -655,10 +716,17 @@ def _shoot(game: Game, action: dict[str, Any], moment: Moment) -> None:
 
 def _shootable(game: Game, action: dict[str, Any], moment: Moment) -> list[Entity]:
     """The creatures an action reaches that a missile would: in range, with nothing in front."""
+    reach = missile_reach(game, action)
+    return [e for e in recipients(game, action, moment) if clear_line(game, e, reach)] if reach else []
+
+
+def missile_reach(game: Game, action: dict[str, Any]) -> int:
+    """How far a ``shoot`` or ``throw`` action goes now; 0 with nothing to send."""
+    if action['do'] == 'throw':
+        weapon = game.throwing_weapon()
+        return game.throw_reach(weapon) if weapon is not None else 0
     launcher = game.missile_weapon()
-    if launcher is None or game.quiver() is None:
-        return []
-    return [e for e in recipients(game, action, moment) if clear_line(game, e, max(1, launcher.range))]
+    return max(1, launcher.range) if launcher is not None and game.quiver() is not None else 0
 
 
 def clear_line(game: Game, foe: Entity, reach: int) -> bool:
@@ -764,6 +832,28 @@ def _move_to(game: Game, spot: tuple[int, int]) -> None:
         traps.trigger_trap(game, trap)
 
 
+def _push(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Drive a creature up to ``tiles`` straight away from you, or with a number below 0 drag it
+    along the line to you, until something is in the way or it is next to you. One held fast stays."""
+    from classes.targeting import blocking_tiles, project_path
+    here, tiles = (game.player.x, game.player.y), int(action['tiles'])
+    for target in recipients(game, action, moment):
+        if effects.blocker(target, 'move') is not None:
+            continue
+        start = (target.x, target.y)
+        if tiles > 0:
+            dx, dy = ((d > 0) - (d < 0) for d in (start[0] - here[0], start[1] - here[1]))
+            path = [(start[0] + dx * n, start[1] + dy * n) for n in range(1, tiles + 1)]
+        else:
+            path = project_path(game.map, here, start, blocking_tiles(game.in_overworld))[-2::-1][:-tiles]
+        for spot in path:
+            if not free_tile(game, *spot):
+                break
+            target.x, target.y = spot
+        if (target.x, target.y) != start:
+            game.messages.append(f"{target.name} is {'driven back' if tiles > 0 else 'dragged towards you'}.")
+
+
 def _blink(game: Game, action: dict[str, Any], moment: Moment) -> None:
     """Move to the aimed tile (``use_at`` checked it and set it)."""
     if game.perk_aim is not None:
@@ -776,6 +866,40 @@ def _forget(game: Game, action: dict[str, Any], moment: Moment) -> None:
     for enemy in game.enemies:
         if enemy.ai_state.state == 'alert' and chebyshev((player.x, player.y), (enemy.x, enemy.y)) > 1:
             enemy.ai_state.state = 'idle'
+
+
+def _exiles(game: Game) -> list[tuple[int, int]]:
+    """Where a creature can be sent: free ground out of sight that has a way back to the player."""
+    distance, _ = game.get_flow_field()
+    return game.monster_spawn_tiles(spot for spot in distance if game.is_valid_move(*spot))
+
+
+def _banish(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """Send creatures far off on the level, where they no longer know where you are. Bosses resist."""
+    distance, _ = game.get_flow_field()
+    for target in recipients(game, action, moment):
+        spots = _exiles(game)
+        if effects.is_boss(target) or not spots:
+            game.messages.append(f"{target.name} is unaffected.")
+            continue
+        target.x, target.y = max((random.choice(spots) for _ in range(5)), key=lambda spot: distance[spot])
+        target.ai_state.state = 'idle'
+        effects.remove(target, effects.ROOT)
+        game.messages.append(f"{target.name} is gone.")
+
+
+def _gold(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """``amount`` gold plus ``per_level`` for each character level."""
+    gold = int(action['amount'] + action.get('per_level', 0) * game.player.level)
+    game.player.money += gold
+    game.messages.append(f"You gain {gold} gold.")
+
+
+def _find(game: Game, action: dict[str, Any], moment: Moment) -> None:
+    """A random item for the depth turns up at your feet."""
+    item = game.create_random_item()
+    game.place_on_floor(item, game.player.x, game.player.y)
+    game.messages.append(f"You find something hidden: {game.item_name(item)}.")
 
 
 def _recast(game: Game, action: dict[str, Any], moment: Moment) -> None:
@@ -812,12 +936,17 @@ class Action:
     needs: str = ''
 
 
+# ``throw`` is ``shoot`` with the throwing weapons in the pack.
 _STRIKE = frozenset({'to', 'count', 'accuracy', 'damage', 'pierce', 'status', 'turns', 'magnitude'})
 ACTIONS: dict[str, Action] = {
-    'attack': Action(_attack, _STRIKE, 'target',
+    'attack': Action(_attack, _STRIKE | {'range', 'max', 'hand'}, 'target',
                      possible=_reaches, needs='melee'),
     'shoot': Action(_shoot, _STRIKE | {'max'}, 'target',
                     possible=_can_shoot, needs='shoot'),
+    'throw': Action(_shoot, _STRIKE | {'max'}, 'target',
+                    possible=_can_shoot, needs='shoot'),
+    'push': Action(_push, frozenset({'to', 'tiles'}), 'target', frozenset({'tiles'}),
+                   possible=_reaches),
     'damage': Action(_damage, frozenset({'to', 'amount', 'per_level', 'type'}), 'target', frozenset({'amount'}),
                      possible=_reaches, needs='melee'),
     'status': Action(_status, frozenset({'to', 'status', 'turns', 'magnitude', 'range'}), 'target',
@@ -828,6 +957,9 @@ ACTIONS: dict[str, Action] = {
     'dash': Action(_dash, frozenset(), needs='move', possible=lambda g, a, m: _landing(g, m) is not None),
     'blink': Action(_blink, frozenset(), needs='move'),
     'forget': Action(_forget, frozenset()),
+    'banish': Action(_banish, frozenset({'to'}), 'target', possible=_reaches),
+    'gold': Action(_gold, frozenset({'amount', 'per_level'}), required=frozenset({'amount'})),
+    'find': Action(_find, frozenset()),
     'recast': Action(_recast, frozenset({'power'}),
                      possible=lambda g, a, m: any(_alive(g, t) for t in m.targets)),
 }
@@ -863,6 +995,8 @@ def refusal(game: Game, perk: Perk) -> str:
             return blocker.text.get('refuse', f"You can't: you are {blocker.label.lower()}.")
         if action['do'] == 'shoot' and game.quiver() is None:
             return "You need a missile weapon and ammunition for it."
+        if action['do'] == 'throw' and game.throwing_weapon() is None:
+            return "You need a throwing weapon in your pack for it."
     if active.target == 'self' and not any(
             ACTIONS[a['do']].possible(game, a, Moment(target=None)) for a in active.do):
         return "No enemy is in reach."
@@ -878,6 +1012,10 @@ def _requirement(key: str, wanted: Any) -> str:
         return 'heavy body armour' if wanted else 'lighter armour'
     if key == 'foes_at_most':
         return f"at most {wanted:g} foe{'s' if wanted != 1 else ''} next to you"
+    if key == 'two_weapons':
+        return 'a melee weapon in each hand' if wanted else 'a free off hand'
+    if key == 'self_has':
+        return f"the effect {effects.effect_name(effects.EFFECTS[wanted])}"
     return CONDITIONS[key].text
 
 
@@ -887,9 +1025,9 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
     assert active is not None
     here = (player.x, player.y)
     reach = active.range
-    launcher = game.missile_weapon()
-    if launcher is not None and any(a['do'] == 'shoot' for a in active.do):
-        reach = min(reach, max(1, launcher.range))
+    for action in active.do:
+        if action['do'] in ('shoot', 'throw'):
+            reach = min(reach, missile_reach(game, action))
     if chebyshev(here, (x, y)) > reach:
         return "That is too far away."
     if active.target == 'tile':
@@ -903,6 +1041,12 @@ def aim_refusal(game: Game, perk: Perk, x: int, y: int) -> str:
     moment = Moment(target=foe)
     if any(a['do'] == 'dash' and not ACTIONS['dash'].possible(game, a, moment) for a in active.do):
         return "There is no clear way there."
+    if any(a['do'] == 'push' and a['tiles'] < 0 for a in active.do) and effects.blocker(foe, 'move') is not None:
+        return f"{foe.name} is held fast."
+    if any(a['do'] == 'banish' for a in active.do) and effects.is_boss(foe):
+        return f"{foe.name} can't be sent away."
+    if any(a['do'] == 'banish' for a in active.do) and not _exiles(game):
+        return "There is nowhere to send it."
     return ''
 
 
@@ -944,14 +1088,14 @@ def use(game: Game, perk: Perk, aim: Optional[tuple[int, int]] = None) -> bool:
 
 
 def tuned_spell(caster: Entity, spell: Spell) -> Spell:
-    """``spell`` with the mana cost and range it has for ``caster``."""
+    """``spell`` with the mana cost, range and duration it has for ``caster``."""
     if not caster.perks.chosen:
         return spell
     from classes.skill_system import school_skill
     moment = Moment('spell', school_skill(spell.school) or '', spell=spell)
     cost = max(1, round(modify(caster, 'spell_cost', spell.mana_cost, moment))) if spell.mana_cost else 0
     reach = round(modify(caster, 'spell_range', spell.range, moment)) if spell.targeting != 'self' else spell.range
-    return replace(spell, mana_cost=cost, range=reach)
+    return replace(spell, mana_cost=cost, range=reach, duration=round(modify(caster, 'spell_turns', spell.duration, moment)))
 
 
 PERKS: dict[str, Perk] = load_perks()
