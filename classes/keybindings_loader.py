@@ -277,5 +277,5 @@ HELP_NOTES: tuple[str, ...] = (
     "The Move keys go n s w e nw ne sw se. Walk into a monster to attack.",
     "Trade: walk into a shopkeeper ($); Tab switches buy/sell.",
     "Town: walk into folk to talk, the board (%) for quests, the bank (_).",
-    "Trainers (M in towns) teach skills for gold; skill books teach further.",
+    "Trainers in towns (fast travel lists them) teach skills for gold.",
 )

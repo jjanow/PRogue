@@ -179,7 +179,7 @@ Keys are set in `data/keybindings.json`; edit that file to rebind any action (si
 | walk into `$` | Trade with a shopkeeper (opens the shop screen) |
 | walk into a townsperson (`t`, `p`) | Hear a rumour; walk into them again at once to trade places |
 | walk into `%` / `_` | Open the quest board / the shared Valley Bank |
-| walk into `M` (in a town) | Take lessons from a skill trainer for gold |
+| walk into a trainer (in a town) | Take lessons from a skill trainer for gold |
 | `c` then a direction | Close a door |
 | `z` | Auto-explore the level |
 | `Ctrl+B` | The borg: the computer plays your character until you press a key (see below) |
@@ -416,7 +416,7 @@ Shop kinds, stock rules, prices and temple services are in `data/shops.json`.
 - **Townsfolk** (`t`, `p`, cyan) wander towns. Walk into one to hear a rumour about a unique monster, a trap, a room feature, or a shop. Talking takes no time. Walk into the same person again straight away to trade places. Names, topics and rumour lines are in `data/npcs.json`.
 - **The quest board** (`%`, in the market square). Walk into it to see your quests and the notices. A letter `a`-`z` takes a notice, `A`-`Z` gives up one of your quests, `Esc` leaves. You can hold 2 quests at once; the notices change every time you come back to town. Quests are **slay** (kill a named unique; it is sure to appear on the first new level you enter at or below the quest's depth) or **fetch** (bring an item back from a given depth; it lies somewhere on that level, and if you have already been there it is put on the level you left). Walking into the board with a finished quest pays its reward: gold, and for some quests a known +1 or +2 piece of equipment. Your quests and their status are also on the character screen (`@`). Rewards and quest items are in `data/quests.json`.
 - **The bank** (`_`) shares deposits across towns. Choose a letter to withdraw that stack, or press Tab to switch to deposits. Press `$` to move all your gold in the direction shown, `+` or `-` to change pages, or Esc to leave. Banking takes no time.
-- **Trainers** (`M`, in the streets) teach skills for gold: see Trainers and skill books under Skills. Each town has its own, and `J` in a town lists them.
+- **Trainers** (`M` in the terminal; in the window they look like other townsfolk) stand in the streets and teach skills for gold: see Trainers and skill books under Skills. Each town has its own; `J` in a town lists them and walks you there, and Look (`x`) names them.
 
 ### Map Generation
 
