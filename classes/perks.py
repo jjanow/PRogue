@@ -377,7 +377,7 @@ def announce(entity: Entity, messages: list[str], key: str) -> None:
         slot = slot_key(skill, milestone)
         if slot not in entity.perks.announced:
             entity.perks.announced.append(slot)
-            messages.append(f"Your {skill} skill lets you choose a perk: see the skill screen ({key}).")
+            messages.append(f"Your {skill} skill has reached {milestone}: choose a perk on the skill screen ({key}).")
 
 
 def perks_to_dict(entity: Entity) -> dict[str, Any]:
