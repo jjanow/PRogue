@@ -552,6 +552,7 @@ def _slice_gear(game: Game, depth: int, skill: str = '') -> None:
         p.add_item(piece)
         p.equip_item(piece)
     _skill_weapon(p, skill, depth)
+    _skill_armour(p, skill, depth)
     for name, start in list(p.skills.values.items()):
         if start > 0:
             p.skills.values[name] = slice_skill_value(start, depth)
@@ -563,7 +564,12 @@ def _slice_gear(game: Game, depth: int, skill: str = '') -> None:
 
 def _skill_weapon(p: Entity, skill: str, depth: int) -> None:
     """Swap the wielded weapon for one of ``skill``. A thrower gets ``SLICE_THROWN`` more to
-    throw and no launcher, or it would never throw."""
+    throw and no launcher, or it would never throw. For Unarmed both hands lay their weapons down."""
+    if skill == skill_system.UNARMED:
+        for slot in p.equipment.values():
+            if slot['name'] in ('weapon', 'shield') and slot['item'] is not None and slot['item'].is_weapon:
+                slot['item'] = None
+        return
     pool = [t for t in all_equipment if t.slot == 'weapon' and t.skill == skill]
     if not pool or p.melee_weapon is not None and p.melee_weapon.skill == skill:
         return
@@ -577,6 +583,20 @@ def _skill_weapon(p: Entity, skill: str, depth: int) -> None:
         if slot['name'] == 'weapon' or slot['name'] == 'missile weapon' and skill == skill_system.THROWN:
             slot['item'] = None
     p.equip_item(pieces[0])
+
+
+def _skill_armour(p: Entity, skill: str, depth: int) -> None:
+    """Swap the body armour for a suit ``skill`` works in, if it is of the other weight (Dodging: any light one)."""
+    want = {skill_system.DODGING: skill_system.LIGHT_ARMOUR}.get(skill, skill)
+    if want not in (skill_system.LIGHT_ARMOUR, skill_system.HEAVY_ARMOUR) or skill_system.armour_skill(p) == want:
+        return
+    limit = skill_system.SETTINGS.light_armour_max_weight
+    pool = [t for t in all_equipment if t.slot == 'armor' and (t.weight <= limit) == (want == skill_system.LIGHT_ARMOUR)]
+    piece = forge_equipment(random.choice(pool), depth=depth, enchant=False)
+    piece.enchantment, piece.cursed, piece.enchant_known, piece.curse_known = slice_enchantment(depth), False, True, True
+    next(slot for slot in p.equipment.values() if slot['name'] == 'armor')['item'] = None
+    p.add_item(piece)
+    p.equip_item(piece)
 
 
 def _skill_spells(p: Entity, skill: str) -> None:
@@ -655,9 +675,11 @@ PerkJob = tuple[str, int, int, str, str]
 
 
 def perk_classes(skill: str) -> list[str]:
-    """Who would master ``skill``: the classes that start with it, else those with an aptitude for it, else all."""
+    """Who would master ``skill``: the classes that start with it, else those with an aptitude for it, else all
+    without a handicap in it."""
     return ([c.name for c in all_classes if c.skill_values.get(skill)]
-            or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) < 1.0] or class_names())
+            or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) < 1.0]
+            or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) <= 1.0])
 
 
 def _perk_job(job: PerkJob) -> tuple[PerkJob, bool, int, float]:
