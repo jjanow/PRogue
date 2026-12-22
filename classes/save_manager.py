@@ -403,7 +403,8 @@ def migrate_effects(save_data: dict[str, Any]) -> None:
     state: dict[str, Any] = save_data.get('game_state', {})
     creatures: list[dict[str, Any]] = [save_data.get('player', {}), *state.get('enemies', []),
                                        *(state.get('overworld_enemies') or [])]
-    for level in save_data.get('level_cache') or []:
+    levels: list[dict[str, Any]] = save_data.get('level_cache') or []
+    for level in levels:
         creatures += level.get('enemies', [])
     for creature in creatures:
         if creature.get('status'):
