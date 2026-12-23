@@ -49,15 +49,9 @@ endings and every named side quest are in [story.md](story.md).
   a cooldown and an entry in a new abilities menu. A pending choice waits on the skill screen and never interrupts a fight.
 - **Done when:** every skill has all four milestones with working effects, choices and cooldowns survive a save, and no
   single perk moves a depth slice by more than an agreed bound in the simulator.
-
-### Chunk 61 - Trainers and masteries
-
-- **Needs:** 58, 59.
-- **Goal:** gold and goals for a mid-game character.
-- **Design:** trainers in towns raise a skill for gold, up to 400, each town teaching different ones; skill books found deeper
-  give one-time gains above that. At level 10 a character picks a mastery that joins two skills: Spellblade, Warden, Shadow
-  Archer, Battle Priest, Duelist, Beastmaster, Artificer, Mindblade (the last three open when their skills exist).
-- **Done when:** training prices keep gold scarce in the simulator, and each mastery has three working abilities.
+- **Built so far** (2026-12-22, session 53): the engine and all 208 perks, two at each milestone of all 26 skills (engine 390f28c, 4416e81, aac8ca3, be60a70, ca26c82).
+- **Left:** the last bar. [perk-balance.md](perk-balance.md) has what is measured, the runs still to do in order, and the commands. Tune what is over 10
+  points (number, description and test scene), then write a new `check` baseline.
 
 ### Part B: groundwork for magic
 

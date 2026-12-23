@@ -9,6 +9,7 @@ keep it under ~5 KB.** Details live in `docs/plan/`; read those only when the wo
 | [docs/plan/backlog.md](docs/plan/backlog.md) | open chunks and acceptance criteria | before starting a chunk |
 | [docs/plan/graphical-tiles.md](docs/plan/graphical-tiles.md) | graphical window, tile generation and release checks | chunks 40–43 (54-55 are in done.md) |
 | [docs/plan/story.md](docs/plan/story.md) | main quest, endings and every side quest (spoilers) | chunks 74-80 |
+| [docs/plan/perk-balance.md](docs/plan/perk-balance.md) | perk and mastery balance: results, runs left, commands | chunk 59 |
 | [docs/plan/done.md](docs/plan/done.md) | finished chunks and their commits | when a chunk number comes up |
 | [docs/plan/balance-s12.md](docs/plan/balance-s12.md) | chunk 21 part 4 sweeps and commands | rarely |
 | [docs/plan/sessions.md](docs/plan/sessions.md) | older session notes | rarely; `git log` too |
@@ -22,19 +23,18 @@ Chunk numbers never change (chunk 7 stays 7 when it moves between files).
 
 ## Where we are
 
-**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-58, 60 and 62 are done (`docs/plan/done.md`). Save format 2.32.
-The balance baseline passes `python tools/simulate.py check`; the suite has 1,643 tests.
+**v0.1.0 released** (2026-12-11). CI runs on version tags. Chunks 1-58 and 60-62 are done (`docs/plan/done.md`); 59 lacks only its balance runs. Save format 2.32.
+The balance baseline passes `python tools/simulate.py check`; the suite has 2,531 tests.
 The game has: a pygame-ce window by default (`--terminal` for curses) with one 32-colour tile style; generated worlds up to
-512x384 with towns, side dungeons and the Crypt, sealed behind one shard per side dungeon; five classes; 26 skills from
-0 to 1000, learned by challenge; one status effect engine; 9 spells; Scrolls of Recall; composite gear; notice-board jobs; data packs with Python scripts; the borg.
+512x384 with towns, side dungeons and the Crypt, sealed behind one shard per side dungeon; five classes, backgrounds and traits; 26 skills from
+0 to 1000, learned by challenge; 208 perks, five masteries, trainers; one status effect engine; 9 spells; Scrolls of Recall; composite gear; notice-board jobs; data packs with Python scripts; the borg.
 
 ## Next, in order
 
 Planned 2026-12-22 (user: full character development, quests, crafting, runes, psionics and more). Details and criteria in
 `backlog.md`; story and side quests in `story.md`. One chunk (or part of one) per session.
 
-- Character: **59** perks ·
-  **61** trainers, masteries
+- Character: **59** perks: measure and tune (`perk-balance.md`)
 - Groundwork: **63** allies, pets, mounts
 - Magic and mind: **64** eight circles of spells · **65** Mark and Recall runes · **66** Gate Travel, runebook ·
   **67** psionics, Psion class · **68** all disciplines
@@ -48,10 +48,6 @@ Planned 2026-12-22 (user: full character development, quests, crafting, runes, p
 
 New chunks start at 92.
 
-**In progress (session 53, user: up to 62):** all code of 59 (208 perks, two at each milestone of all 26 skills) and 61 (trainers, books, five
-masteries, trainer sprites) is merged. Left: the balance probes and tuning of perks and masteries, then a new baseline (`chunk-tune`, worktree
-`../PRogue-wt-tune`; its HANDOFF.md has a table of what is measured).
-
 ## Parked
 
 Nothing.
@@ -62,6 +58,6 @@ None.
 
 ## Last session
 
-2026-12-22 (fifty-second session). Planning only, no game code changed: chunks 57-91 written, with the main quest "What the
-Valley Owes" and 28 side quests in `story.md`. User's rulings: moongates are flat 3D blue shimmering doorways with white
-sparkles; runes and gates work while carrying the Crown. Next: chunk 57. No open questions.
+2026-12-22 (fifty-third session). Chunks 57-62 built in parallel lanes: skills 0-1000 learned by challenge, ten new skills, 208 perks,
+backgrounds, traits, the character sheet, trainers (own sprites), Treatises, five masteries, one status effect engine. Suite 2,530 tests, all
+pass; saves 2.32. The restart cut the perk balance runs short. Next: chunk 59's balance runs (`perk-balance.md`), then 63. No open questions.

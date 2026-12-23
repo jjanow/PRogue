@@ -489,6 +489,8 @@ def default_level_for_depth(depth: int) -> int:
 # floor, every slot filled from depth 3-5, trained class skills, and about three healing potions.
 SLICE_POTIONS = ('Health Potion', 3)
 SLICE_THROWN = 6
+SLICE_GOLD = 1000
+SLICE_SPARE_POTIONS = 10
 
 
 def slice_level_for_depth(depth: int) -> int:
@@ -559,6 +561,7 @@ def _slice_gear(game: Game, depth: int, skill: str = '') -> None:
         p.equip_item(piece)
     _skill_weapon(p, skill, depth)
     _skill_armour(p, skill, depth)
+    _skill_pack(p, skill)
     for name, start in list(p.skills.values.items()):
         if start > 0:
             p.skills.values[name] = slice_skill_value(start, depth)
@@ -589,6 +592,14 @@ def _skill_weapon(p: Entity, skill: str, depth: int) -> None:
         if slot['name'] == 'weapon' or slot['name'] == 'missile weapon' and skill == skill_system.THROWN:
             slot['item'] = None
     p.equip_item(pieces[0])
+
+
+def _skill_pack(p: Entity, skill: str) -> None:
+    """What some perks of ``skill`` spend: gold for Bartering, potions nobody here would drink for Item Lore."""
+    if skill == skill_system.BARTERING:
+        p.money += SLICE_GOLD
+    if skill == skill_system.ITEM_LORE:
+        p.add_item(next(c for c in all_consumables if c.name == 'Minor Mana Potion'), SLICE_SPARE_POTIONS)
 
 
 def _skill_armour(p: Entity, skill: str, depth: int) -> None:
@@ -628,7 +639,7 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
     """Drop a character of level ``slice_level_for_depth(depth)``, geared for the depth, onto
     ``depth`` and let the bot play until it reaches ``depth + levels`` (or the final depth's end),
     dies or uses up ``max_turns``. With ``skill`` the character is devoted to it (``perk_skill_value``)
-    and has ``perk`` or, without one, no perk at all. For a ``mastery`` they are the IDs of the
+    and has ``perk`` (or those of a set, ``a+b``, it is good enough for) or, without one, no perk at all. For a ``mastery`` they are the IDs of the
     one the character is good enough for (``mastery_skill_value``) and of the one it has or ''. Otherwise the
     bot chooses as in play."""
     with _MorgueToTemp():
@@ -650,8 +661,9 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
         elif skill:
             p.skills.values[skill] = max(perk_skill_value(depth), p.skills.values.get(skill, 0))
             _skill_spells(p, skill)
-            if perk and not perks.choose(p, perk):
-                raise ValueError(f"{perk} is out of reach at depth {depth}")
+            for one in perk.split('+') if perk else ():
+                if not perks.choose(p, one) and one == perk:
+                    raise ValueError(f"{perk} is out of reach at depth {depth}")
         p.health = p.max_health
         game.enter_dungeon()
         if depth > 1:
@@ -674,7 +686,7 @@ def play_slice(class_name: str, depth: int, seed: int, levels: int = 2, max_turn
         died = game.game_over and not game.victory
         return SliceResult(class_name, depth, seed, died, game.killed_by or '' if died else '',
                            game.dungeon_level if died else 0, game.turn_count - start,
-                           'died' if died else (end or 'turn cap'), p.perks.uses[perk], low, dict(p.perks.uses))
+                           'died' if died else (end or 'turn cap'), sum(p.perks.uses[one] for one in perk.split('+')), low, dict(p.perks.uses))
 
 
 def _slice_job(job: tuple[str, int, int]) -> SliceResult:
@@ -699,6 +711,10 @@ PERK_DOUBT = 5.0
 # without one die. Fewer deaths can't show how many a perk prevents.
 PERK_DEPTHS = (5, 9, 14, 19)
 PERK_MIN_DEATHS = 5.0
+
+# Who tests the perks of a skill, or one perk, that say nothing about who fights: a sword and shield wear least.
+PERK_TAKERS = {'Perception': ('Warrior',), 'Item Lore': ('Warrior',), 'Tracking': ('Warrior',), 'Survival': ('Warrior',),
+               'keen_eyes': ('Ranger',), 'hunter': ('Ranger', 'Mage')}
 
 PerkJob = tuple[str, int, int, str, str]
 # A mastery is held to the bound of a single perk, where a character first has one and near the end:
@@ -725,9 +741,11 @@ def _mastery_job(job: PerkJob) -> tuple[PerkJob, bool, int, float, dict[str, int
     return job, r.died, sum(r.used.values()), r.low, r.used
 
 
-def perk_classes(skill: str) -> list[str]:
-    """Who would master ``skill``: the classes that start with it, else those with an aptitude for it, else all
+def perk_classes(skill: str, perk: str = '') -> list[str]:
+    """Who tests ``perk`` of ``skill``: those named in ``PERK_TAKERS``, else whoever would master ``skill``: the classes that start with it, else those with an aptitude for it, else all
     without a handicap in it."""
+    if named := PERK_TAKERS.get(perk) or PERK_TAKERS.get(skill):
+        return list(named)
     return ([c.name for c in all_classes if c.skill_values.get(skill)]
             or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) < 1.0]
             or [c.name for c in all_classes if c.aptitudes.get(skill, 1.0) <= 1.0])
@@ -754,7 +772,7 @@ class PerkCell:
 
     @property
     def done(self) -> bool:
-        return self.clear or self.error <= PERK_ERROR and abs(self.change) <= PERK_DOUBT
+        return self.clear or '+' not in self.perk and self.error <= PERK_ERROR and abs(self.change) <= PERK_DOUBT
 
     @property
     def clear(self) -> bool:
@@ -782,13 +800,23 @@ def perk_cell(perk: str, depth: int, runs: dict[int, tuple[bool, int, float]],
                     100 * statistics.stdev(lows) / len(lows) ** 0.5)
 
 
+def perk_subjects(skill: str, only: Sequence[str] = ()) -> list[str]:
+    """The perks of ``skill`` and the sets of them in ``only``; without ``only`` every perk of the skill."""
+    return ([p.id for p in perks.PERKS.values() if p.skill == skill and (not only or p.id in only)]
+            + [s for s in only if '+' in s and all(perks.PERKS[one].skill == skill for one in s.split('+'))])
+
+
 def measure_perks(skill: str, depths: Optional[Sequence[int]] = None, only: Sequence[str] = (), jobs: int = 0,
-                  looks: Sequence[int] = PERK_LOOKS, first_seed: int = 1) -> tuple[list[PerkCell], dict[int, float]]:
+                  looks: Sequence[int] = PERK_LOOKS, first_seed: int = 1,
+                  uses: Optional[Counter[tuple[int, str]]] = None) -> tuple[list[PerkCell], dict[int, float]]:
     """Every perk of ``skill`` (or those in ``only``) at each of ``depths`` where the skill is past its
-    milestone. Without ``depths`` the probe picks them from ``PERK_DEPTHS`` (``_measure``)."""
-    cells = [(p.id, d) for p in perks.PERKS.values() if p.skill == skill and (not only or p.id in only)
-             for d in (PERK_DEPTHS if depths is None else depths) if perk_skill_value(d) >= p.milestone]
-    return _measure(skill, perk_classes(skill), cells, _perk_job, jobs, looks, first_seed, pick=depths is None)
+    milestone. Without ``depths`` the probe picks them from ``PERK_DEPTHS`` (``_measure``). A set in ``only``,
+    ``a+b+c``, counts as one perk, from its first milestone on: if all of it stays inside the bound, so does each
+    of its perks, as long as none of them does harm. The perks in one call must have the same takers."""
+    mine = perk_subjects(skill, only)
+    cells = [(subject, d) for subject in mine for d in (PERK_DEPTHS if depths is None else depths)
+             if perk_skill_value(d) >= min(perks.PERKS[one].milestone for one in subject.split('+'))]
+    return _measure(skill, perk_classes(skill, mine[0]), cells, _perk_job, jobs, looks, first_seed, uses, pick=depths is None)
 
 
 def _measure(subject: str, classes: Sequence[str], cells: Sequence[tuple[str, int]],
@@ -839,13 +867,20 @@ def probe_perks(skills: Sequence[str], depths: Optional[Sequence[int]], only: Se
            "'used': runs in which it did something; 'low': change in the lowest health reached; "
            "with its error; OVER: past the bound; ?: the bound is within two standard errors; few: too few die there "
            "for a perk to save that many, so judge it by 'low'"]
+    groups: dict[tuple[str, tuple[str, ...]], list[str]] = {}
     for skill in skills:
+        for subject in perk_subjects(skill, only):
+            groups.setdefault((skill, tuple(perk_classes(skill, subject))), []).append(subject)
+    for (skill, takers), subjects in groups.items():
         rows: list[list[object]] = []
-        cells, skipped = measure_perks(skill, depths, only, jobs, looks, first_seed)
+        uses: Counter[tuple[int, str]] = Counter()
+        cells, skipped = measure_perks(skill, depths, subjects, jobs, looks, first_seed, uses)
         for c in cells:
             rows.append(_perk_row(c))
-        out.append(f"\n{skill} ({', '.join(perk_classes(skill))})")
+        out.append(f"\n{skill} ({', '.join(takers)})")
         out.append(_table(PERK_COLUMNS, rows))
+        out += [f"  used at {c.depth}: " + ', '.join(f"{one} {100 * uses[(c.depth, one)] / c.runs:.0f}%" for one in c.perk.split('+'))
+                for c in cells if '+' in c.perk]
         if skipped:
             out.append(f"Left out, under {PERK_MIN_DEATHS:g}% die without a perk: "
                        + ', '.join(f"depth {d} ({share:.1f}%)" for d, share in skipped.items()))
@@ -857,10 +892,12 @@ PERK_COLUMNS = ('perk', 'depth', 'runs', 'deaths', 'change', 'error', 'used', 'l
 
 def _perk_row(c: PerkCell) -> list[object]:
     mark = ('OVER' if abs(c.change) > PERK_BOUND else '?' if not c.clear else 'few' if c.base < PERK_BOUND else '')
-    if not c.used:
+    perk = perks.PERKS.get(c.perk)
+    counted = perk is None or bool(perk.modifiers or perk.triggers or perk.active)  # bonuses alone are not
+    if counted and not c.used:
         mark = 'NEVER USED'
     return [c.perk, c.depth, c.runs, f"{c.base:.0f}%", f"{c.change:+.1f}", f"{c.error:.1f}",
-            f"{100 * c.used:.0f}%", f"{c.low:+.1f}", f"{c.low_error:.1f}", mark]
+            f"{100 * c.used:.0f}%" if counted else '-', f"{c.low:+.1f}", f"{c.low_error:.1f}", mark]
 
 
 def probe_masteries(ids: Sequence[str], depths: Sequence[int], jobs: int, looks: Sequence[int] = PERK_LOOKS,
@@ -1260,14 +1297,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument('--jobs', type=int, default=0, help='processes for slices/check (default: CPUs - 2, at most 12)')
     ap.add_argument('--update-baseline', action='store_true', help='check: write the results as the new baseline')
     ap.add_argument('--skills', default='', help='perks: comma list (default: every skill with perks)')
-    ap.add_argument('--perks', default='', help='perks: comma list of perk IDs (default: all of the skills)')
+    ap.add_argument('--perks', default='', help='perks: comma list of perk IDs, or of sets a+b+c (default: all of the skills)')
     ap.add_argument('--looks', default=','.join(map(str, PERK_LOOKS)), help='perks, masteries: runs per perk and depth at each look')
     ap.add_argument('--masteries', default=','.join(masteries.MASTERIES), help='masteries: comma list of IDs (default: all)')
     args = ap.parse_args(argv)
     if args.probe == 'perks':
         only = [i for i in args.perks.split(',') if i]
         skills = [s for s in args.skills.split(',') if s] or list(dict.fromkeys(
-            p.skill for p in perks.PERKS.values() if not only or p.id in only))
+            p.skill for p in perks.PERKS.values() if not only or any(p.id in s.split('+') for s in only)))
         chosen_depths = None if args.depths == 'auto' else [int(d) for d in args.depths.split(',')]
         print(probe_perks(skills, chosen_depths, only, args.jobs, [int(n) for n in args.looks.split(',')], args.seed))
         return 0

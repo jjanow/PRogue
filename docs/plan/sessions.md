@@ -2,6 +2,12 @@
 
 Older status notes and the per-session log, moved out of PLAN.md (2026-12-09). Newest first. `git log` has the rest.
 
+## Session 2026-12-22, fifty-second (from PLAN.md "Last session")
+
+2026-12-22 (fifty-second session). Planning only, no game code changed: chunks 57-91 written, with the main quest "What the
+Valley Owes" and 28 side quests in `story.md`. User's rulings: moongates are flat 3D blue shimmering doorways with white
+sparkles; runes and gates work while carrying the Crown. Next: chunk 57. No open questions.
+
 ## Session 2026-12-21, fifty-first (from PLAN.md "Last session")
 
 2026-12-21 (fifty-first session). Chunk 55: towns, dungeons, items and figures now share the overworld's Ultima V style,

@@ -320,7 +320,7 @@ def healing_blows(g: Game) -> None:
     wear(g, 'War Mace')
     p.health = 100
     strike(g, foe)
-    assert p.health == 120
+    assert p.health == 115
 
 
 def fervour(g: Game) -> None:
@@ -340,7 +340,7 @@ def consecrate(g: Game) -> None:
     foes = [add_monster(g, 6, 5), add_monster(g, 4, 4), add_monster(g, 7, 5)]
     use(g, 'consecrate')
     assert [foe.health for foe in foes] == [191, 191, 200]
-    assert (g.player.health, g.player.mana) == (130, 45)
+    assert (g.player.health, g.player.mana) == (125, 45)
 
 
 def en_garde(g: Game) -> None:

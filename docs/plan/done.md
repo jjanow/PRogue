@@ -972,3 +972,15 @@ sample world has been looked at.
   sheet both count it), `classes/character_values.py`, `classes/character_sheet.py`. Balance +0/-0; the sheet's numbers are tested against real
   blows, shots, sight and healing over 24 characters. Open for chunk 90: how strong the traits are is unmeasured, and the borg's gear
   scoring ignores them.
+
+### Chunk 61 - Trainers and masteries
+
+- **Needs:** 58, 59.
+- **Goal:** gold and goals for a mid-game character.
+- **Design:** trainers in towns raise a skill for gold, up to 400, each town teaching different ones; skill books found deeper
+  give one-time gains above that. At level 10 a character picks a mastery that joins two skills: Spellblade, Warden, Shadow
+  Archer, Battle Priest, Duelist, Beastmaster, Artificer, Mindblade (the last three open when their skills exist).
+- **Done when:** training prices keep gold scarce in the simulator, and each mastery has three working abilities.
+- **Built:** part 1 b0720e4..7ffba82, part 2 ad5b6ba..259d144 merged f462a4c, trainer sprites 1035182 merged with 76dd33d (2026-12-22, session 53). Nine
+  trainers, 26 Treatises, five masteries with 15 abilities. Beastmaster, Artificer and Mindblade wait for their skills. The balance measurements still
+  open are part of chunk 59 ([perk-balance.md](perk-balance.md)).

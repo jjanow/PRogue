@@ -62,18 +62,18 @@
    "description": "Mace and prayer: your blows close your wounds, and your healing gives your blows weight.",
    "abilities": [
      {"id": "healing_blows", "name": "Healing Blows", "at": 150,
-      "description": "25% of your hits with a blunt weapon give you back 4% of your full health.",
-      "triggers": [{"on": "hit", "chance": 0.25, "when": {"attack": "melee", "skill": "Blunt Weapons"}, "do": [{"do": "heal", "share": 0.04}]}]},
+      "description": "20% of your hits with a blunt weapon give you back 3% of your full health.",
+      "triggers": [{"on": "hit", "chance": 0.2, "when": {"attack": "melee", "skill": "Blunt Weapons"}, "do": [{"do": "heal", "share": 0.03}]}]},
      {"id": "fervour", "name": "Fervour", "at": 300,
       "description": "After you cast a restoration spell, your melee attacks do 30% more damage and you take 10% less for 6 turns.",
       "modifiers": [{"modify": "damage", "factor": 1.3, "when": {"attack": "melee", "self_has": "fervour"}},
                     {"modify": "taken", "factor": 0.9, "when": {"self_has": "fervour"}}],
       "triggers": [{"on": "cast", "when": {"skill": "Restoration"}, "do": [{"do": "status", "to": "self", "status": "fervour", "turns": 6}]}]},
      {"id": "consecrate", "name": "Consecrate", "at": 500, "cooldown": 20,
-      "description": "Strike the ground: every foe next to you takes 4 magic damage plus half your level, and you recover 6% of your health.",
+      "description": "Strike the ground: every foe next to you takes 4 magic damage plus half your level, and you recover 5% of your health.",
       "text": "Light bursts from the ground at your feet!",
       "active": {"mana": 5, "borg": "crowd",
-                 "do": [{"do": "damage", "to": "adjacent", "amount": 4, "per_level": 0.5, "type": "magic"}, {"do": "heal", "share": 0.06}]}}
+                 "do": [{"do": "damage", "to": "adjacent", "amount": 4, "per_level": 0.5, "type": "magic"}, {"do": "heal", "share": 0.05}]}}
    ]},
   {"id": "duelist", "name": "Duelist", "skills": [["Swords", "Daggers", "Axes", "Blunt Weapons", "Polearms", "Unarmed"], "Dodging"],
    "description": "One foe at a time: light on your feet, you read a single opponent and end the fight with one thrust.",
