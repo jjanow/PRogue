@@ -21,4 +21,7 @@ T = /tmp/claude-1000/s/190831977545/scratchpad/tune (mine). Bound: 10 points of 
 | Daggers at 9, 19 (6 perks) | d3c65e2 | 1 | inside; Quicksilver at +7 did nothing (-0.2 +- 2.9), now +15, remeasure |
 | Daggers twist_the_knife, knife_dance at 9, 19 | 4416e81 | 1 | inside: +1.7 +- 3.0, -2.7 +- 2.8 at 19 |
 | Battle Priest | abc3339 | 5001 | -9.7 +- 1.2 at 19; heal now 20% x 3%, Consecrate 5% (was 25% x 4%, 6%), remeasure |
-| Shadow Archer | abc3339 | 5001 | see c61b/p3-shadow_archer.txt |
+| Shadow Archer | abc3339 | 5001 | inside: -1.1 +- 3.5 at 10, -2.7 +- 3.8 at 19 |
+| Warden | abc3339 | 5001 | inside: 0.0 +- 3.4 at 10, -1.9 +- 3.3 at 19 |
+| Duelist | abc3339 | 5001 | inside: at 10 only 4% die without it, -1.7 +- 4.2 at 19 |
+| Spellblade | abc3339 | 5001 | -3.3 +- 3.1 at 10, -4.8 +- 3.8 at 19 (160 runs, not two errors clear): repeated as Spellblade19, seeds 9001+ |
